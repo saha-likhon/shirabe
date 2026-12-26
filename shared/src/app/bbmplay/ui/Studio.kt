@@ -74,7 +74,8 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
                     Knob("Speakers in the room", "Lets each ear hear a little of the other side. For headphones", s.crossfeed) { v -> set { it.copy(crossfeed = v) } }
                     Knob("Room", "From dry to a concert hall", s.room) { v -> set { it.copy(room = v) } }
                     Toggle("Same loudness for every song", "Quiet songs come up, loud ones go down, at -14 LUFS", s.even) { set { it.copy(even = !it.even) } }
-                    Toggle("Leave lossless untouched", "FLAC goes to the output as it is, without studio or volume matching", s.pure) { set { it.copy(pure = !it.pure) } } }
+                    Toggle("Leave lossless untouched", "FLAC goes to the output as it is, without studio or volume matching", s.pure) { set { it.copy(pure = !it.pure, exact = false) } }
+                    if (app.platform.exact) Toggle("Exact sound to a USB DAC", "Lossless songs skip the phone's mixer and keep their own rate. The volume keys may do nothing then, so turn your DAC or amplifier down first", s.exact) { set { it.copy(exact = !it.exact, pure = it.pure || !it.exact) } } }
                 }
             }
             1 -> item {

@@ -31,6 +31,8 @@ data class SoundSettings(
     val skipSilence: Boolean = false,
     /** Sends lossless files to the output untouched. */
     val pure: Boolean = false,
+    /** And past the phone's mixer, to a USB DAC. */
+    val exact: Boolean = false,
 ) {
     companion object { val HZ = listOf(31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f) }
     val bands: List<EqBand> get() = buildList {
