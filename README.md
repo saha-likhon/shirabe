@@ -2,7 +2,7 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 1.0.6 · Developed by Aakash Sharma</p>
+First release: 1.0.6 · Developed by Aakash Sharma</p>
 
 ## Download 1-wave
 
@@ -17,7 +17,7 @@ Open **[the newest release](https://github.com/xskysharma/1-wave/releases/latest
 | Ubuntu, Debian, Mint, Zorin | [Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/latest) |
 | Any other Linux | [Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/latest) |
 
-Already have 1-wave? It offers the new version by itself.
+Later versions come by themselves: 1-wave offers them when they are ready.
 
 ## The interface
 
@@ -34,19 +34,17 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 1.0.6
+## Highlights of the first release
 
-- **Fixed:** the crash of the Windows and Linux app when the equaliser was open, the flashing between pages, and downloads on Windows that never finished.
-- **Smaller downloads:** the Android app went from 101 MB to 44 MB.
 - **Hinglish lyrics** for Punjabi, Hindi and Urdu songs: their own letters, Hinglish, or both together.
 - **A floating glass bar** at the bottom of every app. It shrinks while you scroll, with search as its own round button.
-- **A new player:** frosted 3D buttons, a switch between player, lyrics and queue, and Like within reach of your thumb.
+- **A player in glass:** frosted 3D buttons, a switch between player, lyrics and queue, and Like within reach of your thumb.
 - **It learns what you love**, on your device only, for your station and "New for you".
-- **A new download manager** with speed, time left, pause, order and a folder of your choice.
-- **A new Studio** and a true black look.
-- **New settings** with glass icons, a page for each subject and a sidebar on large screens. Everything takes the right size for the screen by itself.
+- **A download manager** with speed, time left, pause, order and a folder of your choice.
+- **A Studio** for your sound, and a true black look.
+- **Clear settings** with glass icons, a page for each subject and a sidebar on large screens. Everything takes the right size for the screen by itself.
 - **Swipe between sections** on phones: pages, the parts of the Studio, and your library.
-- **A new search, a glass gear for the settings, and a small player on phones** in three shapes that opens the full player.
+- **A floating search, a glass gear for the settings, and a small player on phones** in three shapes that opens the full player.
 - **Android Auto** with your library, search, queue and a sound of its own for the car.
 - **Sharp from small flip screens to 4K and 8K**, at the highest refresh rate your screen offers.
 
