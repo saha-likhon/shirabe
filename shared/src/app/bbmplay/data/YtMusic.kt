@@ -167,7 +167,9 @@ object YtMusic {
             kind(page(b))?.let { k -> Tile(Card(k, b["browseId"].str ?: return@card null, title, c["subtitle"].text.orEmpty(), art, b["params"].str)) }
         }
         val shelf = box["contents"].list.firstNotNullOfOrNull { it["musicShelfRenderer"] }
-        val rows = card["contents"].list.mapNotNull(::entry) + box["contents"].list.filter { it["musicCardShelfRenderer"] == null }.flatMap { s -> s.all("musicResponsiveListItemRenderer").mapNotNull(::row) }
+        val rows0 = card["contents"].list.mapNotNull(::entry) + box["contents"].list.filter { it["musicCardShelfRenderer"] == null }.flatMap { s -> s.all("musicResponsiveListItemRenderer").mapNotNull(::row) }
+        // Under an artist's own card the songs come without a name: it is theirs.
+        val whose = (top as? Tile)?.card?.takeIf { it.kind == Kind.Artist }?.let { listOf(Ref(it.title, it.id)) }; val rows = rows0.map { if (whose != null && it is Song && it.track.artists.isEmpty()) Song(it.track.copy(artists = whose)) else it }
         return Results(top, rows.distinctBy { it.key }.filter { it.key != top?.key }, token(shelf))
     }
     suspend fun searchMore(token: String): Results {
@@ -195,6 +197,8 @@ object YtMusic {
     }
 
     // ---- opened pages
+    /** The address of an artist who is only known by name; nobody else will do. */
+    suspend fun artistNamed(name: String): String? { val n = flat(name); if (n.isEmpty()) return null; val r = search(name, SearchKind.Artists); return (listOfNotNull(r.top) + r.entries).filterIsInstance<Tile>().map { it.card }.firstOrNull { it.kind == Kind.Artist && flat(it.title) == n }?.id }
     suspend fun artist(id: String): Artist {
         val d = browse(id)
         val h = d.first("musicImmersiveHeaderRenderer") ?: d.first("musicVisualHeaderRenderer") ?: d.first("musicHeaderRenderer")

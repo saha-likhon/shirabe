@@ -35,6 +35,10 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
         @Volatile var length = -1L; private set
         @Volatile var error: IOException? = null; private set
         @Volatile var touched = System.currentTimeMillis()
+        /** Bytes that are here. */
+        val got: Long get() = synchronized(lock) { if (length <= 0) 0 else minOf(length, have.cardinality().toLong() * PIECE) }
+        /** While this is set nothing more is fetched; what is here stays. */
+        @Volatile var halted = false
         val idle: Boolean get() = synchronized(lock) { readers == 0 && (complete || System.currentTimeMillis() - touched > 30_000) }
         val complete: Boolean get() = synchronized(lock) { pieces >= 0 && have.cardinality() == pieces }
         /** How far it can play on from [from] without the network, in bytes. */
@@ -50,6 +54,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
         private suspend fun fetch() {
             var fails = 0
             while (currentCoroutineContext().isActive) {
+                if (halted) { delay(150); continue }
                 val i = synchronized(lock) { if (pieces < 0) 0 else { var n = have.nextClearBit(want); if (n >= pieces) n = have.nextClearBit(0); if (n >= pieces) -1 else n } }
                 if (i < 0) break
                 // Several pieces in one go while they are missing in a row.

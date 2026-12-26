@@ -70,6 +70,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         @Volatile var sourceFormat: String? = null; @Volatile var lengthMs = p.track.seconds * 1000L; var entry: SongCache.Entry? = null
         private var frames = 0L; private var proc: Process? = null
         val dsp = Dsp(rate).apply { set(s); level = gainFor(p.track, s) }
+        fun set(n: SoundSettings) { dsp.set(n); dsp.level = gainFor(p.track, n) }
         var measured = false
         /** Enough has arrived to go on without another stop. */
         fun hasMore() = pipe.size >= 3 || over || !worker.isAlive
@@ -98,7 +99,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                 while (!stop) {
                     val n = fill(i, raw); if (n <= 0) break
                     val b = FloatArray(n / 4); java.nio.ByteBuffer.wrap(raw, 0, n).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(b)
-                    dsp.run(b, b.size / 2); any = true; pipe.put(b); if (pipe.size >= 6) ready = true
+                    any = true; pipe.put(b); if (pipe.size >= 6) ready = true
                 }
                 if (!any && !stop) error = entry?.error?.let { if (it is HttpError) "YouTube stopped sending this song" else it.message } ?: "This sound can't be read"
             } catch (_: InterruptedException) {} catch (e: Throwable) { if (!stop) error = e.message ?: "This song can't be played" }
@@ -118,7 +119,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
             var done = 0
             while (done < n) {
                 var h = head
-                if (h == null) { h = pipe.poll() ?: break; if (h === end) { over = true; break }; head = h; at = 0 }
+                if (h == null) { h = pipe.poll() ?: break; if (h === end) { over = true; break }; dsp.run(h, h.size / 2); head = h; at = 0 }
                 val k = min(n - done, h.size / 2 - at)
                 if (g0 == 1f && g1 == 1f) for (i in 0 until k * 2) o[(from + done) * 2 + i] += h[at * 2 + i]
                 else for (i in 0 until k) { val g = g0 + (g1 - g0) * (done + i) / n; o[(from + done + i) * 2] += h[(at + i) * 2] * g; o[(from + done + i) * 2 + 1] += h[(at + i) * 2 + 1] * g }
@@ -188,8 +189,9 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     override fun sound(s: SoundSettings) = synchronized(lock) {
         val old = sound; sound = s; val v = now ?: return@synchronized
         val redo = old.speed != s.speed || old.pitch != s.pitch || old.skipSilence != s.skipSilence
-        // What is already decoded has the old sound: start again from what is heard, so that a slider answers at once.
-        if (redo || old != s.copy(crossfade = old.crossfade)) { val ms = positionMs; if (!v.p.track.live) { v.close(); out?.flush(); now = voice(v.p, ms) } else v.dsp.set(s); after?.close(); after = wanted?.let { voice(it, 0) }; lock.notifyAll() }
+        // Only another speed or pitch needs new decoding. Everything else is done on the last step to the speakers: a dial is heard at once and the music never stops for it.
+        if (redo && !v.p.track.live) { val ms = positionMs; v.close(); out?.flush(); now = voice(v.p, ms); after?.close(); after = wanted?.let { voice(it, 0) }; lock.notifyAll() }
+        else for (x in listOfNotNull(v, after, fading)) x.set(s)
     }
     override fun level(track: Track, lufs: Double?) { if (lufs != null) levels[track.id] = lufs }
     override fun release() { alive = false; synchronized(lock) { now?.close(); after?.close(); fading?.close(); out?.close(); lock.notifyAll() } }

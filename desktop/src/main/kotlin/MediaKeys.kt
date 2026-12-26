@@ -33,6 +33,8 @@ object MediaKeys {
     @DBusInterfaceName("org.mpris.MediaPlayer2") interface Root : DBusInterface { @DBusMemberName("Raise") fun raise(); @DBusMemberName("Quit") fun quit() }
     @Suppress("FunctionName") @DBusInterfaceName("org.mpris.MediaPlayer2.Player") interface Play : DBusInterface { fun Next(); fun Previous(); fun Pause(); fun PlayPause(); fun Stop(); fun Play(); fun Seek(x: Long); fun OpenUri(u: String); fun SetPosition(o: org.freedesktop.dbus.DBusPath, x: Long)
         class Seeked(path: String, val at: Long) : org.freedesktop.dbus.messages.DBusSignal(path, at) }
+    /** The bar and the number on the app's sign in the docks of GNOME, KDE and others. */
+    @DBusInterfaceName("com.canonical.Unity.LauncherEntry") interface Dock : DBusInterface { class Update(path: String, val uri: String, val what: Map<String, Variant<*>>) : org.freedesktop.dbus.messages.DBusSignal(path, uri, what) }
     class Mpris(private val app: Bbm) : Root, Play, Properties {
         override fun getObjectPath() = "/org/mpris/MediaPlayer2"; override fun isRemote() = false
         override fun raise() = on(app) { MediaKeys.raise() }; override fun quit() = on(app) { MediaKeys.quit() }
@@ -53,6 +55,7 @@ object MediaKeys {
     private fun linux(app: Bbm) {
         val c = DBusConnectionBuilder.forSessionBus().build(); val m = Mpris(app); c.exportObject("/org/mpris/MediaPlayer2", m); c.requestBusName("org.mpris.MediaPlayer2.onewave")
         val news = MutableStateFlow(0)
+        (app.platform as? Desk)?.dock = { l -> app.scope.launch(Dispatchers.IO) { runCatching { c.sendMessage(Dock.Update("/com/canonical/unity/launcherentry/1", "application://1-wave.desktop", mapOf("progress" to Variant((l?.share ?: 0f).toDouble()), "progress-visible" to Variant(l != null && (l.left > 0 || l.paused)), "count" to Variant((l?.left ?: 0).toLong()), "count-visible" to Variant((l?.left ?: 0) > 1)))) } } }
         app.scope.launch(Dispatchers.IO) { app.player.queue.map { it.current }.distinctUntilChangedBy { it?.id to it?.art }.collectLatest { t -> if (t == null) return@collectLatest; coroutineScope { launch { Pictures.file(app, t)?.let { m.cover = t.id to "file://" + it.toURI().rawPath; news.value++ } }; launch { app.player.state.first { it.playing }; runCatching { LyricsFinder.find(t) }.getOrNull()?.let { l -> m.words = t.id to l.lines.joinToString("\n") { if (l.synced) "[%02d:%05.2f]%s".format(java.util.Locale.ROOT, it.start / 60_000, it.start % 60_000 / 1000.0, it.text) else it.text }; news.value++ } } } } }
         // A jump in the song is told at once, so that every panel's bar stands where the music is.
         app.scope.launch(Dispatchers.IO) { var at = app.player.positionMs; var on = System.currentTimeMillis(); while (true) { delay(500); val p = app.player.positionMs; val now = System.currentTimeMillis(); val due = at + if (app.player.state.value.playing) now - on else 0; if (kotlin.math.abs(p - due) > 1200) runCatching { c.sendMessage(Play.Seeked("/org/mpris/MediaPlayer2", p * 1000)) }; at = p; on = now } }

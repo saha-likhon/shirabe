@@ -18,7 +18,6 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.jb.material3)
-    implementation(libs.jb.icons)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.okhttp)

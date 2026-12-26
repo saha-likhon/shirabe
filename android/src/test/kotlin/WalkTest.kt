@@ -28,7 +28,7 @@ class WalkTest {
 
     @Test fun everyPageAndHome() {
         app.library.settings { it.copy(glass = false) }; pass(1500); snap("home-${app.platform.form}")
-        for (p in listOf(Page.Explore, Page.Search, Page.Mine, Page.Studio, Page.SettingsPage, Page.About, Page.Rotation, Page.RadioPage, Page.ConcertsPage, Page.Mine2("liked"), Page.Licences)) { rule.runOnUiThread { app.nav.go(p) }; pass(900) }
+        for (p in listOf(Page.Explore, Page.Mine, Page.Studio, Page.SettingsPage, Page.About, Page.Rotation, Page.RadioPage, Page.ConcertsPage, Page.Mine2("liked"), Page.Licences)) { rule.runOnUiThread { app.nav.go(p) }; pass(900) }
         // The floating search opens over the page and Back takes it away; the face laughs when touched.
         rule.runOnUiThread { app.nav.go(Page.Home); app.nav.spot = true }; pass(900); snap("spot-${app.platform.form}"); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500); assertFalse(app.nav.spot)
         if (app.platform.form == Form.Phone) { rule.onNodeWithContentDescription("Smile", useUnmergedTree = true).performClick(); pass(700); snap("smile"); pass(3000) }
