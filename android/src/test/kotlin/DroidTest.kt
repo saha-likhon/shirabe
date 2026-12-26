@@ -27,7 +27,8 @@ class DroidTest {
     private fun hear(): ArrayList<Float> { val l = ArrayList<Float>(); ShadowAudioTrack.addAudioDataListener { _, d, f -> val b = ByteBuffer.wrap(d).order(ByteOrder.nativeOrder()); val fl = f.encoding == android.media.AudioFormat.ENCODING_PCM_FLOAT; synchronized(l) { while (b.remaining() >= if (fl) 8 else 4) { if (fl) { l += b.float; b.float } else { l += b.short / 32768f; b.short } } } }; return l }
 
     @Test fun twoSongsWithoutAGap() {
-        val l = hear(); val e = engine(); e.load(song(wave("a.wav", 0, 100_003), 2), 0, true); e.next(song(wave("b.wav", 100_003, 90_001), 2))
+        val l = hear(); val e = engine(); e.load(song(wave("a.wav", 0, 100_003), 2), 0, false); e.next(song(wave("b.wav", 100_003, 90_001), 2))
+        until(1) { false }; e.play() // the clock runs fast here: both songs are loaded before it starts
         assertTrue("$said", until(25) { "ended" in said }); assertEquals(listOf("advanced", "ended"), said); println("${l.size} samples, ${e.format}")
         val x = synchronized(l) { l.toFloatArray() }; assertEquals(190_004.0, x.size.toDouble(), 4.0); val s = (-3..3).minBy { k -> (20_000 until 20_200).sumOf { abs(x[it + k] - 0.5 * sin(2 * PI * 440 * it / 48000)) } }
         println("shift $s, around: ${(100_000..100_010).map { x[it + s] }}, zeros at ${x.indices.filter { it > 20 && x[it] == 0f }.take(12)}")
