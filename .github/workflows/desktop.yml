@@ -1,0 +1,81 @@
+# Builds the apps for Windows and Linux, starts them on real systems and keeps the files under
+# the run's "Artifacts". Nothing is published from here.
+name: Desktop
+on:
+  push:
+    paths: ["desktop/**", "shared/**", "packaging/**", "gradle/**", "gradle.properties", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x64, runner: ubuntu-22.04, ffmpeg: linux64-lgpl }
+          - { system: windows-x64, runner: windows-latest, ffmpeg: win64-lgpl }
+          - { system: windows-arm64, runner: windows-11-arm, ffmpeg: winarm64-lgpl }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - name: FFmpeg
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh api repos/BtbN/FFmpeg-Builds/releases/latest --jq '.assets[] | "\(.digest)  \(.name)"' > names.txt
+          name=$(grep -oE "ffmpeg-n[0-9.]+-latest-${{ matrix.ffmpeg }}-[0-9.]+\.(tar\.xz|zip)" names.txt | sort -V | tail -n 1); test -n "$name"; echo "$name"
+          gh release download latest -R BtbN/FFmpeg-Builds -p "$name"
+          sum=$(sha256sum "$name" | cut -d' ' -f1); grep -q "sha256:$sum  $name" names.txt
+          mkdir ff; case "$name" in *.zip) 7z x -off "$name" >/dev/null;; *) tar -xf "$name" -C ff;; esac
+          mkdir tools; cp $(find ff -type f \( -name ffmpeg -o -name ffmpeg.exe \) | head -n 1) tools/; ls -l tools
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+      - run: ./gradlew -Pdesktop :desktop:classpath :desktop:test --tests '*SoundTest*' --tests '*EngineTest.gapless*' --tests '*EngineTest.cross*' --tests '*EngineTest.seeks*' --tests '*EngineTest.says*'
+      - run: bash packaging/app.sh ${{ matrix.system }} "$(ls tools/ffmpeg*)" app
+      - name: Packages for Linux
+        if: matrix.system == 'linux-x64'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          fetch() { gh api "repos/$1/releases/tags/continuous" --jq '.assets[] | "\(.digest)  \(.name)"' > n.txt; gh release download continuous -R "$1" -p "$2"; grep -q "sha256:$(sha256sum "$2" | cut -d' ' -f1)  $2" n.txt; chmod +x "$2"; }
+          fetch AppImage/appimagetool appimagetool-x86_64.AppImage; fetch AppImage/type2-runtime runtime-x86_64
+          packaging/deb.sh app/BBM-play dist; packaging/appimage.sh app/BBM-play ./appimagetool-x86_64.AppImage runtime-x86_64 dist; ls -l dist
+      - name: Installer and portable copy for Windows
+        if: matrix.system != 'linux-x64'
+        run: |
+          version=$(sed -n 's/^app.version=//p' gradle.properties | tr -d '\r'); cpu=$( [ "${{ matrix.system }}" = windows-arm64 ] && echo ARM64 || echo x64 ); mkdir dist
+          (cd app && 7z a -tzip -mx=7 "../dist/BBM-play-$version-Windows-$cpu-Portable.zip" BBM-play >/dev/null)
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; [ -f "$iscc" ] || choco install -y --no-progress innosetup
+          MSYS_NO_PATHCONV=1 "$iscc" /Qp "/DVersion=$version" "/DApp=$(cygpath -w "$PWD/app/BBM-play")" "/DCpu=$(echo $cpu | tr A-Z a-z)" "/DName=BBM-play-$version-Windows-$cpu-Setup" "/O$(cygpath -w "$PWD/dist")" "$(cygpath -w "$PWD/packaging/bbm-play.iss")"
+          ls -l dist
+      - name: Install, start, update and remove it on Windows
+        if: matrix.system != 'linux-x64'
+        shell: powershell
+        run: |
+          $setup = (Get-Item dist/*Setup*.exe).FullName; $dir = "$env:LOCALAPPDATA\Programs\BBM-play"
+          foreach ($round in 1..2) { $p = Start-Process $setup '/SILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "setup ended with $($p.ExitCode)" } }
+          ./packaging/try.ps1 $dir "$env:RUNNER_TEMP/shot.jpg"
+          Start-Process "$dir\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
+          if (Test-Path "$dir\BBM-play.exe") { throw 'the app is still there after uninstalling' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: "BBM-play-${{ matrix.system }}", path: dist/, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && matrix.system != 'linux-x64'
+        with: { name: "picture-${{ matrix.system }}", path: "${{ runner.temp }}/shot.jpg", if-no-files-found: ignore }
+  linux:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { image: ["ubuntu:22.04", "ubuntu:24.04", "debian:13", "fedora:latest"] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with: { name: BBM-play-linux-x64, path: dist }
+      - run: docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" bash packaging/try.sh

@@ -4,4 +4,6 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral(); maven("https://jitpack.io") }
 }
 rootProject.name = "BBMPlay"
-include(":android", ":desktop")
+// The desktop app alone needs no Android SDK: -Pdesktop
+include(":desktop")
+if (providers.gradleProperty("desktop").orNull == null) include(":android")

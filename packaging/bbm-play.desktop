@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=BBM-play
+GenericName=Music player
+Comment=Music from YouTube, radio and your own files
+Exec=bbm-play %u
+Icon=bbm-play
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;youtube;radio;flac;lyrics;
+StartupWMClass=bbm-play

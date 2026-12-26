@@ -101,7 +101,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     dsp.run(b, b.size / 2); any = true; pipe.put(b); if (pipe.size >= 6) ready = true
                 }
                 if (!any && !stop) error = entry?.error?.let { if (it is HttpError) "YouTube stopped sending this song" else it.message } ?: "This sound can't be read"
-            } catch (_: InterruptedException) {} catch (e: Exception) { if (!stop) error = e.message ?: "This song can't be played" }
+            } catch (_: InterruptedException) {} catch (e: Throwable) { if (!stop) error = e.message ?: "This song can't be played" }
             if (!stop) runCatching { pipe.put(end) }; ready = true
         }
         private fun fill(i: InputStream, b: ByteArray): Int { var n = 0; while (n < b.size) { val k = i.read(b, n, b.size - n); if (k < 0) break; n += k }; return n - n % 8 }
