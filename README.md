@@ -2,35 +2,35 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 1.0.5 · Developed by Aakash Sharma</p>
+Version 1.0.6 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 1.0.5
+## Download 1-wave
 
-| Device | File |
+Open **[the newest release](https://github.com/xskysharma/1-wave/releases/latest)** and take the file for your device under **Assets**:
+
+| Device | The file that ends in |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.5-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-1.0.5-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.5-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-1.0.5-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.5-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-1.0.5-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [Android.apk](https://github.com/xskysharma/1-wave/releases/latest) |
+| Android TV, Google TV, Fire TV | [Android-TV.apk](https://github.com/xskysharma/1-wave/releases/latest) |
+| Windows 10 and 11 (Intel, AMD) | [Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/latest) |
+| Windows 11 on Snapdragon | [Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/latest) |
+| Ubuntu, Debian, Mint, Zorin | [Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/latest) |
+| Any other Linux | [Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/latest) |
 
-All releases: https://github.com/xskysharma/1-wave/releases
+Already have 1-wave? It offers the new version by itself.
 
-## What's new in 1.0.5
+## What's new in 1.0.6
 
-One design for every screen: phones of any shape, flips, folds, tablets, Android TV, Windows and Linux.
-
-- **New name and logo: 1-wave Premium**, sharp at every size, set into an engraved capsule in the app itself.
-- **New About page** in frosted glass, at the top of Settings.
-- **Floating search** over the page on phones, Android TV, Windows and Linux: songs, pages, your library and links in one field.
-- **3D touch**: buttons, cards and covers tilt under your touch and catch the light.
-- **A wave of sound** moves behind the player and lies still when the music rests.
-- **Your own files of some 80 file types**, including FLAC, ALAC, WavPack, DSD, MP3, AAC, Opus, WMA, AC3 and DTS.
-- **Exact sound to a USB DAC** on Android 14 or later, without root.
-- **Bring your music over** from Spotify, Apple Music, Deezer, Tidal and JioSaavn with a public link.
-- **Downloads carry on by themselves** once you are back on Wi-Fi, and after the app was closed.
-- **Floating player** on Android, Windows and Linux, plus lock screen and notification controls with full-size cover.
+- **Fixed:** the crash of the Windows and Linux app when the equaliser was open, and the flashing between pages.
+- **Smaller downloads:** the Android app went from 101 MB to 44 MB.
+- **Hinglish lyrics** for Punjabi and Hindi songs: their own letters, Hinglish, or both together.
+- **A floating glass bar** at the bottom of every app. It shrinks while you scroll, with search as its own round button.
+- **A new player:** frosted 3D buttons, a switch between player, lyrics and queue, and Like within reach of your thumb.
+- **It learns what you love**, on your device only, for your station and "New for you".
+- **A new download manager** with speed, time left, pause, order and a folder of your choice.
+- **A new Studio**, clearer settings, and a true black look.
+- **Android Auto** with your library, search, queue and a sound of its own for the car.
+- **Sharp from small flip screens to 4K and 8K**, at the highest refresh rate your screen offers.
 
 ## Music from everywhere
 
@@ -52,7 +52,7 @@ One design for every screen: phones of any shape, flips, folds, tablets, Android
 ## Yours
 
 - One floating search for songs, pages and your own library, on every device
-- Lyrics that follow the voice, with a search for every line
+- Lyrics that follow the voice, in Hinglish too for Punjabi and Hindi songs
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
 - Android Auto, widget, small floating player, voice search
 - Updates from inside the app, each checked before it is installed
