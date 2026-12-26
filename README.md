@@ -24,11 +24,15 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 <table>
 <tr>
 <td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home.jpg" width="100%" alt="1-wave Android Home with greeting, My station, Liked songs and Downloads"></td>
-<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings.jpg" width="100%" alt="1-wave Android Settings with theme and colour choices"></td>
+<td width="50%" valign="top" align="center"><strong>Play it again</strong><br><br><img src="docs/images/android-discover.jpg" width="100%" alt="1-wave Play it again and New for you, learned from your listening"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search.jpg" width="100%" alt="1-wave floating search with top hits and your library"></td>
-<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about.jpg" width="100%" alt="1-wave Premium About page, designed and developed by Aakash Sharma"></td>
+<td width="50%" valign="top" align="center"><strong>Player, Up next</strong><br><br><img src="docs/images/android-up-next.jpg" width="100%" alt="1-wave player Up next queue with waveform and playback controls"></td>
+<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search.jpg" width="100%" alt="1-wave floating search with Play it again, Go to shortcuts and searched lately"></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><strong>Search results</strong><br><br><img src="docs/images/android-search-results.jpg" width="100%" alt="1-wave search results with top hits and your library"></td>
+<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about.jpg" width="100%" alt="1-wave Premium About page, version 1.0.6, designed and developed by Aakash Sharma"></td>
 </tr>
 </table>
 
