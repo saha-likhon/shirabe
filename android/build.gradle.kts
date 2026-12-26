@@ -9,6 +9,11 @@ plugins {
 val keys = Properties().apply { rootProject.file("keystore/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 val version = providers.gradleProperty("app.version").get()
 
+/** The Android that tests run on, fetched like every other part. */
+val robolectricAndroidAll = configurations.create("robolectricAndroidAll") { isTransitive = false }
+val robolectricDir = layout.buildDirectory.dir("robolectric-deps")
+val robolectricDeps = tasks.register<Sync>("robolectricDeps") { from(robolectricAndroidAll); into(robolectricDir) }
+
 android {
     namespace = "app.bbmplay"
     compileSdk { this.version = release(37) { minorApiLevel = 2 } }
@@ -28,6 +33,7 @@ android {
     }
     sourceSets["main"].kotlin.directories.add("../shared/src")
     sourceSets["main"].res.directories.add("../shared/res")
+    sourceSets["main"].assets.directories.add("../licences")
     signingConfigs {
         create("release") {
             if (keys.isNotEmpty()) {
@@ -56,7 +62,7 @@ android {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module") }
     }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.dependsOn(robolectricDeps); it.systemProperty("robolectric.graphicsMode", "NATIVE"); it.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath); it.maxHeapSize = "3g"; it.testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } } }
 }
 
 kotlin { compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") } }
@@ -87,4 +93,9 @@ dependencies {
     implementation(libs.haze)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation("androidx.test:core:1.7.0")
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+    robolectricAndroidAll("org.robolectric:android-all-instrumented:16-robolectric-13921718-2-i7")
 }
