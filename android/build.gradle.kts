@@ -62,7 +62,7 @@ android {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module") }
     }
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.dependsOn(robolectricDeps); it.systemProperty("robolectric.graphicsMode", "NATIVE"); it.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath); it.maxHeapSize = "3g"; it.testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.dependsOn(robolectricDeps); it.systemProperty("robolectric.graphicsMode", "NATIVE"); it.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath); it.maxHeapSize = "3g"; it.setForkEvery(1); it.testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } } }
 }
 
 kotlin { compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") } }

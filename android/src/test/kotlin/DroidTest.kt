@@ -30,7 +30,9 @@ class DroidTest {
         val l = hear(); val e = engine(); e.load(song(wave("a.wav", 0, 100_003), 2), 0, true); e.next(song(wave("b.wav", 100_003, 90_001), 2))
         assertTrue("$said", until(25) { "ended" in said }); assertEquals(listOf("advanced", "ended"), said); println("${l.size} samples, ${e.format}")
         val x = synchronized(l) { l.toFloatArray() }; assertEquals(190_004.0, x.size.toDouble(), 4.0); val s = (-3..3).minBy { k -> (20_000 until 20_200).sumOf { abs(x[it + k] - 0.5 * sin(2 * PI * 440 * it / 48000)) } }
-        for (i in 13_000 until 189_990) assertEquals("at $i", 0.5 * sin(2 * PI * 440 * i / 48000), x[i + s].toDouble(), 1e-3); e.release()
+        println("shift $s, around: ${(100_000..100_010).map { x[it + s] }}, zeros at ${x.indices.filter { it > 20 && x[it] == 0f }.take(12)}")
+        var run = 0; for (i in 2 until x.size) { if (x[i] == 0f && x[i-1] == 0f) run++ else { if (run > 2) println("silence of $run before $i samples"); run = 0 } }
+        for (i in 13_000 until 189_990) assertEquals("at $i, ${org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag.startsWith("DefaultAudio") || "Audio" in it.tag }.map { it.msg }}", 0.5 * sin(2 * PI * 440 * i / 48000), x[i + s].toDouble(), 1e-3); e.release()
     }
     @Test fun fadesIntoTheNext() { val e = engine(); e.sound(SoundSettings(crossfade = 1)); e.load(song(wave("c.wav", 0, 240_000), 5), 0, true); e.next(song(wave("d.wav", 0, 240_000), 5)); assertTrue("$said", until(25) { "ended" in said }); assertEquals(listOf("advanced", "ended"), said); e.release() }
     @Test fun fasterAndHigher() { val l = hear(); val e = engine(); e.sound(SoundSettings(speed = 1.25f, pitch = 1.25f, bass = 0.4f)); e.load(song(wave("e.wav", 0, 240_000), 5), 1000, true); assertTrue("$said", until(25) { "ended" in said }); println("${l.size / 48000.0} s"); assertEquals(4 / 1.25, l.size / 48000.0, 0.1); e.release() }
