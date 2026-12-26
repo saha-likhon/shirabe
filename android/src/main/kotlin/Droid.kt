@@ -25,7 +25,6 @@ import app.bbmplay.audio.*
 import app.bbmplay.data.*
 import app.bbmplay.ui.*
 import coil3.request.allowHardware
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.*
@@ -40,10 +39,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class BbmApplication : Application() {
-    val droid by lazy { Droid(this) }; val bbm by lazy { Bbm(droid) }
+    val car by lazy { Car(this) }; val droid by lazy { Droid(this) }; val bbm by lazy { Bbm(droid) }
     override fun onCreate() { super.onCreate(); if (packageName != getProcessName2()) return
         // The service comes to life with the first song, and the widget follows along.
         bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } }
+        car.start(bbm)
         bbm.scope.launch { combine(bbm.player.queue, bbm.player.state) { q, s -> q.current?.id to s.playing }.distinctUntilChanged().collect { runCatching { Widget.draw(this@BbmApplication, bbm) } } }
     }
     private fun getProcessName2() = if (Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> val s = saving; if (s != null && u != null) s.second(runCatching { contentResolver.openOutputStream(u, "wt")!!.use { it.write(s.first.toByteArray()) } }.isSuccess) }
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard?.invoke(it) } }
     private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> allowed?.complete(r.values.any { it }) }
-    private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; folder?.invoke(u.toString()) } }
+    private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.onFailure { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; folder?.invoke(u.toString()) } }
     private var folder: ((String) -> Unit)? = null
     fun folder(f: (String) -> Unit) { folder = f; runCatching { tree.launch(null) }.onFailure { app.say("No file picker on this device") } }
     /** The small floating window: Android draws the frame and its buttons, the app the picture. */
@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
     private var asked = false
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); read(i) }
-    private fun read(i: Intent?) { i ?: return; if (i.getBooleanExtra("player", false)) app.nav.open = true
+    private fun read(i: Intent?) { i ?: return; if (i.getBooleanExtra("player", false)) app.nav.show(); if (i.getBooleanExtra("downloads", false)) app.nav.go(Page.Mine2("downloads"))
         val t = if (i.action == Intent.ACTION_VIEW) i.dataString else if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT) else null; if (t != null && !app.link(t)) app.say("This link can't be opened here")
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStop() { super.onStop(); app.scope.launch(Dispatchers.IO) { app.library.save() } }
@@ -165,24 +165,41 @@ class Droid(private val c: Context) : Platform {
             if (plain && (if (id.startsWith("primary:")) Environment.getExternalStorageDirectory().path + "/" + id.substringAfter(':') else "/storage/" + id.replaceFirst(':', '/')) in paths) continue
             val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(); names[u] = name; rest += OwnFiles.Found(if (e in Formats.foreign) any(u) else u, name, q.getLong(3), { way(u) }) } } } } }
 
-    // ---- yt-dlp and FFmpeg travel with the app
+    // ---- yt-dlp and a small FFmpeg of our own (packaging/sound.sh) travel with the app
     private val once = Mutex(); private var ready = false
-    private suspend fun ready() = once.withLock { if (!ready) { withContext(Dispatchers.IO) { YoutubeDL.init(c); FFmpeg.init(c) }; ready = true } }
+    private suspend fun ready() = once.withLock { if (!ready) { withContext(Dispatchers.IO) { YoutubeDL.init(c) }; ready = true } }
     override suspend fun second(id: String): List<Stream> { ready(); val p = c.getSharedPreferences("reader", 0)
         if (System.currentTimeMillis() - p.getLong("at", 0) > 3 * 86_400_000L) withTimeoutOrNull(40_000) { withContext(Dispatchers.IO) { runCatching { YoutubeDL.updateYoutubeDL(c, YoutubeDL.UpdateChannel.STABLE) }.onSuccess { p.edit().putLong("at", System.currentTimeMillis()).apply() } } }
         val run = java.util.UUID.randomUUID().toString()
         return try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings"), run, null).out) } } finally { YoutubeDL.destroyProcessById(run) } }
-    private fun start(a: List<String>, joined: Boolean = false): java.lang.Process { val base = File(c.noBackupFilesDir, "youtubedl-android/packages"); val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(joined); p.environment()["LD_LIBRARY_PATH"] = "$base/python/usr/lib:$base/ffmpeg/usr/lib"; p.environment()["TMPDIR"] = c.cacheDir.path; return p.start() }
+    private fun start(a: List<String>, joined: Boolean = false): java.lang.Process { val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(joined); p.environment()["TMPDIR"] = c.cacheDir.path; return p.start() }
     private fun ffmpeg(a: List<String>): Boolean { val x = start(a, true); x.inputStream.readBytes(); return x.waitFor() == 0 }
-    override suspend fun store(song: File, t: Track, codec: String): String { val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }; val tags = runCatching { ready() }.isSuccess
+    // ---- where songs are kept: the music folder, cards and USB sticks by name, or any folder the user points at
+    private val disks get() = c.getSystemService(android.os.storage.StorageManager::class.java)
+    override fun places(): List<Place> = buildList { add(Place("", "Music/1-wave", if (BuildConfig.TV) "This television" else "This device", room(Environment.getExternalStorageDirectory())))
+        if (Build.VERSION.SDK_INT >= 30) { val there = runCatching { MediaStore.getExternalVolumeNames(c) }.getOrDefault(emptySet()); disks?.storageVolumes?.forEach { v -> val n = v.mediaStoreVolumeName; if (!v.isPrimary && n != null && n in there && v.state == Environment.MEDIA_MOUNTED) add(Place("vol:$n", v.getDescription(c) ?: "Card", "Music/1-wave", v.directory?.let(::room) ?: -1)) } } }
+    private fun room(f: File) = runCatching { android.os.StatFs(f.path).availableBytes }.getOrDefault(-1L)
+    override fun placed(id: String): Place = places().firstOrNull { it.id == id } ?: if (id.startsWith("vol:")) Place(id, "Card or stick that is not here", "Put it in again, or choose another place") else runCatching { val d = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(id)); Place(id, d.substringAfter(':').ifEmpty { "The whole card" }, if (d.startsWith("primary:")) "This device" else "Card or cloud", if (d.startsWith("primary:")) room(Environment.getExternalStorageDirectory()) else -1) }.getOrDefault(Place(id, "A folder of yours"))
+    override val picksPlace get() = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(c.packageManager) != null
+    override val reveals get() = !BuildConfig.TV
+    override fun reveal(file: String?, place: String) { val dir = if (place.startsWith("content:")) runCatching { val u = Uri.parse(place); android.provider.DocumentsContract.buildDocumentUriUsingTree(u, android.provider.DocumentsContract.getTreeDocumentId(u)) }.getOrNull() else android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music/1-wave")
+        val seen = dir != null && go(Intent(Intent.ACTION_VIEW).setDataAndType(dir, "vnd.android.document/directory").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); if (!seen) android.widget.Toast.makeText(c, "Look in ${placed(place).name}", android.widget.Toast.LENGTH_LONG).show() }
+    override fun loading(l: Loading?) { if (l != null && Build.VERSION.SDK_INT >= 33 && !asked) { asked = true; activity?.let { a -> (c as BbmApplication).bbm.scope.launch { a.allow(Manifest.permission.POST_NOTIFICATIONS) } } }; LoadService.show(c, l) }
+    private var asked = false
+    override fun loaded(last: Track, count: Int) { if (activity?.hasWindowFocus() != true) LoadService.arrived(c, last, count) }
+    private fun into(tree: Uri, name: String, mime: String, from: File): String { val r = c.contentResolver; val root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)); val u = runCatching { android.provider.DocumentsContract.createDocument(r, root, mime, name) }.getOrNull() ?: throw java.io.IOException("The chosen folder can't be written to. Choose another one in Downloads")
+        try { r.openOutputStream(u)!!.use { o -> from.inputStream().use { it.copyTo(o) } } } catch (e: Exception) { runCatching { android.provider.DocumentsContract.deleteDocument(r, u) }; throw e }; return u.toString() }
+    override suspend fun store(song: File, t: Track, codec: String, place: String): String { val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }; val tags = runCatching { ready() }.isSuccess
         if (Build.VERSION.SDK_INT < 29) activity?.allow(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         return withContext(Dispatchers.IO) { val ext = Tagger.extension(codec); val work = File(c.cacheDir, "tags-${System.nanoTime()}").apply { mkdirs() }; val out = File(work, "song.$ext")
             val cover = t.art?.takeIf { it.startsWith("http") }?.let { runCatching { Net.media.newCall(Net.request(YtMusic.sized(it, 800))).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null } }.getOrNull() }?.takeIf { it.size > 3 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
             try { val done = tags && (runCatching { Tagger.write(song, out, t, codec, cover, lyrics, work, ::ffmpeg) }.getOrDefault(false)); val from = if (done) out else song
-                if (Build.VERSION.SDK_INT >= 29) { val mime = when (ext) { "opus" -> if (done) "audio/ogg" else "audio/webm"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; else -> "audio/x-matroska" }; val r = c.contentResolver; val u = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply { put("_display_name", "${Tagger.name(t)}.$ext"); put("mime_type", mime); put("relative_path", "Music/1-wave"); put("is_pending", 1); put("title", t.title); put("artist", t.artist) }) ?: throw java.io.IOException("No room in the music folder")
+                val mime = when (ext) { "opus" -> if (done) "audio/ogg" else "audio/webm"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; else -> "audio/x-matroska" }
+                if (place.startsWith("content:")) into(Uri.parse(place), "${Tagger.name(t)}.$ext", mime, from)
+                else if (Build.VERSION.SDK_INT >= 29) { val volume = place.removePrefix("vol:").ifEmpty { MediaStore.VOLUME_EXTERNAL_PRIMARY }; if (volume !in MediaStore.getExternalVolumeNames(c)) throw java.io.IOException("The card or stick isn't here. Put it in, or choose another place"); val r = c.contentResolver; val u = r.insert(MediaStore.Audio.Media.getContentUri(volume), ContentValues().apply { put("_display_name", "${Tagger.name(t)}.$ext"); put("mime_type", mime); put("relative_path", "Music/1-wave"); put("is_pending", 1); put("title", t.title); put("artist", t.artist) }) ?: throw java.io.IOException("No room in the music folder")
                     try { r.openOutputStream(u)!!.use { o -> from.inputStream().use { it.copyTo(o) } }; r.update(u, ContentValues().apply { put("is_pending", 0) }, null, null) } catch (e: Exception) { r.delete(u, null, null); throw e }; u.toString() }
                 else { @Suppress("DEPRECATION") val d = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "1-wave").apply { mkdirs() }; val f = File(d, "${Tagger.name(t)}.$ext"); from.copyTo(f, true); android.media.MediaScannerConnection.scanFile(c, arrayOf(f.path), null, null); f.path } } finally { work.deleteRecursively() } } }
-    override fun remove(file: String) { runCatching { if (file.startsWith("content:")) c.contentResolver.delete(Uri.parse(file), null, null) else File(file).takeIf { it.parentFile?.name in listOf("1-wave", "BBM-play") }?.delete() } }
+    override fun remove(file: String) { runCatching { if (file.startsWith("content:") && android.provider.DocumentsContract.isDocumentUri(c, Uri.parse(file))) android.provider.DocumentsContract.deleteDocument(c.contentResolver, Uri.parse(file)) else if (file.startsWith("content:")) c.contentResolver.delete(Uri.parse(file), null, null) else File(file).takeIf { it.parentFile?.name in listOf("1-wave", "BBM-play") }?.delete() } }
 
     // ---- the server's password, locked with a key that never leaves the phone's safe
     private val box = c.getSharedPreferences("private", 0)

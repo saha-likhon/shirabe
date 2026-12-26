@@ -19,9 +19,16 @@ data class SoundSettings(
     val headphones: EqCurve? = null,
     val bass: Float = 0f,
     val clarity: Float = 0f,
+    /** The soft round tone of a valve amplifier. */
+    val warmth: Float = 0f,
     val width: Float = 0f,
     val crossfeed: Float = 0f,
     val room: Float = 0f,
+    /** -1 is all left, 1 all right. */
+    val balance: Float = 0f,
+    val mono: Boolean = false,
+    /** Makes room for what the curve lifts, so that the limiter has nothing to do. */
+    val headroom: Boolean = false,
     val orbit: Boolean = false,
     val sing: Boolean = false,
     val even: Boolean = true,
@@ -41,7 +48,7 @@ data class SoundSettings(
         if (bass > 0.01f) add(EqBand(BandType.LowShelf, 95f, bass * 10f, 0.8f))
         if (clarity > 0.01f) { add(EqBand(BandType.Peak, 3200f, clarity * 3.5f, 0.9f)); add(EqBand(BandType.HighShelf, 9000f, clarity * 5f, 0.7f)) }
     }
-    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && !orbit && !sing)
+    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing)
 }
 
 /** A second-order filter, after Robert Bristow-Johnson's cookbook. */
@@ -137,10 +144,14 @@ class Dsp(val rate: Int) {
         val bands = if (next.on) next.bands else emptyList()
         // Filters keep their memory while a slider moves, so nothing clicks.
         filters = Array(bands.size) { i -> (filters.getOrNull(i)?.takeIf { filters.size == bands.size } ?: Biquad()).set(bands[i], rate) }
-        pre = if (next.on) 10.0.pow((next.headphones?.preamp ?: 0f) / 20.0) else 1.0
+        val lift = if (next.on && next.headroom) next.response(160, rate).max().coerceAtLeast(0f) else 0f
+        pre = if (!next.on) 1.0 else if (next.headroom) 10.0.pow(-lift / 20.0) else 10.0.pow((next.headphones?.preamp ?: 0f) / 20.0)
         if (next.room > 0f && room == null) room = Room(rate)
-        s = next
+        hot = if (next.on) next.warmth.toDouble() else 0.0; s = next
     }
+    // A valve's bend: a little more on one side of the wave than on the other, which adds mostly the octave above. Quiet sounds keep their level.
+    private var hot = 0.0; private val bias = 0.22; private val rest = tanh(bias); private val slope = 1 - rest * rest; private val dc = DoubleArray(2)
+    private fun warm(x: Double, ch: Int): Double { val d = 0.6 + 1.6 * hot; val y = (tanh(x * d + bias) - rest) / (d * slope); dc[ch] += (y - dc[ch]) * 0.0005; return x + (y - dc[ch] - x) * min(1.0, hot * 1.4) }
     fun clear() { filters.forEach { it.clear() }; room?.clear(); limit = 1.0; delay.forEach { it.fill(0.0) } }
 
     fun run(b: FloatArray, frames: Int, meter: Boolean = true) {
@@ -155,6 +166,7 @@ class Dsp(val rate: Int) {
             if (!flat) {
                 l *= pre; r *= pre
                 for (f in filters) { l = f.run(l, 0); r = f.run(r, 1) }
+                if (hot > 0) { l = warm(l, 0); r = warm(r, 1) }
                 if (s.sing) { val low = lowKeep.run((l + r) / 2, 0); val side = (l - r) * 0.85; l = side + low; r = -side + low }
                 if (s.width != 0f) { val m = (l + r) / 2; val d = (l - r) / 2 * wide; l = m + d; r = m - d }
                 if (feed > 0) {
@@ -163,6 +175,8 @@ class Dsp(val rate: Int) {
                     val g = 1 / (1 + feed); l = (l + dr * feed) * g; r = (r + dl * feed) * g
                 }
                 if (rm != null) { val w = s.room * 1.4; val m = (l + r) / 2; l = l * (1 - s.room * 0.25) + rm.run(m, 0) * w; r = r * (1 - s.room * 0.25) + rm.run(m, 1) * w }
+                if (s.mono) { val m = (l + r) / 2; l = m; r = m }
+                if (s.balance > 0) l *= 1.0 - s.balance else if (s.balance < 0) r *= 1.0 + s.balance
                 if (s.orbit) { turn += 2 * PI / (rate * 9.0); if (turn > 2 * PI) turn -= 2 * PI; val p = sin(turn) * 0.75; val m = (l + r) / 2; l = (l * 0.4 + m * 0.6) * (1 - p) ; r = (r * 0.4 + m * 0.6) * (1 + p) }
             }
             // Turns down in an instant and comes back slowly: loud settings never crackle.
@@ -245,7 +259,7 @@ object Presets {
         "Laptop" to listOf(0f, 0f, 5f, 4f, 1.5f, 0f, 1f, 2.5f, 2f, 0f),
     )
     data class Remix(val name: String, val about: String, val change: (SoundSettings) -> SoundSettings)
-    private fun SoundSettings.plain() = copy(speed = 1f, pitch = 1f, room = 0f, orbit = false, sing = false, width = 0f, bass = 0f)
+    private fun SoundSettings.plain() = copy(speed = 1f, pitch = 1f, room = 0f, orbit = false, sing = false, width = 0f, bass = 0f, warmth = 0f)
     val remixes = listOf(
         Remix("Original", "As it was made") { it.plain() },
         Remix("Slowed", "Slower and deeper, in a big room") { it.plain().copy(speed = 0.85f, pitch = 0.88f, room = 0.45f) },
@@ -253,6 +267,7 @@ object Presets {
         Remix("8D", "Circles around your head. For headphones") { it.plain().copy(orbit = true, room = 0.2f) },
         Remix("Sing", "Turns the voice down on most songs") { it.plain().copy(sing = true) },
         Remix("Concert", "A wide stage and a hall") { it.plain().copy(room = 0.35f, width = 0.5f, bass = 0.25f) },
+        Remix("Vinyl", "Warm and round, like an old record player") { it.plain().copy(warmth = 0.7f, bass = 0.2f, width = -0.15f) },
         Remix("Club", "Heavy low end") { it.plain().copy(bass = 0.8f, width = 0.25f, room = 0.1f) },
     )
 }

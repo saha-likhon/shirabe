@@ -1,0 +1,59 @@
+package app.bbmplay.ui
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.*
+import app.bbmplay.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.*
+
+/** What a scroller can hold on to: a list or a column. */
+internal abstract class Reel { /** The share of everything that is in sight. */ abstract val view: Float; abstract val at: Float; abstract val moving: Boolean; abstract suspend fun to(f: Float) }
+
+/** A list knows only the rows in sight. The heights of those it has shown are remembered, the others are taken as their mean. */
+private class Rowed(val st: LazyListState, val turned: Boolean) : Reel() { private val known = HashMap<Int, Int>(); private var sum = 0L; private var count = -1
+    private fun learn(): LazyListLayoutInfo { val i = st.layoutInfo; if (i.totalItemsCount != count) { known.clear(); sum = 0; count = i.totalItemsCount }; i.visibleItemsInfo.forEach { v -> val h = v.size + i.mainAxisItemSpacing; val old = known.put(v.index, h); sum += h - (old ?: 0) }; return i }
+    private fun mean() = if (known.isEmpty()) 1f else (sum.toFloat() / known.size).coerceAtLeast(1f)
+    private fun all(i: LazyListLayoutInfo) = sum + (i.totalItemsCount - known.size) * mean() + i.beforeContentPadding + i.afterContentPadding
+    private fun room(i: LazyListLayoutInfo) = (i.viewportEndOffset - i.viewportStartOffset).toFloat()
+    override val view get() = learn().let { i -> if (i.visibleItemsInfo.isEmpty() || !st.canScrollForward && !st.canScrollBackward) 1f else (room(i) / all(i)).coerceIn(0.02f, 1f) }
+    override val at: Float get() { val i = learn(); val v = i.visibleItemsInfo.firstOrNull() ?: return 0f; val f = if (!st.canScrollForward) 1f else if (!st.canScrollBackward) 0f else { var above = 0f; val m = mean(); if (v.index <= 600) for (k in 0 until v.index) above += known[k] ?: m.toInt() else above = v.index * m; ((above - v.offset) / (all(i) - room(i)).coerceAtLeast(1f)).coerceIn(0f, 1f) }; return if (turned) 1 - f else f }
+    override val moving get() = st.isScrollInProgress
+    override suspend fun to(f: Float) { val i = learn(); val m = mean(); var px = (if (turned) 1 - f else f) * (all(i) - room(i)); val n = i.totalItemsCount; if (n == 0) return; var k = 0; if (n <= 600) while (k < n - 1) { val h = known[k]?.toFloat() ?: m; if (px < h) break; px -= h; k++ } else { k = (px / m).toInt().coerceIn(0, n - 1); px -= k * m }; st.scrollToItem(k, px.toInt().coerceAtLeast(0)) } }
+private class Poured(val st: ScrollState) : Reel() { override val view get() = if (st.maxValue in 1 until Int.MAX_VALUE) st.viewportSize / (st.maxValue + st.viewportSize).toFloat() else 1f; override val at get() = if (st.maxValue > 0) st.value.toFloat() / st.maxValue else 0f; override val moving get() = st.isScrollInProgress; override suspend fun to(f: Float) { st.scrollTo((f * st.maxValue).roundToInt()) } }
+
+/** The app's own scroller: a thin line of glass at the edge that comes with the movement and goes with the rest. Taken by finger or mouse it grows, and the page follows the hand. */
+internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier = composed { val p = paint; val app = LocalApp.current; val tv = LocalForm.current == Form.Tv; val still = LocalStill.current; val scope = rememberCoroutineScope()
+    var held by remember { mutableStateOf(false) }; var over by remember { mutableStateOf(false) }; var finger by remember { mutableFloatStateOf(0f) }; val show = remember { Animatable(if (still) 1f else 0f) }; val fat = animateFloatAsState(if (held) 1f else if (over) 0.7f else 0f, spring(0.7f, 500f), label = "fat")
+    if (!still) LaunchedEffect(reel) { snapshotFlow { reel.moving || held || over }.collectLatest { if (it) show.animateTo(1f, tween(110)) else { delay(900); show.animateTo(0f, tween(420)) } } }
+    fun Density.thumb(h: Float): Pair<Float, Float> { val a = top.toPx() + 6.dp.toPx(); val track = (h - a - bottom.toPx() - 6.dp.toPx()).coerceAtLeast(1f); val t = (reel.view * track).coerceIn(minOf(46.dp.toPx(), track), track); return a to t }
+    this.then(if (tv) Modifier else Modifier.pointerInput(reel) { awaitPointerEventScope { var grab = 0f; var job: Job? = null
+        while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.firstOrNull() ?: continue; val mouse = c.type == PointerType.Mouse; val h = size.height.toFloat(); val (a, t) = thumb(h); val rest = (h - a - bottom.toPx() - 6.dp.toPx() - t).coerceAtLeast(1f); val y = c.position.y; val near = c.position.x > size.width - (if (mouse) 15 else 26).dp.toPx() && c.position.x <= size.width && y in a..(h - bottom.toPx())
+            fun go() { finger = ((y - grab - a) / rest).coerceIn(0f, 1f); val f = finger; job?.cancel(); job = scope.launch { reel.to(f) } }
+            if (held) { c.consume(); if (c.pressed) go() else held = false }
+            else if (e.type == PointerEventType.Exit) over = false
+            else if (e.type == PointerEventType.Press) { val at = a + reel.at * rest; val on = y in (at - 14.dp.toPx())..(at + t + 14.dp.toPx()); if (near && reel.view < 0.985f && (mouse || show.value > 0.3f && on)) { c.consume(); grab = if (on) y - at else t / 2; held = true; finger = reel.at; if (!mouse) app.platform.tick(); if (!on) go() } }
+            else if (mouse && !c.pressed) over = near && reel.view < 0.985f } } })
+        .drawWithContent { drawContent(); val s = show.value; if (s > 0.01f) { val v = reel.view; if (v < 0.985f) { val (a, t) = thumb(size.height); val rest = size.height - a - bottom.toPx() - 6.dp.toPx() - t; val f = fat.value; val w = (3.6f + 4.2f * f).dp.toPx(); val x = size.width - w - 4.dp.toPx(); val y = a + (if (held) finger else reel.at) * rest; val r = CornerRadius(w)
+            if (f > 0.02f) drawRoundRect(p.text.copy(0.07f * s * f), Offset(x, a), Size(w, rest + t), r)
+            drawRoundRect(if (p.dark) Color.Black.copy(0.30f * s) else Color.White.copy(0.55f * s), Offset(x - 0.8f * density, y - 0.8f * density), Size(w + 1.6f * density, t + 1.6f * density), r)
+            drawRoundRect(androidx.compose.ui.graphics.lerp(p.text, p.accent, f).copy((0.42f + 0.40f * f) * s), Offset(x, y), Size(w, t), r); drawRoundRect(Brush.horizontalGradient(listOf(Color.White.copy(0.45f * s), Color.Transparent), x, x + w), Offset(x, y), Size(w * 0.6f, t), r) } } } }
+
+/** A column that scrolls, with the scroller. */
+@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; return scroller(r, top, bottom).verticalScroll(s) }
+
+/** A list, with the scroller. */
+@Composable fun Rows(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), contentPadding: PaddingValues = PaddingValues(), reverseLayout: Boolean = false, verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: LazyListScope.() -> Unit) { val r = remember(state, reverseLayout) { Rowed(state, reverseLayout) }
+    LazyColumn(modifier.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) }

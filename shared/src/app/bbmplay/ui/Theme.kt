@@ -35,6 +35,8 @@ val LocalFoot = compositionLocalOf { 0.dp }
 val LocalHead = compositionLocalOf { 0.dp }
 /** Pictures for tests stand still. */
 val LocalStill = staticCompositionLocalOf { false }
+/** Whether the keys lead right now: only then does a ring show where one is. */
+val LocalKeys = staticCompositionLocalOf { mutableStateOf(false) }
 /** 3D touch: what is pressed tilts and catches the light. */
 val LocalDeep = staticCompositionLocalOf { true }
 
@@ -45,7 +47,7 @@ val Violet = Tones(Color(0xFF1A0E2B), Color(0xFFB145FB), Color(0xFF5A4BE8), Colo
 
 @Immutable
 data class Paint(
-    val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color,
+    val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color, /** True black: nothing behind the page is lit. */ val pure: Boolean = false,
 ) { val warm get() = Brush.linearGradient(listOf(glow, second)) }
 val LocalPaint = compositionLocalOf<Paint> { error("no paint") }
 val paint: Paint @Composable @ReadOnlyComposable get() = LocalPaint.current
@@ -58,8 +60,8 @@ object Type {
     val title = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
     val head = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.35).sp)
     val item = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
-    val body = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
-    val small = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+    val body = TextStyle(fontSize = 14.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+    val small = TextStyle(fontSize = 13.sp, lineHeight = 17.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
     val tag = TextStyle(fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
 }
 
@@ -96,7 +98,9 @@ fun rememberTones(art: String?): Tones? {
         val found = withContext(Dispatchers.Default) { runCatching { val b = ImageBitmap(40, 40); CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b), Size(40f, 40f)) { with(p) { draw(size) } }; tones(b) }.getOrNull() } ?: return@LaunchedEffect
         synchronized(known) { known[art] = found }; t = found
     } }
-    return t
+    // Until the new picture is here the last colours stay: no jump to violet and back between two songs.
+    val last = remember { arrayOfNulls<Tones>(1) }; val now = t; if (now != null) last[0] = now
+    return now ?: if (art != null) last[0] else null
 }
 fun resolveArt(app: Bbm, art: String?, size: Int): String? = when { art == null -> null; art.startsWith("server:") -> app.server()?.art(art.removePrefix("server:")); else -> YtMusic.sized(art, size) }
 
@@ -113,7 +117,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A)
     val accent = readable(if (dark) acc else glow, if (dark) lerp(ground, Color.White, 0.13f) else lerp(ground, Color.Black, 0.07f))
     val p = Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), if (dark) lerp(lerp(ground, Color.White, if (form == Form.Tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color(0xFFFFFFFF), glow, 0.03f), text,
-        if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), if (dark) Color(0xFF8D9199) else Color(0xFF636973), if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second)
+        if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), if (dark) Color(0xFF8D9199) else Color(0xFF636973), if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second, s.look == Look.Black)
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
     val base = LocalDensity.current

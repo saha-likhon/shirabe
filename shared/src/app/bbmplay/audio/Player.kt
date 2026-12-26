@@ -82,7 +82,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         this.station = station; stationSeed = null; growing?.cancel()
         order = tracks
         val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
-        _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
+        leave(); _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
         start(0)
     }
     /** One song, and a station of songs like it behind. */
@@ -119,9 +119,9 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (i >= 0) jump(i) else if (byHand) grow { if (_queue.value.index < _queue.value.tracks.lastIndex) jump(_queue.value.index + 1) }
     }
     fun previous() { if (positionMs > 4000 || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
-    fun jump(i: Int) { if (i !in _queue.value.tracks.indices) return; _queue.update { it.copy(index = i) }; retried = null; start(0) }
+    fun jump(i: Int) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
-    fun stop() { pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
+    fun stop() { leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 
     // ---- the queue
     fun cycleRepeat() { _queue.update { it.copy(repeat = Repeat.entries[(it.repeat.ordinal + 1) % 3]) }; again(); remember() }
@@ -176,8 +176,8 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         growing = scope.launch {
             val got = runCatching { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
             station = got.next
-            val have = _queue.value.tracks.mapTo(HashSet()) { it.id }; val hidden = library.data.value.hidden
-            val fresh = got.tracks.filter { it.id !in have && it.id !in hidden && it.artists.none { a -> a.id != null && a.id in hidden } && !(it.explicit && library.data.value.settings.hideExplicit) }
+            val have = _queue.value.tracks.mapTo(HashSet()) { it.id }
+            val fresh = withContext(Dispatchers.Default) { library.taste().order(got.tracks.filter { it.id !in have }) }
             _queue.update { it.copy(tracks = it.tracks + fresh) }; order = order + fresh; remember(); then(); ahead()
         }
     }
@@ -220,6 +220,8 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun sync() { _state.update { it.copy(playing = engine.playing || (it.waiting && engine.waiting && it.playing), waiting = engine.waiting && engine.playing) }; if (engine.playing && !engine.waiting) failures = 0 }
 
     private fun count() { val t = _queue.value.current ?: return; if (!counted && !t.live && heard >= minOf(30_000L, (t.seconds * 500L).coerceAtLeast(10_000L))) { counted = true; library.played(t) } }
-    private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) } }
+    private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) }; counted = false; heard = 0 }
+    /** The user goes on to something else. What was heard counts; a song left within its first moments was not wanted now. */
+    private fun leave() { val t = _queue.value.current; if (t != null && !counted && !t.live && _state.value.error == null && library.data.value.settings.learns && heard in 1500..25_000 && positionMs < 60_000) library.passed(t); finish() }
     private fun remember() { val q = _queue.value; library.keepQueue(q, positionMs) }
 }
