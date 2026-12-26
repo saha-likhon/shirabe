@@ -9,6 +9,7 @@ import org.junit.Test
 class LiveTest {
     private fun say(f: Feed) { println("  next=${f.next?.take(12)} chips=${f.chips.map { it.title }} moods=${f.moods.map { it.first to it.second.size }}"); f.shelves.forEach { s -> println("  [${s.title}] ${s.entries.size} more=${s.more?.browse} :: " + s.entries.take(2).joinToString(" | ") { e -> when (e) { is Song -> e.track.run { "$title ~ $artist ~ ${album?.name} ~ $seconds ~ v=$video ~ ${e.rank}" }; is Tile -> e.card.run { "$kind $title ~ $subtitle" } } }) } }
     @Test fun home() = runBlocking { YtMusic.region = "IN"; val f = YtMusic.home(); say(f); assertTrue(f.shelves.isNotEmpty()); say(YtMusic.feedMore(f.next!!)) }
+    @Test fun homeGoesOn() = runBlocking { YtMusic.region = "IN"; val f = YtMusic.home(); println("next: ${f.next?.take(20)}"); val g = YtMusic.feedMore(f.next!!); say(g); assertTrue(g.shelves.isNotEmpty()) }
     @Test fun explore() = runBlocking { val f = YtMusic.explore(); say(f); assertTrue(f.moods.isNotEmpty()); val c = YtMusic.charts(); say(c); assertTrue(c.shelves.any { it.entries.size > 9 }); val m = YtMusic.moods(); say(m); say(YtMusic.page(m.moods[1].second[3].let { More(it.browse, it.params) })) ; say(YtMusic.newReleases()) }
     @Test fun search() = runBlocking {
         val r = YtMusic.search("the weeknd blinding lights", SearchKind.All); println("top ${r.top}"); r.entries.take(6).forEach(::println); assertNotNull(r.top)

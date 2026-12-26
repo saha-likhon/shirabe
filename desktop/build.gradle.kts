@@ -39,3 +39,5 @@ compose.desktop {
         mainClass = "app.bbmplay.MainKt"
     }
 }
+
+tasks.register("classpath") { val c = sourceSets["main"].runtimeClasspath; dependsOn("classes"); val out = layout.buildDirectory.file("classpath.txt"); doLast { out.get().asFile.writeText(c.asPath) } }
