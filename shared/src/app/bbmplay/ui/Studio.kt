@@ -58,7 +58,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
     fun set(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound; val n = f(old); if (n == old) return; note(old); live = null; app.library.sound { n } }
     fun slide(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound.also(::note); live = f(old) }
     fun done() { live?.let { x -> app.library.sound { x } }; live = null }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val nav = LocalApp.current.nav; var tab by nav::studio
     BoxWithConstraints(modifier.fillMaxWidth()) { val wide = maxWidth >= 760.dp; val side = if (maxWidth < 420.dp) 18.dp else 24.dp; val tall = maxHeight
         val head = @Composable { Row(Modifier.fillMaxWidth().padding(start = side, end = if (close != null) 14.dp else side, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T("Studio", Type.title.copy(fontSize = 28.sp), Modifier.semantics { heading() }); T(app.player.format?.ifEmpty { null } ?: "Shape the sound of everything you play", Type.small, color = p.soft) }

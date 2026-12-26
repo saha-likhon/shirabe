@@ -103,10 +103,13 @@ fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: 
 }
 /** A choice among several, side by side; the chosen one is lit. */
 @Composable
-fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: Dp = side(), onPick: (Int) -> Unit) = LazyRow(modifier.focusGroup(), contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: Dp = side(), onPick: (Int) -> Unit) { val st = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The chosen one is always seen whole.
+    LaunchedEffect(chosen) { if (chosen < 0) return@LaunchedEffect; val l = st.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == chosen }; val over = v?.let { it.offset + it.size - (l.viewportEndOffset - l.afterContentPadding) }; if (v == null) st.scrollToItem(chosen) else if (v.offset < 0) st.animateScrollBy(v.offset.toFloat()) else if (over!! > 0) st.animateScrollBy(over.toFloat()) }
+    LazyRow(modifier.focusGroup(), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(items.size) { i -> val on = i == chosen; val p = paint; val c by animateColorAsState(if (on) p.text else p.high.part(0.8f), label = "chip")
         Box(Modifier.height(36.dp).tap(CircleShape, role = Role.Tab) { onPick(i) }.semantics { selected = on }.clip(CircleShape).background(c).border(1.dp, if (on) Color.Transparent else p.line, CircleShape).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(items[i], Type.item.copy(fontSize = 13.5.sp), color = if (on) p.ground else p.text) } }
-}
+} }
 @Composable fun side(): Dp = if (LocalForm.current == Form.Tv) 40.dp else if (LocalWide.current) 32.dp else 20.dp
 
 @Composable
@@ -116,9 +119,12 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
         // The sign for "no picture" only comes when a picture really stays away, so that nothing blinks on the way to a page.
         var there by remember(url) { mutableStateOf(false) }; var late by remember(url) { mutableStateOf(url == null) }; if (!late) LaunchedEffect(url) { kotlinx.coroutines.delay(700); late = true }
         if (late && !there) BoxWithConstraints(contentAlignment = Alignment.Center) { Ic(icon, (maxWidth * 0.34f).coerceAtMost(64.dp), p.text.copy(alpha = 0.32f)) }
-        if (url != null) AsyncImage(resolveArt(app, url, px), null, Modifier.fillMaxSize(), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true })
+        if (url != null) AsyncImage(resolveArt(app, url, sharp(px, LocalDensity.current.density)), null, Modifier.fillMaxSize(), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true })
     }
 }
+
+/** The size a cover is asked for: larger on dense and very large screens, so that it is as sharp there as on any other. A few steps only, or every window would fetch its own. */
+fun sharp(px: Int, density: Float): Int = (px * (if (density <= 2.4f) 1f else if (density <= 3.4f) 1.5f else if (density <= 4.6f) 2f else 3f)).toInt().coerceAtMost(2880)
 
 /** Three bars that dance on the song that plays. */
 @Composable fun Dancing(size: Dp = 18.dp, color: Color = Color.White) { val still = LocalStill.current; val st by LocalApp.current.player.state.collectAsState()

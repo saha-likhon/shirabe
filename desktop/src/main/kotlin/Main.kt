@@ -33,18 +33,21 @@ fun main(args: Array<String>) {
     val app = runBlocking(Dispatchers.Main) { Bbm(desk) }; desk.said = { app.say(it) }
     Runtime.getRuntime().addShutdownHook(Thread { app.library.save() })
     if (Desk.windows) runCatching { com.sun.jna.NativeLibrary.getInstance("shell32").getFunction("SetCurrentProcessExplicitAppUserModelID").invokeInt(arrayOf(com.sun.jna.WString("xskysharma.1wave"))) }
-    MediaKeys.start(app)
+    pictures(desk, 160L shl 20); MediaKeys.start(app)
     application(exitProcessOnExit = true) {
         val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val tray = rememberTrayState()
         val title = q.current?.takeIf { s.playing }?.let { "${it.title} • ${it.artist}" } ?: "1-wave"; var life by remember { mutableIntStateOf(0) }; val falls = remember { ArrayDeque<Long>() }
         fun quit() { app.library.save(); exitApplication() }; fun front() { shown = true; small = false; st.isMinimized = false; desk.window?.toFront() }
         LaunchedEffect(Unit) { desk.notes = { a, b -> tray.sendNotification(Notification(a, b)) }; snapshotFlow { st.size to st.placement }.collectLatest { (z, p) -> delay(600); if (p == WindowPlacement.Floating && z.isSpecified) { box.putInt("mw", z.width.value.toInt()); box.putInt("mh", z.height.value.toInt()) } } }
         // The large window makes room for the small one, and waits in the taskbar.
+        val sc = rememberCoroutineScope(); fun leave(then: () -> Unit) { if (app.leaving) return; app.leaving = true; sc.launch { delay(140); then() } }
+        // Hidden for a while, the app hands back the memory of its pictures; they are read from the disk again when it returns.
+        LaunchedEffect(shown) { if (shown) app.leaving = false else { delay(20_000); forgetPictures(coil3.PlatformContext.INSTANCE); System.gc() } }
         LaunchedEffect(small) { if (small && shown) st.isMinimized = true }
         // A fault in one picture must never end the music: it is written down, and the window is drawn anew from the start page.
         val guard = remember { WindowExceptionHandlerFactory { w -> WindowExceptionHandler { e -> runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version}\n${e.stackTraceToString()}\n") } }; e.printStackTrace(); val now = System.currentTimeMillis(); falls.addLast(now); while (falls.isNotEmpty() && now - falls.first() > 20_000) falls.removeFirst(); if (falls.size > 4) { app.library.save(); w.dispose(); throw e }; app.nav.fresh(); life++ } } }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides guard) { key(life) {
-            Window({ if ((s.playing || small) && (isTraySupported || small)) shown = false else quit() }, st, shown, title, Mark) {
+            Window({ leave { if ((s.playing || small) && (isTraySupported || small)) shown = false else quit() } }, st, shown, title, Mark) {
                 LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); dark(window); while (true) { if (word.exists()) { val t = runCatching { word.readText() }.getOrDefault(""); word.delete(); front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 BbmApp(app)
             }

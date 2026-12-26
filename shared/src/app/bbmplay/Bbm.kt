@@ -89,6 +89,8 @@ class Bbm(val platform: Platform) {
     val engine = platform.engine(songs, streams::key)
     val player = Player(engine, scope, library, streams::of)
     val downloads = Downloads(this)
+    /** The window has come in once; and it is on its way out. */
+    var opened = false; var leaving by mutableStateOf(false)
     val updates = Updates(this)
     /** How often the little face has thrown a kiss, and from where. */
     var kissHeld = false; var kisses by mutableIntStateOf(0); var kissFrom: androidx.compose.ui.geometry.Offset? = null
@@ -132,7 +134,7 @@ class Bbm(val platform: Platform) {
 class Verse(app: Bbm) { private val _line = MutableStateFlow<String?>(null); val line: StateFlow<String?> = _line
     init { if (app.platform.form != Form.Tv) app.scope.launch { combine(app.player.queue.map { it.current }.distinctUntilChangedBy { it?.id }, app.library.data.map { it.settings.lockLyrics }.distinctUntilChanged()) { t, on -> t.takeIf { on } }.collectLatest { t -> _line.value = null; if (t == null || t.live) return@collectLatest
         app.player.state.first { it.playing }; val l = try { LyricsFinder.find(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }?.takeIf { it.synced } ?: return@collectLatest
-        while (true) { val at = app.player.positionMs + app.library.data.value.settings.lyricsOffset + 200; _line.value = l.lines.lastOrNull { it.start <= at }?.text.orEmpty(); delay(if (app.player.state.value.playing) 250 else 900) } } } } }
+        while (true) { val at = app.player.positionMs + app.library.data.value.settings.lyricsOffset + 200; _line.value = l.lines.lastOrNull { it.start <= at }?.text.orEmpty().let { if (app.library.data.value.settings.letters == Letters.Own) it else Latin.of(it) }; delay(if (app.player.state.value.playing) 250 else 900) } } } } }
 
 sealed interface Page {
     data object Home : Page; data object Explore : Page; data object Mine : Page
@@ -181,7 +183,7 @@ class Nav {
     fun show() { side = null; open = true }
     fun close() { open = false; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
-    var part by mutableStateOf("Look")
+    var part by mutableStateOf("Look"); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && inPage || stack.size > 1 || tab != Page.Home

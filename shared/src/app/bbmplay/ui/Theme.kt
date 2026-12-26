@@ -122,7 +122,7 @@ private fun lift(c: Color): Color { var x = c; repeat(24) { if (x.luminance() >=
 fun calm(c: Color, most: Float = 0.20f): Color { var x = c; repeat(24) { if (x.luminance() <= most) return x; x = lerp(x, Color.Black, 0.06f) }; return x }
 
 @Composable
-fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, content: @Composable () -> Unit) {
+fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, large: Float = 1f, content: @Composable () -> Unit) {
     val d by app.library.data.collectAsState(); val s = d.settings
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     val own = s.accent?.let { Color(it) }
@@ -133,7 +133,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
     val base = LocalDensity.current
-    val zoom = s.scale * when (form) { Form.Tv -> 0.94f; else -> 1f }
+    val zoom = s.scale * large * when (form) { Form.Tv -> 0.94f; else -> 1f }
     CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides app.library.data.collectAsState().value.settings.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
         MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
@@ -142,7 +142,9 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
 /** What is said while a page loads, and what it brought. */
 sealed interface Load<out T> { data object Busy : Load<Nothing>; data class Failed(val why: String) : Load<Nothing>; data class Done<T>(val v: T) : Load<T> }
 private val kept = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 80 }
-fun forgetPages() = synchronized(kept) { kept.clear() }
+fun forgetPages(keep: Int = 0) = synchronized(kept) { val i = kept.entries.iterator(); var n = kept.size - keep; while (n-- > 0 && i.hasNext()) { i.next(); i.remove() } }
+/** Puts something in the place of what would be loaded. */
+fun hold(key: String, v: Any) = synchronized(kept) { kept[key] = System.currentTimeMillis() to v }
 class Loader<T>(val state: State<Load<T>>, val again: () -> Unit)
 /** Reads a page once; coming back to it within the hour shows it at once. */
 @Suppress("UNCHECKED_CAST")
