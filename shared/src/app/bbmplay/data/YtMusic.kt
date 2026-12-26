@@ -24,7 +24,7 @@ object YtMusic {
     // ---- pages
     suspend fun home(params: String? = null): Feed = feed(browse("FEmusic_home", params))
     suspend fun explore(): Feed = feed(browse("FEmusic_explore"))
-    suspend fun charts(): Feed = feed(browse("FEmusic_charts"))
+    suspend fun charts(): Feed = feed(ask("browse") { put("browseId", "FEmusic_charts"); putJsonObject("formData") { putJsonArray("selectedValues") { add(region) } } })
     suspend fun newReleases(): Feed = feed(browse("FEmusic_new_releases"))
     suspend fun moods(): Feed = feed(browse("FEmusic_moods_and_genres"))
     suspend fun page(m: More): Feed = feed(browse(m.browse, m.params))

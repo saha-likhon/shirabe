@@ -173,7 +173,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             val got = runCatching { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
             station = got.next
             val have = _queue.value.tracks.mapTo(HashSet()) { it.id }; val hidden = library.data.value.hidden
-            val fresh = got.tracks.filter { it.id !in have && it.id !in hidden && it.artists.none { a -> a.id != null && a.id in hidden } }
+            val fresh = got.tracks.filter { it.id !in have && it.id !in hidden && it.artists.none { a -> a.id != null && a.id in hidden } && !(it.explicit && library.data.value.settings.hideExplicit) }
             _queue.update { it.copy(tracks = it.tracks + fresh) }; order = order + fresh; remember(); then(); ahead()
         }
     }

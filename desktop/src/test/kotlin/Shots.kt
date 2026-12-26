@@ -1,0 +1,51 @@
+package app.bbmplay
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.unit.*
+import app.bbmplay.audio.*
+import app.bbmplay.data.*
+import app.bbmplay.ui.*
+import kotlinx.coroutines.*
+import org.junit.Test
+import java.io.File
+
+/** Draws the app's pages into pictures, with real music, so that every size can be looked at. SHOT=name,name picks some. */
+class Shots {
+    /** Pretends to play, silently and as fast as asked. */
+    class Mute : Engine { override var listener: Engine.Listener? = null; private var p: Playable? = null; private var on = false; var at = 0L
+        override val playing get() = on; override val waiting = false; override val positionMs get() = at; override val durationMs get() = (p?.track?.seconds ?: 0).takeIf { it > 0 }?.times(1000L) ?: 215_000L; override val bufferedMs get() = durationMs; override val format get() = "OPUS 48 kHz • output 48 kHz 16-bit"
+        override fun load(p: Playable?, startMs: Long, play: Boolean) { this.p = p; on = play; if (at == 0L) at = startMs; listener?.changed() }; override fun next(p: Playable?) {}; override fun play() { on = true; listener?.changed() }; override fun pause() { on = false; listener?.changed() }; override fun seek(ms: Long) { at = ms }; override fun volume(v: Float) {}; override fun sound(s: SoundSettings) {}; override fun level(track: Track, lufs: Double?) {}; override fun release() {} }
+    class Fake(override val form: Form, override val dir: File, val mute: Mute = Mute()) : Platform { override val version = "1.0.0"; override val cache = File(dir, "cache"); override val country = "IN"; override val language = "en"; override val hasVoice get() = form != Form.Desk
+        override fun font(weight: FontWeight) = androidx.compose.ui.text.platform.Font("font/figtree_${weight.weight}.ttf", weight); override fun engine(cache: SongCache, key: (Track) -> String): Engine = mute; override fun open(url: String) {}; override fun share(title: String, text: String) {}; override fun copy(text: String) {}; override fun pickText(done: (String) -> Unit) {}; override fun saveText(name: String, text: String, done: (Boolean) -> Unit) {}
+        override suspend fun ownMusic(folders: List<String>) = emptyList<Track>(); override suspend fun store(song: File, t: Track, codec: String) = ""; override fun remove(file: String) {}; override fun secret(key: String): String? = null; override fun secret(key: String, value: String?) {}; override fun licences() = File("../licences/LICENCES.txt").takeIf { it.exists() }?.readText().orEmpty() }
+    companion object { val out = File(System.getenv("SHOTS") ?: "build/shots").apply { mkdirs() }
+        fun t(id: String, n: String, a: String, s: Int, art: String) = Track(id, n, listOf(Ref(a)), null, art, s) }
+
+    @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+    private suspend fun shoot(name: String, w: Int, h: Int, den: Float, app: Bbm, form: Form, secs: Double, menu: Menu? = null, more: suspend (ImageComposeScene) -> Unit = {}) {
+        val sc = ImageComposeScene((w * den).toInt(), (h * den).toInt(), Density(den), coroutineContext = Dispatchers.Main) { BbmApp(app, form, still = true, start = menu) }
+        val t0 = System.nanoTime(); while ((System.nanoTime() - t0) / 1e9 < secs) { sc.render(System.nanoTime() - t0); delay(25) }; more(sc)
+        File(out, "$name.png").writeBytes(sc.render(System.nanoTime() - t0).encodeToData()!!.bytes); sc.close(); println("shot $name")
+    }
+    @Test fun all() = runBlocking(Dispatchers.Main) {
+        val want = System.getenv("SHOT")?.split(',')?.map { it.trim() }.orEmpty(); fun w(n: String) = want.isEmpty() || want.any { n.startsWith(it) }
+        val d = File("build/shots-data").apply { deleteRecursively(); mkdirs() }; YtMusic.region = "IN"; YtMusic.language = "en"
+        fun app(f: Form) = Bbm(Fake(f, File(d, "${f.name}-${System.nanoTime()}")))
+        val top = withContext(Dispatchers.IO) { YtMusic.search("ap dhillon", SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track } }; val pop = withContext(Dispatchers.IO) { YtMusic.search("coldplay", SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track } }; val mix = top.zip(pop).flatMap { listOf(it.first, it.second) }; val kept = withContext(Dispatchers.IO) { YtMusic.search("arijit singh", SearchKind.Albums).entries.filterIsInstance<Tile>().map { it.card }.take(6) }
+        fun Bbm.fill() { mix.take(14).reversed().forEach { library.like(it) }; kept.forEach { library.keep(it) }; mix.forEach { library.played(it) }; library.create("Road trip", mix.take(9)); library.create("Late nights", pop.take(8)); library.settings { it.copy(welcomed = true) }; val now = System.currentTimeMillis(); mix.take(16).forEachIndexed { i, x -> repeat(9 - i / 2) { library.listened(x, 180 + 7 * i) } } }
+        suspend fun play(a: Bbm, l: List<Track>, at: Long = 62_000, i: Int = 0) { (a.platform as Fake).mute.at = at; a.player.play(l, i, "Road trip"); delay(300); a.platform.mute.let { it.at = at; it.load(Playable(l[i], Stream("x", "Opus", 160)), at, true) } }
+        // The player's state is set by hand: nothing is fetched to be heard here.
+        for ((f, n, s) in listOf(Triple(Form.Phone, "phone", Triple(412, 915, 2f)), Triple(Form.Desk, "desk", Triple(1320, 860, 1.25f)), Triple(Form.Tv, "tv", Triple(960, 540, 2f)))) {
+            val (ww, hh, den) = s; suspend fun go(k: String, secs: Double = 6.0, menu: Menu? = null, set: suspend (Bbm) -> Unit) { val name = "$n-$k"; if (!w(name)) return; val a = app(f); a.fill(); set(a); shoot(name, ww, hh, den, a, f, secs, menu); a.scope.cancel() }
+            go("home", 9.0) { play(it, mix) }; go("explore", 9.0) { it.nav.go(Page.Explore); play(it, mix) }; go("mine") { it.nav.go(Page.Mine); play(it, mix) }; go("search") { it.nav.go(Page.Search) }
+            go("album") { it.open(kept[0]); play(it, mix) }; go("artist") { it.nav.go(Page.ArtistPage(pop[0].artists[0].id!!, "Coldplay")); play(it, mix) }
+            go("player") { play(it, pop); it.nav.open = true }; go("lyrics") { play(it, pop, 95_000); it.nav.open = true; it.nav.side = "lyrics" }; go("queue") { play(it, mix); it.nav.open = true; it.nav.side = "queue" }
+            go("vinyl") { a -> a.library.settings { it.copy(stage = Stage.Vinyl) }; play(a, top); a.nav.open = true }; go("orbit") { a -> a.library.settings { it.copy(stage = Stage.Orbit) }; play(a, mix, i = 2); a.nav.open = true }
+            go("studio", 4.0, Menu.StudioMenu) { a -> a.library.sound { it.copy(sliders = Presets.equaliser.getValue("Bollywood"), bass = 0.3f, width = 0.2f) }; play(a, mix) }; go("settings", 4.0) { it.nav.go(Page.SettingsPage); play(it, mix) }; go("numbers") { it.nav.go(Page.Rotation); play(it, mix) }; go("radio") { it.nav.go(Page.RadioPage); play(it, mix) }; go("concerts", 9.0) { it.nav.go(Page.ConcertsPage); play(it, mix) }; go("light", 9.0) { a -> a.library.settings { it.copy(look = Look.Light) }; play(a, mix) }
+            go("menu") { play(it, mix) }
+        }
+    }
+}

@@ -1,0 +1,135 @@
+package app.bbmplay.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import app.bbmplay.*
+import app.bbmplay.data.*
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.compose.asPainter
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.*
+
+val LocalApp = staticCompositionLocalOf<Bbm> { error("no app") }
+val LocalForm = staticCompositionLocalOf { Form.Phone }
+/** Room for wide layouts: a tablet, a TV or a desktop window. */
+val LocalWide = staticCompositionLocalOf { false }
+/** What the bars at the foot of the page cover. */
+val LocalFoot = compositionLocalOf { 0.dp }
+val LocalHead = compositionLocalOf { 0.dp }
+/** Pictures for tests stand still. */
+val LocalStill = staticCompositionLocalOf { false }
+
+/** The colours of a picture: a deep one for the ground, two that glow, and one that can carry text. */
+@Immutable data class Tones(val deep: Color, val glow: Color, val second: Color, val accent: Color, val tiny: ImageBitmap? = null)
+val Ember = Tones(Color(0xFF2A1110), Color(0xFFFF7A45), Color(0xFFB83280), Color(0xFFFF8A5C))
+
+@Immutable
+data class Paint(
+    val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color,
+) { val warm get() = Brush.linearGradient(listOf(glow, second)) }
+val LocalPaint = compositionLocalOf<Paint> { error("no paint") }
+val paint: Paint @Composable @ReadOnlyComposable get() = LocalPaint.current
+
+/** A share of the colour, however clear it already is. */
+fun Color.part(a: Float) = copy(alpha = alpha * a)
+
+object Type {
+    val hero = TextStyle(fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp)
+    val title = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+    val head = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.35).sp)
+    val item = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
+    val body = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
+    val small = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+    val tag = TextStyle(fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+}
+
+private fun hsl(c: Color): FloatArray { val mx = max(c.red, max(c.green, c.blue)); val mn = min(c.red, min(c.green, c.blue)); val l = (mx + mn) / 2; val d = mx - mn
+    if (d < 1e-4f) return floatArrayOf(0f, 0f, l); val s = d / (1 - abs(2 * l - 1)).coerceAtLeast(1e-4f)
+    val h = when (mx) { c.red -> ((c.green - c.blue) / d).mod(6f); c.green -> (c.blue - c.red) / d + 2; else -> (c.red - c.green) / d + 4 } * 60; return floatArrayOf(h, s.coerceIn(0f, 1f), l) }
+private fun tone(h: Float, s: Float, l: Float) = Color.hsl(h.mod(360f), s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+/** Moves [c] towards white or black until text in it can be read on [on]. */
+fun readable(c: Color, on: Color, ratio: Float = 4.5f): Color { var x = c; val to = if (on.luminance() < 0.2f) Color.White else Color.Black; repeat(14) { if (contrast(x, on) >= ratio) return x; x = lerp(x, to, 0.12f) }; return x }
+fun contrast(a: Color, b: Color): Float { val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f; return max(x, y) / min(x, y) }
+
+/** Sorts a picture's points by hue; strong colours weigh more than many grey ones. */
+fun tones(tiny: ImageBitmap): Tones {
+    val m = tiny.toPixelMap(); val weight = FloatArray(24); val sum = Array(24) { FloatArray(3) }; var grey = 0f; var n = 0
+    for (y in 0 until m.height) for (x in 0 until m.width) { val c = m[x, y]; val (h, s, l) = hsl(c); n++; val w = s * s * (1 - abs(l - 0.52f) * 1.7f).coerceAtLeast(0.02f); if (s < 0.12f) { grey++; continue }
+        val i = (h / 15).toInt().coerceIn(0, 23); weight[i] += w; sum[i][0] += c.red * w; sum[i][1] += c.green * w; sum[i][2] += c.blue * w }
+    val first = weight.indices.maxBy { weight[it] }
+    if (weight[first] < 0.6f || grey > n * 0.97f) return Tones(Color(0xFF1B1B20), Color(0xFF9AA3B5), Color(0xFF5C6377), Color(0xFFD5DAE6), tiny)
+    fun of(i: Int) = hsl(Color((sum[i][0] / weight[i]).coerceIn(0f, 1f), (sum[i][1] / weight[i]).coerceIn(0f, 1f), (sum[i][2] / weight[i]).coerceIn(0f, 1f)))
+    val a = of(first); val other = weight.indices.filter { val d = abs(it - first); min(d, 24 - d) >= 3 }.maxByOrNull { weight[it] }?.takeIf { weight[it] > weight[first] * 0.14f }
+    val b = other?.let(::of) ?: floatArrayOf(a[0] + 34, a[1], a[2] * 0.8f)
+    return Tones(tone(a[0], a[1].coerceAtMost(0.6f), 0.10f), tone(a[0], (a[1] * 1.15f).coerceIn(0.45f, 0.95f), a[2].coerceIn(0.50f, 0.64f)), tone(b[0], b[1].coerceIn(0.4f, 0.9f), b[2].coerceIn(0.40f, 0.58f)), tone(a[0], a[1].coerceIn(0.5f, 0.95f), 0.70f), tiny)
+}
+
+private val known = object : LinkedHashMap<String, Tones>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Tones>?) = size > 120 }
+@Composable
+fun rememberTones(art: String?): Tones? {
+    val ctx = LocalPlatformContext.current; val app = LocalApp.current
+    var t by remember(art) { mutableStateOf(art?.let { synchronized(known) { known[it] } }) }
+    LaunchedEffect(art) { if (art != null && t == null) {
+        val r = SingletonImageLoader.get(ctx).execute(app.platform.soft(ImageRequest.Builder(ctx).data(resolveArt(app, art, 120)).size(96)).build())
+        val img = (r as? SuccessResult)?.image ?: return@LaunchedEffect
+        val p = img.asPainter(ctx)
+        val found = withContext(Dispatchers.Default) { runCatching { val b = ImageBitmap(40, 40); CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b), Size(40f, 40f)) { with(p) { draw(size) } }; tones(b) }.getOrNull() } ?: return@LaunchedEffect
+        synchronized(known) { known[art] = found }; t = found
+    } }
+    return t
+}
+fun resolveArt(app: Bbm, art: String?, size: Int): String? = when { art == null -> null; art.startsWith("server:") -> app.server()?.art(art.removePrefix("server:")); else -> YtMusic.sized(art, size) }
+
+@Composable
+fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, content: @Composable () -> Unit) {
+    val d by app.library.data.collectAsState(); val s = d.settings
+    val dark = when (s.look) { Look.System -> isSystemInDarkTheme() || form == Form.Tv; Look.Light -> false; else -> true }
+    val own = s.accent?.let { Color(it) }
+    val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Ember
+    val move = if (still) snap<Color>() else tween(900)
+    val glow by animateColorAsState(t.glow, move, label = "glow"); val second by animateColorAsState(t.second, move, label = "second"); val deep by animateColorAsState(t.deep, move, label = "deep"); val acc by animateColorAsState(t.accent, move, label = "accent")
+    val ground = if (!dark) lerp(Color(0xFFFBFAFB), glow, 0.035f) else if (s.look == Look.Black || form == Form.Tv) Color.Black else lerp(Color(0xFF09090B), deep, 0.45f)
+    val text = if (dark) Color(0xFFF7F5F6) else Color(0xFF17151A)
+    val accent = readable(if (dark) acc else glow, if (dark) lerp(ground, Color.White, 0.12f) else ground)
+    val p = Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.055f), glow, 0.03f) else Color.White, if (dark) lerp(lerp(ground, Color.White, if (form == Form.Tv) 0.15f else 0.11f), glow, 0.05f) else lerp(Color(0xFFEFEDF0), glow, 0.06f), text,
+        if (dark) Color(0xFFB9B4BB) else Color(0xFF5F5A64), if (dark) Color(0xFF8E8892) else Color(0xFF77717D), if (dark) Color.White.copy(0.09f) else Color.Black.copy(0.08f), accent, if (accent.luminance() > 0.36f) Color(0xFF17100E) else Color.White, glow, second)
+    val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
+    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
+    val base = LocalDensity.current
+    val zoom = s.scale * when (form) { Form.Tv -> 0.94f; else -> 1f }
+    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalPaint provides p, LocalStill provides still, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
+        MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
+    }
+}
+
+/** What is said while a page loads, and what it brought. */
+sealed interface Load<out T> { data object Busy : Load<Nothing>; data class Failed(val why: String) : Load<Nothing>; data class Done<T>(val v: T) : Load<T> }
+private val kept = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 80 }
+fun forgetPages() = synchronized(kept) { kept.clear() }
+class Loader<T>(val state: State<Load<T>>, val again: () -> Unit)
+/** Reads a page once; coming back to it within the hour shows it at once. */
+@Suppress("UNCHECKED_CAST")
+@Composable
+fun <T : Any> load(key: String, minutes: Int = 60, read: suspend () -> T): Loader<T> {
+    val had = synchronized(kept) { kept[key] }?.takeIf { System.currentTimeMillis() - it.first < minutes * 60_000L }?.second as T?
+    val s = remember(key) { mutableStateOf<Load<T>>(had?.let { Load.Done(it) } ?: Load.Busy) }; var n by remember(key) { mutableIntStateOf(0) }
+    LaunchedEffect(key, n) { if (s.value !is Load.Done || n > 0) { if (s.value is Load.Failed) s.value = Load.Busy
+        s.value = try { Load.Done(read().also { synchronized(kept) { kept[key] = System.currentTimeMillis() to it } }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (s.value is Load.Done) s.value else Load.Failed(plain(e)) } } }
+    return Loader(s) { n++ }
+}
+fun plain(e: Exception): String = when { e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException -> "No connection"; e is HttpError && e.code in listOf(403, 429) -> "The service is busy. Try again in a moment"; e is HttpError -> "The service answered with an error (${e.code})"; else -> e.message ?: "That didn't work" }
