@@ -1,5 +1,4 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="packaging/logo/1-wave-premium-dark.svg"><img src="packaging/logo/1-wave-premium.svg" width="240" alt="1-wave Premium"></picture></p>
-<h1 align="center">1-wave</h1>
 <p align="center">All your music in one app, without ads and without an account.<br>Android phones and tablets • Android TV • Windows 10 and 11 • Linux</p>
 
 ## Download
