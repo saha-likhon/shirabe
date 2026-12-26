@@ -38,6 +38,14 @@ class WalkTest {
         var n = 0; while (app.nav.canBack && n++ < 30) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500) }
         assertEquals(Page.Home, app.nav.current.page); assertTrue("$n", n < 25)
     }
+    /** The small window drawn large again shows the player, not the page behind it; the page is as it was left. A second touch on a tab leads to its top. */
+    @Test fun theSmallWindowOpensThePlayer() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, welcomed = true) }; pass(1200)
+        org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val songs = (1..40).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }
+        rule.runOnUiThread { app.library.create("Walk", songs); app.nav.go(Page.OwnList(app.library.data.value.playlists.first { it.name == "Walk" }.id)); app.player.play(songs, 3) }; pass(1500); assertFalse(app.nav.open)
+        fun small(on: Boolean) { rule.runOnUiThread { rule.activity.onPictureInPictureModeChanged(on, rule.activity.resources.configuration) }; pass(900) }
+        rule.runOnUiThread { app.nav.spot = true }; pass(600); small(true); snap("floating"); assertTrue(rule.onAllNodesWithContentDescription("Search").fetchSemanticsNodes().isEmpty()); small(false); snap("floating-large"); assertTrue("the player is open", app.nav.open); assertFalse(app.nav.spot); assertTrue(rule.onAllNodesWithContentDescription("Close the player").fetchSemanticsNodes().isNotEmpty())
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(900); assertFalse(app.nav.open); assertTrue(app.nav.current.page is Page.OwnList); assertEquals(0f, app.nav.peel, 0.01f)
+        rule.runOnUiThread { app.nav.go(Page.Home) }; pass(600); val r = app.nav.rise; rule.runOnUiThread { app.nav.go(Page.Home) }; pass(600); assertEquals(r + 1, app.nav.rise) }
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun aRemoteIsEnough() {
         Assume.assumeTrue(app.platform.form == Form.Tv);  pass(2500); println("first: ${focused()}"); snap("tv")
         // The simulator has no real services to connect to.

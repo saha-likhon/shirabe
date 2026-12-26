@@ -71,10 +71,12 @@ class MainActivity : ComponentActivity() {
     private var small by androidx.compose.runtime.mutableStateOf(false)
     private fun shape(): android.app.PictureInPictureParams { val on = app.player.state.value.playing
         fun act(a: String, icon: Int, name: String) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), name, name, android.app.PendingIntent.getBroadcast(this, 40 + a.hashCode() % 7, Intent(this, Widget::class.java).setAction(a), android.app.PendingIntent.FLAG_IMMUTABLE))
-        return android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(1, 1)).setActions(listOf(act("prev", R.drawable.ic_prev, "Previous"), act("play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "Pause" else "Play"), act("next", R.drawable.ic_next, "Next")))
+        return android.app.PictureInPictureParams.Builder().setAspectRatio(when (app.library.data.value.settings.floatShape) { 1 -> android.util.Rational(16, 9); 2 -> android.util.Rational(3, 4); else -> android.util.Rational(1, 1) }).setSourceRectHint(app.coverAt?.takeIf { app.nav.open && app.library.data.value.settings.floatShape == 0 && app.nav.side != "lyrics" && app.nav.side != "queue" }?.let { android.graphics.Rect(it[0], it[1], it[2], it[3]) }).setActions(listOf(act("prev", R.drawable.ic_prev, "Previous"), act("play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "Pause" else "Play"), act("next", R.drawable.ic_next, "Next")))
             .apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(on && app.library.data.value.settings.autoFloat); setSeamlessResizeEnabled(true) } }.build() }
     fun float() { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it) app.say("Allow picture in picture for 1-wave in Android's settings") }.onFailure { app.say("This device has no floating windows") } }
-    override fun onPictureInPictureModeChanged(on: Boolean, c: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, c); small = on }
+    override fun onPictureInPictureModeChanged(on: Boolean, c: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, c)
+        // Drawn large again, the song itself is there and not the page behind it. Closed with the cross, the activity has stopped already and stays where it was.
+        if (!on && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.player.queue.value.current != null) { app.nav.shut?.takeIf { app.nav.menu }?.invoke(); app.nav.spot = false; app.nav.open = true }; small = on }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float() }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -86,12 +88,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val d = app.library.data.collectAsStateIn(); val light = d.settings.look == Look.Light && !app.nav.open || d.settings.look == Look.System && !androidx.compose.foundation.isSystemInDarkTheme() && !app.nav.open
             androidx.compose.runtime.SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = light; it.isAppearanceLightNavigationBars = light } }
-            BackHandler(app.nav.canBack) { app.nav.back() }
-            if (small) FloatingPicture(app) else BbmApp(app)
+            // The page or the player follows the finger; let go early, it springs back.
+            androidx.activity.compose.PredictiveBackHandler(app.nav.canBack) { way -> val nav = app.nav; nav.peels = nav.peeled(); try { way.collect { nav.peel = it.progress }; nav.back() } finally { app.scope.launch { val from = nav.peel; androidx.compose.animation.core.animate(from, 0f, animationSpec = androidx.compose.animation.core.tween(200)) { v, _ -> nav.peel = v } } } }
+            val keep = androidx.compose.runtime.saveable.rememberSaveableStateHolder(); if (small) FloatingPicture(app) else keep.SaveableStateProvider("app") { BbmApp(app) }
         }
         if (b == null) read(intent)
         swift()
-        if (droid.floats) app.scope.launch { kotlinx.coroutines.flow.combine(app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.autoFloat }.distinctUntilChanged()) { a, f -> a to f }.takeWhile { !isDestroyed }.collect { runCatching { setPictureInPictureParams(shape()) } } }
+        if (droid.floats) app.scope.launch { kotlinx.coroutines.flow.combine(app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.autoFloat to it.settings.floatShape }.distinctUntilChanged(), androidx.compose.runtime.snapshotFlow { app.nav.open to app.nav.side }) { a, f, o -> Triple(a, f, o) }.takeWhile { !isDestroyed }.collect { runCatching { setPictureInPictureParams(shape()) } } }
         if (!BuildConfig.TV) app.scope.launch { runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).takeWhile { !isDestroyed }.collect { i -> val f = i.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull { it.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED || it.isSeparating }
             app.fold = f?.let { val level = it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL; if (level) Fold(true, it.bounds.top, it.bounds.bottom) else Fold(false, it.bounds.left, it.bounds.right) } } } }
         if (Build.VERSION.SDK_INT >= 33 && !BuildConfig.TV) lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) app.scope.launch { app.player.state.first { it.playing }; if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; runCatching { notes.launch(Manifest.permission.POST_NOTIFICATIONS) } } } })
