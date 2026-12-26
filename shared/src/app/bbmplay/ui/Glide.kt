@@ -27,7 +27,7 @@ import kotlin.math.*
  */
 @Composable
 fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boolean = false, radius: Dp = 100.dp, row: Dp = 44.dp, seam: Dp = 0.dp, seamAt: Int = 0, name: (Int) -> String, onPick: (Int) -> Unit, onHold: ((Int) -> Unit)? = null, item: @Composable (Int, Color) -> Unit) {
-    val p = paint; val app = LocalApp.current; val still = LocalStill.current; val tv = LocalForm.current == Form.Tv; val scope = rememberCoroutineScope(); val pick by rememberUpdatedState(onPick)
+    val p = paint; val app = LocalApp.current; val still = LocalStill.current; val tv = LocalForm.current == Form.Tv; val scope = rememberCoroutineScope(); val pick by rememberUpdatedState(onPick); val present by rememberUpdatedState(chosen)
     var over by remember { mutableIntStateOf(-1) }; var drag by remember { mutableStateOf<Float?>(null) }; var touch by remember { mutableStateOf(false) }; var spot by remember { mutableStateOf(Offset.Zero) }; var last by remember { mutableIntStateOf(chosen.coerceAtLeast(0)) }; if (chosen >= 0) last = chosen
     val s = rememberStretch(drag ?: last.toFloat()); val lit = animateFloatAsState(if (chosen >= 0 || drag != null) 1f else 0f, if (still) snap() else tween(160), label = "lit"); val lift = animateFloatAsState(if (drag != null) 1f else 0f, spring(0.6f, 500f), label = "lift")
     val a = remember { Animatable(0f) }; val b = remember { Animatable(0f) }; val glow = remember { Animatable(0f) }
@@ -44,7 +44,7 @@ fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boo
         while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.first(); val q = c.position; val mouse = c.type == PointerType.Mouse
             when { e.type == PointerEventType.Press -> { start = q; touch = true; spot = q; over = at(q).roundToInt() }
                 c.pressed -> { spot = q; val d = q - start; if (drag == null && (!vertical || mouse) && abs(main(d)) > slop && abs(main(d)) > d.getDistance() * 0.7f) app.platform.tick().also { drag = at(q) }; if (drag != null) { c.consume(); drag = at(q); val i = at(q).roundToInt(); if (i != over) { over = i; app.platform.tick() } } }
-                e.type == PointerEventType.Release -> { if (drag != null) { c.consume(); val i = at(q).roundToInt(); drag = null; if (i != chosen) pick(i) }; touch = false; if (!mouse) over = -1 }
+                e.type == PointerEventType.Release -> { if (drag != null) { c.consume(); val i = at(q).roundToInt(); drag = null; if (i != present) pick(i) }; touch = false; if (!mouse) over = -1 }
                 e.type == PointerEventType.Exit || !mouse -> { if (!touch) over = -1 }
                 else -> { spot = q; over = at(q).roundToInt() } } } } }) {
         Canvas(Modifier.matchParentSize()) { val d = DrawScopeLike(size, this); val r = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2)); val g = glow.value
