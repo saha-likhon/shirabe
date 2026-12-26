@@ -21,7 +21,7 @@ Already have 1-wave? It offers the new version by itself.
 
 ## What's new in 1.0.6
 
-- **Fixed:** the crash of the Windows and Linux app when the equaliser was open, and the flashing between pages.
+- **Fixed:** the crash of the Windows and Linux app when the equaliser was open, the flashing between pages, and downloads on Windows that never finished.
 - **Smaller downloads:** the Android app went from 101 MB to 44 MB.
 - **Hinglish lyrics** for Punjabi and Hindi songs: their own letters, Hinglish, or both together.
 - **A floating glass bar** at the bottom of every app. It shrinks while you scroll, with search as its own round button.
