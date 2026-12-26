@@ -2,22 +2,20 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-First release: 1.0.6 · Developed by Aakash Sharma</p>
+Version 1.0.6, the first release · Developed by Aakash Sharma</p>
 
-## Download 1-wave
+## Download 1-wave 1.0.6
 
-Open **[the newest release](https://github.com/xskysharma/1-wave/releases/latest)** and take the file for your device under **Assets**:
-
-| Device | The file that ends in |
+| Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [Android.apk](https://github.com/xskysharma/1-wave/releases/latest) |
-| Android TV, Google TV, Fire TV | [Android-TV.apk](https://github.com/xskysharma/1-wave/releases/latest) |
-| Windows 10 and 11 (Intel, AMD) | [Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/latest) |
-| Windows 11 on Snapdragon | [Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/latest) |
-| Ubuntu, Debian, Mint, Zorin | [Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/latest) |
-| Any other Linux | [Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/latest) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.6-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-1.0.6-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.6-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-1.0.6-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.6-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-1.0.6-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Linux-x86_64.AppImage) |
 
-Later versions come by themselves: 1-wave offers them when they are ready.
+All releases: https://github.com/xskysharma/1-wave/releases
 
 ## The interface
 
@@ -34,19 +32,19 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## Highlights of the first release
+## What's new in 1.0.6, the first release
 
-- **Hinglish lyrics** for Punjabi, Hindi and Urdu songs: their own letters, Hinglish, or both together.
-- **A floating glass bar** at the bottom of every app. It shrinks while you scroll, with search as its own round button.
-- **A player in glass:** frosted 3D buttons, a switch between player, lyrics and queue, and Like within reach of your thumb.
-- **It learns what you love**, on your device only, for your station and "New for you".
-- **A download manager** with speed, time left, pause, order and a folder of your choice.
-- **A Studio** for your sound, and a true black look.
-- **Clear settings** with glass icons, a page for each subject and a sidebar on large screens. Everything takes the right size for the screen by itself.
-- **Swipe between sections** on phones: pages, the parts of the Studio, and your library.
-- **A floating search, a glass gear for the settings, and a small player on phones** in three shapes that opens the full player.
-- **Android Auto** with your library, search, queue and a sound of its own for the car.
-- **Sharp from small flip screens to 4K and 8K**, at the highest refresh rate your screen offers.
+All your music in one app, without ads and without an account.
+
+- **My station:** endless music that learns what you love, counted on your device only.
+- **Frosted glass design** in the colours of each cover, with light, dark and true black looks.
+- **Full-screen player on the lock screen**, with the cover as wallpaper and a large clock.
+- **Lyrics that follow the voice**, and Hinglish lyrics for Punjabi, Hindi and Urdu songs, made on your device.
+- **Small floating player** on phones, Windows and Linux, and Android Auto for the car.
+- **Studio sound** with equaliser, measured corrections for 8,800 headphones, gapless or crossfade, and exact USB DAC output.
+- **One floating bar**, a round search button, and swipes between sections, sized right from small flip phones to 4K and 8K.
+- **Download manager** with speed, time left, pause, order and a folder of your choice.
+- **Updates come to you:** a new version downloads in the background on Wi-Fi and is checked before installation.
 
 ## Music from everywhere
 
@@ -68,11 +66,10 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 ## Yours
 
 - One floating search for songs, pages and your own library, on every device
-- Lyrics that follow the voice, in Hinglish too for Punjabi, Hindi and Urdu songs
+- Lyrics that follow the voice, with a search for every line
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
 - Android Auto, widget, small floating player, voice search
-- Updates that download in the background, each checked before it is installed, with a floating card to install them on phone, TV and computer
-- A full-screen player on the lock screen of Android phones and tablets, with the cover as a wallpaper (needs "Display over other apps")
+- Updates from inside the app, each checked before it is installed
 
 ## What to know
 
