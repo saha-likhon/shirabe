@@ -71,7 +71,6 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     private var sound = SoundSettings(); private var gain = 1f; private var duck = 1f
     private var now: Playable? = null; private var after: Playable? = null; private var want = false
     private var fadeFrom = 0L; private var fadeMs = 0L
-    private val am = c.getSystemService(AudioManager::class.java)
 
     private fun uri(p: Playable): Uri = if (p.stream.local) (if (p.stream.url.startsWith("content:") || p.stream.url.startsWith("file:")) Uri.parse(p.stream.url) else Uri.fromFile(java.io.File(p.stream.url)))
         else if (p.stream.hls || p.track.live) Uri.parse(p.stream.url) else { val k = key(p.track); val id = Integer.toHexString(k.hashCode()) + p.stream.url.hashCode().toString(16); if (keys.size > 60) keys.clear(); keys[id] = k to p.stream; Uri.parse("song://x/$id") }
@@ -79,6 +78,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         val songs = SongSource { u -> keys[u.lastPathSegment]?.let { (k, s) -> cache.get(k, s.url, s.headers) } }
         object : DataSource by base { private var use: DataSource = base; override fun open(s: DataSpec): Long { use = if (s.uri.scheme == "song") songs else base; return use.open(s) }; override fun read(b: ByteArray, o: Int, n: Int) = use.read(b, o, n); override fun getUri() = use.uri; override fun close() = use.close(); override fun getResponseHeaders() = use.responseHeaders } })
 
+    private val am = c.getSystemService(AudioManager::class.java)
     private var deck = Deck(false); private var other: Deck? = null
 
     private inner class Deck(val pure: Boolean) : androidx.media3.common.Player.Listener {
@@ -89,11 +89,14 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
             override fun applySkipSilenceEnabled(on: Boolean): Boolean { quiet.setEnabled(on); return on }
             override fun getMediaDuration(ms: Long) = if (sonic.isActive) sonic.getMediaDuration(ms) else ms
             override fun getSkippedOutputFrameCount() = quiet.skippedFrames }) }.build()
+            // The session is settled here. ExoPlayer's own comes late, and would restart the output in the middle of a song.
+            .apply { setAudioSessionId(am.generateAudioSessionId()) }
         val exo: ExoPlayer = ExoPlayer.Builder(c, object : DefaultRenderersFactory(c) {
             override fun buildAudioSink(x: Context, float: Boolean, params: Boolean): AudioSink = sink
             override fun buildAudioRenderers(x: Context, mode: Int, sel: MediaCodecSelector, fallback: Boolean, s: AudioSink, h: Handler, l: AudioRendererEventListener, out: ArrayList<Renderer>) {
                 out += object : MediaCodecAudioRenderer(x, codecAdapterFactory, sel, true, h, l, s) {
                     // From here on the samples belong to the next song: its loudness, its measuring.
+                    override fun handleMessage(what: Int, x: Any?) { if (what != Renderer.MSG_SET_AUDIO_SESSION_ID) super.handleMessage(what, x) }
                     override fun onProcessedStreamChange() { super.onProcessedStreamChange(); measure(mine); next?.let { studio.level = level(it.track); studio.set(); studio.dsp?.loudness?.clear() } }
                 }
             }
@@ -104,7 +107,10 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         fun load(p: Playable, ms: Long, play: Boolean) { mine = p; next = null; ended = false; studio.level = level(p.track); shape(); exo.setMediaItem(item(p), if (p.track.live) C.TIME_UNSET else ms); exo.prepare(); exo.playWhenReady = play }
         fun follow(p: Playable?) { next = p; if (exo.mediaItemCount > exo.currentMediaItemIndex + 1) exo.removeMediaItems(exo.currentMediaItemIndex + 1, exo.mediaItemCount); if (p != null) exo.addMediaItem(item(p)) }
         override fun onMediaItemTransition(m: MediaItem?, why: Int) { if (this === deck && why == androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && next != null) { mine = next; now = next; next = null; after = null; if (exo.currentMediaItemIndex > 0) exo.removeMediaItems(0, exo.currentMediaItemIndex); listener?.advanced() } }
-        override fun onPlaybackStateChanged(s: Int) { if (this !== deck) return; if (s == androidx.media3.common.Player.STATE_ENDED && !ended) { ended = true; measure(mine); want = false; unfocus(); listener?.ended() } else listener?.changed() }
+        override fun onPlaybackStateChanged(s: Int) { if (this !== deck) return; if (s == androidx.media3.common.Player.STATE_ENDED && !ended) { ended = true; measure(mine)
+            // The next song waits in the other player and is not quite here yet: go there all the same.
+            if (after != null && other?.mine === after) { swap(0); tick(); return }
+             want = false; unfocus(); listener?.ended() } else listener?.changed() }
         override fun onIsPlayingChanged(on: Boolean) { if (this === deck) listener?.changed() }
         override fun onPlayerError(e: PlaybackException) { if (this !== deck) return; val t = now?.track ?: return; val net = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { (it as? HttpError)?.code }; now = null; listener?.failed(t, when { net != null -> "YouTube stopped sending this song"; e.errorCode in 2000..2999 -> "The connection broke off"; else -> "This phone can't read this sound" }) }
         fun close() { exo.removeListener(this); exo.release() }
@@ -131,13 +137,14 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         // Songs that fade into each other need the second player, all others follow without a gap in the first.
         if (p != null && (sound.crossfade > 0 && now?.track?.live != true || pure != deck.pure)) { deck.follow(null); val o = other?.takeIf { it.pure == pure } ?: run { other?.close(); Deck(pure).also { other = it } }; o.exo.volume = 0f; o.load(p, 0, false) } else deck.follow(p)
     }
+    private fun swap(ms: Long) { val a = after ?: return; val o = other ?: return; val old = deck; deck = o; other = old; now = a; after = null; fadeMs = ms; fadeFrom = android.os.SystemClock.elapsedRealtime(); if (ms > 0) deck.exo.volume = 0f else volume(); deck.exo.playWhenReady = want; listener?.advanced() }
     private val beat = Runnable { tick() }
     private fun tick() {
         main.removeCallbacks(beat); if (!want) return
         val a = after; val o = other; val left = durationMs - positionMs; val f = sound.crossfade * 1000L
         if (fadeMs > 0 && o != null) { val x = ((android.os.SystemClock.elapsedRealtime() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f); deck.exo.volume = gain * duck * sin(x * PI.toFloat() / 2); o.exo.volume = gain * duck * cos(x * PI.toFloat() / 2); if (x >= 1f) { fadeMs = 0; o.measure(o.mine); o.exo.stop(); o.exo.clearMediaItems() } }
         else if (a != null && o != null && o.mine === a && durationMs > 0) { val span = if (durationMs > f * 3) f else 0L
-            if (left <= max(span, 60) && o.exo.playbackState == androidx.media3.common.Player.STATE_READY) { val old = deck; deck = o; other = old; now = a; after = null; fadeMs = max(span, 40); fadeFrom = android.os.SystemClock.elapsedRealtime(); deck.exo.volume = 0f; deck.exo.playWhenReady = true; listener?.advanced() } }
+            if (left <= max(span, 60) && o.exo.playbackState == androidx.media3.common.Player.STATE_READY) swap(max(span, 40)) }
         main.postDelayed(beat, if (fadeMs > 0 || left < f + 1500) 25 else 300)
     }
     override fun play() { if (now == null) return; if (!focus()) return; want = true; if (deck.exo.playbackState == androidx.media3.common.Player.STATE_IDLE) deck.exo.prepare(); deck.exo.playWhenReady = true; if (fadeMs > 0) other?.exo?.playWhenReady = true; tick(); listener?.changed() }

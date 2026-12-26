@@ -164,8 +164,8 @@ class Dsp(val rate: Int) {
                 if (s.orbit) { turn += 2 * PI / (rate * 9.0); if (turn > 2 * PI) turn -= 2 * PI; val p = sin(turn) * 0.75; val m = (l + r) / 2; l = (l * 0.4 + m * 0.6) * (1 - p) ; r = (r * 0.4 + m * 0.6) * (1 + p) }
             }
             // Turns down in an instant and comes back slowly: loud settings never crackle.
-            val top = max(abs(l), abs(r)) * limit
-            if (top > 0.985) limit *= 0.985 / top else limit += (1 - limit) * 0.00008
+            limit += (1 - limit) * 0.00008
+            val top = max(abs(l), abs(r)); if (top * limit > 0.985) limit = 0.985 / top
             b[2 * i] = (l * limit).toFloat(); b[2 * i + 1] = (r * limit).toFloat()
         }
         if (abs(lev - levelNow) < 1e-5) levelNow = lev

@@ -18,7 +18,7 @@ class SoundTest {
     }
     @Test fun theDrawnCurveIsTheHeardOne() { val s = SoundSettings(bass = 0.7f, clarity = 0.5f, sliders = Presets.equaliser["Rock"]!!); val r = s.response(200)
         for (hz in listOf(60.0, 400.0, 3000.0, 12000.0)) { val a = tone(hz, 0.03); val b = a.copyOf(); Dsp(rate).apply { set(s) }.run(b, b.size / 2); val i = (ln(hz / 20) / ln(1000.0) * 199).roundToInt(); assertEquals("$hz", r[i].toDouble(), level(b) - level(a), 0.5) } }
-    @Test fun neverCrackles() { val s = SoundSettings(sliders = List(10) { 12f }, bass = 1f, clarity = 1f, width = 1f, room = 1f, orbit = true); val b = tone(80.0, 0.99, 2.0); Dsp(rate).apply { set(s); level = 2.0 }.run(b, b.size / 2); assertTrue("${b.maxOf { abs(it) }}", b.all { abs(it) < 0.995f && !it.isNaN() }) }
+    @Test fun neverCrackles() { val s = SoundSettings(sliders = List(10) { 12f }, bass = 1f, clarity = 1f, width = 1f, room = 1f, orbit = true); val b = tone(80.0, 0.99, 2.0); Dsp(rate).apply { set(s); level = 2.0 }.run(b, b.size / 2); assertTrue("${b.maxOf { abs(it) }}", b.all { abs(it) <= 0.986f && !it.isNaN() }) }
     @Test fun singTakesTheMiddleOut() { val a = tone(1000.0); val b = a.copyOf(); Dsp(rate).apply { set(SoundSettings(sing = true)) }.run(b, b.size / 2); assertTrue(level(b) - level(a) < -20) }
     /** The ITU's own reference: a 997 Hz tone at -20 dBFS in both channels reads -20 LUFS. */
     @Test fun loudnessIsMeasuredRight() { val b = tone(997.0, 0.1, 6.0); val d = Dsp(rate).apply { set(SoundSettings()) }; d.run(b, b.size / 2); assertEquals(-20.0, d.loudness.value()!!, 0.6) }
