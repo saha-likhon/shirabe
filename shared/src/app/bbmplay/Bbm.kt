@@ -1,6 +1,7 @@
 package app.bbmplay
 
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -90,6 +91,8 @@ class Bbm(val platform: Platform) {
     val player = Player(engine, scope, library, streams::of)
     val downloads = Downloads(this)
     /** The window has come in once; and it is on its way out. */
+    /** Where the cover of the player stands on the screen: the floating window grows out of it. */
+    var coverAt: IntArray? = null
     var opened = false; var leaving by mutableStateOf(false)
     val updates = Updates(this)
     /** How often the little face has thrown a kiss, and from where. */
@@ -173,14 +176,19 @@ class Nav {
     var waits = true; var inPage by mutableStateOf(false)
     val stack get() = stacks.getValue(tab)
     val current get() = stack.last()
-    fun go(p: Page) { val found = spot && ask.isNotEmpty(); open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); if (p == Page.Home) before.clear() else before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
+    /** A touch on the page one is on leads back to its top. */
+    var rise by mutableIntStateOf(0); private set
+    /** The Back gesture under way: how far the finger is, and what gives way to it. */
+    var peel by mutableFloatStateOf(0f); var peels by mutableStateOf("")
+    fun peeled() = when { menu -> ""; spot -> "spot"; open -> if (side == "lyrics" || side == "queue") "" else "player"; inner.isNotEmpty() -> ""; else -> "page" }
+    fun go(p: Page) { val found = spot && ask.isNotEmpty(); val here = !open && !spot; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); if (p == Page.Home) before.clear() else before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
     /** From the rail of a television: one place at a time, so that Back never walks through all that was looked at. */
     fun place(p: Page) { if (p in Tabs) go(p) else { open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
     /** The tabs on the way here, so that Back retraces the steps one by one. */
     private val before = ArrayDeque<Page>()
     /** The player shows words or queue beside the picture; on a small screen it opens with the picture. */
     var roomy = false; private var stepped = false
-    fun show() { side = null; open = true }
+    fun show() { side = null; open = true; spot = false }
     fun close() { open = false; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
     var part by mutableStateOf("Look"); var studio by mutableIntStateOf(0)

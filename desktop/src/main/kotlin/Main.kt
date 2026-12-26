@@ -53,7 +53,7 @@ fun main(args: Array<String>) {
                 LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); dark(window); while (true) { if (word.exists()) { val t = runCatching { word.readText() }.getOrDefault(""); word.delete(); front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 BbmApp(app)
             }
-            if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front() } } }
+            if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
         if (isTraySupported) Tray(Mark, tray, title, onAction = { front() }) { Item("Open") { front() }; Item("Small window") { small = true }; Separator(); Item(if (s.playing) "Pause" else "Play") { app.player.toggle() }; Item("Next") { app.player.next() }; Item("Previous") { app.player.previous() }; Separator(); Item("Quit") { quit() } }
     }
 }
