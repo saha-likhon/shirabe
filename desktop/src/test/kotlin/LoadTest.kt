@@ -1,0 +1,49 @@
+package app.bbmplay
+
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
+import app.bbmplay.audio.*
+import app.bbmplay.data.*
+import app.bbmplay.ui.*
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.net.InetSocketAddress
+import java.security.MessageDigest
+
+/** Downloads and updates over a slow line that also breaks, the car's sound, and every corner of the Studio in every shape of screen. */
+class LoadTest {
+    private val data = ByteArray(3_000_000).also { java.util.Random(3).nextBytes(it) }; private val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+    @Volatile private var breaks = 0
+    private fun serve(f: suspend (String) -> Unit) { val s = HttpServer.create(InetSocketAddress("localhost", 0), 0); s.executor = java.util.concurrent.Executors.newCachedThreadPool()
+        s.createContext("/") { x -> val r = x.requestHeaders.getFirst("Range").orEmpty(); asked += r; val m = Regex("bytes=(\\d+)-(\\d*)").find(r); val from = m?.groupValues?.get(1)?.toInt() ?: 0; val to = (m?.groupValues?.get(2)?.toIntOrNull() ?: data.lastIndex).coerceAtMost(data.lastIndex)
+            if (m != null) { x.responseHeaders.add("Content-Range", "bytes $from-$to/${data.size}"); x.responseHeaders.add("Accept-Ranges", "bytes") }; x.sendResponseHeaders(if (m != null) 206 else 200, (to - from + 1).toLong())
+            runCatching { x.responseBody.use { o -> var at = from; while (at <= to) { val n = minOf(65536, to - at + 1); o.write(data, at, n); o.flush(); at += n; if (breaks > 0 && at - from > 700_000) { breaks--; throw java.io.IOException("cut") }; Thread.sleep(25) } } }; x.close() }
+        s.start(); try { runBlocking(Dispatchers.Main) { f("http://localhost:${s.address.port}") } } finally { s.stop(0) } }
+    private class Desk(dir: File, val fake: Shots.Fake = Shots.Fake(Form.Desk, dir)) : Platform by fake { var put: File? = null; val told = ArrayList<Loading?>(); val stored = ArrayList<Pair<Int, String>>()
+        override fun install(file: File) { put = file }; override fun loading(l: Loading?) { told += l }; override suspend fun store(song: File, t: Track, codec: String, place: String): String { stored += song.readBytes().contentHashCode() to place; return "/kept/${t.title}" } }
+    private fun app(f: suspend (Bbm, Desk) -> Unit, dir: File = File("build/load-${System.nanoTime()}")): suspend () -> Unit = { dir.mkdirs(); val p = Desk(dir); val a = Bbm(p); try { f(a, p) } finally { a.scope.cancel(); dir.deleteRecursively() } }
+    private suspend fun until(what: String, ms: Long = 20_000, f: () -> Boolean) { val t = System.currentTimeMillis(); while (!f()) { if (System.currentTimeMillis() - t > ms) fail("waited in vain: $what"); delay(20) } }
+    private val sha get() = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+
+    @Test fun anUpdateSurvivesPauseAndBreak() = serve { url -> app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), sha)
+        breaks = 1; u.fetch(); until("the first part") { u.got > 300_000 }; u.stop(); assertNull(u.progress); delay(200); val had = u.got; u.fetch(); until("the rest") { p.put != null }
+        assertTrue("goes on where it was: $asked", asked.any { it.startsWith("bytes=") && it != "bytes=0-" }); assertTrue(had > 0); assertArrayEquals(data, p.put!!.readBytes()); assertTrue("the system shows it", p.told.any { it != null } && p.told.last() == null); assertNull(u.note) })() }
+    @Test fun aDamagedUpdateIsNeverInstalled() = serve { url -> app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), "0".repeat(64)); u.fetch(); until("the refusal") { u.note != null }; assertNull(p.put); assertNull(u.ready); assertTrue(u.note!!.contains("damaged")) })() }
+
+    @Test fun aDownloadCanRestAndGoToAnyPlace() = serve { url -> app({ a, p -> val t = Track("$url/a.flac", "One", source = Source.Archive, quality = "FLAC"); a.library.settings { it.copy(downloadPlace = "/mnt/stick") }; val d = a.downloads
+        d.add(listOf(t)); until("the first pieces") { (d.jobs.firstOrNull()?.got ?: 0) > 400_000 }; d.pause(t.id); delay(700); val got = d.jobs[0].got; assertEquals(Downloads.At.Paused, d.jobs[0].at); assertTrue(d.jobs[0].words.startsWith("Paused")); delay(500); assertEquals(got, d.jobs[0].got)
+        d.go(t.id); until("the speed") { d.jobs.firstOrNull()?.let { it.speed > 0 } != false }; until("the song") { a.library.data.value.downloads.containsKey(t.id) }; assertEquals(listOf(data.contentHashCode() to "/mnt/stick"), p.stored); assertTrue(d.jobs.isEmpty()); assertTrue(p.told.any { it?.paused == true }); assertTrue(a.library.data.value.waiting.isEmpty()) })() }
+
+    @Test fun theCarHasItsOwnSound() = runBlocking(Dispatchers.Main) { app({ a, _ -> val home = SoundSettings(on = true, bass = 0.4f); a.library.sound { home }; val name = Presets.equaliser.keys.first { it != "Flat" }; a.library.settings { it.copy(carSound = name) }
+        a.inCar(true); assertEquals(Presets.equaliser[name], a.library.data.value.sound.sliders); a.inCar(true); a.inCar(false); assertEquals(home, a.library.data.value.sound); assertNull(a.library.data.value.settings.homeSound); a.inCar(false); assertEquals(home, a.library.data.value.sound) })() }
+
+    /** The equaliser once stopped the desktop app. */
+    @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+    @Test fun everyCornerOfTheStudio() = runBlocking(Dispatchers.Main) { app({ _, _ -> for ((f, w, h) in listOf(Triple(Form.Phone, 412, 915), Triple(Form.Phone, 360, 374), Triple(Form.Phone, 915, 412), Triple(Form.Phone, 750, 830), Triple(Form.Desk, 420, 340), Triple(Form.Desk, 1320, 860), Triple(Form.Desk, 2560, 1400), Triple(Form.Tv, 960, 540))) { val d = File("build/studio-${System.nanoTime()}").apply { mkdirs() }; val a = Bbm(Shots.Fake(f, d)); a.library.settings { it.copy(welcomed = true) }
+        for (sheet in listOf(false, true)) { a.nav.fresh(); if (!sheet) a.nav.go(Page.Studio); val sc = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) { BbmApp(a, f, start = if (sheet) Menu.StudioMenu else null) }; var t = 0L
+            for (tab in listOf(0, 1, 2, 3, 1, 0)) { a.nav.studio = tab; repeat(14) { t += 16_666_667; sc.render(t); delay(1) } }; sc.close() }
+        a.scope.cancel(); d.deleteRecursively() } })() }
+}

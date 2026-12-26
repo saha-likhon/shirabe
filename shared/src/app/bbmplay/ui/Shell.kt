@@ -53,14 +53,16 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         val q by app.player.queue.collectAsState(); val playing = rememberTones(q.current?.art); val page = app.nav.current.page
         // An album's page takes the album's colours, everything else those of the song that plays.
         val here = when (page) { is Page.Opened -> rememberTones(page.card.art); is Page.ArtistPage -> rememberTones(page.art); else -> null }
-        BbmTheme(app, form, wide, here ?: playing, still, low) {
+        BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else 1f) {
+            // The app comes in softly when it opens, and leaves the same way.
+            val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.9f, 300f, 0.001f)) }
             val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val tv = form == Form.Tv; val root = remember { FocusRequester() }
             LaunchedEffect(app.updates.shown) { if (app.updates.shown) { sheets += Menu.Update; app.updates.shown = false } }
             // When a pane closes, the remote is back where it was before.
             SideEffect { if (app.nav.menu != (menu != null)) app.nav.menu = menu != null; app.nav.shut = { sheets.removeLastOrNull() } }
             val covered = menu != null || app.nav.open && q.current != null || app.nav.spot; var was by remember { mutableStateOf(false) }; if (tv) LaunchedEffect(covered) { if (!covered && was) repeat(30) { delay(60); if (app.nav.page?.invoke() == true || app.nav.page == null && runCatching { root.requestFocus() }.getOrDefault(false)) { was = false; return@LaunchedEffect } }; was = covered }
             CompositionLocalProvider(LocalMenu provides { x -> if (x == null) sheets.clear() else if (sheets.lastOrNull() != x) sheets += x }, LocalHaze provides haze) { val top = remember { HazeState() }; var veil by remember { mutableStateOf(false) }; LaunchedEffect(menu != null) { if (menu != null) veil = true else { delay(320); veil = false } }; SideEffect { app.nav.roomy = wide }
-                val lead = LocalKeys.current; Box(Modifier.fillMaxSize().onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (menu != null) false else shortcut(app, form, e) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
+                val lead = LocalKeys.current; Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (menu != null) false else shortcut(app, form, e) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
                     // The page steps back a little while the player lies over it.
                     // Sheets are glass over all that lies below them, the player included.
                     Box(Modifier.fillMaxSize().then(if (veil && !tv && app.platform.blurs) Modifier.hazeSource(top) else Modifier)) {
@@ -78,6 +80,8 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         }
     }
 }
+/** On a 4K or 8K screen without scaling of its own everything would be tiny: from there on it grows with the window. */
+fun magnify(w: Float, h: Float): Float = Math.pow(minOf(w / 2560.0, h / 1440.0).coerceAtLeast(1.0), 1.3).toFloat().coerceAtMost(4.2f)
 /** Arrow keys don't leave this pane. */
 fun Modifier.stay(): Modifier = focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
 
