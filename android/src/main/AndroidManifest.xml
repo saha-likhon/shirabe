@@ -21,7 +21,7 @@
     <application android:name=".BbmApplication" android:label="BBM-play" android:icon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner" android:theme="@style/App"
         android:allowBackup="false" android:supportsRtl="true" android:enableOnBackInvokedCallback="true" android:networkSecurityConfig="@xml/network" android:appCategory="audio" tools:targetApi="36">
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/car" />
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:resizeableActivity="true"
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:resizeableActivity="true" android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen|colorMode">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /><data android:host="music.youtube.com" /></intent-filter>

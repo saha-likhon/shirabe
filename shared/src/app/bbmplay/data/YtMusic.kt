@@ -175,10 +175,14 @@ object YtMusic {
         return Results(null, entries(c["contents"]), token(c))
     }
 
+    private fun flat(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]|feat\\.?.*$|- .*$"), "").filter { it.isLetterOrDigit() }
+    /** The official song behind a file that lacks its cover or its names. Only when title, singer and length all agree: no cover is better than a wrong one. */
+    suspend fun sure(t: Track): Track? { val x = flat(t.title); if (x.length < 2 || t.seconds < 20) return null; val a = flat(t.artists.firstOrNull()?.name.orEmpty()); val f = match(t.title, t.artist, t.seconds) ?: return null; val b = flat(f.artist); val off = kotlin.math.abs(f.seconds - t.seconds)
+        return f.takeIf { flat(it.title) == x && if (a.isEmpty()) off <= 1 && x.length > 6 else off <= 3 && b.isNotEmpty() && (a in b || b in a) } }
+
     /** The best match for a song known only by its names, as in a playlist from elsewhere. */
     suspend fun match(title: String, artist: String, seconds: Int): Track? {
         val found = search("$title $artist", SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track }.take(8)
-        fun flat(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]|feat\\.?.*$|- .*$"), "").filter { it.isLetterOrDigit() }
         val t = flat(title); val a = flat(artist.substringBefore(','))
         return found.map { f ->
             val ft = flat(f.title); val fa = flat(f.artist)

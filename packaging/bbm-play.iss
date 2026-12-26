@@ -1,4 +1,4 @@
-; ISCC /DVersion=1.0.0 /DApp=folder /DCpu=x64|arm64 /DName=file-name /O<out> bbm-play.iss
+; ISCC /DVersion=1.0.5 /DApp=folder /DCpu=x64|arm64 /DName=file-name /O<out> bbm-play.iss
 [Setup]
 AppId={{B5E0B6E4-7C1D-4F43-9A35-5D0C6E1B91A7}
 AppName=BBM-play
@@ -42,8 +42,8 @@ Type: filesandordirs; Name: "{app}\runtime"
 Source: "{#App}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\BBM-play"; Filename: "{app}\BBM-play.exe"
-Name: "{autodesktop}\BBM-play"; Filename: "{app}\BBM-play.exe"; Tasks: desktopicon
+Name: "{autoprograms}\BBM-play"; Filename: "{app}\BBM-play.exe"; AppUserModelID: "xskysharma.BBMplay"
+Name: "{autodesktop}\BBM-play"; Filename: "{app}\BBM-play.exe"; AppUserModelID: "xskysharma.BBMplay"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\BBM-play.exe"; Description: "Open BBM-play"; Flags: nowait postinstall skipifsilent

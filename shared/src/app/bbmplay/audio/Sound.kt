@@ -173,12 +173,26 @@ class Dsp(val rate: Int) {
 }
 
 /** The last moments of what is heard, for the moving pictures. */
+/** The shape of the songs as they were heard: one height for each of [N] parts. Nothing is guessed: a part nobody has heard yet has none. */
+object Heard {
+    const val N = 120
+    private val all = object : LinkedHashMap<String, FloatArray>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, FloatArray>?) = size > 60 }
+    fun of(id: String): FloatArray = synchronized(all) { all.getOrPut(id) { FloatArray(N) } }
+    /** Marks the second before [ms]. */
+    fun mark(id: String, ms: Long, whole: Long, v: Float) { if (whole <= 0) return; val a = of(id); val to = (ms * N / whole).toInt().coerceIn(0, N - 1); val from = ((ms - 1000).coerceAtLeast(0) * N / whole).toInt().coerceIn(0, to); for (i in from..to) a[i] = max(a[i], v) }
+}
 object Meter {
     const val SIZE = 2048
     private val ring = FloatArray(SIZE * 2); @Volatile private var at = 0
-    @Volatile var watched = false
+    /** How many pictures follow the music; without one there is less to do. */
+    val watchers = java.util.concurrent.atomic.AtomicInteger(); private val watched get() = watchers.get() > 0
     @Volatile private var rate = 48_000
+    /** How loud it is just now, 0 to 1, and the loudest since [take] was last asked. */
+    @Volatile var level = 0f; private set
+    @Volatile private var peak = 0f
+    fun take(): Float { val p = peak; peak = 0f; return p }
     fun feed(b: FloatArray, frames: Int, r: Int) {
+        if (frames > 0) { var s = 0f; var i = 0; var n = 0; while (i < frames) { val x = b[2 * i] + b[2 * i + 1]; s += x * x; n++; i += 8 }; val v = ((10 * log10(s / n / 4 + 1e-9f) + 42) / 36).coerceIn(0f, 1f); level = v; if (v > peak) peak = v }
         if (!watched) return
         rate = r; var p = at
         for (i in 0 until frames) { ring[p] = (b[2 * i] + b[2 * i + 1]) * 0.5f; p = (p + 1) and (ring.size - 1) }

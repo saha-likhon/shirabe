@@ -71,7 +71,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
         library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat); order = d.queue; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
-        scope.launch { var n = 0; while (isActive) { delay(1000); if (engine.playing) { heard += 1000; count(); ahead() ; if (++n % 10 == 0) remember() } } }
+        scope.launch { var n = 0; while (isActive) { delay(1000); if (engine.playing) { heard += 1000; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -135,6 +135,8 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         while (left.isNotEmpty()) { val last = out.lastOrNull()?.artist; val i = left.indices.take(12).firstOrNull { left[it].artist != last } ?: 0; out += left.removeAt(i) }
         return out
     }
+    /** The same song with better names or a better picture. */
+    fun better(t: Track) { _queue.update { q -> q.copy(tracks = q.tracks.map { if (it.id == t.id) t else it }) }; order = order.map { if (it.id == t.id) t else it } }
     fun playNext(t: List<Track>) = insert(t, _queue.value.index + 1)
     fun add(t: List<Track>) = insert(t, _queue.value.tracks.size)
     private fun insert(t: List<Track>, at: Int) {
@@ -157,7 +159,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         val n = following() ?: return
         if (n.live || prepared?.first == n.id || preparing?.isActive == true || _state.value.sleepAfterSong) return
         val left = durationMs - positionMs
-        if (positionMs < 6000 && left > 40_000) return
+        if (positionMs < 2000 && left > 40_000) return
         preparing = scope.launch {
             val s = runCatching { streams(n, false) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: run { delay(8000); return@launch }
             prepared = n.id to s

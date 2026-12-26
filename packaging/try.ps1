@@ -3,6 +3,10 @@
 param([string]$Folder, [string]$Picture)
 $ErrorActionPreference = 'Stop'
 $env:BBMPLAY_TRY = '1'
+# A library with one resting song, so that there is something to show.
+$home2 = Join-Path $env:APPDATA 'BBM-play'; New-Item -ItemType Directory -Force $home2 | Out-Null
+$art = 'file:///' + ((Resolve-Path (Join-Path $PSScriptRoot '..\desktop\icons\256.png')).Path -replace '\\', '/')
+[IO.File]::WriteAllText((Join-Path $home2 'library.json'), (@{ queue = @(@{ id = 'C:\none.wav'; title = 'Try'; artists = @(@{ name = 'BBM-play' }); art = $art; seconds = 60; source = 'File' }); queueIndex = 0; settings = @{ welcomed = $true; findCovers = $false } } | ConvertTo-Json -Depth 6))
 $exe = Join-Path (Resolve-Path $Folder) 'BBM-play.exe'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
@@ -39,6 +43,17 @@ foreach ($i in 1..60) {
 "window: $w x $h, colours: $count"
 if ($count -le 200) { Get-Content $out -ErrorAction Ignore; throw 'nothing was drawn' }
 if ($Picture) { $shot.Save($Picture, [Drawing.Imaging.ImageFormat]::Jpeg) }
+# Windows' own media panel must know the app: song, cover, buttons and time.
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$wait = ([WindowsRuntimeExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, $type) { $t = $wait.MakeGenericMethod($type).Invoke($null, @($op)); [void]$t.Wait(10000); $t.Result }
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$all = (Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])).GetSessions()
+$mine = $all | Where-Object { $_.SourceAppUserModelId -match 'BBM' } | Select-Object -First 1
+if (-not $mine) { Get-Content (Join-Path $env:APPDATA 'BBM-play\panel.txt') -ErrorAction Ignore; throw "the media panel does not know the app; it knows: $($all | ForEach-Object { $_.SourceAppUserModelId })" }
+$song = Await ($mine.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+"media panel: $($song.Title) / $($song.Artist), cover: $($null -ne $song.Thumbnail), status $($mine.GetPlaybackInfo().PlaybackStatus), length $($mine.GetTimelineProperties().EndTime)"
+if ($song.Title -ne 'Try' -or $null -eq $song.Thumbnail) { throw 'the media panel shows the wrong song' }
 Get-Content $out -ErrorAction Ignore | Select-Object -First 60
 $app.Refresh()
 Get-Process BBM-play -ErrorAction Ignore | Stop-Process -Force

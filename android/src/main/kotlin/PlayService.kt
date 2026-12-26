@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.*
 /** Shows the app's player to Android: notification, lock screen, headsets, watches and cars. */
 @OptIn(UnstableApi::class)
 class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLooper()) {
-    init { app.scope.launch { combine(app.player.queue, app.player.state) { q, s -> q to s }.collect { invalidateState() } } }
+    init { app.scope.launch { combine(app.player.queue, app.player.state, app.verse.line) { q, s, l -> Triple(q, s, l) }.collect { invalidateState() } } }
     override fun getState(): State {
         val q = app.player.queue.value; val s = app.player.state.value; val from = (q.index - 20).coerceAtLeast(0); val near = q.tracks.drop(from).take(80)
         val cmd = Player.Commands.Builder().addAll(COMMAND_PLAY_PAUSE, COMMAND_PREPARE, COMMAND_STOP, COMMAND_SEEK_TO_DEFAULT_POSITION, COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_MEDIA_ITEM, COMMAND_SEEK_BACK, COMMAND_SEEK_FORWARD, COMMAND_SET_REPEAT_MODE, COMMAND_SET_SHUFFLE_MODE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_TIMELINE, COMMAND_GET_METADATA, COMMAND_SET_MEDIA_ITEM, COMMAND_CHANGE_MEDIA_ITEMS, COMMAND_RELEASE).build()
@@ -35,7 +35,7 @@ class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLoope
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build())
         if (near.isEmpty()) return b.setPlaybackState(STATE_IDLE).build()
         val i = (q.index - from).coerceIn(near.indices)
-        return b.setPlaylist(near.mapIndexed { k, t -> val dur = if (k == i) app.player.durationMs else t.seconds * 1000L; MediaItemData.Builder("${from + k}:${t.id}").setMediaItem(item(app, t)).setDurationUs(if (dur > 0 && !t.live) dur * 1000 else C.TIME_UNSET).setIsSeekable(!t.live).build() })
+        return b.setPlaylist(near.mapIndexed { k, t -> val dur = if (k == i) app.player.durationMs else t.seconds * 1000L; MediaItemData.Builder("${from + k}:${t.id}").setMediaItem(item(app, t, line = if (k == i) app.verse.line.value else null)).setDurationUs(if (dur > 0 && !t.live) dur * 1000 else C.TIME_UNSET).setIsSeekable(!t.live).build() })
             .setCurrentMediaItemIndex(i).setPlaybackState(if (s.waiting) STATE_BUFFERING else STATE_READY).setContentPositionMs(PositionSupplier { app.player.positionMs }).setContentBufferedPositionMs(PositionSupplier { app.player.bufferedMs }).build()
     }
     private fun done(f: () -> Unit): ListenableFuture<*> { f(); return Futures.immediateVoidFuture() }
@@ -48,7 +48,18 @@ class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLoope
     override fun handleSeek(i: Int, ms: Long, cmd: Int) = done { when (cmd) {
         COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> app.player.next(); COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> app.player.previous()
         else -> { val q = app.player.queue.value; val at = (q.index - 20).coerceAtLeast(0) + i; if (at != q.index && i != C.INDEX_UNSET) app.player.jump(at) else app.player.seek(if (ms == C.TIME_UNSET) 0 else ms) } } }
-    companion object { fun item(app: Bbm, t: Track, prefix: String = "", browse: Boolean = false): MediaItem = MediaItem.Builder().setMediaId(prefix + t.id).setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album?.name).setArtworkUri(resolveArt(app, t.art, 544)?.let(Uri::parse)).setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build() }
+    companion object { fun item(app: Bbm, t: Track, prefix: String = "", browse: Boolean = false, line: String? = null): MediaItem = MediaItem.Builder().setMediaId(prefix + t.id).setMediaMetadata(MediaMetadata.Builder().setTitle(if (line == null) t.title else "${t.title} • ${t.artist}").setArtist(line?.ifEmpty { null } ?: t.artist).setAlbumTitle(t.album?.name).setArtworkUri(resolveArt(app, t.art, 1000)?.let(Uri::parse)).setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build() }
+}
+
+/** The cover in full size for the lock screen and the notification, from the same place as in the app; the app's own mark when a song has none. */
+@OptIn(UnstableApi::class)
+private class Covers(private val c: Context, private val app: Bbm) : androidx.media3.common.util.BitmapLoader {
+    private fun mark() = android.graphics.BitmapFactory.decodeResource(c.resources, R.drawable.ic_badge)
+    override fun supportsMimeType(m: String) = m.startsWith("image/")
+    override fun decodeBitmap(d: ByteArray): ListenableFuture<Bitmap> = Futures.immediateFuture(android.graphics.BitmapFactory.decodeByteArray(d, 0, d.size) ?: mark())
+    override fun loadBitmap(u: Uri): ListenableFuture<Bitmap> { val f = SettableFuture.create<Bitmap>(); app.scope.launch { try { val b = (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(u.toString()).size(1000).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap(); f.set(b ?: mark()) } catch (e: Exception) { f.setException(e) } }; return f }
+    /** Without a picture's address there is still something to show. */
+    override fun loadBitmapFromMetadata(m: MediaMetadata): ListenableFuture<Bitmap>? = m.artworkUri?.let(::loadBitmap) ?: Futures.immediateFuture(mark())
 }
 
 @OptIn(UnstableApi::class)
@@ -57,7 +68,7 @@ class PlayService : MediaLibraryService() {
     private val app get() = (application as BbmApplication).bbm
     override fun onCreate() {
         super.onCreate(); setMediaNotificationProvider(DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_note) })
-        session = MediaLibrarySession.Builder(this, SessionPlayer(app), Tree()).setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+        session = MediaLibrarySession.Builder(this, SessionPlayer(app), Tree()).setBitmapLoader(CacheBitmapLoader(Covers(this, app))).setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
         app.scope.launch { combine(app.player.queue, app.library.data) { q, d -> q.current?.let { t -> d.liked.any { it.id == t.id } } }.distinctUntilChanged().collect { on -> session?.setMediaButtonPreferences(ImmutableList.of(CommandButton.Builder(if (on == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED).setDisplayName(if (on == true) "Remove from liked songs" else "Like").setSessionCommand(LIKE).build())) } }
     }
     override fun onGetSession(c: MediaSession.ControllerInfo) = session
@@ -90,10 +101,10 @@ class PlayService : MediaLibraryService() {
 /** The song on the home screen. */
 class Widget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { val app = (c.applicationContext as BbmApplication).bbm; app.scope.launch { draw(c.applicationContext, app) } }
-    override fun onReceive(c: Context, i: Intent) { val app = (c.applicationContext as BbmApplication).bbm; when (i.action) { "play" -> app.player.toggle(); "next" -> app.player.next(); else -> super.onReceive(c, i) } }
+    override fun onReceive(c: Context, i: Intent) { val app = (c.applicationContext as BbmApplication).bbm; when (i.action) { "play" -> app.player.toggle(); "next" -> app.player.next(); "prev" -> app.player.previous(); else -> super.onReceive(c, i) } }
     companion object { private var last: Pair<String?, Bitmap?>? = null
         suspend fun draw(c: Context, app: Bbm) { val m = AppWidgetManager.getInstance(c) ?: return; val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java)); if (ids.isEmpty()) return; val t = app.player.queue.value.current; val v = RemoteViews(c.packageName, R.layout.widget)
             fun act(a: String) = PendingIntent.getBroadcast(c, a.hashCode(), Intent(c, Widget::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
             v.setTextViewText(R.id.w_title, t?.title ?: "BBM-play"); v.setTextViewText(R.id.w_artist, t?.artist ?: "Press play"); v.setImageViewResource(R.id.w_play, if (app.player.state.value.playing) R.drawable.ic_pause else R.drawable.ic_play); v.setOnClickPendingIntent(R.id.w_play, act("play")); v.setOnClickPendingIntent(R.id.w_next, act("next")); v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            val pic = last?.takeIf { it.first == t?.art }?.second ?: t?.art?.let { a -> (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(resolveArt(app, a, 200)).size(160).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap() }.also { last = t?.art to it }; if (pic != null) v.setImageViewBitmap(R.id.w_art, pic) else v.setImageViewResource(R.id.w_art, R.drawable.ic_mark); m.updateAppWidget(ids, v) } }
+            val pic = last?.takeIf { it.first == t?.art }?.second ?: t?.art?.let { a -> (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(resolveArt(app, a, 200)).size(160).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap() }.also { last = t?.art to it }; if (pic != null) v.setImageViewBitmap(R.id.w_art, pic) else v.setImageViewResource(R.id.w_art, R.drawable.ic_badge); m.updateAppWidget(ids, v) } }
 }

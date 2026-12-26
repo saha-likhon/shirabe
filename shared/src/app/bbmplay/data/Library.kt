@@ -15,18 +15,20 @@ import java.time.*
 @Serializable enum class Quality(val label: String) { Best("Best"), Balanced("Balanced"), Saver("Data saver") }
 @Serializable
 data class Settings(
-    val look: Look = Look.Dark, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true,
+    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Vinyl, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true,
     val quality: Quality = Quality.Best, val mobile: Quality = Quality.Balanced, val downloads: Quality = Quality.Best, val downloadWifi: Boolean = true,
     val autoplay: Boolean = true, val volume: Float = 1f, val cacheMb: Int = 1024, val hideExplicit: Boolean = false, val region: String? = null, val language: String? = null,
     val musicFolders: List<String> = emptyList(), val serverHost: String = "", val serverUser: String = "", val updates: Boolean = true, val lyricsSize: Float = 1f, val lyricsOffset: Int = 0,
-    val scale: Float = 1f, val welcomed: Boolean = false, val skipTalk: Boolean = true,
+    val scale: Float = 1f, val welcomed: Boolean = false, val skipTalk: Boolean = true, val slim: Boolean = false,
+    /** The line being sung on the lock screen, missing covers looked up, and the small player when the app is left. */
+    val lockLyrics: Boolean = true, val findCovers: Boolean = true, val autoFloat: Boolean = false,
 )
 @Serializable
 data class LibraryData(
     val liked: List<Track> = emptyList(), val playlists: List<Playlist> = emptyList(), val saved: List<Card> = emptyList(), val recent: List<Track> = emptyList(),
     val downloads: Map<String, Downloaded> = emptyMap(), val stations: List<Track> = emptyList(), val searches: List<String> = emptyList(), val hidden: Set<String> = emptySet(),
     val sound: SoundSettings = SoundSettings(), val settings: Settings = Settings(), val curves: List<EqCurve> = emptyList(),
-    val queue: List<Track> = emptyList(), val queueIndex: Int = 0, val queueFrom: String = "", val queuePosition: Long = 0, val repeat: Repeat = Repeat.Off,
+    val queue: List<Track> = emptyList(), val queueIndex: Int = 0, val queueFrom: String = "", val queuePosition: Long = 0, val repeat: Repeat = Repeat.Off, val details: Map<String, Track> = emptyMap(),
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
 /** One listening: short names, because there are many. */
@@ -59,6 +61,8 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     } }
     private inline fun change(f: (LibraryData) -> LibraryData) { _data.update(f); dirty.trySend(Unit) }
 
+    /** What was found out about one of the user's own files; nothing found is remembered as well. */
+    fun detail(t: Track) = change { it.copy(details = (if (it.details.size > 4000) it.details.entries.drop(500).associate { e -> e.toPair() } else it.details) + (t.id to t)) }
     fun settings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
     fun sound(f: (SoundSettings) -> SoundSettings) = change { it.copy(sound = f(it.sound)) }
     fun like(t: Track) = change { d -> d.copy(liked = if (d.liked.any { it.id == t.id }) d.liked.filter { it.id != t.id } else listOf(t) + d.liked) }

@@ -11,6 +11,8 @@ import kotlinx.serialization.encodeToString
 import java.awt.*
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Windows and Linux. */
 class Desk(override val dir: File = home(), override val cache: File = cacheHome()) : Platform {
@@ -24,13 +26,18 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
         val ffmpeg: String = parts?.let { File(it, if (windows) "ffmpeg.exe" else "ffmpeg") }?.takeIf { it.exists() }?.path ?: "ffmpeg"
     }
     override val form get() = Form.Desk
-    override val version: String = System.getProperty("bbmplay.version") ?: "1.0.0"
+    override val version: String = System.getProperty("bbmplay.version") ?: "1.0.5"
     override val country: String get() = java.util.Locale.getDefault().country.ifEmpty { "US" }
     override val language: String get() = java.util.Locale.getDefault().language.ifEmpty { "en" }
     var window: Frame? = null
     override fun font(weight: FontWeight) = Font("font/figtree_${weight.weight}.ttf", weight)
     override fun engine(cache: SongCache, key: (Track) -> String): Engine = FfmpegEngine(ffmpeg, cache, key)
     override fun open(url: String) { runCatching { if (windows) ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start() else ProcessBuilder("xdg-open", url).start() } }
+    override val floats get() = true
+    var small by androidx.compose.runtime.mutableStateOf(false)
+    override fun float() { small = true }
+    override fun hasArt(t: Track) = t.art != null && (!t.art!!.startsWith("file:") || runCatching { File(java.net.URI(t.art!!)).exists() }.getOrDefault(false))
+    override fun badge() = Badge
     override fun share(title: String, text: String) { copy(text.lines().last()); said?.invoke("Link copied") }
     var said: ((String) -> Unit)? = null
     override fun copy(text: String) { runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) } }
@@ -41,30 +48,12 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     private fun music(): File { if (!windows) runCatching { ProcessBuilder("xdg-user-dir", "MUSIC").start().inputStream.bufferedReader().readText().trim().ifEmpty { null }?.let { val f = File(it); if (f.path != user) return f } }; return File(user, "Music") }
 
     // ---- own files
-    @Serializable private data class Seen(val at: Long, val track: Track)
-    private val sound = setOf("flac", "mp3", "m4a", "opus", "ogg", "oga", "wav", "aiff", "aif", "aac", "wma", "ape", "wv", "alac", "mka", "dsf", "dff")
-    override suspend fun ownMusic(folders: List<String>): List<Track> = withContext(Dispatchers.IO) {
-        val book = File(cache, "own.json"); val known = runCatching { json.decodeFromString<Map<String, Seen>>(book.readText()) }.getOrDefault(emptyMap())
-        val files = (listOf(music()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in sound }.take(50_000).toList() }.distinctBy { it.path }
-        val gate = Semaphore(maxOf(2, Runtime.getRuntime().availableProcessors() - 1)); File(cache, "covers").mkdirs()
-        val out = files.map { f -> async { known[f.path]?.takeIf { it.at == f.lastModified() } ?: gate.withPermit { runCatching { Seen(f.lastModified(), read(f)) }.getOrNull() } } }.awaitAll()
-        val now = files.zip(out).mapNotNull { (f, s) -> s?.let { f.path to it } }.toMap(); runCatching { cache.mkdirs(); book.writeText(json.encodeToString(now)) }
-        now.values.sortedByDescending { it.at }.map { it.track }
-    }
-    internal fun read(f: File): Track {
-        val pic = File(cache, "covers/${Integer.toHexString(f.path.hashCode())}${f.length().toString(16)}.jpg")
-        val p = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-y", "-i", f.path, "-map", "0:v:0?", "-frames:v", "1", "-vf", "scale='min(700,iw)':-2", "-q:v", "3", "-f", "image2", "-update", "1", pic.path).redirectErrorStream(true).start(); val text = p.inputStream.bufferedReader().readText(); p.waitFor()
-        val tags = HashMap<String, String>(); text.lineSequence().takeWhile { !it.startsWith("Output") && !it.startsWith("Stream mapping") }.forEach { l -> Regex("^\\s+([A-Za-z_ ]+?)\\s*: (.+)$").find(l)?.let { tags.putIfAbsent(it.groupValues[1].lowercase(), it.groupValues[2].trim()) } }
-        val a = Regex("Audio: (\\S+?),? .*?(\\d+) Hz").find(text) ?: throw java.io.IOException("no sound"); val line = text.lineSequence().first { "Audio:" in it }; val codec = a.groupValues[1].lowercase().trimEnd(','); val hz = a.groupValues[2].toInt()
-        val d = Regex("Duration: (\\d+):(\\d+):(\\d+)").find(text)?.destructured?.let { (h, m, s) -> h.toInt() * 3600 + m.toInt() * 60 + s.toInt() } ?: 0
-        val name = when { codec.startsWith("pcm") -> if (f.extension.startsWith("aif", true)) "AIFF" else "WAV"; codec == "vorbis" -> "Ogg"; else -> codec.uppercase() }
-        val bits = if ("(24 bit)" in line || "pcm_s24" in line) " 24-bit" else if (name in listOf("FLAC", "ALAC", "WAV", "AIFF")) " 16-bit" else ""
-        val kb = Regex("(\\d+) kb/s").find(line)?.groupValues?.get(1)
-        val near = f.parentFile.listFiles { x -> x.extension.lowercase() in listOf("jpg", "jpeg", "png") }?.minByOrNull { if (Regex("cover|folder|front", RegexOption.IGNORE_CASE).containsMatchIn(it.name)) 0 else 1 }
-        val guess = f.nameWithoutExtension.replace(Regex("^\\d{1,3}[ .-]+"), "").split(" - ", limit = 2)
-        return Track(f.path, tags["title"] ?: guess.last(), listOfNotNull((tags["artist"] ?: tags["album_artist"] ?: guess.takeIf { it.size == 2 }?.first())?.let { Ref(it) }), tags["album"]?.let { Ref(it) }, (pic.takeIf { it.length() > 0 } ?: near)?.toURI()?.toString(), d, source = Source.File,
-            quality = "$name$bits " + if (bits.isNotEmpty()) "%s kHz".format((hz / 1000.0).toString().removeSuffix(".0")) else kb?.let { "$it kbps" }.orEmpty(), year = tags["date"]?.take(4))
-    }
+    private val files = OwnFiles(cache) { a, f -> ProcessBuilder(listOf(ffmpeg) + a).apply { f?.let { redirectInput(it) } }.start() }
+    override suspend fun ownMusic(folders: List<String>): List<Track> { val l = withContext(Dispatchers.IO) { (listOf(music()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in Formats.all }.take(50_000).toList() }.distinctBy { it.path }.map(::found) }; return files.read(l, "own.json") }
+    private val beside = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun found(f: File) = OwnFiles.Found(f.path, f.name, f.lastModified(), { f.path }, beside.getOrPut(f.parent) { f.parentFile.listFiles { x -> x.extension.lowercase() in listOf("jpg", "jpeg", "png") }?.minByOrNull { if (Regex("cover|folder|front", RegexOption.IGNORE_CASE).containsMatchIn(it.name)) 0 else 1 }?.toURI()?.toString().orEmpty() }.ifEmpty { null })
+    internal fun read(f: File): Track = files.one(found(f))
+
     override suspend fun store(song: File, t: Track, codec: String): String {
         val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }
         return withContext(Dispatchers.IO) {

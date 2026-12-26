@@ -36,34 +36,51 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import app.bbmplay.*
 import app.bbmplay.data.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.chrisbanes.haze.*
 import kotlin.math.*
 
+/** 3D touch: the surface tilts away under the finger or the mouse like a pane of glass, and the light runs after it. It lies flat again as soon as the list moves. */
+fun Modifier.deep(shape: Shape): Modifier = composed { val press = remember { mutableFloatStateOf(0f) }; val at = remember { mutableStateOf(Offset(0.5f, 0.5f)) }; val k = animateFloatAsState(press.floatValue, spring(0.58f, 380f), label = "deep"); val dark = paint.dark
+    pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Final); val c = e.changes.firstOrNull() ?: continue; press.floatValue = if (c.pressed) { if (e.type == PointerEventType.Move && c.isConsumed) 0f else if (e.type == PointerEventType.Press || press.floatValue > 0f) 1f else 0f } else if (c.type == PointerType.Mouse && e.type != PointerEventType.Exit) 0.5f else 0f
+        if (press.floatValue > 0f && size.width > 0 && size.height > 0) at.value = Offset((c.position.x / size.width).coerceIn(0f, 1f), (c.position.y / size.height).coerceIn(0f, 1f)) } } }
+        .graphicsLayer { val v = k.value; if (abs(v) > 0.002f) { val far = 9.dp.toPx(); val most = { side: Float -> Math.toDegrees(atan(far / (side / 2).coerceAtLeast(1f)).toDouble()).toFloat().coerceAtMost(12f) }; rotationY = (at.value.x - 0.5f) * 2 * most(size.width) * v; rotationX = (0.5f - at.value.y) * 2 * most(size.height) * v; cameraDistance = 11f } }
+        .drawWithContent { drawContent(); val v = k.value.coerceIn(0f, 1f); if (v > 0.01f) { val o = shape.createOutline(size, layoutDirection, this); val c = Offset(at.value.x * size.width, at.value.y * size.height); drawOutline(o, Brush.radialGradient(listOf(Color.White.copy((if (dark) 0.20f else 0.42f) * v), Color.Transparent), c, size.maxDimension.coerceAtMost(260.dp.toPx()) * 0.75f)); drawOutline(o, Brush.linearGradient(listOf(Color.White.copy(0.55f * v), Color.Transparent, Color.White.copy(0.16f * v)), c, Offset(size.width - c.x, size.height - c.y)), style = Stroke(1.2.dp.toPx())) } } }
+
 /** Something that can be pressed: by finger, mouse, keyboard or a TV's remote. It gives way, and shows where the remote is. */
 fun Modifier.tap(shape: Shape = RoundedCornerShape(14.dp), sink: Float = 0.96f, grow: Float = 1f, ring: Boolean = true, hold: (() -> Unit)? = null, label: String? = null, role: Role? = Role.Button, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
     val i = remember { MutableInteractionSource() }; val down by i.collectIsPressedAsState(); val focused by i.collectIsFocusedAsState(); val over by i.collectIsHoveredAsState()
     val keys = LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard || LocalForm.current == Form.Tv
     val lit = focused && keys; val p = paint
-    val z = animateFloatAsState(if (down) sink else if (lit) grow else 1f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "tap")
-    val glow = animateFloatAsState(if (lit) 1f else if (over) 0.35f else 0f, tween(140), label = "over")
-    this.graphicsLayer { scaleX = z.value; scaleY = z.value }
+    val deep = LocalDeep.current; val tv = LocalForm.current == Form.Tv; val tick = if (deep && !tv) LocalApp.current.platform else null
+    // Held down, it sinks further until its options open.
+    var further by remember { mutableStateOf(false) }; if (hold != null && deep) LaunchedEffect(down) { further = false; if (down) { delay(130); further = true } }
+    val z = animateFloatAsState(if (down) sink - (if (further) 0.035f else 0f) else if (lit) grow else 1f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "tap")
+    val glow = animateFloatAsState(if (lit) 1f else if (over) 0.35f else 0f, tween(if (tv && deep) 320 else 140), label = "over")
+    val spot = LocalSpot.current; val me = if (spot != null) remember { FocusRequester() } else null
+    this.then(if (spot != null) Modifier.focusRequester(me!!).onFocusChanged { if (it.isFocused) spot.value = me } else Modifier).graphicsLayer { val lift = if (tv && deep) 1f + glow.value * (10.dp.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(0.06f) else 1f; scaleX = z.value * lift; scaleY = z.value * lift }.then(if (deep && !tv) Modifier.deep(shape) else Modifier)
         .drawWithContent { drawContent(); val g = glow.value; if (g > 0f) { val o = shape.createOutline(size, layoutDirection, this)
-            if (!lit || !ring) drawOutline(o, p.text.copy(alpha = 0.10f * g)); if (lit && ring) drawOutline(o, p.text.copy(alpha = g), style = Stroke(2.5.dp.toPx())) } }
-        .combinedClickable(i, null, enabled, label, role, onLongClick = hold, onClick = onClick)
+            if (!lit || !ring) drawOutline(o, p.text.copy(alpha = 0.10f * g)); if (lit && ring) drawOutline(o, p.text.copy(alpha = g), style = Stroke(2.5.dp.toPx()))
+            // On a television the light runs once across what the remote has reached.
+            if (tv && deep && lit && g < 1f) { val x = size.width * (g * 1.6f - 0.3f); val w = size.height.coerceAtLeast(size.width * 0.3f); drawOutline(o, Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(0.30f), Color.Transparent), Offset(x - w / 2, 0f), Offset(x + w / 2, size.height))) } } }
+        .combinedClickable(i, null, enabled, label, role, onLongClick = hold, onClick = if (tick != null) ({ tick.tick(); onClick() }) else onClick)
         .let { m -> if (hold != null) m.pointerInput(hold) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; hold() } } } } else m }
 }
 
+/** On a television: a place where the page notes what the remote was on last. */
+val LocalSpot = staticCompositionLocalOf<MutableState<FocusRequester?>?> { null }
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
-/** Frosted glass with a rim that catches the light. On a TV, and when glass is off, it is a plain dark pane. */
+/** Frosted glass: what lies behind melts into soft colour, and the upper rim catches the light. On a TV, and when glass is off, it is a plain pane. */
 fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
-    val tint = if (p.dark) lerp(lerp(p.ground, Color.White, 0.09f), p.glow, 0.07f) else lerp(Color.White, p.glow, 0.04f)
-    val m = if (on) clip(shape).hazeEffect(h) { blurRadius = 30.dp; noiseFactor = 0f; backgroundColor = p.ground; tints = listOf(HazeTint(tint.copy(alpha = if (strong) 0.82f else 0.66f))) } else clip(shape).background(tint.copy(alpha = 0.97f))
-    m.drawWithCache { val b = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.07f else 0.5f), Color.Transparent), endY = size.height * 0.6f); onDrawWithContent { drawRect(b); drawContent() } }
-        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(if (p.dark) 0.30f else 0.9f), Color.White.copy(if (p.dark) 0.05f else 0.3f), p.glow.copy(0.30f)), Offset.Zero, Offset.Infinite), shape)
+    val tint = if (p.dark) lerp(lerp(p.ground, Color.White, 0.11f), p.glow, 0.05f) else lerp(Color.White, p.glow, 0.02f)
+    val m = if (on) clip(shape).hazeEffect(h) { blurRadius = 44.dp; noiseFactor = 0f; backgroundColor = p.ground; tints = listOf(HazeTint(tint.copy(alpha = if (strong) 0.80f else if (p.dark) 0.62f else 0.66f))) } else clip(shape).background(if (strong) tint else tint.copy(alpha = 0.98f))
+    m.drawWithCache { val b = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.06f else 0.45f), Color.Transparent), endY = size.height * 0.55f); onDrawWithContent { drawRect(b); drawContent() } }
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.20f else 0.95f), Color.White.copy(if (p.dark) 0.06f else 0.45f))), shape)
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
@@ -77,8 +94,8 @@ fun RoundB(i: ImageVector, label: String, size: Dp = 44.dp, icon: Dp = size * 0.
 @Composable
 fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = paint; val sh = CircleShape
-    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, onClick = onClick).clip(sh).then(if (filled) Modifier.background(p.accent) else Modifier.background(p.high.part(0.86f)).border(1.dp, p.line, sh)).padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        val c = if (filled) p.onAccent else p.text
+    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, onClick = onClick).clip(sh).then(if (filled) Modifier.background(p.text) else Modifier.background(p.high.part(0.9f)).border(1.dp, p.line, sh)).padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        val c = if (filled) p.ground else p.text
         if (icon != null) { Ic(icon, if (big) 22.dp else 18.dp, c); if (text.isNotEmpty()) Spacer(Modifier.width(8.dp)) }
         if (text.isNotEmpty()) T(text, Type.item.copy(fontSize = if (big) 15.sp else 13.5.sp), color = c, modifier = Modifier.weight(1f, false))
     }
@@ -111,13 +128,15 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
 
 @Composable
 fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: Boolean = true, sub: String? = null, pad: Dp = side(), trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
-    val app = LocalApp.current; val p = paint; val q by app.player.queue.collectAsState(); val now = q.current?.id == t.id; val menu = LocalMenu.current; val d by app.library.data.collectAsState()
-    Row(modifier.fillMaxWidth().padding(horizontal = pad - 8.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.glow.copy(0.13f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    val app = LocalApp.current; val p = paint; val menu = LocalMenu.current
+    // A row listens only to what concerns it, so that a list stays light while songs change.
+    val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(app.player.queue.value.current?.id == t.id); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(t.id in app.library.data.value.downloads)
+    Row(modifier.fillMaxWidth().padding(horizontal = pad - 8.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.text.copy(0.07f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { if (now && !art) Dancing(16.dp, p.accent) else T("$number", Type.item, color = p.faint) }
         if (art) Box { Art(t.art, Modifier.size(52.dp), RoundedCornerShape(11.dp), 160, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
         Spacer(Modifier.width(if (art || number == null) 13.dp else 6.dp))
         Column(Modifier.weight(1f)) { T(t.title, Type.item, color = if (now) p.accent else p.text)
-            Row(verticalAlignment = Alignment.CenterVertically) { Marks(t); if (d.downloads.containsKey(t.id)) { Ic(Icons.Rounded.DownloadForOffline, 15.dp, p.accent); Spacer(Modifier.width(5.dp)) }; T(sub ?: listOf(t.artist, t.album?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" • "), Type.small, color = p.soft) } }
+            Row(verticalAlignment = Alignment.CenterVertically) { Marks(t); if (here) { Ic(Icons.Rounded.DownloadForOffline, 15.dp, p.accent); Spacer(Modifier.width(5.dp)) }; T(sub ?: listOf(t.artist, t.album?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" • "), Type.small, color = p.soft) } }
         if (t.seconds > 0 && trailing == null && LocalWide.current) T(time(t.seconds * 1000L), Type.small, color = p.faint, modifier = Modifier.padding(horizontal = 10.dp))
         if (trailing != null) trailing() else if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.MoreHoriz, "More for ${t.title}", 42.dp, 21.dp, p.soft) { menu(Menu.ForSong(t)) }
     }
@@ -158,7 +177,7 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
 
 @Composable
 fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector? = Icons.Rounded.Search, lines: Int = 1, secret: Boolean = false, focus: FocusRequester? = null, action: ImeAction = ImeAction.Search, end: (@Composable () -> Unit)? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) { val p = paint; var on by remember { mutableStateOf(false) }
-    Row(modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.high.part(0.9f)).border(1.5.dp, if (on) p.accent else p.line, RoundedCornerShape(26.dp)).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(p.high.part(0.9f)).border(1.5.dp, if (on) p.accent else p.line, RoundedCornerShape(18.dp)).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, 22.dp, p.soft); Spacer(Modifier.width(12.dp)) }
         BasicTextField(value, onChange, Modifier.weight(1f).padding(vertical = 14.dp).then(if (focus != null) Modifier.focusRequester(focus) else Modifier).onFocusChanged { on = it.isFocused }.semantics { contentDescription = hint }.onPreviewKeyEvent { if (it.key == Key.Enter && lines == 1) { if (it.type == KeyEventType.KeyDown) onDone(); true } else false }, singleLine = lines == 1, maxLines = lines, textStyle = LocalTextStyle.current.merge(Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)).copy(color = p.text), cursorBrush = SolidColor(p.accent),
             visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, keyboardOptions = KeyboardOptions(imeAction = if (lines == 1) action else ImeAction.Default), keyboardActions = KeyboardActions { onDone() }, decorationBox = { f -> Box { if (value.isEmpty()) T(hint, Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium), color = p.faint); f() } })
@@ -176,9 +195,9 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         .pointerInput(range) { detectHorizontalDragGestures({ hold = true }, { hold = false; done() }, { hold = false }) { c, _ -> c.consume(); change((range.start + (c.position.x / size.width).coerceIn(0f, 1f) * (range.endInclusive - range.start))) } }) {
         val h = thick.toPx() * fat.value; val y = size.height / 2; fun x(v: Float) = size.width * ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
-        drawRoundRect(Brush.horizontalGradient(listOf(p.second, p.glow), 0f, size.width), Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); drawCircle(Color.White, h * 0.95f + 2.dp.toPx(), Offset(b.coerceIn(h, size.width - h), y))
+        drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, size.width - k), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); drawCircle(lerp(Color.White, p.onAccent, x.coerceIn(0f, 1f)), size.height / 2 - 4.dp.toPx(), Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2)) } }
+@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
 
 @Composable fun Busy(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { val p = paint; val still = LocalStill.current; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "busy").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "busy")
     Canvas(Modifier.size(46.dp, 30.dp).semantics { contentDescription = "Loading" }) { val w = size.width / 9; for (i in 0..4) { val h = size.height * (0.28f + 0.72f * ((sin(t.value + i * 0.8f) + 1) / 2)); drawRoundRect(p.warm, Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) } } }
@@ -193,7 +212,8 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
     if (s.playing) LaunchedEffect(Unit) { var last = withFrameMillis { it }; while (true) { kotlinx.coroutines.delay(1000L / steps); withFrameMillis { now -> v.floatValue = (v.floatValue + to * (now - last).coerceAtMost(200) / ms) % to; last = now } } }
     return v }
 
-@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, moving: Boolean = true) { val p = paint; val go = moving && !LocalStill.current && LocalForm.current != Form.Tv; val t = if (go) drift(48_000, 2 * PI.toFloat(), 15) else remember { mutableFloatStateOf(0.8f) }
-    Canvas(modifier.fillMaxSize()) { drawRect(p.ground); val a = (if (p.dark) 0.30f else 0.20f) * strength; val m = max(size.width, size.height * 0.7f)
-        fun spot(c: Color, x: Float, y: Float, r: Float, al: Float) = drawRect(Brush.radialGradient(listOf(c.copy(alpha = al), c.copy(alpha = al * 0.45f), c.copy(alpha = 0f)), Offset(x * size.width, y * size.height), r * m))
-        val v = t.value; spot(p.glow, 0.12f + 0.08f * sin(v), -0.02f + 0.04f * cos(v), 0.62f, a); spot(p.second, 0.95f + 0.06f * cos(v * 2), 0.10f + 0.06f * sin(v), 0.55f, a * 0.85f); spot(p.second, 0.25f + 0.1f * sin(v + 2), 1.02f, 0.5f, a * 0.4f) } }
+/** A calm ground with one large soft disc of the song's colour. It stands still: what never moves costs nothing, and the glass above stays quick. */
+@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
+    Canvas(modifier.fillMaxSize()) { drawRect(p.ground); drawRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.025f else 0.35f), Color.Transparent, Color.Black.copy(if (p.dark) 0.12f else 0.045f))))
+        val r = (if (size.width > size.height) size.height * 0.62f else size.width * 0.80f); val a = (if (p.dark) 0.34f else 0.42f) * strength; val c = Offset(at.x * size.width, at.y * size.height)
+        drawCircle(Brush.radialGradient(0f to p.glow.copy(a), 0.45f to p.glow.copy(a * 0.72f), 0.75f to lerp(p.glow, p.second, 0.5f).copy(a * 0.25f), 1f to p.second.copy(0f), center = c, radius = r), r, c) } }
