@@ -19,6 +19,21 @@ Open **[the newest release](https://github.com/xskysharma/1-wave/releases/latest
 
 Already have 1-wave? It offers the new version by itself.
 
+## The interface
+
+Frosted glass, soft colour that follows your music, and one calm design on every screen.
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home.jpg" width="100%" alt="1-wave Android Home with greeting, My station, Liked songs and Downloads"></td>
+<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings.jpg" width="100%" alt="1-wave Android Settings with theme and colour choices"></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search.jpg" width="100%" alt="1-wave floating search with top hits and your library"></td>
+<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about.jpg" width="100%" alt="1-wave Premium About page, designed and developed by Aakash Sharma"></td>
+</tr>
+</table>
+
 ## What's new in 1.0.6
 
 - **Fixed:** the crash of the Windows and Linux app when the equaliser was open, the flashing between pages, and downloads on Windows that never finished.
