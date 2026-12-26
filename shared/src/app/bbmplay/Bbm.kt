@@ -58,11 +58,15 @@ interface Platform {
     fun secret(key: String, value: String?)
     /** Installs or opens a new version that has been fetched and checked. */
     fun install(file: File) {}
+    /** Whether the app is in sight, and what to do when a new version is ready while it is not. */
+    val front: Boolean get() = true; fun updateReady(version: String) {}
     /** The name of the file for this device in a release, or null when it updates another way. */
     fun updateFile(names: List<String>): String? = null
     fun tick() {}
     /** The app's mark, as a picture. */
     fun badge(): androidx.compose.ui.graphics.ImageBitmap
+    /** A player of its own over the lock screen: whether there is one, whether the system lets it open, and the way to that permission. */
+    val locks: Boolean get() = false; val lockAllowed: Boolean get() = true; fun allowLock() {}
     /** A small player that stays above other apps. */
     val floats: Boolean get() = false
     fun float() {}
@@ -100,6 +104,8 @@ class Bbm(val platform: Platform) {
     /** Likes a song or takes the like back; a new like earns a kiss. */
     fun like(t: Track, from: androidx.compose.ui.geometry.Offset? = null) { val new = library.data.value.liked.none { it.id == t.id }; library.like(t); if (new && library.data.value.settings.kiss) { kissFrom = from; kisses++ } }
     val nav = Nav()
+    /** The system kept the lock screen player away: asked about once. */
+    var askLock by mutableStateOf(false)
     /** Where a folding phone bends while it stands half open, in pixels of the window; null when it lies flat. */
     var fold by mutableStateOf<Fold?>(null)
     val toasts = mutableStateListOf<Pair<Long, String>>()
@@ -115,7 +121,7 @@ class Bbm(val platform: Platform) {
     init {
         library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
-        scope.launch { delay(4000); if (library.data.value.settings.updates) updates.look(quiet = true) }
+        scope.launch { delay(4000); while (true) { if (library.data.value.settings.updates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
     }
     init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
         val art = withContext(Dispatchers.IO) { platform.hasArt(t) }; if (art && t.artists.isNotEmpty()) return@collectLatest
@@ -192,7 +198,7 @@ class Nav {
     fun show() { side = null; open = true; spot = false }
     fun close() { open = false; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
-    var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
+    /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && inPage || stack.size > 1 || tab != Page.Home
@@ -276,41 +282,52 @@ class Downloads(private val app: Bbm) {
 /** New versions, from the app's own releases. */
 class Updates(private val app: Bbm) {
     data class Release(val version: String, val notes: String, val file: String, val url: String, val size: Long, val sha: String)
-    var found by mutableStateOf<Release?>(null); var progress by mutableStateOf<Float?>(null); var shown by mutableStateOf(false); var note by mutableStateOf<String?>(null)
+    var found by mutableStateOf<Release?>(null); var progress by mutableStateOf<Float?>(null); var shown by mutableStateOf(false); /** The floating card is up. */ var card by mutableStateOf(false); var installing by mutableStateOf(false); var note by mutableStateOf<String?>(null)
     suspend fun look(quiet: Boolean) {
+        // The file that is being installed must not be put away by a look in between.
+        if (installing) return
         try {
             val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
             val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
-            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { found = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:")); shown = true; note = null }
-            else note = "You have the newest version"
+            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+                if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null
+                if (!quiet) shown = true else if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) else offer() }
+            else if (!installing) { note = "You have the newest version"; found = null; ready = null; withContext(Dispatchers.IO) { dir.deleteRecursively() } }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
     }
+    private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
+    private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
+    /** Says once that there is something new, and once that it is ready; what was put aside stays aside until the next start. */
+    private fun offer() { val r = found ?: return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
+    /** Waits for the download that runs, if one does. */
+    suspend fun join() { job?.join() }
+    /** The system has said how the installation went; null when the user turned it down. */
+    fun over(text: String?) { installing = false; note = text; if (ready != null) card = true }
     /** How much has come, how fast, and the finished file. */
     var got by mutableStateOf(0L); var speed by mutableStateOf(0L); var ready by mutableStateOf<File?>(null); private var job: Job? = null
     val left: Int? get() = found?.let { if (speed > 0) ((it.size - got).coerceAtLeast(0) / speed).toInt() else null }
     /** Holds the download; what is here stays, and the next start goes on from there. */
     fun stop() { job?.cancel(); job = null; progress = null; speed = 0; note = null; if (app.downloads.jobs.isEmpty()) app.platform.loading(null) }
-    fun install() { val f = ready ?: return; if (f.exists()) app.platform.install(f) else { ready = null; fetch() } }
-    /** Runs on when the window is closed, and after a break in the network. */
-    fun fetch() {
-        val r = found ?: return; if (job?.isActive == true) return; progress = 0f; note = null
+    fun install() { val f = ready ?: return; if (!f.exists()) { ready = null; fetch(); return }; installing = true; note = null; app.platform.install(f); app.scope.launch { delay(60_000); installing = false } }
+    /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked. */
+    fun fetch(byHand: Boolean = true) { if (byHand) hand = true
+        val r = found ?: return; if (job?.isActive == true) return; hand = byHand; progress = 0f; note = null
         job = app.scope.launch {
             try {
-                val dir = File(app.platform.cache, "update"); val part = File(dir, "${r.version}-${r.file}.part"); val f = File(dir, r.file)
+                val part = File(dir, "${r.version}-${r.file}.part"); val f = File(dir, r.file)
                 withContext(Dispatchers.IO) {
                     dir.mkdirs(); dir.listFiles()?.filter { it != part }?.forEach { it.deleteRecursively() }; if (part.length() > r.size) part.delete(); var misses = 0
                     while (part.length() < r.size) try { val from = part.length()
                         Net.media.newCall(Net.request(r.url, if (from > 0) mapOf("Range" to "bytes=$from-") else emptyMap())).execute().use { x -> if (!x.isSuccessful) throw HttpError(x.code, r.url); val on = x.code == 206; var n = if (on) from else 0L; val b = ByteArray(1 shl 16); var told = 0L; var mark = n; var at = System.nanoTime(); var pace = 0.0
-                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) break; ensureActive(); o.write(b, 0, k); n += k; misses = 0; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if (app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, s, false)) } } } } }
+                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) break; ensureActive(); o.write(b, 0, k); n += k; misses = 0; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if (hand && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, s, false)) } } } } }
                         if (part.length() < r.size) throw java.io.IOException("The network stopped") } catch (e: CancellationException) { throw e } catch (e: java.io.IOException) { ensureActive(); if (++misses > 5) throw e; delay(1500L * misses) }
-                    val md = java.security.MessageDigest.getInstance("SHA-256"); part.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }
-                    if (md.digest().joinToString("") { "%02x".format(it) } != r.sha) { part.delete(); throw java.io.IOException("The file arrived damaged") }
+                    if (sum(part) != r.sha) { part.delete(); throw java.io.IOException("The file arrived damaged") }
                     f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
                 }
-                ready = f; app.platform.install(f)
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "The update didn't arrive: ${plain(e)}" }
-            progress = null; speed = 0; if (app.downloads.jobs.isEmpty()) app.platform.loading(null)
+                ready = f; if (hand && app.platform.front) install() else offer()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (hand) note = "The update didn't arrive: ${plain(e)}" }
+            progress = null; speed = 0; if (hand && app.downloads.jobs.isEmpty()) app.platform.loading(null)
         }
     }
     private fun plain(e: Exception) = if (e is java.net.UnknownHostException) "no connection" else e.message ?: "try again"

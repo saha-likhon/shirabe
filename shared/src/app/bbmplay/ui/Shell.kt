@@ -57,10 +57,11 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
             // The app comes in softly when it opens, and leaves the same way.
             val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.9f, 300f, 0.001f)) }
             val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val tv = form == Form.Tv; val root = remember { FocusRequester() }
-            LaunchedEffect(app.updates.shown) { if (app.updates.shown) { sheets += Menu.Update; app.updates.shown = false } }
+            LaunchedEffect(app.updates.shown) { if (app.updates.shown) { if (Menu.Update !in sheets) sheets += Menu.Update; app.updates.shown = false; app.updates.card = false } }
+            LaunchedEffect(app.askLock) { if (app.askLock) { app.askLock = false; app.library.settings { it.copy(lockAsked = true) }; sheets += Menu.Ask("A full-screen player on the lock screen?", "The cover can fill your locked screen while music plays. Android asks for one permission: turn on Display over other apps for 1-wave. On OPPO, OnePlus and vivo, also allow Show on lock screen if you find it there.", "Allow") { app.platform.allowLock() } } }
             // When a pane closes, the remote is back where it was before.
             SideEffect { if (app.nav.menu != (menu != null)) app.nav.menu = menu != null; app.nav.shut = { sheets.removeLastOrNull() } }
-            val covered = menu != null || app.nav.open && q.current != null || app.nav.spot; var was by remember { mutableStateOf(false) }; if (tv) LaunchedEffect(covered) { if (!covered && was) repeat(30) { delay(60); if (app.nav.page?.invoke() == true || app.nav.page == null && runCatching { root.requestFocus() }.getOrDefault(false)) { was = false; return@LaunchedEffect } }; was = covered }
+            val covered = menu != null || app.nav.open && q.current != null || app.nav.spot; var was by remember { mutableStateOf(false) }; if (tv) LaunchedEffect(covered, app.updates.card) { if (app.updates.card && !covered) { delay(700); app.updates.card = false; sheets += Menu.Update } }; if (tv) LaunchedEffect(covered) { if (!covered && was) repeat(30) { delay(60); if (app.nav.page?.invoke() == true || app.nav.page == null && runCatching { root.requestFocus() }.getOrDefault(false)) { was = false; return@LaunchedEffect } }; was = covered }
             CompositionLocalProvider(LocalMenu provides { x -> if (x == null) sheets.clear() else if (sheets.lastOrNull() != x) sheets += x }, LocalHaze provides haze) { val top = remember { HazeState() }; var veil by remember { mutableStateOf(false) }; LaunchedEffect(menu != null) { if (menu != null) veil = true else { delay(320); veil = false } }; SideEffect { app.nav.roomy = wide }
                 val lead = LocalKeys.current; Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (menu != null) false else shortcut(app, form, e) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
                     // The page steps back a little while the player lies over it.
@@ -71,6 +72,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                     AnimatedVisibility(app.nav.open && q.current != null, enter = slideInVertically(spring(0.88f, 260f)) { it } + fadeIn(tween(120)), exit = slideOutVertically(spring(1f, 420f)) { it } + fadeOut(tween(300))) { NowPlaying(playing, (if (app.nav.open) Modifier.stay() else Modifier).graphicsLayer { val pull = if (app.nav.peels == "player") app.nav.peel else 0f; if (pull > 0.001f) { val z = 1f - 0.10f * pull; scaleX = z; scaleY = z; translationY = size.height * 0.10f * pull; shape = RoundedCornerShape(36.dp * pull.coerceAtMost(1f)); clip = true } }.pointerInput(Unit) { detectTapGestures { } }) { app.nav.close() } }
                     }
                     LoadBubble(app, if (tv) 96.dp else if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null) 150.dp else 82.dp)
+                    if (!tv) UpdateCard(app, if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null && !low) 150.dp else 82.dp, !covered)
                     Spotlight(app)
                     CompositionLocalProvider(LocalHaze provides top, LocalPaint provides if (app.nav.open && q.current != null) staged(paint) else paint) { ProvideTextStyle(LocalTextStyle.current.copy(color = paint.text)) { MenuHost(menu, { sheets.removeLastOrNull() }) { sheets.clear() } } }
                     Kiss(app, app.kissHeld)
@@ -110,13 +112,14 @@ private fun shortcut(app: Bbm, form: Form, e: KeyEvent): Boolean {
 @Composable
 private fun Pages(app: Bbm, modifier: Modifier = Modifier) {
     val keep = rememberSaveableStateHolder(); val now = app.nav.current; val still = LocalStill.current; val tv = LocalForm.current == Form.Tv; val den = LocalDensity.current
+    LaunchedEffect(now.key) { app.nav.under = false }
     AnimatedContent(now, modifier, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val d = if (app.nav.forward) 1 else -1; // The new page is there from the first picture on and only settles: the screen is never empty in between.
         val x = with(den) { (if (tv) 26.dp else 34.dp).roundToPx() }; (fadeIn(tween(130, easing = LinearOutSlowInEasing), 0.45f) + slideInHorizontally(spring(1f, 700f)) { x * d }) togetherWith fadeOut(tween(70, easing = LinearEasing)) using null } }, contentKey = { it.key }, label = "page") { e ->
         keep.SaveableStateProvider(e.key) {
             val f = remember { FocusRequester() }
             val spot = remember { mutableStateOf<FocusRequester?>(null, neverEqualPolicy()) }
             if (tv) { val enter = remember { { val s = spot.value; s != null && runCatching { s.requestFocus() }.getOrDefault(false) || runCatching { f.requestFocus() }.getOrDefault(false) } }; DisposableEffect(e.key) { app.nav.page = enter; onDispose { if (app.nav.page === enter) app.nav.page = null } }; LaunchedEffect(Unit) { app.nav.waits = true; repeat(330) { delay(90); if (!app.nav.waits) return@LaunchedEffect; if (runCatching { f.requestFocus() }.getOrDefault(false)) { app.nav.waits = false; return@LaunchedEffect } } } }
-            Box(if (tv) Modifier.focusRequester(f).focusRestorer().focusGroup() else Modifier) { CompositionLocalProvider(LocalSpot provides if (tv) spot else null) { PageView(e.page) } }
+            Box(if (tv) Modifier.focusRequester(f).focusRestorer().focusGroup() else Modifier) { CompositionLocalProvider(LocalSpot provides if (tv) spot else null, LocalPage provides true) { PageView(e.page) } }
         }
     }
 }
@@ -141,7 +144,7 @@ private fun PhoneShell(app: Bbm) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !low) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
             // Whatever runs under the clock melts away before it gets there.
-            Box(Modifier.fillMaxWidth().height(head + 16.dp).background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
+            val bare by animateFloatAsState(if (app.nav.bare || !app.nav.under) 0f else 1f, tween(180), label = "bare"); Box(Modifier.fillMaxWidth().height(head + 16.dp).graphicsLayer { alpha = bare }.background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = low && song) { _, one -> MiniPlayer(app, one) } }
         }

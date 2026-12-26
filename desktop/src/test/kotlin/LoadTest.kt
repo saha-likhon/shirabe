@@ -31,6 +31,11 @@ class LoadTest {
     @Test fun anUpdateSurvivesPauseAndBreak() = serve { url -> app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), sha)
         breaks = 1; u.fetch(); until("the first part") { u.got > 300_000 }; u.stop(); assertNull(u.progress); delay(200); val had = u.got; u.fetch(); until("the rest") { p.put != null }
         assertTrue("goes on where it was: $asked", asked.any { it.startsWith("bytes=") && it != "bytes=0-" }); assertTrue(had > 0); assertArrayEquals(data, p.put!!.readBytes()); assertTrue("the system shows it", p.told.any { it != null } && p.told.last() == null); assertNull(u.note) })() }
+    /** What comes by itself waits to be asked, and is still there after the app was closed. */
+    @Test fun anUpdateInTheBackgroundOnlyAsks() = serve { url -> val dir = File("build/keep-${System.nanoTime()}"); app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), sha)
+        u.fetch(byHand = false); assertFalse(u.card); until("the file") { u.ready != null }; until("the card") { u.card }; assertNull("nothing is installed unasked", p.put); assertTrue("no notification for it", p.told.all { it == null }); u.install(); assertTrue(u.installing); assertArrayEquals(data, p.put!!.readBytes()); u.over(null); assertFalse(u.installing); assertTrue(u.card)
+        // Asked for on its way, it goes straight on.
+        p.put = null; u.ready!!.delete(); u.ready = null; u.fetch(byHand = false); delay(150); u.fetch(); until("the installation") { p.put != null } }, dir)() }
     @Test fun aDamagedUpdateIsNeverInstalled() = serve { url -> app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), "0".repeat(64)); u.fetch(); until("the refusal") { u.note != null }; assertNull(p.put); assertNull(u.ready); assertTrue(u.note!!.contains("damaged")) })() }
 
     @Test fun aDownloadCanRestAndGoToAnyPlace() = serve { url -> app({ a, p -> val t = Track("$url/a.flac", "One", source = Source.Archive, quality = "FLAC"); a.library.settings { it.copy(downloadPlace = "/mnt/stick") }; val d = a.downloads

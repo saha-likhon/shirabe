@@ -46,7 +46,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 - **A new Studio** and a true black look.
 - **New settings** with glass icons, a page for each subject and a sidebar on large screens. Everything takes the right size for the screen by itself.
 - **Swipe between sections** on phones: pages, the parts of the Studio, and your library.
-- **A new search, a 3D gear for the settings, and a small player on phones** in three shapes that opens the full player.
+- **A new search, a glass gear for the settings, and a small player on phones** in three shapes that opens the full player.
 - **Android Auto** with your library, search, queue and a sound of its own for the car.
 - **Sharp from small flip screens to 4K and 8K**, at the highest refresh rate your screen offers.
 
@@ -73,7 +73,8 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 - Lyrics that follow the voice, in Hinglish too for Punjabi, Hindi and Urdu songs
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
 - Android Auto, widget, small floating player, voice search
-- Updates from inside the app, each checked before it is installed
+- Updates that download in the background, each checked before it is installed, with a floating card to install them on phone, TV and computer
+- A full-screen player on the lock screen of Android phones and tablets, with the cover as a wallpaper (needs "Display over other apps")
 
 ## What to know
 
