@@ -65,7 +65,7 @@ if __name__ == '__main__':
     pics[0].save(P + 'desktop/icons/1-wave.ico', sizes=[(n, n) for n in sizes], append_images=pics[1:])
     R = P + 'android/src/main/res/'; icon(288).save(R + 'drawable-nodpi/ic_badge.webp', lossless=True)
     # Android cuts the shape itself: 108 dp, of which the middle 66 always show.
-    X = '<vector xmlns:android="http://schemas.android.com/apk/res/android"'; s = 60 / 509; dx, dy = 54 - 634.5 * s, 54 - 466.5 * s
+    X = '<vector xmlns:android="http://schemas.android.com/apk/res/android"'; s = 51 / 509; dx, dy = 54 - 634.5 * s, 54 - 466.5 * s
     grad = (f'<aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="{FROM[0]*s+dx:.2f}" android:startY="{FROM[1]*s+dy:.2f}" android:endX="{TO[0]*s+dx:.2f}" android:endY="{TO[1]*s+dy:.2f}">'
             + ''.join('<item android:offset="%s" android:color="#FF%02X%02X%02X"/>' % (q, *c) for q, c in STOPS) + '</gradient></aapt:attr>')
     big = 'android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"'; bars = ' '.join(place(bar(*b), s, dx, dy) for b in BARS)
