@@ -21,6 +21,8 @@ import java.io.RandomAccessFile
 val Badge: androidx.compose.ui.graphics.ImageBitmap by lazy { org.jetbrains.skia.Image.makeFromEncoded(Desk::class.java.getResourceAsStream("/raw/badge.webp")!!.use { it.readBytes() }).toComposeImageBitmap() }
 object Mark : Painter() { override val intrinsicSize = Size(256f, 256f); override fun DrawScope.onDraw() = drawImage(Badge, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
 
+/** The app that runs. */
+internal var main: Desk? = null
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     System.setProperty("skiko.vsync.enabled", "true"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
@@ -30,7 +32,7 @@ fun main(args: Array<String>) {
     val lock = runCatching { RandomAccessFile(File(desk.dir, "running"), "rw").channel.tryLock() }.getOrNull()
     if (lock == null) { word.writeText(args.joinToString(" ").ifEmpty { "show" }); return }
     word.delete(); if (args.isNotEmpty()) word.writeText(args.joinToString(" "))
-    val app = runBlocking(Dispatchers.Main) { Bbm(desk) }; desk.said = { app.say(it) }
+    main = desk; val app = runBlocking(Dispatchers.Main) { Bbm(desk) }; desk.said = { app.say(it) }
     Runtime.getRuntime().addShutdownHook(Thread { app.library.save() })
     if (Desk.windows) runCatching { com.sun.jna.NativeLibrary.getInstance("shell32").getFunction("SetCurrentProcessExplicitAppUserModelID").invokeInt(arrayOf(com.sun.jna.WString("xskysharma.1wave"))) }
     pictures(desk, 160L shl 20); MediaKeys.start(app)
