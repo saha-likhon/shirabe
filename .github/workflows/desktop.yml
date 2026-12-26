@@ -45,26 +45,26 @@ jobs:
         run: |
           fetch() { gh api "repos/$1/releases/tags/continuous" --jq '.assets[] | "\(.digest)  \(.name)"' > n.txt; gh release download continuous -R "$1" -p "$2"; grep -q "sha256:$(sha256sum "$2" | cut -d' ' -f1)  $2" n.txt; chmod +x "$2"; }
           fetch AppImage/appimagetool appimagetool-x86_64.AppImage; fetch AppImage/type2-runtime runtime-x86_64
-          packaging/deb.sh app/BBM-play dist; packaging/appimage.sh app/BBM-play ./appimagetool-x86_64.AppImage runtime-x86_64 dist; ls -l dist
+          packaging/deb.sh app/1-wave dist; packaging/appimage.sh app/1-wave ./appimagetool-x86_64.AppImage runtime-x86_64 dist; ls -l dist
       - name: Installer and portable copy for Windows
         if: matrix.system != 'linux-x64'
         run: |
           version=$(sed -n 's/^app.version=//p' gradle.properties | tr -d '\r'); cpu=$( [ "${{ matrix.system }}" = windows-arm64 ] && echo ARM64 || echo x64 ); mkdir dist
-          (cd app && 7z a -tzip -mx=7 "../dist/BBM-play-$version-Windows-$cpu-Portable.zip" BBM-play >/dev/null)
+          (cd app && 7z a -tzip -mx=7 "../dist/1-wave-$version-Windows-$cpu-Portable.zip" 1-wave >/dev/null)
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; [ -f "$iscc" ] || choco install -y --no-progress innosetup
-          MSYS_NO_PATHCONV=1 "$iscc" /Qp "/DVersion=$version" "/DApp=$(cygpath -w "$PWD/app/BBM-play")" "/DCpu=$(echo $cpu | tr A-Z a-z)" "/DName=BBM-play-$version-Windows-$cpu-Setup" "/O$(cygpath -w "$PWD/dist")" "$(cygpath -w "$PWD/packaging/bbm-play.iss")"
+          MSYS_NO_PATHCONV=1 "$iscc" /Qp "/DVersion=$version" "/DApp=$(cygpath -w "$PWD/app/1-wave")" "/DCpu=$(echo $cpu | tr A-Z a-z)" "/DName=1-wave-$version-Windows-$cpu-Setup" "/O$(cygpath -w "$PWD/dist")" "$(cygpath -w "$PWD/packaging/1-wave.iss")"
           ls -l dist
       - name: Install, start, update and remove it on Windows
         if: matrix.system != 'linux-x64'
         shell: powershell
         run: |
-          $setup = (Get-Item dist/*Setup*.exe).FullName; $dir = "$env:LOCALAPPDATA\Programs\BBM-play"
+          $setup = (Get-Item dist/*Setup*.exe).FullName; $dir = "$env:LOCALAPPDATA\Programs\1-wave"
           foreach ($round in 1..2) { $p = Start-Process $setup '/SILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "setup ended with $($p.ExitCode)" } }
           ./packaging/try.ps1 $dir "$env:RUNNER_TEMP/shot.jpg"
           Start-Process "$dir\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
-          if (Test-Path "$dir\BBM-play.exe") { throw 'the app is still there after uninstalling' }
+          if (Test-Path "$dir\1-wave.exe") { throw 'the app is still there after uninstalling' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with: { name: "BBM-play-${{ matrix.system }}", path: dist/, if-no-files-found: error }
+        with: { name: "1-wave-${{ matrix.system }}", path: dist/, if-no-files-found: error }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && matrix.system != 'linux-x64'
         with: { name: "picture-${{ matrix.system }}", path: "${{ runner.temp }}/shot.jpg", if-no-files-found: ignore }
@@ -77,5 +77,5 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with: { name: BBM-play-linux-x64, path: dist }
+        with: { name: 1-wave-linux-x64, path: dist }
       - run: docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" bash packaging/try.sh

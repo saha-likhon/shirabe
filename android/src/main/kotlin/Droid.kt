@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         fun act(a: String, icon: Int, name: String) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), name, name, android.app.PendingIntent.getBroadcast(this, 40 + a.hashCode() % 7, Intent(this, Widget::class.java).setAction(a), android.app.PendingIntent.FLAG_IMMUTABLE))
         return android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(1, 1)).setActions(listOf(act("prev", R.drawable.ic_prev, "Previous"), act("play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "Pause" else "Play"), act("next", R.drawable.ic_next, "Next")))
             .apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(on && app.library.data.value.settings.autoFloat); setSeamlessResizeEnabled(true) } }.build() }
-    fun float() { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it) app.say("Allow picture in picture for BBM-play in Android's settings") }.onFailure { app.say("This device has no floating windows") } }
+    fun float() { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it) app.say("Allow picture in picture for 1-wave in Android's settings") }.onFailure { app.say("This device has no floating windows") } }
     override fun onPictureInPictureModeChanged(on: Boolean, c: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, c); small = on }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float() }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -120,9 +120,10 @@ class Droid(private val c: Context) : Platform {
     override fun engine(cache: SongCache, key: (Track) -> String): Engine = ExoEngine(c, cache, key, BuildConfig.TV, ::decoded)
     override fun metered() = c.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
     private fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    override fun open(url: String) { go(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    /** A television often has no browser: then the address itself is shown. */
+    override fun open(url: String) { if (!go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) android.widget.Toast.makeText(c, url.removePrefix("https://"), android.widget.Toast.LENGTH_LONG).show() }
     override fun share(title: String, text: String) { go(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), title)) }
-    override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("BBM-play", text)) }
+    override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("1-wave", text)) }
     override fun pickText(done: (String) -> Unit) { activity?.open(done) }
     override fun saveText(name: String, text: String, done: (Boolean) -> Unit) { activity?.write(name, text, done) }
     override fun pickFolder(done: (String) -> Unit) { activity?.folder(done) }
@@ -178,10 +179,10 @@ class Droid(private val c: Context) : Platform {
         return withContext(Dispatchers.IO) { val ext = Tagger.extension(codec); val work = File(c.cacheDir, "tags-${System.nanoTime()}").apply { mkdirs() }; val out = File(work, "song.$ext")
             val cover = t.art?.takeIf { it.startsWith("http") }?.let { runCatching { Net.media.newCall(Net.request(YtMusic.sized(it, 800))).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null } }.getOrNull() }?.takeIf { it.size > 3 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
             try { val done = tags && (runCatching { Tagger.write(song, out, t, codec, cover, lyrics, work, ::ffmpeg) }.getOrDefault(false)); val from = if (done) out else song
-                if (Build.VERSION.SDK_INT >= 29) { val mime = when (ext) { "opus" -> if (done) "audio/ogg" else "audio/webm"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; else -> "audio/x-matroska" }; val r = c.contentResolver; val u = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply { put("_display_name", "${Tagger.name(t)}.$ext"); put("mime_type", mime); put("relative_path", "Music/BBM-play"); put("is_pending", 1); put("title", t.title); put("artist", t.artist) }) ?: throw java.io.IOException("No room in the music folder")
+                if (Build.VERSION.SDK_INT >= 29) { val mime = when (ext) { "opus" -> if (done) "audio/ogg" else "audio/webm"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; else -> "audio/x-matroska" }; val r = c.contentResolver; val u = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply { put("_display_name", "${Tagger.name(t)}.$ext"); put("mime_type", mime); put("relative_path", "Music/1-wave"); put("is_pending", 1); put("title", t.title); put("artist", t.artist) }) ?: throw java.io.IOException("No room in the music folder")
                     try { r.openOutputStream(u)!!.use { o -> from.inputStream().use { it.copyTo(o) } }; r.update(u, ContentValues().apply { put("is_pending", 0) }, null, null) } catch (e: Exception) { r.delete(u, null, null); throw e }; u.toString() }
-                else { @Suppress("DEPRECATION") val d = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "BBM-play").apply { mkdirs() }; val f = File(d, "${Tagger.name(t)}.$ext"); from.copyTo(f, true); android.media.MediaScannerConnection.scanFile(c, arrayOf(f.path), null, null); f.path } } finally { work.deleteRecursively() } } }
-    override fun remove(file: String) { runCatching { if (file.startsWith("content:")) c.contentResolver.delete(Uri.parse(file), null, null) else File(file).takeIf { it.parentFile?.name == "BBM-play" }?.delete() } }
+                else { @Suppress("DEPRECATION") val d = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "1-wave").apply { mkdirs() }; val f = File(d, "${Tagger.name(t)}.$ext"); from.copyTo(f, true); android.media.MediaScannerConnection.scanFile(c, arrayOf(f.path), null, null); f.path } } finally { work.deleteRecursively() } } }
+    override fun remove(file: String) { runCatching { if (file.startsWith("content:")) c.contentResolver.delete(Uri.parse(file), null, null) else File(file).takeIf { it.parentFile?.name in listOf("1-wave", "BBM-play") }?.delete() } }
 
     // ---- the server's password, locked with a key that never leaves the phone's safe
     private val box = c.getSharedPreferences("private", 0)

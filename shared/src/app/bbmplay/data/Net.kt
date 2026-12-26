@@ -22,7 +22,7 @@ class HttpError(val code: Int, url: String) : IOException("$code from ${url.subs
 /** The app's own connections. Nothing here reports to anyone: only the services that a page needs are asked. */
 object Net {
     const val BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-    const val APP = "BBM-play"
+    const val APP = "1-wave"
     @Volatile var cacheDir: File? = null
 
     /** The network's own names first; encrypted DNS when they fail or lead nowhere. */

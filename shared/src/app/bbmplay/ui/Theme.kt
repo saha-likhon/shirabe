@@ -40,7 +40,8 @@ val LocalDeep = staticCompositionLocalOf { true }
 
 /** The colours of a picture: a deep one for the ground, two that glow, and one that can carry text. */
 @Immutable data class Tones(val deep: Color, val glow: Color, val second: Color, val accent: Color, val tiny: ImageBitmap? = null)
-val Ember = Tones(Color(0xFF2A1110), Color(0xFFFF7A45), Color(0xFFB83280), Color(0xFFFF8A5C))
+/** The colours of the logo, until a song brings its own. */
+val Violet = Tones(Color(0xFF1A0E2B), Color(0xFFB145FB), Color(0xFF5A4BE8), Color(0xFFC98BFC))
 
 @Immutable
 data class Paint(
@@ -104,7 +105,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val d by app.library.data.collectAsState(); val s = d.settings
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     val own = s.accent?.let { Color(it) }
-    val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Ember
+    val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
     val move = if (still) snap<Color>() else tween(900)
     val glow by animateColorAsState(t.glow, move, label = "glow"); val second by animateColorAsState(t.second, move, label = "second"); val deep by animateColorAsState(t.deep, move, label = "deep"); val acc by animateColorAsState(t.accent, move, label = "accent")
     // Calm grounds with a breath of the song's colour; the colour itself lives in one place at a time.

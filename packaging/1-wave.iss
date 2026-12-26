@@ -1,13 +1,13 @@
-; ISCC /DVersion=1.0.5 /DApp=folder /DCpu=x64|arm64 /DName=file-name /O<out> bbm-play.iss
+; ISCC /DVersion=1.0.5 /DApp=folder /DCpu=x64|arm64 /DName=file-name /O<out> 1-wave.iss
 [Setup]
 AppId={{B5E0B6E4-7C1D-4F43-9A35-5D0C6E1B91A7}
-AppName=BBM-play
+AppName=1-wave
 AppVersion={#Version}
-AppVerName=BBM-play {#Version}
+AppVerName=1-wave {#Version}
 AppPublisher=xskysharma
-AppPublisherURL=https://github.com/xskysharma/bbm-play
+AppPublisherURL=https://github.com/xskysharma/1-wave
 VersionInfoVersion={#Version}
-DefaultDirName={autopf}\BBM-play
+DefaultDirName={autopf}\1-wave
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 ; No administrator needed: it installs for the person who runs it.
@@ -20,9 +20,9 @@ ArchitecturesInstallIn64BitMode=arm64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 #endif
-UninstallDisplayIcon={app}\BBM-play.exe
-UninstallDisplayName=BBM-play
-SetupIconFile=..\desktop\icons\bbm-play.ico
+UninstallDisplayIcon={app}\1-wave.exe
+UninstallDisplayName=1-wave
+SetupIconFile=..\desktop\icons\1-wave.ico
 WizardStyle=modern
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -31,7 +31,7 @@ OutputBaseFilename={#Name}
 LicenseFile=..\LICENSE
 
 [Tasks]
-Name: desktopicon; Description: "Put BBM-play on the desktop"
+Name: desktopicon; Description: "Put 1-wave on the desktop"
 
 [InstallDelete]
 ; libraries of an older version must not stay beside the new ones
@@ -42,13 +42,13 @@ Type: filesandordirs; Name: "{app}\runtime"
 Source: "{#App}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\BBM-play"; Filename: "{app}\BBM-play.exe"; AppUserModelID: "xskysharma.BBMplay"
-Name: "{autodesktop}\BBM-play"; Filename: "{app}\BBM-play.exe"; AppUserModelID: "xskysharma.BBMplay"; Tasks: desktopicon
+Name: "{autoprograms}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "xskysharma.1wave"
+Name: "{autodesktop}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "xskysharma.1wave"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\BBM-play.exe"; Description: "Open BBM-play"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\1-wave.exe"; Description: "Open 1-wave"; Flags: nowait postinstall skipifsilent
 ; an update from inside the app opens it again
-Filename: "{app}\BBM-play.exe"; Flags: nowait; Check: Relaunch
+Filename: "{app}\1-wave.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
 function Relaunch: Boolean;

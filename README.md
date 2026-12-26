@@ -1,19 +1,19 @@
-<p align="center"><img src="desktop/icons/256.png" width="112" alt="BBM-play"></p>
-<h1 align="center">BBM-play</h1>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="packaging/logo/1-wave-premium-dark.svg"><img src="packaging/logo/1-wave-premium.svg" width="240" alt="1-wave Premium"></picture></p>
+<h1 align="center">1-wave</h1>
 <p align="center">All your music in one app, without ads and without an account.<br>Android phones and tablets • Android TV • Windows 10 and 11 • Linux</p>
 
 ## Download
 
-Open the [latest release](https://github.com/xskysharma/bbm-play/releases/latest) and choose the file for your device:
+Open the [latest release](https://github.com/xskysharma/1-wave/releases/latest) and choose the file for your device:
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | `BBM-play-…-Android.apk` |
-| Android TV, Google TV, Fire TV | `BBM-play-…-Android-TV.apk` |
-| Windows 10 and 11 (Intel, AMD) | `BBM-play-…-Windows-x64-Setup.exe` |
-| Windows 11 on Snapdragon | `BBM-play-…-Windows-ARM64-Setup.exe` |
-| Ubuntu, Debian, Mint, Zorin | `BBM-play-…-Linux-x86_64.deb` |
-| Any other Linux | `BBM-play-…-Linux-x86_64.AppImage` |
+| Android phone or tablet (Android 8 or newer) | `1-wave-…-Android.apk` |
+| Android TV, Google TV, Fire TV | `1-wave-…-Android-TV.apk` |
+| Windows 10 and 11 (Intel, AMD) | `1-wave-…-Windows-x64-Setup.exe` |
+| Windows 11 on Snapdragon | `1-wave-…-Windows-ARM64-Setup.exe` |
+| Ubuntu, Debian, Mint, Zorin | `1-wave-…-Linux-x86_64.deb` |
+| Any other Linux | `1-wave-…-Linux-x86_64.AppImage` |
 
 ## What it does
 
@@ -46,7 +46,7 @@ Open the [latest release](https://github.com/xskysharma/bbm-play/releases/latest
 
 ## What to know
 
-- YouTube Music itself is not lossless. BBM-play takes the best sound it offers, up to about 160 kbps Opus. Lossless sound comes from concerts, some radio stations, your files and your server.
+- YouTube Music itself is not lossless. 1-wave takes the best sound it offers, up to about 160 kbps Opus. Lossless sound comes from concerts, some radio stations, your files and your server.
 - The app talks directly to the services it plays from. It has no server of its own, no advertising and no tracking.
 
 ## Build it yourself
@@ -59,3 +59,5 @@ JDK 21 and, for Android, the Android SDK.
 ```
 
 Licence: [GPL-3.0](LICENSE). The licences of the building blocks are in [licences/LICENCES.txt](licences/LICENCES.txt).
+
+Made by **Aakash Sharma** · [@xskysharma on X](https://x.com/xskysharma)

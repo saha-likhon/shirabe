@@ -1,4 +1,4 @@
-BBM-play is free software under the GNU General Public License, version 3. Its source code is at https://github.com/xskysharma/bbm-play
+1-wave is free software under the GNU General Public License, version 3. Its source code is at https://github.com/xskysharma/1-wave
 
 It is built with these components. Their licences follow below.
 
