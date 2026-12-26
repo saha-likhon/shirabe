@@ -1,0 +1,246 @@
+package app.bbmplay.data
+
+import kotlinx.serialization.json.*
+
+/** YouTube Music's catalogue, read without an account. */
+object YtMusic {
+    @Volatile var language = "en"
+    @Volatile var region = "US"
+    private const val HOST = "https://music.youtube.com"
+
+    private suspend fun ask(endpoint: String, query: String = "", body: JsonObjectBuilder.() -> Unit): JsonElement = Net.json(
+        "$HOST/youtubei/v1/$endpoint?prettyPrint=false$query",
+        mapOf("User-Agent" to Net.BROWSER, "Origin" to HOST, "Referer" to "$HOST/"),
+        buildJsonObject {
+            putJsonObject("context") { putJsonObject("client") {
+                put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", region)
+            } }
+            body()
+        }.toString(), tries = 5,
+    )
+    private suspend fun browse(id: String, params: String? = null) = ask("browse") { put("browseId", id); params?.let { put("params", it) } }
+    private suspend fun more(endpoint: String, token: String) = ask(endpoint, "&ctoken=${Net.enc(token)}&continuation=${Net.enc(token)}") { put("continuation", token) }
+
+    // ---- pages
+    suspend fun home(params: String? = null): Feed = feed(browse("FEmusic_home", params))
+    suspend fun explore(): Feed = feed(browse("FEmusic_explore"))
+    suspend fun charts(): Feed = feed(browse("FEmusic_charts"))
+    suspend fun newReleases(): Feed = feed(browse("FEmusic_new_releases"))
+    suspend fun moods(): Feed = feed(browse("FEmusic_moods_and_genres"))
+    suspend fun page(m: More): Feed = feed(browse(m.browse, m.params))
+    suspend fun feedMore(token: String): Feed = feed(more("browse", token))
+
+    private fun feed(d: JsonElement): Feed {
+        val box = d.first("sectionListRenderer") ?: d.first("sectionListContinuation")
+        val moods = mutableListOf<Pair<String, List<Mood>>>()
+        val shelves = box["contents"].list.mapNotNull { s ->
+            val grid = s["gridRenderer"]
+            val nav = s.all("musicNavigationButtonRenderer").mapNotNull(::mood)
+            if (nav.isNotEmpty()) {
+                val title = grid.at("header", "gridHeaderRenderer", "title").text ?: s.first("musicCarouselShelfBasicHeaderRenderer")["title"].text
+                if (title != null) moods += title to nav
+                return@mapNotNull null
+            }
+            shelf(s)
+        }.filter { it.entries.isNotEmpty() }
+        val chips = box.first("chipCloudRenderer")["chips"].list.mapNotNull { c ->
+            val r = c["chipCloudChipRenderer"]; val b = r.at("navigationEndpoint", "browseEndpoint")
+            Mood(r["text"].text ?: return@mapNotNull null, 0, b["browseId"].str ?: return@mapNotNull null, b["params"].str)
+        }
+        return Feed(shelves, token(box), chips, moods)
+    }
+
+    private fun token(box: JsonElement?): String? = box["continuations"].list.firstNotNullOfOrNull { c -> (c as? JsonObject)?.values?.firstNotNullOfOrNull { it["continuation"].str } }
+        ?: box["contents"].list.lastOrNull().first("continuationCommand")["token"].str
+
+    private fun mood(r: JsonElement): Mood? {
+        val b = r.at("clickCommand", "browseEndpoint")
+        return Mood(r["buttonText"].text ?: return null, r.at("solid", "leftStripeColor").long ?: return null, b["browseId"].str ?: return null, b["params"].str)
+    }
+
+    private fun shelf(s: JsonElement): Shelf? {
+        val c = s["musicCarouselShelfRenderer"]
+        if (c != null) {
+            val h = c.first("musicCarouselShelfBasicHeaderRenderer")
+            return Shelf(h["title"].text ?: return null, entries(c["contents"]), browseOf(h.at("title", "runs", 0)) ?: browseOf(h.at("moreContentButton", "buttonRenderer")), h["strapline"].text)
+        }
+        val g = s["gridRenderer"]
+        if (g != null) return Shelf(g.at("header", "gridHeaderRenderer", "title").text.orEmpty(), entries(g["items"]))
+        val m = s["musicShelfRenderer"] ?: s["musicPlaylistShelfRenderer"]
+        if (m != null) return Shelf(m["title"].text.orEmpty(), entries(m["contents"]), browseOf(m.at("title", "runs", 0)) ?: browseOf(m["bottomEndpoint"], wrapped = false))
+        return null
+    }
+    private fun browseOf(e: JsonElement?, wrapped: Boolean = true): More? = (if (wrapped) e["navigationEndpoint"] else e)["browseEndpoint"].let { b -> b["browseId"].str?.let { More(it, b["params"].str) } }
+
+    private fun entries(list: JsonElement?): List<Entry> = list.list.mapNotNull(::entry).distinctBy { it.key }
+    private fun entry(e: JsonElement): Entry? =
+        e["musicTwoRowItemRenderer"]?.let(::twoRow) ?: e["musicResponsiveListItemRenderer"]?.let(::row) ?: e["playlistPanelVideoRenderer"]?.let { panel(it)?.let(::Song) }
+            ?: e["playlistPanelVideoWrapperRenderer"]?.at("primaryRenderer", "playlistPanelVideoRenderer")?.let { panel(it)?.let(::Song) }
+
+    // ---- parts
+    /** The largest picture on offer; Google's own are asked for at a size that stays sharp. */
+    fun art(e: JsonElement?, size: Int = 544): String? = (e.first("thumbnails").list.lastOrNull()["url"].str)?.let { sized(it, size) }
+    fun sized(url: String, size: Int): String = when {
+        "googleusercontent.com" in url || "ggpht.com" in url -> url.replace(Regex("=[wsh]\\d+.*$"), "") + "=w$size-h$size-l90-rj"
+        "i.ytimg.com" in url -> url.substringBefore('?')
+        else -> if (url.startsWith("//")) "https:$url" else url
+    }
+    private fun page(e: JsonElement?) = e.first("pageType").str.orEmpty()
+    private fun kind(page: String): Kind? = when (page) {
+        "MUSIC_PAGE_TYPE_ALBUM", "MUSIC_PAGE_TYPE_AUDIOBOOK" -> Kind.Album
+        "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL", "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" -> Kind.Artist
+        "MUSIC_PAGE_TYPE_PLAYLIST" -> Kind.Playlist
+        "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" -> Kind.Podcast
+        else -> null
+    }
+
+    private fun twoRow(r: JsonElement): Entry? {
+        val title = r["title"].text ?: return null
+        val nav = r["navigationEndpoint"]; val art = art(r["thumbnailRenderer"]); val sub = r["subtitle"].runs
+        val watch = nav["watchEndpoint"]
+        val badge = "MUSIC_EXPLICIT_BADGE" in r["subtitleBadges"].toString()
+        watch["videoId"].str?.let { id -> return Song(trackOf(id, title, sub, art, badge, watch)) }
+        val b = nav["browseEndpoint"]; val id = b["browseId"].str ?: return null
+        return Tile(Card(kind(page(b)) ?: return null, id, title, r["subtitle"].text.orEmpty(), art, b["params"].str))
+    }
+
+    private fun row(r: JsonElement): Entry? {
+        val cols = r["flexColumns"].list.map { it.at("musicResponsiveListItemFlexColumnRenderer", "text") }
+        val head = cols.firstOrNull().runs.firstOrNull()
+        val title = cols.firstOrNull().text ?: return null
+        val rest = cols.drop(1).flatMap { it.runs + listOf(DOT) }
+        val art = art(r["thumbnail"])
+        val watch = head.at("navigationEndpoint", "watchEndpoint") ?: r.at("overlay").first("watchEndpoint")
+        val id = r.at("playlistItemData", "videoId").str ?: head.at("navigationEndpoint", "watchEndpoint", "videoId").str
+        if (id != null) {
+            val fixed = r["fixedColumns"].list.firstNotNullOfOrNull { it.at("musicResponsiveListItemFixedColumnRenderer", "text").text }
+            val rank = r.at("customIndexColumn", "musicCustomIndexColumnRenderer", "text").text?.toIntOrNull()
+            return Song(trackOf(id, title, rest, art, "MUSIC_EXPLICIT_BADGE" in r["badges"].toString(), watch, fixed), rank)
+        }
+        val b = r.at("navigationEndpoint", "browseEndpoint"); val to = b["browseId"].str ?: return null
+        return Tile(Card(kind(page(b)) ?: return null, to, title, cols.drop(1).mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString(" • "), art, b["params"].str))
+    }
+    private val DOT = buildJsonObject { put("text", " • ") }
+
+    private fun panel(r: JsonElement): Track? = r["videoId"].str?.let { id ->
+        trackOf(id, r["title"].text ?: return null, r["longBylineText"].runs, art(r["thumbnail"]), "MUSIC_EXPLICIT_BADGE" in r["badges"].toString(), r.at("navigationEndpoint", "watchEndpoint"), r["lengthText"].text)
+    }
+
+    /** Sorts the line under a title: links tell artists from albums, and a time is a time. */
+    private fun trackOf(id: String, title: String, runs: List<JsonElement>, art: String?, explicit: Boolean, watch: JsonElement?, length: String? = null): Track {
+        val artists = mutableListOf<Ref>(); var album: Ref? = null; var time = length; var year: String? = null
+        for (run in runs) {
+            val b = run.at("navigationEndpoint", "browseEndpoint"); val t = run["text"].str ?: continue
+            when (kind(page(b))) {
+                Kind.Artist -> artists += Ref(t, b["browseId"].str)
+                Kind.Album -> album = Ref(t, b["browseId"].str)
+                else -> if (TIME.matches(t.trim())) time = t.trim() else if (YEAR.matches(t.trim())) year = t.trim()
+            }
+        }
+        if (artists.isEmpty()) runs.joinToString("") { it["text"].str.orEmpty() }.split(" • ").map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && it !in WORDS && !TIME.matches(it) && !COUNT.containsMatchIn(it) }?.let { s -> s.split(", ", " & ").forEach { artists += Ref(it) } }
+        val type = watch.first("musicVideoType").str
+        return Track(id, title, artists, album, art, seconds(time), explicit, video = type != null && type != "MUSIC_VIDEO_TYPE_ATV", year = year)
+    }
+    private val TIME = Regex("(\\d+:)?\\d{1,2}:\\d{2}"); private val YEAR = Regex("(19|20)\\d\\d")
+    private val COUNT = Regex("^[\\d.,]+\\s?[KMB]?\\s+(views|plays|subscribers|monthly)", RegexOption.IGNORE_CASE)
+    private val WORDS = setOf("Song", "Video", "Album", "Single", "EP", "Artist", "Playlist", "Episode", "Podcast")
+    fun seconds(t: String?): Int = t?.split(':')?.fold(0) { a, p -> a * 60 + (p.toIntOrNull() ?: 0) } ?: 0
+
+    // ---- search
+    suspend fun suggest(text: String): Suggestions {
+        val d = ask("music/get_search_suggestions") { put("input", text) }
+        return Suggestions(d.all("searchSuggestionRenderer").mapNotNull { it["suggestion"].text }.distinct(), d.all("musicResponsiveListItemRenderer").mapNotNull(::row))
+    }
+
+    suspend fun search(text: String, kind: SearchKind): Results {
+        val d = ask("search") { put("query", text); kind.params?.let { put("params", it) } }
+        val box = d.first("sectionListRenderer")
+        val card = box.first("musicCardShelfRenderer")
+        val top = card?.let card@{ c ->
+            val nav = c.at("title", "runs", 0, "navigationEndpoint"); val title = c["title"].text ?: return@card null; val art = art(c["thumbnail"])
+            nav.at("watchEndpoint", "videoId").str?.let { return@card Song(trackOf(it, title, c["subtitle"].runs, art, false, nav["watchEndpoint"])) }
+            val b = nav["browseEndpoint"]
+            kind(page(b))?.let { k -> Tile(Card(k, b["browseId"].str ?: return@card null, title, c["subtitle"].text.orEmpty(), art, b["params"].str)) }
+        }
+        val shelf = box["contents"].list.firstNotNullOfOrNull { it["musicShelfRenderer"] }
+        val rows = card["contents"].list.mapNotNull(::entry) + box["contents"].list.filter { it["musicCardShelfRenderer"] == null }.flatMap { s -> s.all("musicResponsiveListItemRenderer").mapNotNull(::row) }
+        return Results(top, rows.distinctBy { it.key }.filter { it.key != top?.key }, token(shelf))
+    }
+    suspend fun searchMore(token: String): Results {
+        val c = more("search", token).first("musicShelfContinuation")
+        return Results(null, entries(c["contents"]), token(c))
+    }
+
+    /** The best match for a song known only by its names, as in a playlist from elsewhere. */
+    suspend fun match(title: String, artist: String, seconds: Int): Track? {
+        val found = search("$title $artist", SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track }.take(8)
+        fun flat(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]|feat\\.?.*$|- .*$"), "").filter { it.isLetterOrDigit() }
+        val t = flat(title); val a = flat(artist.substringBefore(','))
+        return found.map { f ->
+            val ft = flat(f.title); val fa = flat(f.artist)
+            var p = 0.0
+            if (ft == t) p += 3 else if (t.isNotEmpty() && (t in ft || ft in t)) p += 1.6
+            if (a.isNotEmpty() && (a in fa || fa in a)) p += 2
+            if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; else -> -1.0 }
+            f to p
+        }.maxByOrNull { it.second }?.takeIf { it.second >= 3.0 }?.first
+    }
+
+    // ---- opened pages
+    suspend fun artist(id: String): Artist {
+        val d = browse(id)
+        val h = d.first("musicImmersiveHeaderRenderer") ?: d.first("musicVisualHeaderRenderer") ?: d.first("musicHeaderRenderer")
+        val sections = d.first("sectionListRenderer")["contents"].list
+        val top = sections.firstNotNullOfOrNull { it["musicShelfRenderer"] }
+        val name = h["title"].text ?: d.at("microformat", "microformatDataRenderer", "title").str ?: "Artist"
+        return Artist(
+            Card(Kind.Artist, id, name, "", art(h["thumbnail"] ?: h["foregroundThumbnail"], 1200)),
+            h["monthlyListenerCount"].text ?: h.first("subscriberCountText").text?.let { "$it subscribers" },
+            h["description"].text ?: d.first("musicDescriptionShelfRenderer")["description"].text,
+            entries(top["contents"]).filterIsInstance<Song>().map { it.track }, browseOf(top.at("title", "runs", 0)) ?: browseOf(top["bottomEndpoint"], false),
+            sections.filter { it["musicCarouselShelfRenderer"] != null }.mapNotNull(::shelf).filter { it.entries.isNotEmpty() },
+            h["startRadioButton"].first("playlistId").str, h["playButton"].first("playlistId").str,
+        )
+    }
+
+    suspend fun collection(card: Card): Collection {
+        val d = browse(card.id, card.params.takeIf { card.kind != Kind.Album })
+        val h = d.first("musicResponsiveHeaderRenderer") ?: d.first("musicDetailHeaderRenderer")
+        val shelf = d.first("musicPlaylistShelfRenderer") ?: d.first("musicShelfRenderer")
+        val title = h["title"].text ?: card.title
+        val art = art(h["thumbnail"]) ?: card.art
+        val by = h["straplineTextOne"].runs.firstOrNull()?.let { Ref(it["text"].str.orEmpty(), it.at("navigationEndpoint", "browseEndpoint", "browseId").str) }
+        val album = if (card.kind == Kind.Album) Ref(title, card.id) else null
+        val tracks = entries(shelf["contents"]).filterIsInstance<Song>().map { it.track }
+            .map { t -> if (album == null) t else t.copy(album = album, art = t.art ?: art, artists = t.artists.filter { it.id != null }.ifEmpty { listOfNotNull(by) }) }
+        return Collection(
+            card.copy(title = title, art = art, subtitle = h["subtitle"].text ?: card.subtitle), tracks,
+            h.first("musicDescriptionShelfRenderer")["description"].text, h["secondSubtitle"].text.orEmpty(), token(shelf),
+            d.all("musicCarouselShelfRenderer").mapNotNull { shelf(buildJsonObject { put("musicCarouselShelfRenderer", it) }) }.filter { it.entries.isNotEmpty() }, by,
+        )
+    }
+    suspend fun collectionMore(token: String): Pair<List<Track>, String?> {
+        val d = more("browse", token)
+        val c = d.first("musicPlaylistShelfContinuation") ?: d.first("musicShelfContinuation")
+        if (c != null) return entries(c["contents"]).filterIsInstance<Song>().map { it.track } to token(c)
+        val items = d.first("continuationItems")
+        return entries(items).filterIsInstance<Song>().map { it.track } to items.list.lastOrNull().first("continuationCommand")["token"].str
+    }
+
+    // ---- endless music
+    class Station(val tracks: List<Track>, val next: String?, val related: String?)
+    /** A station grown from one song, or a playlist with a station behind it. */
+    suspend fun radio(videoId: String?, playlistId: String? = videoId?.let { "RDAMVM$it" }): Station {
+        val d = ask("next") {
+            videoId?.let { put("videoId", it) }; playlistId?.let { put("playlistId", it) }
+            put("isAudioOnly", true); put("enablePersistentPlaylistPanel", true)
+        }
+        val related = d.all("tabRenderer").map { it.at("endpoint", "browseEndpoint") }.firstOrNull { it.first("pageType").str == "MUSIC_PAGE_TYPE_TRACK_RELATED" }["browseId"].str
+        return station(d.first("playlistPanelRenderer"), related)
+    }
+    suspend fun radioMore(token: String): Station = station(more("next", token).first("playlistPanelContinuation"), null)
+    private fun station(p: JsonElement?, related: String?) = Station(entries(p["contents"]).filterIsInstance<Song>().map { it.track }, token(p), related)
+    suspend fun related(id: String): Feed = feed(browse(id))
+    suspend fun track(id: String): Track? = radio(id).tracks.firstOrNull { it.id == id }
+}

@@ -1,0 +1,38 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.jbcompose)
+}
+
+sourceSets["main"].kotlin.srcDir("../shared/src")
+sourceSets["main"].resources.srcDir("../shared/res")
+
+tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g" }
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") }
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation(libs.jb.material3)
+    implementation(libs.jb.icons)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.doh)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.swing)
+    implementation(libs.newpipe.extractor)
+    implementation(libs.haze)
+    testImplementation(libs.junit)
+    testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+compose.desktop {
+    application {
+        mainClass = "app.bbmplay.MainKt"
+    }
+}
