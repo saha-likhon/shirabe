@@ -59,10 +59,12 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private var heard = 0L; private var counted = false
     /** A song waiting to be loaded once the user presses play: the app starts silently where it stopped. */
     private var resting = 0L; private var rest = false
+    /** Where a song that is still being fetched will begin; until then the engine speaks of the one before. */
+    private var coming: Long? = null
 
-    val positionMs get() = if (rest) resting else engine.positionMs
-    val durationMs: Long get() = engine.durationMs.takeIf { it > 0 && !rest } ?: ((queue.value.current?.seconds ?: 0) * 1000L)
-    val bufferedMs get() = engine.bufferedMs
+    val positionMs get() = coming ?: if (rest) resting else engine.positionMs
+    val durationMs: Long get() = engine.durationMs.takeIf { it > 0 && !rest && coming == null } ?: ((queue.value.current?.seconds ?: 0) * 1000L)
+    val bufferedMs get() = if (coming != null) 0L else engine.bufferedMs
     val format get() = engine.format
 
     init {
@@ -89,7 +91,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
     private fun start(ms: Long, play: Boolean = true) {
         val t = _queue.value.current ?: return
-        rest = false; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
+        rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
         // The old song stops at once: the tap has an answer before the network has.
         engine.pause()
         _state.update { it.copy(waiting = play, error = null, stream = null, playing = play) }
@@ -98,7 +100,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 val s = prepared?.takeIf { it.first == t.id }?.second ?: streams(t, retried == t.id)
                 prepared = null
                 engine.level(t, library.loudness(t.id))
-                engine.load(Playable(t, s), ms, play)
+                engine.load(Playable(t, s), coming ?: ms, play); coming = null
                 _state.update { it.copy(stream = s) }
                 sync(); remember()
                 if (_queue.value.upNext.isEmpty() && library.data.value.settings.autoplay && t.source == Source.YouTube && _queue.value.repeat == Repeat.Off) grow()
@@ -108,9 +110,9 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
 
     // ---- controls
     fun toggle() = if (_state.value.playing) pause() else resume()
-    fun resume() { if (rest) start(resting) else if (_state.value.error != null) start(engine.positionMs) else { engine.play(); sync() } }
-    fun pause() { loading?.takeIf { it.isActive }?.let { it.cancel(); rest = true; resting = 0 }; engine.pause(); _state.update { it.copy(playing = false, waiting = false) }; remember() }
-    fun seek(ms: Long) { if (rest) resting = ms else engine.seek(ms.coerceIn(0, durationMs.coerceAtLeast(0))) }
+    fun resume() { if (rest) start(resting) else if (_state.value.error != null) start(positionMs) else { engine.play(); sync() } }
+    fun pause() { loading?.takeIf { it.isActive }?.let { it.cancel(); rest = true; resting = coming ?: 0; coming = null }; engine.pause(); _state.update { it.copy(playing = false, waiting = false) }; remember() }
+    fun seek(ms: Long) { if (coming != null) coming = ms else if (rest) resting = ms else engine.seek(ms.coerceIn(0, durationMs.coerceAtLeast(0))) }
     fun next(byHand: Boolean = true) {
         val q = _queue.value; if (q.index < 0) return
         val i = when { !byHand && q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; q.repeat == Repeat.All -> 0; else -> -1 }
@@ -119,7 +121,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun previous() { if (positionMs > 4000 || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
     fun jump(i: Int) { if (i !in _queue.value.tracks.indices) return; _queue.update { it.copy(index = i) }; retried = null; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
-    fun stop() { pause(); engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
+    fun stop() { pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 
     // ---- the queue
     fun cycleRepeat() { _queue.update { it.copy(repeat = Repeat.entries[(it.repeat.ordinal + 1) % 3]) }; again(); remember() }

@@ -94,6 +94,7 @@ class Bbm(val platform: Platform) {
 
     init {
         library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
+        scope.launch { delay(3000); downloads.resume() }
         scope.launch { delay(4000); if (library.data.value.settings.updates) updates.look(quiet = true) }
     }
     init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
@@ -170,23 +171,26 @@ class Downloads(private val app: Bbm) {
         val new = l.filter { !it.live && it.source != Source.File && !has(it.id) && jobs.none { j -> j.track.id == it.id && j.failed == null } }
         if (new.isEmpty()) { app.say("Already on this device"); return }
         jobs.removeAll { j -> new.any { it.id == j.track.id } }; jobs += new.map { Job(it) }
-        run()
+        note(); run()
     }
-    fun cancel(id: String) { val first = jobs.firstOrNull()?.track?.id == id; jobs.removeAll { it.track.id == id }; if (first) { worker?.cancel(); worker = null; run() } }
+    /** What was still on its way when the app was closed. */
+    fun resume() { val l = app.library.data.value.waiting.filter { !has(it.id) && jobs.none { j -> j.track.id == it.id } }; if (l.isNotEmpty()) { jobs += l.map { Job(it) }; run() } }
+    private fun note() = app.library.waiting(jobs.map { it.track })
+    fun cancel(id: String) { val first = jobs.firstOrNull()?.track?.id == id; jobs.removeAll { it.track.id == id }; note(); if (first) { worker?.cancel(); worker = null; run() } }
     fun retry() { val l = jobs.toList(); jobs.clear(); jobs += l.map { it.copy(failed = null, progress = 0f) }; run() }
     private fun set(id: String, f: (Job) -> Job) { val i = jobs.indexOfFirst { it.track.id == id }; if (i >= 0) jobs[i] = f(jobs[i]) }
     private fun run() {
         if (worker?.isActive == true) return
-        worker = app.scope.launch {
+        worker = app.scope.launch { var told = false
             while (true) {
                 val t = jobs.firstOrNull { it.failed == null }?.track ?: break
-                if (app.library.data.value.settings.downloadWifi && app.platform.metered()) { app.say("Downloads wait for Wi-Fi"); break }
+                if (app.library.data.value.settings.downloadWifi && app.platform.metered()) { if (!told) { told = true; app.say("Downloads wait for Wi-Fi") }; delay(15_000); continue }
                 try {
                     val s = if (t.source == Source.YouTube) Streams.choose(app.streams.options(t.id), app.library.data.value.settings.downloads) else app.streams.of(t)
                     val e = if (s.local) null else app.songs.get("dl:${t.id}", s.url, s.headers)
                     e?.hold(); val f = try { e?.whole { p -> set(t.id) { it.copy(progress = p) } } ?: File(s.url) } finally { e?.drop() }
                     val at = app.platform.store(f, t, s.codec)
-                    app.library.downloaded(Downloaded(t, at, f.length(), if (t.lossless) t.quality!! else s.codec, s.kbps, System.currentTimeMillis())); jobs.removeAll { it.track.id == t.id }
+                    app.library.downloaded(Downloaded(t, at, f.length(), if (t.lossless) t.quality!! else s.codec, s.kbps, System.currentTimeMillis())); jobs.removeAll { it.track.id == t.id }; note()
                     if (jobs.none { it.failed == null }) { done = t; app.scope.launch { delay(2400); if (done === t) done = null } }
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { set(t.id) { it.copy(failed = e.message ?: "Didn't work") }; app.say("“${t.title}” didn't arrive. Try again in Downloads") }
             }
