@@ -23,12 +23,13 @@ Already have 1-wave? It offers the new version by itself.
 
 - **Fixed:** the crash of the Windows and Linux app when the equaliser was open, the flashing between pages, and downloads on Windows that never finished.
 - **Smaller downloads:** the Android app went from 101 MB to 44 MB.
-- **Hinglish lyrics** for Punjabi and Hindi songs: their own letters, Hinglish, or both together.
+- **Hinglish lyrics** for Punjabi, Hindi and Urdu songs: their own letters, Hinglish, or both together.
 - **A floating glass bar** at the bottom of every app. It shrinks while you scroll, with search as its own round button.
 - **A new player:** frosted 3D buttons, a switch between player, lyrics and queue, and Like within reach of your thumb.
 - **It learns what you love**, on your device only, for your station and "New for you".
 - **A new download manager** with speed, time left, pause, order and a folder of your choice.
 - **A new Studio**, clearer settings, and a true black look.
+- **A new search, a 3D gear for the settings, and a small player on phones** in three shapes that opens the full player.
 - **Android Auto** with your library, search, queue and a sound of its own for the car.
 - **Sharp from small flip screens to 4K and 8K**, at the highest refresh rate your screen offers.
 
@@ -52,7 +53,7 @@ Already have 1-wave? It offers the new version by itself.
 ## Yours
 
 - One floating search for songs, pages and your own library, on every device
-- Lyrics that follow the voice, in Hinglish too for Punjabi and Hindi songs
+- Lyrics that follow the voice, in Hinglish too for Punjabi, Hindi and Urdu songs
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
 - Android Auto, widget, small floating player, voice search
 - Updates from inside the app, each checked before it is installed
