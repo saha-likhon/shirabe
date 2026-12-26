@@ -22,7 +22,8 @@ interface Platform {
     val country: String
     val language: String
     val hasVoice: Boolean get() = false
-    val hasSignals: Boolean get() = false
+    /** Whether this device can blur what lies behind a pane. */
+    val blurs: Boolean get() = true
     fun font(weight: FontWeight): Font
     fun engine(cache: SongCache, key: (Track) -> String): Engine
     fun metered(): Boolean = false

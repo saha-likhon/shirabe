@@ -59,7 +59,7 @@ fun Modifier.tap(shape: Shape = RoundedCornerShape(14.dp), sink: Float = 0.96f, 
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 /** Frosted glass with a rim that catches the light. On a TV, and when glass is off, it is a plain dark pane. */
 fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier = composed {
-    val p = paint; val h = LocalHaze.current; val on = h != null && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
+    val p = paint; val h = LocalHaze.current; val on = h != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
     val tint = if (p.dark) lerp(lerp(p.ground, Color.White, 0.09f), p.glow, 0.07f) else lerp(Color.White, p.glow, 0.04f)
     val m = if (on) clip(shape).hazeEffect(h) { blurRadius = 30.dp; noiseFactor = 0f; backgroundColor = p.ground; tints = listOf(HazeTint(tint.copy(alpha = if (strong) 0.82f else 0.66f))) } else clip(shape).background(tint.copy(alpha = 0.97f))
     m.drawWithCache { val b = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.07f else 0.5f), Color.Transparent), endY = size.height * 0.6f); onDrawWithContent { drawRect(b); drawContent() } }
