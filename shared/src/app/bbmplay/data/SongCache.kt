@@ -64,7 +64,8 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
                     delay(400L * fails * fails)
                 }
             }
-            synchronized(lock) { if (!closed) { part.renameTo(done); lock.notifyAll() } }
+            // Windows lets no one rename a file that is open: it is closed, put in its place and opened again. Whoever reads waits at the lock for that moment.
+            synchronized(lock) { if (!closed) { file?.close(); try { if (!part.renameTo(done)) { part.copyTo(done, true); part.delete() } } catch (e: IOException) { done.delete(); error = e }; file = RandomAccessFile(if (done.exists()) done else part, "r"); lock.notifyAll() } }
             trim()
         }
         private suspend fun piece(i: Int, span: Int) = runInterruptible(Dispatchers.IO) {
