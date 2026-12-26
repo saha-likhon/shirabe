@@ -1,52 +1,67 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="packaging/logo/1-wave-premium-dark.svg"><img src="packaging/logo/1-wave-premium.svg" width="240" alt="1-wave Premium"></picture></p>
-<p align="center">All your music in one app, without ads and without an account.<br>Android phones and tablets • Android TV • Windows 10 and 11 • Linux</p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="packaging/logo/1-wave-premium-dark.svg"><img src="packaging/logo/1-wave-premium.svg" width="260" alt="1-wave Premium"></picture></p>
 
-## Download
+<p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
+Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
+Version 1.0.5 · Developed by Aakash Sharma</p>
 
-Open the [latest release](https://github.com/xskysharma/1-wave/releases/latest) and choose the file for your device:
+## Download 1-wave 1.0.5
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | `1-wave-…-Android.apk` |
-| Android TV, Google TV, Fire TV | `1-wave-…-Android-TV.apk` |
-| Windows 10 and 11 (Intel, AMD) | `1-wave-…-Windows-x64-Setup.exe` |
-| Windows 11 on Snapdragon | `1-wave-…-Windows-ARM64-Setup.exe` |
-| Ubuntu, Debian, Mint, Zorin | `1-wave-…-Linux-x86_64.deb` |
-| Any other Linux | `1-wave-…-Linux-x86_64.AppImage` |
+| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.5-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-1.0.5-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.5-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-1.0.5-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.5-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-1.0.5-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.5/1-wave-1.0.5-Linux-x86_64.AppImage) |
 
-## What it does
+All releases: https://github.com/xskysharma/1-wave/releases
 
-**Music from everywhere**
+## What's new in 1.0.5
+
+One design for every screen: phones of any shape, flips, folds, tablets, Android TV, Windows and Linux.
+
+- **New name and logo: 1-wave Premium**, sharp at every size, set into an engraved capsule in the app itself.
+- **New About page** in frosted glass, at the top of Settings.
+- **Floating search** over the page on phones, Android TV, Windows and Linux: songs, pages, your library and links in one field.
+- **3D touch**: buttons, cards and covers tilt under your touch and catch the light.
+- **A wave of sound** moves behind the player and lies still when the music rests.
+- **Your own files of some 80 file types**, including FLAC, ALAC, WavPack, DSD, MP3, AAC, Opus, WMA, AC3 and DTS.
+- **Exact sound to a USB DAC** on Android 14 or later, without root.
+- **Bring your music over** from Spotify, Apple Music, Deezer, Tidal and JioSaavn with a public link.
+- **Downloads carry on by themselves** once you are back on Wi-Fi, and after the app was closed.
+- **Floating player** on Android, Windows and Linux, plus lock screen and notification controls with full-size cover.
+
+## Music from everywhere
+
 - Songs, albums, artists, playlists, charts, new releases and moods from YouTube Music
 - Lossless concerts in FLAC, many in 24-bit, from the Internet Archive
 - 50,000 radio stations, some of them lossless
 - Music files on your device, and your own Navidrome or Subsonic server
-- Your own files in some 80 kinds, from FLAC, ALAC, DSD, APE, WavPack and TTA to WMA, DTS and AC3
-- Playlists, albums and songs brought over by link from Spotify, Apple Music, Deezer, Tidal, JioSaavn and YouTube: the same songs are found again in the app's own sources
+- Playlists brought over by link from Spotify, Apple Music, Deezer, Tidal, JioSaavn and YouTube
 
-**Sound**
-- Studio with a ten-band equaliser, a parametric one, bass, clarity, width, room and more
+## Sound
+
+- Studio with a ten-band equaliser, a parametric one, bass, clarity, width and room
 - Measured corrections for 8,800 headphones
 - No gap between songs, or a crossfade of up to 12 seconds
 - Even loudness, and an untouched path for lossless files
-- On Android 14 or later, exact output to a USB DAC: lossless songs skip the phone's mixer and keep their own rate
+- Exact USB DAC output on Android 14 or later
 - Slowed, sped up, higher or lower, 8D, and a sing-along mode
 
-**Yours**
+## Yours
+
 - One floating search for songs, pages and your own library, on every device
-- 3D touch: buttons, cards and covers tilt under your touch
-- A small face beside the greeting that laughs when you touch it
 - Lyrics that follow the voice, with a search for every line
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
-- Your listening in numbers, counted on your device and seen by nobody else
 - Android Auto, widget, small floating player, voice search
-- Full-size covers, buttons, seek bar and the line being sung on the lock screen and in the media controls of Android and Windows; covers and controls on Linux
 - Updates from inside the app, each checked before it is installed
 
 ## What to know
 
-- YouTube Music itself is not lossless. 1-wave takes the best sound it offers, up to about 160 kbps Opus. Lossless sound comes from concerts, some radio stations, your files and your server.
+- YouTube Music itself is not lossless, up to about 160 kbps. True lossless comes from your own files, your own server, the FLAC concerts and FLAC radio stations.
 - The app talks directly to the services it plays from. It has no server of its own, no advertising and no tracking.
+- This is the app that was called BBM-play. It installs over the old version, and your library stays.
 
 ## Build it yourself
 
