@@ -61,7 +61,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
     val nav = LocalApp.current.nav; var tab by nav::studio
     BoxWithConstraints(modifier.fillMaxWidth()) { val wide = maxWidth >= 760.dp; val side = if (maxWidth < 420.dp) 18.dp else 24.dp; val tall = maxHeight
         val head = @Composable { Row(Modifier.fillMaxWidth().padding(start = side, end = if (close != null) 14.dp else side, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T("Studio", Type.title.copy(fontSize = 28.sp), Modifier.semantics { heading() }); T(app.player.format?.ifEmpty { null } ?: "Shape the sound of everything you play", Type.small, color = p.soft) }
+            if (close == null && !tv && !LocalWide.current) { RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { nav.back() }; Spacer(Modifier.width(12.dp)) }; Column(Modifier.weight(1f)) { T("Studio", Type.title.copy(fontSize = 28.sp), Modifier.semantics { heading() }); T(app.player.format?.ifEmpty { null } ?: "Shape the sound of everything you play", Type.small, color = p.soft) }
             RoundB(Icons.AutoMirrored.Rounded.Undo, "Undo", 40.dp, 20.dp, if (back.isEmpty()) p.faint.part(0.45f) else p.text) { back.removeLastOrNull()?.let { o -> ahead += d.sound; live = null; app.library.sound { o } } }
             RoundB(Icons.AutoMirrored.Rounded.Redo, "Redo", 40.dp, 20.dp, if (ahead.isEmpty()) p.faint.part(0.45f) else p.text) { ahead.removeLastOrNull()?.let { o -> back += d.sound; live = null; app.library.sound { o } } }
             Spacer(Modifier.width(6.dp)); Box(Modifier.tap(CircleShape, role = Role.Switch, label = if (s.on) "Turn the studio off" else "Turn the studio on") { app.library.sound { it.copy(on = !it.on) } }.padding(6.dp)) { Switch(s.on) }
@@ -89,7 +89,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
         if (wide) Column(Modifier.padding(top = padding.calculateTopPadding())) { head(); Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1.12f).roll().padding(bottom = padding.calculateBottomPadding())) { Box(Modifier.padding(start = side, end = 4.dp, top = 4.dp)) { scope1(if (tall < 640.dp) 210.dp else 290.dp, true) }; eq(); foot() }
             Column(Modifier.weight(1f).roll().padding(bottom = padding.calculateBottomPadding())) { tabs(); body(); Spacer(Modifier.height(20.dp)) } } }
-        else Column(Modifier.roll().padding(padding)) { head(); Box(Modifier.padding(horizontal = side)) { val h by animateDpAsState(if (tab == 1) 250.dp else 168.dp, spring(0.9f, 400f), label = "scope"); scope1(h, tab == 1) }; tabs(); body(); foot() }
+        else Column(Modifier.sweep { w -> val n = tab + w; if (n in 0..3) { tab = n; true } else n < 0 && close == null && nav.back() }.roll().padding(padding)) { head(); Box(Modifier.padding(horizontal = side)) { val h by animateDpAsState(if (tab == 1) 250.dp else 168.dp, spring(0.9f, 400f), label = "scope"); scope1(h, tab == 1) }; tabs(); body(); foot() }
     }
 }
 @Composable private fun Label(text: String, modifier: Modifier = Modifier) = T(text, Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), modifier.padding(vertical = 9.dp))

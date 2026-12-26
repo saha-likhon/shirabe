@@ -192,7 +192,7 @@ class Nav {
     fun show() { side = null; open = true; spot = false }
     fun close() { open = false; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
-    var part by mutableStateOf("Look"); var studio by mutableIntStateOf(0)
+    var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && inPage || stack.size > 1 || tab != Page.Home

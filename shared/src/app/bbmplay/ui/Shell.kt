@@ -53,7 +53,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
         val q by app.player.queue.collectAsState(); val playing = rememberTones(q.current?.art); val page = app.nav.current.page
         // An album's page takes the album's colours, everything else those of the song that plays.
         val here = when (page) { is Page.Opened -> rememberTones(page.card.art); is Page.ArtistPage -> rememberTones(page.art); else -> null }
-        BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else 1f) {
+        BbmTheme(app, form, wide, here ?: playing, still, low, if (form == Form.Desk) magnify(maxWidth.value, maxHeight.value) else if (form == Form.Phone) fit(minOf(maxWidth, maxHeight).value) else 1f) {
             // The app comes in softly when it opens, and leaves the same way.
             val door = remember { Animatable(if (still || app.opened) 1f else 0f) }; LaunchedEffect(app.leaving) { app.opened = true; if (app.leaving) door.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) else door.animateTo(1f, spring(0.9f, 300f, 0.001f)) }
             val sheets = remember { mutableStateListOf<Menu>().apply { start?.let(::add) } }; val menu = sheets.lastOrNull(); val haze = remember { HazeState() }; val tv = form == Form.Tv; val root = remember { FocusRequester() }
@@ -82,6 +82,8 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
 }
 /** On a 4K or 8K screen without scaling of its own everything would be tiny: from there on it grows with the window. */
 fun magnify(w: Float, h: Float): Float = Math.pow(minOf(w / 2560.0, h / 1440.0).coerceAtLeast(1.0), 1.3).toFloat().coerceAtMost(4.2f)
+/** Every phone shows as much as a large one: on a slim screen, or one set to large display, everything draws together a little, by itself. */
+fun fit(short: Float): Float = if (short < 410f) (short / 410f).coerceAtLeast(0.86f) else 1f
 /** Arrow keys don't leave this pane. */
 fun Modifier.stay(): Modifier = focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
 
@@ -137,8 +139,9 @@ private fun PhoneShell(app: Bbm) {
     val haze = LocalHaze.current!!; val q by app.player.queue.collectAsState(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val p = paint; val low = LocalLow.current
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !low) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold)) }
-            Box(Modifier.fillMaxWidth().height(head + 10.dp).background(Brush.verticalGradient(listOf(p.ground.copy(0.9f), p.ground.copy(0f))))) }
+        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !low) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
+            // Whatever runs under the clock melts away before it gets there.
+            Box(Modifier.fillMaxWidth().height(head + 16.dp).background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = low && song) { _, one -> MiniPlayer(app, one) } }
         }

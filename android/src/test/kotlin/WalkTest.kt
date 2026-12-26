@@ -38,6 +38,14 @@ class WalkTest {
         var n = 0; while (app.nav.canBack && n++ < 30) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500) }
         assertEquals(Page.Home, app.nav.current.page); assertTrue("$n", n < 25)
     }
+    /** A finger on the bar carries the bright field to a page, back to the first one too; a sweep across a page leads to the next, and in the settings back to the list. */
+    @Test fun aSweepOfTheHand() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, welcomed = true) }; pass(1500)
+        fun bar(from: String, to: String) { val a = rule.onAllNodesWithContentDescription(from).fetchSemanticsNodes().last().boundsInRoot.center; val b = rule.onAllNodesWithContentDescription(to).fetchSemanticsNodes().last().boundsInRoot.center; rule.onRoot().performTouchInput { swipe(a, b, 300) }; pass(900) }
+        fun page(left: Boolean, y: Float = 0.11f) { rule.onRoot().performTouchInput { val a = androidx.compose.ui.geometry.Offset(width * 0.75f, height * y); val b = androidx.compose.ui.geometry.Offset(width * 0.2f, height * y); if (left) swipe(a, b, 220) else swipe(b, a, 220) }; pass(900) }
+        bar("Home", "Library"); assertEquals(Page.Mine, app.nav.tab); bar("Library", "Home"); assertEquals("back to where the bar began", Page.Home, app.nav.tab); bar("Home", "Explore"); assertEquals(Page.Explore, app.nav.tab); bar("Explore", "Home"); assertEquals(Page.Home, app.nav.tab)
+        page(true); assertEquals(Page.Explore, app.nav.tab); page(false); assertEquals(Page.Home, app.nav.tab)
+        rule.runOnUiThread { app.nav.go(Page.SettingsPage) }; pass(900); rule.onNodeWithText("Appearance").performClick(); pass(900); assertEquals("Look", app.nav.part); snap("look"); page(false, 0.5f); assertEquals("", app.nav.part); assertEquals(Page.SettingsPage, app.nav.current.page); page(false, 0.5f); assertEquals(Page.Home, app.nav.current.page)
+        rule.runOnUiThread { app.nav.go(Page.Studio) }; pass(900); val was = app.nav.studio; page(true, 0.25f); assertEquals(was + 1, app.nav.studio); page(false, 0.09f); assertEquals(was, app.nav.studio) }
     /** The small window drawn large again shows the player, not the page behind it; the page is as it was left. A second touch on a tab leads to its top. */
     @Test fun theSmallWindowOpensThePlayer() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, welcomed = true) }; pass(1200)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val songs = (1..40).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }

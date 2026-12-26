@@ -133,7 +133,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
     val base = LocalDensity.current
-    val zoom = s.scale * large * when (form) { Form.Tv -> 0.94f; else -> 1f }
+    val zoom = large * when (form) { Form.Tv -> 0.94f; else -> 1f }
     CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides app.library.data.collectAsState().value.settings.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
         MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
