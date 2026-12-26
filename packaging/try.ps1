@@ -16,6 +16,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint how);
 }
 '@
 [void][Win]::SetProcessDPIAware()
@@ -34,7 +35,8 @@ foreach ($i in 1..60) {
     if ($w -lt 200 -or $h -lt 200) { continue }
     $shot = New-Object Drawing.Bitmap $w, $h
     $g = [Drawing.Graphics]::FromImage($shot)
-    $g.CopyFromScreen($r.L, $r.T, 0, 0, $shot.Size)
+    # The window's own picture, even when something of Windows lies over it.
+    $dc = $g.GetHdc(); [void][Win]::PrintWindow($app.MainWindowHandle, $dc, 2); $g.ReleaseHdc($dc)
     $seen = New-Object 'Collections.Generic.HashSet[int]'
     for ($x = 0; $x -lt $w; $x += 3) { for ($y = 0; $y -lt $h; $y += 3) { [void]$seen.Add($shot.GetPixel($x, $y).ToArgb()) } }
     $count = $seen.Count
@@ -45,11 +47,11 @@ if ($count -le 200) { Get-Content $out -ErrorAction Ignore; throw 'nothing was d
 if ($Picture) { $shot.Save($Picture, [Drawing.Imaging.ImageFormat]::Jpeg) }
 # Windows' own media panel must know the app: song, cover, buttons and time.
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$wait = ([WindowsRuntimeExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+$wait = ([System.WindowsRuntimeExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 function Await($op, $type) { $t = $wait.MakeGenericMethod($type).Invoke($null, @($op)); [void]$t.Wait(10000); $t.Result }
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $all = (Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])).GetSessions()
-$mine = $all | Where-Object { $_.SourceAppUserModelId -match 'BBM' } | Select-Object -First 1
+$mine = $all | Where-Object { $_.SourceAppUserModelId -match '1-?wave' } | Select-Object -First 1
 if (-not $mine) { Get-Content (Join-Path $env:APPDATA '1-wave\panel.txt') -ErrorAction Ignore; throw "the media panel does not know the app; it knows: $($all | ForEach-Object { $_.SourceAppUserModelId })" }
 $song = Await ($mine.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
 "media panel: $($song.Title) / $($song.Artist), cover: $($null -ne $song.Thumbnail), status $($mine.GetPlaybackInfo().PlaybackStatus), length $($mine.GetTimelineProperties().EndTime)"
