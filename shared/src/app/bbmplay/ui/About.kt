@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -46,7 +47,9 @@ private const val HANDLE = "xskysharma"
 @Composable private fun XMark(size: Dp, color: Color) = Spacer(Modifier.size(size).drawWithCache { val m = PathParser().parsePathString("M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z").toPath().apply { transform(Matrix().apply { scale(this@drawWithCache.size.width / 24f, this@drawWithCache.size.width / 24f) }) }; onDrawBehind { drawPath(m, color) } })
 
 @Composable
-fun AboutView() { val app = LocalApp.current; val p = paint; val haze = rememberHazeState(); val still = LocalStill.current; val u = app.updates; val sc = rememberCoroutineScope(); val low = LocalLow.current
+fun AboutView() { val app = LocalApp.current; val p = paint; val haze = rememberHazeState(); val still = LocalStill.current; val u = app.updates; val sc = rememberCoroutineScope(); val low = LocalLow.current; val first = remember { androidx.compose.ui.focus.FocusRequester() }; var been by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // The remote begins on the button that matters here.
+    if (LocalForm.current == Form.Tv) LaunchedEffect(Unit) { if (!been) repeat(40) { delay(60); if (!app.nav.waits && runCatching { first.requestFocus() }.getOrDefault(false)) { been = true; return@LaunchedEffect } } }
     // Each part rises into place, one after the other.
     val rise = remember { List(4) { Animatable(if (still) 1f else 0f) } }; LaunchedEffect(Unit) { rise.forEachIndexed { i, a -> launch { delay(70L * i); a.animateTo(1f, spring(0.82f, 190f)) } } }
     fun Modifier.rises(i: Int) = graphicsLayer { val v = rise[i].value; alpha = v.coerceIn(0f, 1f); translationY = (1 - v) * 46.dp.toPx(); val s = 0.965f + 0.035f * v; scaleX = s; scaleY = s }
@@ -64,7 +67,8 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("AS", Type.head, color = Color.White) }
                         Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("Designed and developed by", Type.small, color = p.soft); T(MAKER, Type.title.copy(fontSize = 23.sp, lineHeight = 29.sp)) } }
                     Spacer(Modifier.height(16.dp)); val sh = RoundedCornerShape(22.dp); val ink = if (p.dark) Color(0xFF101014) else Color.White
-                    Row(Modifier.fillMaxWidth().tap(sh, sink = 0.97f, grow = 1.02f, label = "Open $MAKER on X, x.com/$HANDLE") { app.platform.open("https://x.com/$HANDLE") }.clip(sh).background(if (p.dark) Color(0xFFF7F5FA) else Color(0xFF101014)).padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    
+                    Row(Modifier.fillMaxWidth().focusRequester(first).tap(sh, out = true, sink = 0.97f, grow = 1.02f, label = "Open $MAKER on X, x.com/$HANDLE") { app.platform.open("https://x.com/$HANDLE") }.clip(sh).background(if (p.dark) Color(0xFFF7F5FA) else Color(0xFF101014)).padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                         XMark(22.dp, ink); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("@$HANDLE", Type.item.copy(fontWeight = FontWeight.Bold), color = ink); T("x.com/$HANDLE", Type.small, color = ink.copy(0.72f)) }; Ic(Icons.AutoMirrored.Rounded.OpenInNew, 20.dp, ink.copy(0.8f)) } } }
             @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {
                     @Composable fun row(name: String, sub: String, i: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) = Row(Modifier.padding(horizontal = 7.dp).fillMaxWidth().tap(RoundedCornerShape(21.dp), sink = 0.985f, onClick = f).padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(i, 23.dp, p.accent); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); T(sub, Type.small, color = p.soft, lines = 2) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }

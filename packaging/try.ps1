@@ -47,7 +47,7 @@ if ($count -le 200) { Get-Content $out -ErrorAction Ignore; throw 'nothing was d
 if ($Picture) { $shot.Save($Picture, [Drawing.Imaging.ImageFormat]::Jpeg) }
 # Windows' own media panel must know the app: song, cover, buttons and time.
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$wait = ([System.WindowsRuntimeExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+$wait = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 function Await($op, $type) { $t = $wait.MakeGenericMethod($type).Invoke($null, @($op)); [void]$t.Wait(10000); $t.Result }
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $all = (Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])).GetSessions()

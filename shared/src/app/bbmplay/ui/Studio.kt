@@ -65,7 +65,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
                     val h = s.headphones
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).tap(RoundedCornerShape(20.dp), sink = 0.98f) { menu(Menu.Headphones) }.clip(RoundedCornerShape(20.dp)).background(p.high).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(46.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Headphones, 25.dp, p.onAccent) }; Spacer(Modifier.width(15.dp))
-                        Column(Modifier.weight(1f)) { T(h?.name ?: "Tune to my headphones", Type.item.copy(fontSize = 16.sp)); T(if (h != null) "Corrected from measurements" else "Measured corrections for 8,800 models", Type.small, color = p.soft) }
+                        Column(Modifier.weight(1f)) { T(h?.name ?: "Tune to my headphones", Type.item.copy(fontSize = 16.sp)); T(if (h != null) "Corrected from measurements" else "Made for 8,800 models", Type.small, color = p.soft) }
                         if (h != null) RoundB(Icons.Rounded.Close, "Remove the correction", 40.dp, 20.dp, p.soft) { set { it.copy(headphones = null) } } else Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.faint)
                     }
                     Grouped { Knob("Bass", "Deep and round, never muddy", s.bass) { v -> set { it.copy(bass = v) } }

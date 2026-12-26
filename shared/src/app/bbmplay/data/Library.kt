@@ -29,6 +29,8 @@ data class LibraryData(
     val downloads: Map<String, Downloaded> = emptyMap(), val stations: List<Track> = emptyList(), val searches: List<String> = emptyList(), val hidden: Set<String> = emptySet(),
     val sound: SoundSettings = SoundSettings(), val settings: Settings = Settings(), val curves: List<EqCurve> = emptyList(),
     val queue: List<Track> = emptyList(), val queueIndex: Int = 0, val queueFrom: String = "", val queuePosition: Long = 0, val repeat: Repeat = Repeat.Off, val details: Map<String, Track> = emptyMap(),
+    /** Downloads that have not arrived yet. */
+    val waiting: List<Track> = emptyList(),
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
 /** One listening: short names, because there are many. */
@@ -77,6 +79,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun addTo(id: String, t: List<Track>) = playlist(id) { p -> val have = p.tracks.mapTo(HashSet()) { it.id }; p.copy(tracks = p.tracks + t.filter { it.id !in have }) }
     fun delete(id: String) = change { d -> d.copy(playlists = d.playlists.filter { it.id != id }) }
     fun downloaded(d: Downloaded) = change { it.copy(downloads = it.downloads + (d.track.id to d)) }
+    fun waiting(l: List<Track>) = change { it.copy(waiting = l) }
     fun forgetDownload(id: String) = change { it.copy(downloads = it.downloads - id) }
     fun keepCurve(c: EqCurve) = change { d -> d.copy(curves = listOf(c) + d.curves.filter { it.name != c.name }) }
     fun keepQueue(q: QueueState, ms: Long) = change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, queuePosition = ms, repeat = q.repeat) }
@@ -105,7 +108,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
 
     // ---- backup
     @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
-    fun export(): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), queue = emptyList()), history.value))
+    fun export(): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value))
     /** Adds what the backup has and this device lacks; nothing here is taken away. */
     fun import(text: String): Int {
         val b = json.decodeFromString<Backup>(text); val o = b.library
