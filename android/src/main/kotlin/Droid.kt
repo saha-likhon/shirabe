@@ -43,9 +43,13 @@ class BbmApplication : Application() {
     override fun onCreate() { super.onCreate(); if (packageName != getProcessName2()) return
         // The service comes to life with the first song, and the widget follows along.
         bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } }
-        car.start(bbm)
+        car.start(bbm); if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
         bbm.scope.launch { combine(bbm.player.queue, bbm.player.state) { q, s -> q.current?.id to s.playing }.distinctUntilChanged().collect { runCatching { Widget.draw(this@BbmApplication, bbm) } } }
     }
+    /** What the app's own icon offers when it is held. */
+    private fun shortcuts() { val m = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+        fun one(id: String, name: String, icon: Int, put: Intent.() -> Unit) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(name).setIcon(android.graphics.drawable.Icon.createWithResource(this, icon)).setIntent(Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java).apply(put)).build()
+        m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("station", "My station", R.drawable.short_station) { putExtra("go", "station") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
     private fun getProcessName2() = if (Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
     private var controller: Any? = null
     /** A connected controller keeps the service's notification in step from the first second. */
@@ -93,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private var asked = false
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); read(i) }
     private fun read(i: Intent?) { i ?: return; if (i.getBooleanExtra("player", false)) app.nav.show(); if (i.getBooleanExtra("downloads", false)) app.nav.go(Page.Mine2("downloads"))
+        when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station" -> app.scope.launch { myStation(app) }; "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
         val t = if (i.action == Intent.ACTION_VIEW) i.dataString else if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT) else null; if (t != null && !app.link(t)) app.say("This link can't be opened here")
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStop() { super.onStop(); app.scope.launch(Dispatchers.IO) { app.library.save() } }

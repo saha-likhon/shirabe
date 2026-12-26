@@ -47,7 +47,7 @@ val Violet = Tones(Color(0xFF1A0E2B), Color(0xFFB145FB), Color(0xFF5A4BE8), Colo
 
 @Immutable
 data class Paint(
-    val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color, /** True black: nothing behind the page is lit. */ val pure: Boolean = false,
+    val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color, /** True black: nothing behind the page is lit. */ val pure: Boolean = false, /** The names of singers. */ val name: Color = text,
 ) { val warm get() = Brush.linearGradient(listOf(glow, second)) }
 val LocalPaint = compositionLocalOf<Paint> { error("no paint") }
 val paint: Paint @Composable @ReadOnlyComposable get() = LocalPaint.current
@@ -104,6 +104,23 @@ fun rememberTones(art: String?): Tones? {
 }
 fun resolveArt(app: Bbm, art: String?, size: Int): String? = when { art == null -> null; art.startsWith("server:") -> app.server()?.art(art.removePrefix("server:")); else -> YtMusic.sized(art, size) }
 
+/** What a page looks like in these colours. Calm grounds with a breath of the song's colour; the colour itself lives in one place at a time.
+ *  Everything that is read is measured against the least favourable ground it can lie on: the light behind the page, a pane, a row under the hand. */
+fun paintOf(dark: Boolean, black: Boolean, tv: Boolean, light: Color, other: Color, deep: Color, acc: Color): Paint {
+    // On a light page a nearly black colour would be a stain and not a light.
+    val glow = if (dark) light else lift(light); val second = if (dark) other else lift(other)
+    val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (black) Color.Black else if (tv) lerp(Color(0xFF07080A), deep, 0.12f) else lerp(Color(0xFF0D0E11), deep, 0.20f)
+    val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A); val high = if (dark) lerp(lerp(ground, Color.White, if (tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color.White, glow, 0.03f)
+    val hard = hardest(grounds(dark, black, ground, high, text, glow, second), dark); val accent = readable(if (dark) acc else glow, hard)
+    return Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), high, text, readable(if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), hard), readable(if (dark) Color(0xFF8D9199) else Color(0xFF636973), hard, 3.4f),
+        if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second, black, readable(lerp(text, accent, if (dark) 0.30f else 0.45f), hard, 5f)) }
+/** Every ground that words can lie on: the page, its lights at their brightest, panes, and the row that is pointed at. */
+fun grounds(dark: Boolean, black: Boolean, ground: Color, high: Color, text: Color, glow: Color, second: Color): List<Color> { val a = if (black) 0f else if (dark) 0.34f else 0.42f; val l = listOf(ground, high, lerp(ground, glow, a), lerp(ground, second, a * 0.62f)); return l + l.map { lerp(it, text, 0.085f) } }
+private fun hardest(l: List<Color>, dark: Boolean) = if (dark) l.maxBy { it.luminance() } else l.minBy { it.luminance() }
+private fun lift(c: Color): Color { var x = c; repeat(24) { if (x.luminance() >= 0.10f) return x; x = lerp(x, Color.White, 0.05f) }; return x }
+/** A colour that white words can lie on: as strong as it was, only darker where it has to be. */
+fun calm(c: Color, most: Float = 0.20f): Color { var x = c; repeat(24) { if (x.luminance() <= most) return x; x = lerp(x, Color.Black, 0.06f) }; return x }
+
 @Composable
 fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, content: @Composable () -> Unit) {
     val d by app.library.data.collectAsState(); val s = d.settings
@@ -112,12 +129,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
     val move = if (still) snap<Color>() else tween(900)
     val glow by animateColorAsState(t.glow, move, label = "glow"); val second by animateColorAsState(t.second, move, label = "second"); val deep by animateColorAsState(t.deep, move, label = "deep"); val acc by animateColorAsState(t.accent, move, label = "accent")
-    // Calm grounds with a breath of the song's colour; the colour itself lives in one place at a time.
-    val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (s.look == Look.Black || form == Form.Tv && s.look != Look.Light) Color.Black.let { if (form == Form.Tv && s.look != Look.Black) lerp(Color(0xFF07080A), deep, 0.12f) else it } else lerp(Color(0xFF0D0E11), deep, 0.20f)
-    val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A)
-    val accent = readable(if (dark) acc else glow, if (dark) lerp(ground, Color.White, 0.13f) else lerp(ground, Color.Black, 0.07f))
-    val p = Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), if (dark) lerp(lerp(ground, Color.White, if (form == Form.Tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color(0xFFFFFFFF), glow, 0.03f), text,
-        if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), if (dark) Color(0xFF8D9199) else Color(0xFF636973), if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second, s.look == Look.Black)
+    val p = paintOf(dark, s.look == Look.Black, form == Form.Tv, glow, second, deep, acc)
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
     val base = LocalDensity.current
