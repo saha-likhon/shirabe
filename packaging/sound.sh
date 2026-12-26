@@ -14,7 +14,7 @@ case "$target" in
   windows-arm64) p=aarch64-w64-mingw32; cc=$p-clang; ar=$p-ar; ranlib=$p-ranlib; strip=$p-strip; extra=(--enable-cross-compile --cross-prefix=$p- --cc=$cc --arch=aarch64 --target-os=mingw32 --enable-schannel); ld="$ld -static";;
   android-*) t="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"; ar=$t/llvm-ar; ranlib=$t/llvm-ranlib; strip=$t/llvm-strip
     if [ $target = android-arm64 ]; then cc=$t/aarch64-linux-android24-clang; a=(--arch=aarch64); else cc=$t/armv7a-linux-androideabi24-clang; a=(--arch=arm --cpu=armv7-a --enable-neon --enable-thumb); fi
-    extra=(--enable-cross-compile --target-os=android --cc=$cc --ar=$ar --ranlib=$ranlib --strip=$strip --nm=$t/llvm-nm --sysroot="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot" --enable-pie "${a[@]}"); ld="$ld -Wl,-z,max-page-size=16384";;
+    extra=(--enable-cross-compile --target-os=android --cc=$cc --ar=$ar --ranlib=$ranlib --strip=$strip --nm=$t/llvm-nm --sysroot="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot" "${a[@]}"); ld="$ld -Wl,-z,max-page-size=16384";;
 esac
 if [[ $target != android-* ]] && [ ! -f "$pre/lib/libz.a" ]; then get madler/zlib $zlib zlib; for c in adler32 crc32 deflate inffast inflate inftrees trees zutil compress uncompr infback; do $cc $cflags -c "$src/zlib/$c.c" -o "$work/$c.o"; done; $ar rcs "$pre/lib/libz.a" "$work"/*.o; $ranlib "$pre/lib/libz.a"; cp "$src/zlib/zlib.h" "$src/zlib/zconf.h" "$pre/include/"; fi
 # Windows brings its own TLS; on Android the app itself fetches everything.
@@ -27,6 +27,6 @@ cd "$work/ff"
   --disable-parsers --enable-parser=aac,aac_latm,ac3,adx,amr,cook,dca,dolby_e,flac,ftr,g723_1,g729,gsm,mjpeg,mlp,mpegaudio,opus,png,sbc,sipr,tak,vorbis,xma,ahx \
   --disable-muxers --enable-muxer=pcm_s16le,pcm_s24le,pcm_f32le,wav,flac,mp3,opus,ogg,ipod,mov,mp4,matroska,matroska_audio,image2,ffmetadata,null \
   --disable-protocols --enable-protocol=file,pipe,fd,http,https,httpproxy,tcp,tls,crypto,data,hls --disable-filters --enable-filter=aresample,aformat,anull,atempo,asetrate,silenceremove,scale,format,null \
-  --extra-cflags="$cflags -I$pre/include" --extra-ldflags="$ld -L$pre/lib" "${extra[@]}" > configure.txt || { tail -20 configure.txt ffbuild/config.log; exit 1; }
+  --extra-cflags="$cflags -I$pre/include" --extra-ldflags="$ld -L$pre/lib" "${extra[@]}" > configure.txt || { tail -n 5 configure.txt; tail -n 20 ffbuild/config.log; exit 1; }
 make -s -j$cpus $( [[ $target = windows* ]] && echo ffmpeg.exe || echo ffmpeg ) 2> make.txt || { grep -m20 -E "error|undefined" make.txt; exit 1; }
 cp ffmpeg$( [[ $target = windows* ]] && echo .exe || true ) "$out"; $strip "$out"; ls -l "$out"

@@ -24,7 +24,7 @@ import kotlinx.coroutines.*
 fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
 
 /** The people of a song: bold, standing out of the page, and each a way to all their music. As plates where there is room, as raised letters in lists. */
-@Composable fun Names(t: Track, style: TextStyle = Type.small, modifier: Modifier = Modifier, plate: Boolean = false, color: Color = Color.Unspecified, after: String = "", most: Int = 3) { val app = LocalApp.current; val menu = LocalMenu.current; val p = paint; val tv = LocalForm.current == Form.Tv; val who = t.artists.filter { it.name.isNotBlank() }.take(most); val c = if (color != Color.Unspecified) color else lerp(p.text, p.accent, if (p.dark) 0.30f else 0.45f)
+@Composable fun Names(t: Track, style: TextStyle = Type.small, modifier: Modifier = Modifier, plate: Boolean = false, color: Color = Color.Unspecified, after: String = "", most: Int = 3) { val app = LocalApp.current; val menu = LocalMenu.current; val p = paint; val tv = LocalForm.current == Form.Tv; val who = t.artists.filter { it.name.isNotBlank() }.take(most); val c = if (color != Color.Unspecified) color else p.name
     if (t.live || who.isEmpty()) { T(listOf(t.artist, after).filter { it.isNotEmpty() }.joinToString(" • "), style, modifier, p.soft); return }
     if (plate) Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { who.forEach { a -> Plate(a.name, style, Modifier.weight(1f, false)) { app.nav.artist(a) } } }
     else Row(modifier, verticalAlignment = Alignment.CenterVertically) { who.forEachIndexed { i, a -> if (i > 0) T(", ", style, color = p.faint)
@@ -34,10 +34,12 @@ fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
 
 /** Letters with light on their upper edge and a shadow below. */
 @Composable fun Raised(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) { val d = LocalDensity.current.density; val p = paint
-    Text3(text, style.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.verticalGradient(listOf(lerp(color, Color.White, if (p.dark) 0.55f else 0.18f), color)), shadow = Shadow(Color.Black.copy(if (p.dark) 0.65f else 0.22f), Offset(0f, 1.4f * d), 2.2f * d)), modifier) }
+    Text3(text, style.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.verticalGradient(if (p.dark) listOf(lerp(color, Color.White, 0.55f), color) else listOf(color, lerp(color, Color.Black, 0.25f))), shadow = Shadow(Color.Black.copy(if (p.dark) 0.65f else 0.22f), Offset(0f, 1.4f * d), 2.2f * d)), modifier) }
 @Composable private fun Text3(text: String, style: TextStyle, modifier: Modifier) = androidx.compose.foundation.text.BasicText(text, modifier, style = androidx.compose.material3.LocalTextStyle.current.merge(style), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 
-@Composable fun Plate(name: String, style: TextStyle, modifier: Modifier = Modifier, onClick: () -> Unit) { val p = paint; val sh = CircleShape; val top = if (p.dark) lerp(p.high.copy(1f), p.glow, 0.55f) else lerp(Color.White, p.glow, 0.10f); val low = if (p.dark) lerp(p.high.copy(1f), p.glow, 0.24f) else lerp(Color.White, p.glow, 0.28f)
+/** The two colours of a plate, above and below: always dark under white words and light under dark ones, whatever the song or the accent brings. */
+fun plate(p: app.bbmplay.ui.Paint): Pair<Color, Color> = if (p.dark) calm(lerp(Color(0xFF2A2B31), p.glow, 0.55f), 0.13f) to calm(lerp(Color(0xFF1B1C20), p.glow, 0.34f), 0.09f) else lerp(Color.White, p.glow, 0.08f) to lerp(Color.White, p.glow, 0.24f)
+@Composable fun Plate(name: String, style: TextStyle, modifier: Modifier = Modifier, onClick: () -> Unit) { val p = paint; val sh = CircleShape; val (top, low) = plate(p)
     Row(modifier.padding(vertical = 3.dp).tap(sh, sink = 0.93f, grow = 1.03f, label = "All music by $name", onClick = onClick).shadow(7.dp, sh, ambientColor = Color.Black, spotColor = Color.Black).clip(sh).background(Brush.verticalGradient(listOf(top, low))).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.48f else 1f), Color.Black.copy(if (p.dark) 0.28f else 0.10f))), sh).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Raised(name, style, p.text, Modifier.weight(1f, false)); Spacer(Modifier.width(2.dp)); Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 17.dp, p.soft) } }
 
@@ -68,7 +70,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
         Rows(Modifier.fillMaxSize(), st, PaddingValues(bottom = LocalFoot.current + 28.dp)) {
             item(key = "head") { Box(Modifier.fillMaxWidth().height(h)) {
                 Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (st.firstVisibleItemIndex == 0) st.firstVisibleItemScrollOffset * 0.4f else 0f; compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }) { Art(art, Modifier.fillMaxSize(), RectangleShape, 1200, Icons.Rounded.Person, BiasAlignment(0f, -0.55f)) }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(0.35f), 0.25f to Color.Transparent, 0.40f to Color.Transparent, 0.66f to p.ground.copy(0.62f), 0.88f to p.ground.copy(0.84f), 1f to Color.Transparent)))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(0.35f), 0.25f to Color.Transparent, 0.38f to Color.Transparent, 0.62f to p.ground.copy(0.72f), 0.88f to p.ground.copy(0.84f), 1f to Color.Transparent)))
                 if (!tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, Color.White, Color.Black.copy(0.4f), Modifier.padding(top = LocalHead.current + 14.dp, start = sd)) { app.nav.back() }
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = sd, vertical = 10.dp)) { Raised(name, Type.hero, p.text, Modifier.semantics { heading() }); a?.listeners?.let { T(it, Type.item, color = p.soft) }; Spacer(Modifier.height(14.dp))
                     Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) { if (a != null) { Pill("Shuffle", Icons.Rounded.Shuffle, true, true) { app.scope.launch { val t = runCatching { YtMusic.radio(null, a.shuffle ?: a.radio).tracks }.getOrNull()?.ifEmpty { null } ?: a.top; if (t.isNotEmpty()) app.player.play(t, 0, name, station = a.radio) } }
