@@ -62,7 +62,7 @@ fun PageView(page: Page, modifier: Modifier = Modifier) = Box(modifier.fillMaxSi
 fun PageTop(title: String, back: Boolean = true, sub: String? = null, end: (@Composable RowScope.() -> Unit)? = null) {
     val app = LocalApp.current
     Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back) { RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = paint.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.width(14.dp)) }
+        if (back && LocalForm.current != Form.Tv) { RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = paint.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) { T(title, Type.title, Modifier.semantics { heading() }); if (sub != null) T(sub, Type.small, color = paint.soft) }
         end?.invoke(this)
     }
@@ -118,7 +118,7 @@ fun HomePage() {
 private fun StationCard() {
     val app = LocalApp.current; val p = paint; val d by app.library.data.collectAsState(); val sh = RoundedCornerShape(30.dp); val wide = LocalWide.current || LocalForm.current == Form.Tv
     Box(Modifier.fillMaxWidth().padding(horizontal = side()).height(if (wide) 190.dp else 168.dp).tap(sh, sink = 0.985f, grow = 1.01f) { app.scope.launch { myStation(app) } }.semantics(true) { contentDescription = "My station" }.clip(sh).background(Brush.linearGradient(listOf(p.glow, p.second)))) {
-        val still = LocalStill.current || LocalForm.current == Form.Tv; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "sea").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "sea")
+        val still = LocalStill.current || LocalForm.current == Form.Tv; val t = if (still) remember { mutableFloatStateOf(1f) } else drift(9000, 2 * PI.toFloat(), 24)
         // A calm sea of sound bars.
         Canvas(Modifier.fillMaxSize()) { val n = (size.width / 13.dp.toPx()).toInt(); val g = size.width / n; for (i in 0 until n) { val x = i / n.toFloat(); val h = size.height * (0.10f + 0.52f * x.pow(1.4f) * abs(sin(x * 9 + t.value) * cos(x * 5 - t.value * 2) + 0.35f * sin(i * 1.7f))); drawRoundRect(Color.White.copy(0.10f + 0.20f * x), Offset(i * g + g * 0.25f, size.height - h), Size(g * 0.5f, h + 20), CornerRadius(g)) }
             drawRect(Brush.verticalGradient(listOf(Color.White.copy(0.16f), Color.Transparent), endY = size.height * 0.5f)) }
@@ -230,7 +230,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
     BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
         LazyColumn(Modifier.fillMaxSize(), st, pads()) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 4.dp)) { RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.weight(1f)); if (tracks.size > 8 && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.Search, "Find in this list", 44.dp, 22.dp, fill = p.high.part(0.8f)) { finding = !finding; find = "" } }
+                Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 4.dp)) { if (LocalForm.current != Form.Tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.weight(1f)); if (tracks.size > 8 && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.Search, "Find in this list", 44.dp, 22.dp, fill = p.high.part(0.8f)) { finding = !finding; find = "" } }
                 val info = @Composable { al: Alignment.Horizontal -> Column(horizontalAlignment = al) { val ta = if (al == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start
                     if (c.kind == Kind.Concert) { Tag("LOSSLESS CONCERT"); Spacer(Modifier.height(8.dp)) }
                     T(c.title, Type.title.copy(fontSize = if (wide) 40.sp else 27.sp, lineHeight = if (wide) 44.sp else 31.sp), lines = 3, align = ta); val who = by?.name ?: c.subtitle
@@ -268,7 +268,7 @@ fun ArtistView(page: Page.ArtistPage) { val app = LocalApp.current; val d by app
             item { Box(Modifier.fillMaxWidth().height(h)) {
                 Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (st.firstVisibleItemIndex == 0) st.firstVisibleItemScrollOffset * 0.4f else 0f; compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }) { Art(art, Modifier.fillMaxSize(), RectangleShape, 1200, Icons.Rounded.Person, BiasAlignment(0f, -0.55f)) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(0.35f), 0.25f to Color.Transparent, 0.45f to Color.Transparent, 0.85f to p.ground.copy(0.55f), 1f to Color.Transparent)))
-                RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, Color.White, Color.Black.copy(0.4f), Modifier.padding(top = LocalHead.current + 14.dp, start = side())) { app.nav.back() }
+                if (LocalForm.current != Form.Tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, Color.White, Color.Black.copy(0.4f), Modifier.padding(top = LocalHead.current + 14.dp, start = side())) { app.nav.back() }
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = side(), vertical = 10.dp)) { T(name, Type.hero, lines = 2); a?.listeners?.let { T(it, Type.item, color = p.soft) }; Spacer(Modifier.height(14.dp))
                     if (a != null) Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) { Pill("Shuffle", Icons.Rounded.Shuffle, true, true) { app.scope.launch { val t = runCatching { YtMusic.radio(null, a.shuffle ?: a.radio).tracks }.getOrNull()?.ifEmpty { null } ?: a.top; app.player.play(t, 0, name, station = a.radio) } }
                         if (a.radio != null) Pill(if (LocalWide.current) "Station" else "", Icons.Rounded.Sensors, big = true, modifier = Modifier.semantics { contentDescription = "Station" }) { app.scope.launch { runCatching { YtMusic.radio(null, a.radio) }.onSuccess { r -> app.player.play(r.tracks, 0, "Station: $name", station = a.radio) }.onFailure { app.say("That didn't load") } } }

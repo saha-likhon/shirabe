@@ -45,7 +45,7 @@ class Shots {
             go("player") { play(it, pop); it.nav.open = true }; go("lyrics") { play(it, pop, 95_000); it.nav.open = true; it.nav.side = "lyrics" }; go("queue") { play(it, mix); it.nav.open = true; it.nav.side = "queue" }
             go("vinyl") { a -> a.library.settings { it.copy(stage = Stage.Vinyl) }; play(a, top); a.nav.open = true }; go("orbit") { a -> a.library.settings { it.copy(stage = Stage.Orbit) }; play(a, mix, i = 2); a.nav.open = true }
             go("studio", 4.0, Menu.StudioMenu) { a -> a.library.sound { it.copy(sliders = Presets.equaliser.getValue("Bollywood"), bass = 0.3f, width = 0.2f) }; play(a, mix) }; go("settings", 4.0) { it.nav.go(Page.SettingsPage); play(it, mix) }; go("numbers") { it.nav.go(Page.Rotation); play(it, mix) }; go("radio") { it.nav.go(Page.RadioPage); play(it, mix) }; go("concerts", 9.0) { it.nav.go(Page.ConcertsPage); play(it, mix) }; go("light", 9.0) { a -> a.library.settings { it.copy(look = Look.Light) }; play(a, mix) }
-            go("menu") { play(it, mix) }
+            go("menu", 4.0, Menu.ForSong(mix[0])) { play(it, mix) }
         }
     }
 }

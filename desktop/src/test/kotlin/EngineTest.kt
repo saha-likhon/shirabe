@@ -26,7 +26,8 @@ class EngineTest {
     @Test fun gaplessToTheSample() {
         val a = wave("a.wav", 0, 100_003); val b = wave("b.wav", 100_003, 90_001); val t = Tape(); val ear = Ear(); val e = engine(t, ear)
         e.load(song(a, 2), 0, true); e.next(song(b, 2)); assertEquals("advanced", ear.said.poll(20, TimeUnit.SECONDS)); assertEquals("ended", ear.said.poll(20, TimeUnit.SECONDS)); e.release()
-        val x = t.left(); for (i in 13_000 until 190_004) assertEquals("at $i", (0.5 * 32767 * sin(2 * PI * 440 * i / 48000)).roundToInt() / 32768f, x[i], 3.2e-5f)
+        val x = t.left();
+        for (i in 13_000 until 190_004) assertEquals("at $i", (0.5 * 32767 * sin(2 * PI * 440 * i / 48000)).roundToInt() / 32768f, x[i], 1e-6f)
     }
     @Test fun crossfadeKeepsTheLevel() {
         val a = wave("c.wav", 0, 48_000 * 5, 0.4); val b = wave("d.wav", 0, 48_000 * 5, 0.4); val t = Tape(); val ear = Ear(); val e = engine(t, ear); e.sound(SoundSettings(crossfade = 1))

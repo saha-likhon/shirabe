@@ -143,7 +143,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                 if (v.error != null && v.positionMs <= v.startMs) { val p = v.p; val m = v.error!!; now = null; on = false; v.close(); tell = { listener?.failed(p.track, m) }; return@synchronized }
                 b.fill(0f)
                 val fade = if (v.p.track.live) 0L else sound.crossfade * 1000L; val left = v.lengthMs - v.positionMs; val f = fading; val a = after
-                var g = 1f
+                var g = 1f; val loud = on // the last piece of the last song keeps its level
                 if (f != null) {
                     val total = max(1f, fade * rate / 1000f); val x0 = (fadeAt / total).coerceIn(0f, 1f); fadeAt += n; val x1 = (fadeAt / total).coerceIn(0f, 1f)
                     f.take(b, 0, n, cos(x0 * PI / 2).toFloat(), cos(x1 * PI / 2).toFloat()); v.take(b, 0, n, sin(x0 * PI / 2).toFloat(), sin(x1 * PI / 2).toFloat())
@@ -159,7 +159,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                         else { now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
                     } else if (got == 0) { v.ready = false; if (!v.over) { lock.wait(5); v.ready = v.hasMore() }; return@synchronized }
                 }
-                val to = if (on) gain * g else 0f; val g0 = gainNow; val step = 1f / 12f; gainNow = if (to > g0) min(to, g0 + step) else max(to, g0 - step)
+                val to = if (loud) gain * g else 0f; val g0 = gainNow; val step = 1f / 12f; gainNow = if (to > g0) min(to, g0 + step) else max(to, g0 - step)
                 if (g0 != 1f || gainNow != 1f) for (i in 0 until n) { val x = g0 + (gainNow - g0) * i / n; b[2 * i] *= x; b[2 * i + 1] *= x }
                 o = out ?: runCatching { open(rate, if (sound.pure && v.p.track.lossless) 24 else 16) }.onFailure { e -> now = null; on = false; tell = { listener?.failed(v.p.track, "No sound device: ${e.message}") } }.getOrNull()?.also { out = it }
             }

@@ -56,7 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 
 /** The cover as living colour: a tiny copy, spread wide and turning slowly, so that no edge remains. */
 @Composable fun Fluid(tones: Tones?, modifier: Modifier = Modifier) { val p = paint; val still = LocalStill.current || LocalForm.current == Form.Tv || !LocalApp.current.library.data.collectAsState().value.settings.motion; val pic = tones?.tiny
-    val t = if (still) remember { mutableFloatStateOf(40f) } else rememberInfiniteTransition(label = "fluid").animateFloat(0f, 360f, infiniteRepeatable(tween(70_000, easing = LinearEasing)), label = "fluid")
+    val t = if (still) remember { mutableFloatStateOf(40f) } else drift(70_000, 360f, 24)
     Box(modifier.fillMaxSize().background(Color.Black)) {
         AnimatedContent(pic, transitionSpec = { fadeIn(tween(1200)) togetherWith fadeOut(tween(1200)) }, label = "fluid") { b -> if (b == null) Aurora() else Canvas(Modifier.fillMaxSize().blur(38.dp)) { val m = max(size.width, size.height); val a = t.value
             fun lay(scale: Float, turn: Float, dx: Float, dy: Float, alpha: Float) = withTransform({ translate(dx * size.width, dy * size.height); rotate(turn, Offset(size.width / 2, size.height / 2)) }) { val s = m * scale; drawImage(b, dstOffset = IntOffset(((size.width - s) / 2).toInt(), ((size.height - s) / 2).toInt()), dstSize = IntSize(s.toInt(), s.toInt()), alpha = alpha, filterQuality = FilterQuality.High) }

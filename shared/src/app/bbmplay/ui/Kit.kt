@@ -188,7 +188,12 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
 @Composable fun Sorry(why: String, icon: ImageVector = Icons.Rounded.CloudOff, action: String? = "Try again", modifier: Modifier = Modifier, again: () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(84.dp).clip(CircleShape).background(paint.high), contentAlignment = Alignment.Center) { Ic(icon, 38.dp, paint.accent) }; Spacer(Modifier.height(18.dp)); T(why, Type.item, lines = 4, align = androidx.compose.ui.text.style.TextAlign.Center, color = paint.soft, modifier = Modifier.widthIn(max = 420.dp)); if (action != null) { Spacer(Modifier.height(18.dp)); Pill(action, onClick = again) } }
 
 /** The colours of the song behind the page, drifting slowly. */
-@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, moving: Boolean = true) { val p = paint; val go = moving && !LocalStill.current && LocalForm.current != Form.Tv; val t = if (go) rememberInfiniteTransition(label = "aurora").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(48_000, easing = LinearEasing)), label = "aurora") else remember { mutableFloatStateOf(0.8f) }
+/** A slow clock for backgrounds. It stands still with the music, and a few steps a second are enough for what moves this slowly. */
+@Composable fun drift(ms: Int, to: Float, steps: Int): State<Float> { val s by LocalApp.current.player.state.collectAsState(); val v = remember { mutableFloatStateOf(0f) }
+    if (s.playing) LaunchedEffect(Unit) { var last = withFrameMillis { it }; while (true) { kotlinx.coroutines.delay(1000L / steps); withFrameMillis { now -> v.floatValue = (v.floatValue + to * (now - last).coerceAtMost(200) / ms) % to; last = now } } }
+    return v }
+
+@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, moving: Boolean = true) { val p = paint; val go = moving && !LocalStill.current && LocalForm.current != Form.Tv; val t = if (go) drift(48_000, 2 * PI.toFloat(), 15) else remember { mutableFloatStateOf(0.8f) }
     Canvas(modifier.fillMaxSize()) { drawRect(p.ground); val a = (if (p.dark) 0.30f else 0.20f) * strength; val m = max(size.width, size.height * 0.7f)
         fun spot(c: Color, x: Float, y: Float, r: Float, al: Float) = drawRect(Brush.radialGradient(listOf(c.copy(alpha = al), c.copy(alpha = al * 0.45f), c.copy(alpha = 0f)), Offset(x * size.width, y * size.height), r * m))
         val v = t.value; spot(p.glow, 0.12f + 0.08f * sin(v), -0.02f + 0.04f * cos(v), 0.62f, a); spot(p.second, 0.95f + 0.06f * cos(v * 2), 0.10f + 0.06f * sin(v), 0.55f, a * 0.85f); spot(p.second, 0.25f + 0.1f * sin(v + 2), 1.02f, 0.5f, a * 0.4f) } }

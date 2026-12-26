@@ -5,7 +5,9 @@ import kotlinx.serialization.json.*
 /** YouTube Music's catalogue, read without an account. */
 object YtMusic {
     @Volatile var language = "en"
-    @Volatile var region = "US"
+    @Volatile var region = "US"; set(v) { if (v != field) visit = null; field = v }
+    /** Ties the parts of one page together. It lives until the app closes and is stored nowhere. */
+    @Volatile private var visit: String? = null
     private const val HOST = "https://music.youtube.com"
 
     private suspend fun ask(endpoint: String, query: String = "", body: JsonObjectBuilder.() -> Unit): JsonElement = Net.json(
@@ -13,11 +15,11 @@ object YtMusic {
         mapOf("User-Agent" to Net.BROWSER, "Origin" to HOST, "Referer" to "$HOST/"),
         buildJsonObject {
             putJsonObject("context") { putJsonObject("client") {
-                put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", region)
+                put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", region); visit?.let { put("visitorData", it) }
             } }
             body()
         }.toString(), tries = 5,
-    )
+    ).also { r -> if (visit == null) visit = r.at("responseContext", "visitorData").str }
     private suspend fun browse(id: String, params: String? = null) = ask("browse") { put("browseId", id); params?.let { put("params", it) } }
     private suspend fun more(endpoint: String, token: String) = ask(endpoint, "&ctoken=${Net.enc(token)}&continuation=${Net.enc(token)}") { put("continuation", token) }
 
@@ -33,7 +35,8 @@ object YtMusic {
     private fun feed(d: JsonElement): Feed {
         val box = d.first("sectionListRenderer") ?: d.first("sectionListContinuation")
         val moods = mutableListOf<Pair<String, List<Mood>>>()
-        val shelves = box["contents"].list.mapNotNull { s ->
+        val items = box["contents"] ?: d.first("continuationItems")
+        val shelves = items.list.mapNotNull { s ->
             val grid = s["gridRenderer"]
             val nav = s.all("musicNavigationButtonRenderer").mapNotNull(::mood)
             if (nav.isNotEmpty()) {
@@ -47,7 +50,7 @@ object YtMusic {
             val r = c["chipCloudChipRenderer"]; val b = r.at("navigationEndpoint", "browseEndpoint")
             Mood(r["text"].text ?: return@mapNotNull null, 0, b["browseId"].str ?: return@mapNotNull null, b["params"].str)
         }
-        return Feed(shelves, token(box), chips, moods)
+        return Feed(shelves, token(box) ?: items.list.lastOrNull().first("continuationCommand")["token"].str, chips, moods)
     }
 
     private fun token(box: JsonElement?): String? = box["continuations"].list.firstNotNullOfOrNull { c -> (c as? JsonObject)?.values?.firstNotNullOfOrNull { it["continuation"].str } }
