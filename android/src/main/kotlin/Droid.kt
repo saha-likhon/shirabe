@@ -116,6 +116,7 @@ class Droid(private val c: Context) : Platform {
     override val blurs = Build.VERSION.SDK_INT >= 31
     override val hasVoice get() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(c.packageManager) != null
     override fun font(weight: FontWeight) = Font(when (weight.weight) { 400 -> R.font.figtree_400; 500 -> R.font.figtree_500; 600 -> R.font.figtree_600; 700 -> R.font.figtree_700; else -> R.font.figtree_800 }, weight)
+    override val exact get() = android.os.Build.VERSION.SDK_INT >= 34
     override fun engine(cache: SongCache, key: (Track) -> String): Engine = ExoEngine(c, cache, key, BuildConfig.TV, ::decoded)
     override fun metered() = c.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
     private fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess

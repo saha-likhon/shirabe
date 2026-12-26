@@ -30,6 +30,7 @@ Open the [latest release](https://github.com/xskysharma/bbm-play/releases/latest
 - Measured corrections for 8,800 headphones
 - No gap between songs, or a crossfade of up to 12 seconds
 - Even loudness, and an untouched path for lossless files
+- On Android 14 or later, exact output to a USB DAC: lossless songs skip the phone's mixer and keep their own rate
 - Slowed, sped up, higher or lower, 8D, and a sing-along mode
 
 **Yours**

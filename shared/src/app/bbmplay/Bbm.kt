@@ -60,8 +60,8 @@ interface Platform {
     fun hasArt(t: Track): Boolean = t.art != null
     fun licences(): String
     fun soft(b: coil3.request.ImageRequest.Builder): coil3.request.ImageRequest.Builder = b
-    /** Two sound outputs in one: what the phone calls bit-perfect. */
-    val pureNote: String get() = ""
+    /** Whether lossless music can go past the system's mixer to a USB DAC. */
+    val exact: Boolean get() = false
 }
 
 /** The app's parts, once per process. */
