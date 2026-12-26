@@ -19,8 +19,10 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     companion object {
         val windows = System.getProperty("os.name").startsWith("Windows")
         private val user = System.getProperty("user.home")
-        fun home() = if (windows) File(System.getenv("APPDATA") ?: user, "BBM-play") else File(System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share", "bbm-play")
-        fun cacheHome() = if (windows) File(System.getenv("LOCALAPPDATA") ?: user, "BBM-play/cache") else File(System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "$user/.cache", "bbm-play")
+        /** What the app kept under its first name comes along. */
+        private fun moved(to: File, old: String): File { val was = File(to.parentFile, old); if (!to.exists() && was.isDirectory) { to.parentFile.mkdirs(); was.renameTo(to) }; return to }
+        fun home() = if (windows) File(System.getenv("APPDATA") ?: user, "1-wave").let { moved(it, "BBM-play") } else File(System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share", "1-wave").let { moved(it, "bbm-play") }
+        fun cacheHome() = if (windows) File(System.getenv("LOCALAPPDATA") ?: user, "1-wave/cache") else File(System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "$user/.cache", "1-wave")
         /** Files that travel with the app. */
         val parts: File? = System.getProperty("bbmplay.parts")?.let(::File)?.takeIf { it.isDirectory }
         val ffmpeg: String = parts?.let { File(it, if (windows) "ffmpeg.exe" else "ffmpeg") }?.takeIf { it.exists() }?.path ?: "ffmpeg"
@@ -57,14 +59,14 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     override suspend fun store(song: File, t: Track, codec: String): String {
         val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }
         return withContext(Dispatchers.IO) {
-            val to = File(music(), "BBM-play").apply { mkdirs() }; var out = File(to, "${Tagger.name(t)}.${Tagger.extension(codec)}"); var n = 2; while (out.exists()) out = File(to, "${Tagger.name(t)} (${n++}).${Tagger.extension(codec)}")
+            val to = File(music(), "1-wave").apply { mkdirs() }; var out = File(to, "${Tagger.name(t)}.${Tagger.extension(codec)}"); var n = 2; while (out.exists()) out = File(to, "${Tagger.name(t)} (${n++}).${Tagger.extension(codec)}")
             val cover = t.art?.takeIf { it.startsWith("http") }?.let { runCatching { Net.media.newCall(Net.request(YtMusic.sized(it, 800))).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null } }.getOrNull() }?.takeIf { it.size > 3 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
             fun run(a: List<String>) = ProcessBuilder(listOf(ffmpeg, "-nostdin") + a).redirectErrorStream(true).start().let { p -> p.inputStream.readBytes(); p.waitFor() == 0 }
             if (!Tagger.write(song, out, t, codec, cover, lyrics, File(cache, "tags-${System.nanoTime()}"), ::run) && !Tagger.write(song, out, t, codec, null, null, File(cache, "tags-${System.nanoTime()}"), ::run)) throw java.io.IOException("The file couldn't be written")
             cache.listFiles { f -> f.name.startsWith("tags-") }?.forEach { it.deleteRecursively() }; out.path
         }
     }
-    override fun remove(file: String) { val f = File(file); if (f.parentFile?.name == "BBM-play") f.delete() }
+    override fun remove(file: String) { val f = File(file); if (f.parentFile?.name in listOf("1-wave", "BBM-play")) f.delete() }
 
     // ---- the second reader
     private val once = Mutex()
@@ -98,7 +100,7 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
         when {
             windows -> { ProcessBuilder(file.path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1").start(); kotlin.system.exitProcess(0) }
             image != null -> { val t = File(image); val n = File("$image.new"); file.copyTo(n, true); n.setExecutable(true); if (n.renameTo(t)) { ProcessBuilder(t.path).start(); kotlin.system.exitProcess(0) } }
-            else -> Thread({ val ok = runCatching { ProcessBuilder("pkexec", "apt-get", "install", "-y", file.path).inheritIO().start().waitFor() == 0 }.getOrDefault(false); if (ok) { ProcessBuilder("/opt/bbm-play/bin/BBM-play").start(); kotlin.system.exitProcess(0) } else open(file.parent) }, "update").start()
+            else -> Thread({ val ok = runCatching { ProcessBuilder("pkexec", "apt-get", "install", "-y", file.path).inheritIO().start().waitFor() == 0 }.getOrDefault(false); if (ok) { ProcessBuilder("/opt/1-wave/bin/1-wave").start(); kotlin.system.exitProcess(0) } else open(file.parent) }, "update").start()
         }
     }
     override fun licences() = (parts?.let { File(it, "LICENCES.txt") }?.takeIf { it.exists() } ?: File("licences/LICENCES.txt")).let { runCatching { it.readText() }.getOrDefault("The texts are in the folder of the app.") }

@@ -104,8 +104,8 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     }
 
     // ---- backup
-    @Serializable private data class Backup(val app: String = "BBM-play", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
-    fun export(): String = json.encodeToString(Backup("BBM-play", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), queue = emptyList()), history.value))
+    @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
+    fun export(): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), queue = emptyList()), history.value))
     /** Adds what the backup has and this device lacks; nothing here is taken away. */
     fun import(text: String): Int {
         val b = json.decodeFromString<Backup>(text); val o = b.library

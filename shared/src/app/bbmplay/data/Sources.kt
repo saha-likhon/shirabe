@@ -69,7 +69,7 @@ class Server(private val host: String, private val user: String, private val pas
     private fun url(method: String, extra: String = ""): String {
         val salt = java.util.UUID.randomUUID().toString().take(10)
         val token = java.security.MessageDigest.getInstance("MD5").digest((password + salt).toByteArray()).joinToString("") { "%02x".format(it) }
-        return "${host.trimEnd('/')}/rest/$method.view?u=${Net.enc(user)}&t=$token&s=$salt&v=1.16.1&c=BBM-play&f=json$extra"
+        return "${host.trimEnd('/')}/rest/$method.view?u=${Net.enc(user)}&t=$token&s=$salt&v=1.16.1&c=1-wave&f=json$extra"
     }
     private suspend fun ask(method: String, extra: String = ""): kotlinx.serialization.json.JsonElement? {
         val r = Net.json(url(method, extra), tries = 2)["subsonic-response"]

@@ -19,7 +19,7 @@ def app(z):
                 for f in fs:
                     full = os.path.join(d, f); name = os.path.relpath(full, p).replace(os.sep, "/")
                     if name not in seen: seen.add(name); z.write(full, name)
-with zipfile.ZipFile(os.path.join(out, "bbm-play.jar"), "w", zipfile.ZIP_DEFLATED) as z: app(z)
+with zipfile.ZipFile(os.path.join(out, "1-wave.jar"), "w", zipfile.ZIP_DEFLATED) as z: app(z)
 for at, p in enumerate(paths):
     if not p.endswith(".jar") or not os.path.exists(p): continue
     name = os.path.basename(p)

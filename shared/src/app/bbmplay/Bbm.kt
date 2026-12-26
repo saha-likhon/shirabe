@@ -127,6 +127,7 @@ sealed interface Page {
     data class OwnList(val id: String) : Page
     data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
     data object Licences : Page
+    data object About : Page
     data class ImportPage(val link: String = "") : Page
 }
 val Tabs = listOf(Page.Home, Page.Explore, Page.Mine, Page.Search)
@@ -222,7 +223,7 @@ class Updates(private val app: Bbm) {
             } catch (e: CancellationException) { throw e } catch (e: Exception) { progress = null; note = "The update didn't arrive: ${e.message}" }
         }
     }
-    companion object { const val REPO = "xskysharma/bbm-play"
+    companion object { const val REPO = "xskysharma/1-wave"
         fun newer(a: String, b: String): Boolean { fun p(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
             val x = p(a); val y = p(b); for (i in 0 until maxOf(x.size, y.size)) { val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0); if (d != 0) return d > 0 }; return false } }
 }
