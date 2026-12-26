@@ -20,10 +20,10 @@ data class Settings(
     /** Where songs are kept (empty: the music folder), and how many arrive side by side. */
     val downloadPlace: String = "", val downloadMany: Int = 2,
     val autoplay: Boolean = true, val volume: Float = 1f, val cacheMb: Int = 1024, val hideExplicit: Boolean = false, val region: String? = null, val language: String? = null,
-    val musicFolders: List<String> = emptyList(), val serverHost: String = "", val serverUser: String = "", val updates: Boolean = true, val lyricsSize: Float = 1f, val lyricsOffset: Int = 0, val letters: Letters = Letters.Own,
+    val musicFolders: List<String> = emptyList(), val serverHost: String = "", val serverUser: String = "", val updates: Boolean = true, val updateLoad: Boolean = true, val lyricsSize: Float = 1f, val lyricsOffset: Int = 0, val letters: Letters = Letters.Own,
     val scale: Float = 1f, val welcomed: Boolean = false, val skipTalk: Boolean = true, val slim: Boolean = false,
     /** The line being sung on the lock screen, missing covers looked up, and the small player when the app is left. */
-    val lockLyrics: Boolean = true, val findCovers: Boolean = true, val autoFloat: Boolean = false, val floatShape: Int = 0,
+    val lockLyrics: Boolean = false, val playerLyrics: Boolean = false, val lockPlayer: Boolean = true, val lockAsked: Boolean = false, val findCovers: Boolean = true, val autoFloat: Boolean = false, val floatShape: Int = 0,
     /** In the car: a sound of its own (the name of a preset or of an own sound), music that goes on by itself, and what the sound was before. */
     val carSound: String = "", val carPlay: Boolean = false, val homeSound: SoundSettings? = null, val learns: Boolean = true, val kiss: Boolean = true,
 )

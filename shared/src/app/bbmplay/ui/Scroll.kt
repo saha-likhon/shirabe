@@ -52,9 +52,15 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
             drawRoundRect(androidx.compose.ui.graphics.lerp(p.text, p.accent, f).copy((0.42f + 0.40f * f) * s), Offset(x, y), Size(w, t), r); drawRoundRect(Brush.horizontalGradient(listOf(Color.White.copy(0.45f * s), Color.Transparent), x, x + w), Offset(x, y), Size(w * 0.6f, t), r) } } } }
 
 /** A column that scrolls, with the scroller. */
-@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; return scroller(r, top, bottom).verticalScroll(s) }
+@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).verticalScroll(s) }
+
+/** Whether this is drawn inside a page, and not in a window above it. */
+val LocalPage = staticCompositionLocalOf { false }
+/** Tells the shell when a page has gone up under the clock, which then gets a ground of its own. At rest the page's colours reach the edge of the glass. */
+@Composable private fun Under(top: Dp, away: () -> Boolean) { if (!LocalPage.current || top <= 0.dp) return; val nav = LocalApp.current.nav; LaunchedEffect(Unit) { snapshotFlow(away).collect { nav.under = it } } }
 
 /** A list, with the scroller. */
 @Composable fun Rows(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), contentPadding: PaddingValues = PaddingValues(), reverseLayout: Boolean = false, verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: LazyListScope.() -> Unit) { val r = remember(state, reverseLayout) { Rowed(state, reverseLayout) }
+    Under(contentPadding.calculateTopPadding()) { state.canScrollBackward }
     val rise = LocalApp.current.nav.rise; val was = remember { rise }; LaunchedEffect(rise) { if (rise != was && !reverseLayout) { if (state.firstVisibleItemIndex > 6) state.scrollToItem(6); state.animateScrollToItem(0) } }
     LazyColumn(modifier.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) }
