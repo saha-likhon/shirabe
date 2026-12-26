@@ -26,7 +26,7 @@ data class Track(
     val artist: String get() = artists.joinToString(", ") { it.name }
     val lossless: Boolean get() = quality?.let { q -> LOSSLESS.any { q.contains(it, true) } } == true
     val live: Boolean get() = source == Source.Radio
-    companion object { val LOSSLESS = listOf("FLAC", "ALAC", "WAV", "AIFF", "Lossless") }
+    companion object { val LOSSLESS = listOf("FLAC", "ALAC", "WAV", "AIFF", "Lossless", "APE", "TTA", "TAK", "SHORTEN", "TRUEHD", "MLP", "DTS-HD MA", "DSD") }
 }
 
 @Serializable enum class Kind { Album, Artist, Playlist, Concert, Podcast }

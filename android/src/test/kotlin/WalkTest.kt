@@ -29,12 +29,27 @@ class WalkTest {
     @Test fun everyPageAndHome() {
         app.library.settings { it.copy(glass = false) }; pass(1500); snap("home-${app.platform.form}")
         for (p in listOf(Page.Explore, Page.Search, Page.Mine, Page.Studio, Page.SettingsPage, Page.Rotation, Page.RadioPage, Page.ConcertsPage, Page.Mine2("liked"), Page.Licences)) { rule.runOnUiThread { app.nav.go(p) }; pass(900) }
+        // The floating search opens over the page and Back takes it away; the face laughs when touched.
+        rule.runOnUiThread { app.nav.go(Page.Home); app.nav.spot = true }; pass(900); snap("spot-${app.platform.form}"); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500); assertFalse(app.nav.spot)
+        if (app.platform.form == Form.Phone) { rule.onNodeWithContentDescription("Smile", useUnmergedTree = true).performClick(); pass(700); snap("smile"); pass(3000) }
         var n = 0; while (app.nav.canBack && n++ < 30) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500) }
         assertEquals(Page.Home, app.nav.current.page); assertTrue("$n", n < 25)
     }
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun aRemoteIsEnough() {
         Assume.assumeTrue(app.platform.form == Form.Tv);  pass(2500); println("first: ${focused()}"); snap("tv")
-        key(KeyEvent.KEYCODE_DPAD_LEFT, 2); println("rail: ${focused()}"); key(KeyEvent.KEYCODE_DPAD_DOWN); println("down: ${focused()}"); val was = focused(); key(KeyEvent.KEYCODE_DPAD_CENTER); pass(1500); println("opened ${app.nav.current.page}, on ${focused()}"); assertNotEquals(Page.Home, app.nav.current.page); assertNotNull(was)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); println("page: ${focused()}"); key(KeyEvent.KEYCODE_DPAD_DOWN); println("page: ${focused()}"); snap("tv2"); key(KeyEvent.KEYCODE_BACK); pass(800); assertEquals(Page.Home, app.nav.current.page); println("home again: ${focused()}"); assertNotNull(focused())
+        // The simulator has no real services to connect to.
+        org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java))
+        val songs = (1..30).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }; fun on() = focused().orEmpty()
+        assertFalse("starts on the page, not on the rail: ${on()}", app.nav.railed)
+        // Left leads to the rail and onto the page one is on; Right leads back.
+        key(KeyEvent.KEYCODE_DPAD_LEFT, 2); println("rail: ${on()}"); assertTrue(app.nav.railed); assertEquals("Home", on()); snap("tv-rail"); key(KeyEvent.KEYCODE_DPAD_RIGHT); println("back: ${on()}"); assertFalse(app.nav.railed); assertTrue(on().isNotEmpty())
+        var searched = false; for (n in 1..6) { key(KeyEvent.KEYCODE_DPAD_LEFT, 2); val from = on(); key(KeyEvent.KEYCODE_DPAD_DOWN); println("$from, down to ${on()}"); assertNotEquals(from, on()); key(KeyEvent.KEYCODE_DPAD_CENTER); pass(1500); if (app.nav.spot) { println("  search: ${on()}"); assertEquals("Search", on()); snap("tv-spot"); key(KeyEvent.KEYCODE_DPAD_DOWN, 3); println("  below the field: ${on()}"); assertTrue(on().isNotEmpty() && on() != "Search"); assertFalse(app.nav.railed); key(KeyEvent.KEYCODE_DPAD_LEFT); assertFalse("the search keeps the remote", app.nav.railed); key(KeyEvent.KEYCODE_BACK); pass(1500); assertFalse(app.nav.spot); searched = true }; println("  opened ${app.nav.current.page}, on ${on()}"); assertFalse("the page takes the remote: ${on()}", app.nav.railed); assertTrue(on().isNotEmpty()) }
+        assertTrue("the rail leads to the search", searched)
+        // Back: first to the rail, then home, then out.
+        var n = 0; while (app.nav.canBack && n++ < 6) { key(KeyEvent.KEYCODE_BACK); pass(700); println("back to ${app.nav.current.page}, on ${on()}") }; assertTrue("$n", n <= 4); assertEquals(Page.Home, app.nav.current.page)
+        // A long list, down and up again, away and back to the very same song.
+        rule.runOnUiThread { app.library.create("Walk", songs); app.nav.go(Page.OwnList(app.library.data.value.playlists.first { it.name == "Walk" }.id)) }; pass(1500); key(KeyEvent.KEYCODE_DPAD_DOWN, 9); val here = on(); println("list: $here"); snap("tv-list"); key(KeyEvent.KEYCODE_DPAD_LEFT, 2); assertTrue("rail from a list: ${on()}", app.nav.railed); key(KeyEvent.KEYCODE_DPAD_RIGHT); println("same: ${on()}"); assertEquals(here, on())
+        // The player: every button within reach, Back closes it and the song is where it was.
+        rule.runOnUiThread { app.player.play(songs, 3); app.nav.open = true }; pass(1500); println("player: ${on()}"); snap("tv-player"); assertTrue(on() in listOf("Pause", "Play")); key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("Next", on()); key(KeyEvent.KEYCODE_DPAD_LEFT, 2); assertEquals("Previous", on()); key(KeyEvent.KEYCODE_DPAD_DOWN); println("tools: ${on()}"); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_UP); println("bar: ${on()}"); key(KeyEvent.KEYCODE_DPAD_DOWN, 2); key(KeyEvent.KEYCODE_DPAD_RIGHT); val tool = on(); if (tool == "Controls") { key(KeyEvent.KEYCODE_DPAD_CENTER); pass(700); println("sheet: ${on()}"); assertTrue(app.nav.menu); key(KeyEvent.KEYCODE_BACK); pass(1500); assertTrue(app.nav.open); println("after the sheet: ${on()}"); assertTrue(on() in listOf("Pause", "Play")) } else println("tool: $tool"); key(KeyEvent.KEYCODE_BACK); pass(900); assertFalse(app.nav.open); assertEquals("where one was", here, on())
     }
 }

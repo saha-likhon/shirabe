@@ -22,7 +22,8 @@ Open the [latest release](https://github.com/xskysharma/bbm-play/releases/latest
 - Lossless concerts in FLAC, many in 24-bit, from the Internet Archive
 - 50,000 radio stations, some of them lossless
 - Music files on your device, and your own Navidrome or Subsonic server
-- Playlists brought over from Spotify and YouTube by link
+- Your own files in some 80 kinds, from FLAC, ALAC, DSD, APE, WavPack and TTA to WMA, DTS and AC3
+- Playlists, albums and songs brought over by link from Spotify, Apple Music, Deezer, Tidal, JioSaavn and YouTube: the same songs are found again in the app's own sources
 
 **Sound**
 - Studio with a ten-band equaliser, a parametric one, bass, clarity, width, room and more
@@ -32,10 +33,14 @@ Open the [latest release](https://github.com/xskysharma/bbm-play/releases/latest
 - Slowed, sped up, higher or lower, 8D, and a sing-along mode
 
 **Yours**
+- One floating search for songs, pages and your own library, on every device
+- 3D touch: buttons, cards and covers tilt under your touch
+- A small face beside the greeting that laughs when you touch it
 - Lyrics that follow the voice, with a search for every line
 - Endless stations, sleep timer, downloads with cover and lyrics inside the file
 - Your listening in numbers, counted on your device and seen by nobody else
-- Android Auto, widget, media keys, small window, voice search
+- Android Auto, widget, small floating player, voice search
+- Full-size covers, buttons, seek bar and the line being sung on the lock screen and in the media controls of Android and Windows; covers and controls on Linux
 - Updates from inside the app, each checked before it is installed
 
 ## What to know

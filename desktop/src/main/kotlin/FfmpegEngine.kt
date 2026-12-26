@@ -170,11 +170,13 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     private var fadeAt = 0f
     private fun voice(p: Playable, ms: Long) = Voice(p, ms, sound)
     override fun load(p: Playable?, startMs: Long, play: Boolean) = synchronized(lock) {
+        // The next song has been decoding since the last one began: when it is chosen by hand it is simply let in.
+        val waiting = after?.takeIf { a -> p != null && startMs == 0L && a.p.track.id == p.track.id && a.p.stream == p.stream && a.error == null }; if (waiting != null) after = null
         now?.close(); after?.close(); fading?.close(); after = null; fading = null; wanted = null; gainNow = 0f; out?.flush()
         // Lossless files leave at their own rate when nothing else is asked for.
         val r = if (sound.pure && p?.track?.lossless == true) p.track.quality?.let { q -> Regex("([\\d.]+) kHz").find(q)?.groupValues?.get(1)?.toDoubleOrNull()?.times(1000)?.roundToInt() } ?: probe(p) ?: 48_000 else 48_000
-        if (r != rate || out == null || (sound.pure) != wasPure) { out?.close(); out = null; rate = r; wasPure = sound.pure }
-        now = p?.let { voice(it, startMs) }; on = play && p != null; lock.notifyAll()
+        val same = r == rate && sound.pure == wasPure; if (!same || out == null) { out?.close(); out = null; rate = r; wasPure = sound.pure }
+        now = waiting?.takeIf { same } ?: run { waiting?.close(); p?.let { voice(it, startMs) } }; on = play && p != null; lock.notifyAll()
     }
     private var wasPure = false
     private fun probe(p: Playable): Int? = if (!p.stream.local) null else runCatching { val pr = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", p.stream.url).redirectErrorStream(true).start(); Regex("Audio:.*?(\\d+) Hz").find(pr.inputStream.bufferedReader().readText())?.groupValues?.get(1)?.toInt() }.getOrNull()

@@ -70,6 +70,7 @@ kotlin { compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.mat
 dependencies {
     coreLibraryDesugaring(libs.desugar)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.window)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(platform(libs.compose.bom))

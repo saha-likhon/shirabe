@@ -118,23 +118,51 @@ object AutoEq {
 object Import {
     data class Wanted(val title: String, val artist: String, val seconds: Int)
     data class Found(val name: String, val wanted: List<Wanted> = emptyList(), val card: Card? = null)
+    /** Services whose public pages say which songs a list holds. Only names are read there; the music comes from the app's own sources. */
+    private val services = Regex("https?://(?:[\\w-]+\\.)*(?:spotify\\.com|spotify\\.link|deezer\\.com|link\\.deezer\\.com|deezer\\.page\\.link|music\\.apple\\.com|tidal\\.com|jiosaavn\\.com|saavn\\.com)/\\S+")
+    fun service(text: String): String? = services.find(text)?.value
 
     fun youtubeList(link: String): String? = Regex("[?&]list=([\\w-]+)").find(link)?.groupValues?.get(1)
     fun youtubeVideo(link: String): String? = Regex("(?:v=|youtu\\.be/|shorts/|embed/)([\\w-]{11})").find(link)?.groupValues?.get(1)
 
     suspend fun read(link: String): Found {
-        Regex("open\\.spotify\\.com/(?:intl-\\w+/)?(playlist|album)/(\\w+)").find(link)?.let { m ->
-            val page = Net.text("https://open.spotify.com/embed/${m.groupValues[1]}/${m.groupValues[2]}", mapOf("User-Agent" to Net.BROWSER), tries = 2)
-            val d = json.parseToJsonElement(page.substringAfter("__NEXT_DATA__\" type=\"application/json\">").substringBefore("</script>"))
-            val e = d.first("entity") ?: throw java.io.IOException("This playlist isn't public")
-            return Found(e["name"].str ?: e["title"].str ?: "Playlist", e["trackList"].list.map { Wanted(it["title"].str.orEmpty(), it["subtitle"].str.orEmpty().replace('\u00a0', ' '), ((it["duration"].long ?: 0) / 1000).toInt()) })
-        }
+        service(link)?.let { return from(it) }
         youtubeList(link)?.let { return Found("", card = Card(Kind.Playlist, if (it.startsWith("VL")) it else "VL$it", "Playlist")) }
         // A plain list, one "Artist - Song" on each line, or a CSV with a heading.
         val lines = link.lines().filter { it.isNotBlank() }
         if (lines.size > 1) return Found("Imported songs", if (lines[0].contains("Track Name", true)) csv(lines) else lines.mapNotNull { l -> val p = l.split(" - ", limit = 2); if (p.size == 2) Wanted(p[1].trim(), p[0].trim(), 0) else Wanted(l.trim(), "", 0) })
-        throw java.io.IOException("Paste a playlist link from YouTube, YouTube Music or Spotify, or a list of songs")
+        throw java.io.IOException("Paste a link from YouTube, Spotify, Apple Music, Deezer, Tidal or JioSaavn, or a list of songs")
     }
+    private val gone get() = java.io.IOException("This link isn't public, or it is empty")
+    private fun clean(s: String) = s.replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace('\u00a0', ' ').trim()
+    private suspend fun page(url: String) = Net.text(url, mapOf("User-Agent" to Net.BROWSER), tries = 2)
+    private suspend fun from(first: String): Found {
+        // Short links from the share buttons lead to the real address.
+        val link = if (Regex("spotify\\.link|link\\.deezer|deezer\\.page\\.link").containsMatchIn(first)) service(Net.where(first)) ?: throw gone else first
+        val f = when { "spotify.com/" in link -> spotify(link); "deezer.com/" in link -> deezer(link); "music.apple.com/" in link -> apple(link); "tidal.com/" in link -> tidal(link); else -> saavn(link) }
+        return f.copy(wanted = f.wanted.filter { it.title.isNotBlank() }.take(5000)).also { if (it.wanted.isEmpty()) throw gone }
+    }
+    private suspend fun spotify(link: String): Found { val m = Regex("spotify\\.com/(?:intl-\\w+/)?(?:embed/)?(playlist|album|track)/(\\w+)").find(link) ?: throw gone
+        val e = json.parseToJsonElement(page("https://open.spotify.com/embed/${m.groupValues[1]}/${m.groupValues[2]}").substringAfter("__NEXT_DATA__\" type=\"application/json\">", "{}").substringBefore("</script>")).first("entity") ?: throw gone; val name = e["name"].str ?: e["title"].str ?: "Playlist"
+        if (m.groupValues[1] == "track") return Found(name, listOf(Wanted(name, e["artists"].list.mapNotNull { it["name"].str }.joinToString(", "), ((e["duration"].long ?: 0) / 1000).toInt())))
+        return Found(name, e["trackList"].list.map { Wanted(it["title"].str.orEmpty(), clean(it["subtitle"].str.orEmpty()), ((it["duration"].long ?: 0) / 1000).toInt()) }) }
+    private suspend fun deezer(link: String): Found { val m = Regex("deezer\\.com/(?:\\w\\w(?:-\\w\\w)?/)?(playlist|album|track)/(\\d+)").find(link) ?: throw gone; val (kind, id) = m.destructured; val d = Net.json("https://api.deezer.com/$kind/$id", tries = 2); val name = d["title"].str ?: throw gone
+        fun w(x: kotlinx.serialization.json.JsonElement) = Wanted(x["title"].str.orEmpty(), x.at("artist", "name").str.orEmpty(), x["duration"].long?.toInt() ?: 0)
+        if (kind == "track") return Found(name, listOf(w(d))); val out = ArrayList<Wanted>(); do { val l = Net.json("https://api.deezer.com/$kind/$id/tracks?limit=200&index=${out.size}", tries = 2)["data"].list; out += l.map(::w) } while (l.size == 200 && out.size < 5000); return Found(name, out) }
+    private suspend fun apple(link: String): Found { val m = Regex("music\\.apple\\.com/(\\w\\w)/(playlist|album|song)/(?:[^/?#]+/)?([\\w.-]+)").find(link) ?: throw gone; val (land, kind, id) = m.destructured; val one = Regex("[?&]i=(\\d+)").find(link)?.groupValues?.get(1) ?: id.takeIf { kind == "song" }
+        val d = json.parseToJsonElement(page("https://music.apple.com/$land/$kind/x/$id" + if (one != null && kind != "song") "?i=$one" else "").substringAfter("id=\"serialized-server-data\">", "{}").substringBefore("</script>")).let { if (it is kotlinx.serialization.json.JsonArray) it else it["data"] }; val sec = d.at(0).at("data", "sections").list
+        val l = sec.flatMap { it["items"].list }.filter { it["artistName"].str != null && it["duration"].long != null }; val name = d.first("pageTitle").str.orEmpty().substringBefore(" - ").replace('\u200e', ' ').trim().ifEmpty { "Apple Music" }
+        fun w(x: kotlinx.serialization.json.JsonElement) = Wanted(x["title"].str.orEmpty(), x["artistName"].str.orEmpty(), ((x["duration"].long ?: 0) / 1000).toInt())
+        return Found(name, if (one != null) l.filter { it.at("contentDescriptor", "identifiers", "storeAdamID").str == one }.ifEmpty { l.filter { it["isProminent"].str == "true" } }.ifEmpty { l }.take(1).map(::w) else l.map(::w)) }
+    private suspend fun tidal(link: String): Found { val m = Regex("tidal\\.com/(?:browse/)?(?:album/\\d+/)?(playlist|album|track)/([\\w-]+)").find(link) ?: throw gone; val (kind, id) = m.destructured; val title = Regex("og:title\" content=\"([^\"]*)").find(page("https://tidal.com/browse/$kind/$id"))?.groupValues?.get(1)?.let(::clean).orEmpty(); val who = if (kind == "playlist") "" else title.substringBefore(" - ", "")
+        if (kind == "track") return Found(title, listOf(Wanted(title.substringAfter(" - "), who, 0)))
+        val l = page("https://embed.tidal.com/${kind}s/$id").split("<list-item").drop(1).map { x -> fun slot(n: String): String { return clean(Regex("slot=\"$n\"[^>]*>(.*?)</(?:span|time)>", RegexOption.DOT_MATCHES_ALL).find(x)?.groupValues?.get(1).orEmpty().replace(Regex("<[^>]*>"), "")) }
+            Wanted(slot("title"), slot("artist").ifEmpty { who }, YtMusic.seconds(slot("duration"))) }; return Found(title.removePrefix("$who - ").ifEmpty { "Tidal" }, l) }
+    private suspend fun saavn(link: String): Found { val m = Regex("saavn\\.com/(?:s/)?(song|album|playlist|featured)/(?:[^?#\\s]*/)?([\\w-]+)").find(link) ?: throw gone; val kind = if (m.groupValues[1] == "featured") "playlist" else m.groupValues[1]
+        suspend fun ask(n: Int): kotlinx.serialization.json.JsonElement { return Net.json("https://www.jiosaavn.com/api.php?__call=webapi.get&token=${m.groupValues[2]}&type=$kind&p=$n&n=100&includeMetaTags=0&ctx=web6dot0&api_version=4&_format=json&_marker=0", tries = 2) }
+        val d = ask(1)
+        fun w(x: kotlinx.serialization.json.JsonElement): Wanted { val i = x["more_info"]; return Wanted(clean(x["title"].str.orEmpty()), clean(i.at("artistMap", "primary_artists").list.mapNotNull { it["name"].str }.joinToString(", ").ifEmpty { i["music"].str.orEmpty() }), i["duration"].str?.toIntOrNull() ?: 0) }
+        if (kind == "song") return d["songs"].list.map(::w).let { Found(it.firstOrNull()?.title.orEmpty(), it.take(1)) }; val out = d["list"].list.map(::w).toMutableList(); val all = d["list_count"].str?.toIntOrNull() ?: 0; var n = 2; while (out.size < all && n < 50) { val x = ask(n++)["list"].list; if (x.isEmpty()) break; out += x.map(::w) }; return Found(clean(d["title"].str.orEmpty()).ifEmpty { "JioSaavn" }, out) }
     private fun csv(lines: List<String>): List<Wanted> {
         fun cells(l: String): List<String> { val out = mutableListOf(StringBuilder()); var q = false; for (c in l) when { c == '"' -> q = !q; c == ',' && !q -> out += StringBuilder(); else -> out.last().append(c) }; return out.map { it.toString() } }
         val head = cells(lines[0]).map { it.lowercase() }; val t = head.indexOfFirst { "track name" in it }; val a = head.indexOfFirst { "artist name" in it }; val d = head.indexOfFirst { "duration" in it }

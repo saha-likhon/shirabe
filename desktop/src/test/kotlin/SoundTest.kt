@@ -22,7 +22,7 @@ class SoundTest {
     @Test fun singTakesTheMiddleOut() { val a = tone(1000.0); val b = a.copyOf(); Dsp(rate).apply { set(SoundSettings(sing = true)) }.run(b, b.size / 2); assertTrue(level(b) - level(a) < -20) }
     /** The ITU's own reference: a 997 Hz tone at -20 dBFS in both channels reads -20 LUFS. */
     @Test fun loudnessIsMeasuredRight() { val b = tone(997.0, 0.1, 6.0); val d = Dsp(rate).apply { set(SoundSettings()) }; d.run(b, b.size / 2); assertEquals(-20.0, d.loudness.value()!!, 0.6) }
-    @Test fun barsRiseWhereTheToneIs() { Meter.watched = true; val b = tone(2000.0, 0.5, 0.2); Meter.feed(b, b.size / 2, rate); val o = FloatArray(32); Meter.bars(o); val top = o.indices.maxBy { o[it] }; assertEquals(ln(2000 / 40.0) / ln(350.0) * 32, top.toDouble(), 1.6); Meter.watched = false }
+    @Test fun barsRiseWhereTheToneIs() { Meter.watchers.incrementAndGet(); val b = tone(2000.0, 0.5, 0.2); Meter.feed(b, b.size / 2, rate); val o = FloatArray(32); Meter.bars(o); val top = o.indices.maxBy { o[it] }; assertEquals(ln(2000 / 40.0) / ln(350.0) * 32, top.toDouble(), 1.6); Meter.watchers.decrementAndGet() }
     @Test fun readsLyrics() {
         val l = LyricsFinder.lrc("[00:10.50]<00:10.50>Hello <00:11.00>world\n[00:12.00]Next [00:20]"); assertEquals(10_500, l[0].start); assertEquals("Hello world", l[0].text); assertEquals(2, l[0].words.size)
         val w = LyricsFinder.words("version: \"1.0\"\nlines:\n- text: \"I been \"\n  start_ms: 100\n  end_ms: 900\n  words:\n  - text: \"I \"\n    start_ms: 100\n    end_ms: 200\n  - text: 'don''t'\n    start_ms: 200\n    end_ms: 900\nplain: x"); assertEquals(1, w.size); assertEquals(100L, w[0].start); assertEquals("don't", w[0].words[1].text); assertEquals(900L, w[0].words[1].end)

@@ -15,6 +15,9 @@ import android.util.Base64
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
@@ -56,6 +59,18 @@ class MainActivity : ComponentActivity() {
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> val s = saving; if (s != null && u != null) s.second(runCatching { contentResolver.openOutputStream(u, "wt")!!.use { it.write(s.first.toByteArray()) } }.isSuccess) }
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard?.invoke(it) } }
     private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> allowed?.complete(r.values.any { it }) }
+    private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; folder?.invoke(u.toString()) } }
+    private var folder: ((String) -> Unit)? = null
+    fun folder(f: (String) -> Unit) { folder = f; runCatching { tree.launch(null) }.onFailure { app.say("No file picker on this device") } }
+    /** The small floating window: Android draws the frame and its buttons, the app the picture. */
+    private var small by androidx.compose.runtime.mutableStateOf(false)
+    private fun shape(): android.app.PictureInPictureParams { val on = app.player.state.value.playing
+        fun act(a: String, icon: Int, name: String) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), name, name, android.app.PendingIntent.getBroadcast(this, 40 + a.hashCode() % 7, Intent(this, Widget::class.java).setAction(a), android.app.PendingIntent.FLAG_IMMUTABLE))
+        return android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(1, 1)).setActions(listOf(act("prev", R.drawable.ic_prev, "Previous"), act("play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "Pause" else "Play"), act("next", R.drawable.ic_next, "Next")))
+            .apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(on && app.library.data.value.settings.autoFloat); setSeamlessResizeEnabled(true) } }.build() }
+    fun float() { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it) app.say("Allow picture in picture for BBM-play in Android's settings") }.onFailure { app.say("This device has no floating windows") } }
+    override fun onPictureInPictureModeChanged(on: Boolean, c: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, c); small = on }
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float() }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(b: Bundle?) {
@@ -65,9 +80,14 @@ class MainActivity : ComponentActivity() {
             val d = app.library.data.collectAsStateIn(); val light = d.settings.look == Look.Light && !app.nav.open || d.settings.look == Look.System && !androidx.compose.foundation.isSystemInDarkTheme() && !app.nav.open
             androidx.compose.runtime.SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = light; it.isAppearanceLightNavigationBars = light } }
             BackHandler(app.nav.canBack) { app.nav.back() }
-            BbmApp(app)
+            if (small) FloatingPicture(app) else BbmApp(app)
         }
         if (b == null) read(intent)
+        // As smooth as the screen can be, at the size it has now.
+        @Suppress("DEPRECATION") runCatching { val d = windowManager.defaultDisplay; val m = d.mode; d.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.maxByOrNull { it.refreshRate }?.takeIf { !BuildConfig.TV && it.refreshRate > m.refreshRate + 1 }?.let { best -> window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId } } }
+        if (droid.floats) app.scope.launch { kotlinx.coroutines.flow.combine(app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.autoFloat }.distinctUntilChanged()) { a, f -> a to f }.takeWhile { !isDestroyed }.collect { runCatching { setPictureInPictureParams(shape()) } } }
+        if (!BuildConfig.TV) app.scope.launch { runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).takeWhile { !isDestroyed }.collect { i -> val f = i.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull { it.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED || it.isSeparating }
+            app.fold = f?.let { val level = it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL; if (level) Fold(true, it.bounds.top, it.bounds.bottom) else Fold(false, it.bounds.left, it.bounds.right) } } } }
         if (Build.VERSION.SDK_INT >= 33 && !BuildConfig.TV) lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) app.scope.launch { app.player.state.first { it.playing }; if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; runCatching { notes.launch(Manifest.permission.POST_NOTIFICATIONS) } } } })
     }
     private var asked = false
@@ -96,7 +116,7 @@ class Droid(private val c: Context) : Platform {
     override val blurs = Build.VERSION.SDK_INT >= 31
     override val hasVoice get() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(c.packageManager) != null
     override fun font(weight: FontWeight) = Font(when (weight.weight) { 400 -> R.font.figtree_400; 500 -> R.font.figtree_500; 600 -> R.font.figtree_600; 700 -> R.font.figtree_700; else -> R.font.figtree_800 }, weight)
-    override fun engine(cache: SongCache, key: (Track) -> String): Engine = ExoEngine(c, cache, key, BuildConfig.TV)
+    override fun engine(cache: SongCache, key: (Track) -> String): Engine = ExoEngine(c, cache, key, BuildConfig.TV, ::decoded)
     override fun metered() = c.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
     private fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     override fun open(url: String) { go(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -104,18 +124,44 @@ class Droid(private val c: Context) : Platform {
     override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("BBM-play", text)) }
     override fun pickText(done: (String) -> Unit) { activity?.open(done) }
     override fun saveText(name: String, text: String, done: (Boolean) -> Unit) { activity?.write(name, text, done) }
+    override fun pickFolder(done: (String) -> Unit) { activity?.folder(done) }
+    override val floats = !BuildConfig.TV && c.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    override fun float() { activity?.float() }
+    override fun badge() = android.graphics.BitmapFactory.decodeResource(c.resources, R.raw.badge).apply { setHasMipMap(true) }.asImageBitmap()
+    override fun hasArt(t: Track): Boolean { val a = t.art ?: return false; if (!a.startsWith("content:")) return true; return runCatching { if (Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(Uri.parse(a), android.util.Size(64, 64), null).recycle() else c.contentResolver.openInputStream(Uri.parse(a))!!.close() }.isSuccess }
     override fun listen(done: (String) -> Unit) { activity?.hear(done) }
     override fun tick() { activity?.window?.decorView?.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
     override fun soft(b: coil3.request.ImageRequest.Builder) = b.allowHardware(false)
 
+    // ---- own files: what Android lists, and every folder the user adds
+    private val tool: Tool = { a, _ -> runBlocking { ready() }; start(a) }
+    /** Files reach FFmpeg through a door inside the phone: most of them have no path that it could open. */
+    private fun way(u: String): String = if (!u.startsWith("content:")) Uri.parse(u).let { if (it.scheme == "file") it.path!! else u } else Door.address(Door.Room(names[u] ?: "x") { ParcelFileDescriptor.AutoCloseInputStream(c.contentResolver.openFileDescriptor(Uri.parse(u), "r") ?: throw java.io.IOException("The file has gone")).channel })
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lately = object : LinkedHashMap<String, Decoded>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Decoded>?) = size > 6 }
+    private fun decoded(u: String): Decoded = synchronized(lately) { lately.getOrPut(u) { Decoded(tool, { null }, way(u)) } }
+    private val files = OwnFiles(File(c.filesDir, "own"), tool)
+    private fun any(u: String) = "any://x/" + Uri.encode(u)
+
     override suspend fun ownMusic(folders: List<String>): List<Track> {
-        if (activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) != true) return emptyList()
-        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration", "mime_type", "_size", "year"), "is_music != 0 AND duration > 20000", null, "date_added DESC")?.use { q -> while (q.moveToNext()) { val id = q.getLong(0); val sec = (q.getLong(5) / 1000).toInt(); val kind = q.getString(6).orEmpty().substringAfter('/').removePrefix("x-"); val kb = if (sec > 0) (q.getLong(7) * 8 / 1000 / sec).toInt() else 0
-                val name = when { "flac" in kind -> "FLAC"; "wav" in kind -> "WAV"; "alac" in kind -> "ALAC"; "mpeg" in kind -> "MP3"; "mp4" in kind || "aac" in kind || "m4a" in kind -> "AAC"; else -> kind.uppercase() }
-                out += Track(ContentUris.withAppendedId(m, id).toString(), q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = name + if (name == "FLAC" && kb > 1500) " 24-bit" else " $kb kbps", year = q.getInt(8).takeIf { it > 0 }?.toString()) } }
-            out }
+        val may = activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
+        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); if (may) runCatching { listed(out, paths, rest) }
+            for (f in folders) if (f.startsWith("content:")) runCatching { walk(Uri.parse(f), paths, rest) }
+            // Kinds that Android knows nothing about get their names and covers from FFmpeg, once.
+            files.read(rest.distinctBy { it.id }, "own.json") + out }
     }
+    private fun listed(out: ArrayList<Track>, paths: HashSet<String>, rest: ArrayList<OwnFiles.Found>) { val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        @Suppress("DEPRECATION") c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration", "mime_type", "_size", "year", "_data", "_display_name", "date_modified"), "is_music != 0 AND (duration > 20000 OR duration IS NULL OR duration = 0)", null, "date_added DESC")?.use { q -> while (q.moveToNext()) { val id = q.getLong(0); val u = ContentUris.withAppendedId(m, id).toString(); val name = q.getString(10).orEmpty(); q.getString(9)?.let { paths += it }; val ms = q.getLong(5)
+            if (ms <= 0 || Formats.ending(name) in Formats.foreign) { names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
+            val sec = (ms / 1000).toInt(); val kind = q.getString(6).orEmpty().substringAfter('/').removePrefix("x-"); val kb = (q.getLong(7) * 8 / 1000 / sec.coerceAtLeast(1)).toInt()
+            val codec = when { "flac" in kind -> "FLAC"; "wav" in kind -> "WAV"; "alac" in kind -> "ALAC"; "mpeg" in kind -> "MP3"; "mp4" in kind || "aac" in kind || "m4a" in kind -> if (kb > 420) "ALAC" else "AAC"; "opus" in kind || name.endsWith(".opus", true) -> "Opus"; "ogg" in kind || "vorbis" in kind -> "Ogg"; else -> kind.uppercase() }
+            out += Track(u, q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, if (Build.VERSION.SDK_INT >= 29) "content://media/external/audio/albums/${q.getLong(4)}" else "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = codec + if (codec == "FLAC" && kb > 1500) " 24-bit" else " $kb kbps", year = q.getInt(8).takeIf { it > 0 }?.toString()) } } }
+    private fun walk(tree: Uri, paths: Set<String>, rest: ArrayList<OwnFiles.Found>) { val todo = ArrayDeque(listOf(android.provider.DocumentsContract.getTreeDocumentId(tree) to 0)); val plain = tree.authority == "com.android.externalstorage.documents"
+        while (todo.isNotEmpty() && rest.size < 20_000) { val (d, deep) = todo.removeFirst(); runCatching { c.contentResolver.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, d), arrayOf("document_id", "_display_name", "mime_type", "last_modified"), null, null, null)?.use { q -> while (q.moveToNext()) { val id = q.getString(0); val name = q.getString(1).orEmpty(); if (name.startsWith(".")) continue
+            if (q.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (deep < 12) todo += id to deep + 1; continue }; val e = Formats.ending(name); if (e !in Formats.all) continue
+            // What Android has listed already is not shown twice.
+            if (plain && (if (id.startsWith("primary:")) Environment.getExternalStorageDirectory().path + "/" + id.substringAfter(':') else "/storage/" + id.replaceFirst(':', '/')) in paths) continue
+            val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(); names[u] = name; rest += OwnFiles.Found(if (e in Formats.foreign) any(u) else u, name, q.getLong(3), { way(u) }) } } } } }
 
     // ---- yt-dlp and FFmpeg travel with the app
     private val once = Mutex(); private var ready = false
@@ -124,7 +170,8 @@ class Droid(private val c: Context) : Platform {
         if (System.currentTimeMillis() - p.getLong("at", 0) > 3 * 86_400_000L) withTimeoutOrNull(40_000) { withContext(Dispatchers.IO) { runCatching { YoutubeDL.updateYoutubeDL(c, YoutubeDL.UpdateChannel.STABLE) }.onSuccess { p.edit().putLong("at", System.currentTimeMillis()).apply() } } }
         val run = java.util.UUID.randomUUID().toString()
         return try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings"), run, null).out) } } finally { YoutubeDL.destroyProcessById(run) } }
-    private fun ffmpeg(a: List<String>): Boolean { val base = File(c.noBackupFilesDir, "youtubedl-android/packages"); val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(true); p.environment()["LD_LIBRARY_PATH"] = "$base/python/usr/lib:$base/ffmpeg/usr/lib"; p.environment()["TMPDIR"] = c.cacheDir.path; val x = p.start(); x.inputStream.readBytes(); return x.waitFor() == 0 }
+    private fun start(a: List<String>, joined: Boolean = false): java.lang.Process { val base = File(c.noBackupFilesDir, "youtubedl-android/packages"); val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(joined); p.environment()["LD_LIBRARY_PATH"] = "$base/python/usr/lib:$base/ffmpeg/usr/lib"; p.environment()["TMPDIR"] = c.cacheDir.path; return p.start() }
+    private fun ffmpeg(a: List<String>): Boolean { val x = start(a, true); x.inputStream.readBytes(); return x.waitFor() == 0 }
     override suspend fun store(song: File, t: Track, codec: String): String { val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }; val tags = runCatching { ready() }.isSuccess
         if (Build.VERSION.SDK_INT < 29) activity?.allow(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         return withContext(Dispatchers.IO) { val ext = Tagger.extension(codec); val work = File(c.cacheDir, "tags-${System.nanoTime()}").apply { mkdirs() }; val out = File(work, "song.$ext")

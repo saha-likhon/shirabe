@@ -28,11 +28,15 @@ val LocalApp = staticCompositionLocalOf<Bbm> { error("no app") }
 val LocalForm = staticCompositionLocalOf { Form.Phone }
 /** Room for wide layouts: a tablet, a TV or a desktop window. */
 val LocalWide = staticCompositionLocalOf { false }
+/** Little height: a phone on its side, the cover of a flip phone, a passport-shaped one. */
+val LocalLow = staticCompositionLocalOf { false }
 /** What the bars at the foot of the page cover. */
 val LocalFoot = compositionLocalOf { 0.dp }
 val LocalHead = compositionLocalOf { 0.dp }
 /** Pictures for tests stand still. */
 val LocalStill = staticCompositionLocalOf { false }
+/** 3D touch: what is pressed tilts and catches the light. */
+val LocalDeep = staticCompositionLocalOf { true }
 
 /** The colours of a picture: a deep one for the ground, two that glow, and one that can carry text. */
 @Immutable data class Tones(val deep: Color, val glow: Color, val second: Color, val accent: Color, val tiny: ImageBitmap? = null)
@@ -96,23 +100,24 @@ fun rememberTones(art: String?): Tones? {
 fun resolveArt(app: Bbm, art: String?, size: Int): String? = when { art == null -> null; art.startsWith("server:") -> app.server()?.art(art.removePrefix("server:")); else -> YtMusic.sized(art, size) }
 
 @Composable
-fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, content: @Composable () -> Unit) {
+fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, content: @Composable () -> Unit) {
     val d by app.library.data.collectAsState(); val s = d.settings
-    val dark = when (s.look) { Look.System -> isSystemInDarkTheme() || form == Form.Tv; Look.Light -> false; else -> true }
+    val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     val own = s.accent?.let { Color(it) }
     val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Ember
     val move = if (still) snap<Color>() else tween(900)
     val glow by animateColorAsState(t.glow, move, label = "glow"); val second by animateColorAsState(t.second, move, label = "second"); val deep by animateColorAsState(t.deep, move, label = "deep"); val acc by animateColorAsState(t.accent, move, label = "accent")
-    val ground = if (!dark) lerp(Color(0xFFFBFAFB), glow, 0.035f) else if (s.look == Look.Black || form == Form.Tv) Color.Black else lerp(Color(0xFF09090B), deep, 0.45f)
-    val text = if (dark) Color(0xFFF7F5F6) else Color(0xFF17151A)
-    val accent = readable(if (dark) acc else glow, if (dark) lerp(ground, Color.White, 0.12f) else ground)
-    val p = Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.055f), glow, 0.03f) else Color.White, if (dark) lerp(lerp(ground, Color.White, if (form == Form.Tv) 0.15f else 0.11f), glow, 0.05f) else lerp(Color(0xFFEFEDF0), glow, 0.06f), text,
-        if (dark) Color(0xFFB9B4BB) else Color(0xFF5F5A64), if (dark) Color(0xFF8E8892) else Color(0xFF77717D), if (dark) Color.White.copy(0.09f) else Color.Black.copy(0.08f), accent, if (accent.luminance() > 0.36f) Color(0xFF17100E) else Color.White, glow, second)
+    // Calm grounds with a breath of the song's colour; the colour itself lives in one place at a time.
+    val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (s.look == Look.Black || form == Form.Tv && s.look != Look.Light) Color.Black.let { if (form == Form.Tv && s.look != Look.Black) lerp(Color(0xFF07080A), deep, 0.12f) else it } else lerp(Color(0xFF0D0E11), deep, 0.20f)
+    val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A)
+    val accent = readable(if (dark) acc else glow, if (dark) lerp(ground, Color.White, 0.13f) else lerp(ground, Color.Black, 0.07f))
+    val p = Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), if (dark) lerp(lerp(ground, Color.White, if (form == Form.Tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color(0xFFFFFFFF), glow, 0.03f), text,
+        if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), if (dark) Color(0xFF8D9199) else Color(0xFF636973), if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second)
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
     val base = LocalDensity.current
     val zoom = s.scale * when (form) { Form.Tv -> 0.94f; else -> 1f }
-    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalPaint provides p, LocalStill provides still, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
+    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides app.library.data.collectAsState().value.settings.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
         MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
 }

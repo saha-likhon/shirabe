@@ -64,5 +64,7 @@ object Net {
         client.newCall(request(url, headers, body)).execute().use { r -> if (!r.isSuccessful) throw HttpError(r.code, url); r.body.string() }
     }
     suspend fun json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, tries: Int = 3) = json.parseToJsonElement(text(url, headers, body, tries))
+    /** The address that a short link leads to. */
+    suspend fun where(url: String): String = runInterruptible(Dispatchers.IO) { client.newCall(request(url, mapOf("User-Agent" to BROWSER))).execute().use { it.request.url.toString() } }
     fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }

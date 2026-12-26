@@ -1,10 +1,18 @@
 package app.bbmplay.data
 
+import kotlinx.coroutines.sync.withLock
+
 /** Lyrics from LRCLIB, an open library: word by word where somebody timed the words, else line by line. */
 object LyricsFinder {
     private const val HOST = "https://lrclib.net/api"
 
-    suspend fun find(t: Track): Lyrics? {
+    private val kept = object : LinkedHashMap<String, java.util.Optional<Lyrics>>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.util.Optional<Lyrics>>?) = size > 80 }
+    private val one = kotlinx.coroutines.sync.Mutex()
+    /** Asked once for each song, however many places show it. */
+    suspend fun find(t: Track): Lyrics? = one.withLock { synchronized(kept) { kept[t.id + t.artist] }?.let { return@withLock it.orElse(null) }; val l = beside(t) ?: search(t); synchronized(kept) { kept[t.id + t.artist] = java.util.Optional.ofNullable(l) }; l }
+    /** An .lrc file next to the user's own song comes first. */
+    private fun beside(t: Track): Lyrics? = if (t.source != Source.File || ':' in t.id.take(9).drop(2)) null else runCatching { java.io.File(t.id.substringBeforeLast('.') + ".lrc").takeIf { it.length() in 1..1_000_000 }?.readText()?.let(::lrc)?.takeIf { it.isNotEmpty() }?.let { l -> Lyrics(l, true, l.any { it.words.isNotEmpty() }, "your file") } }.getOrNull()
+    private suspend fun search(t: Track): Lyrics? {
         val title = clean(t.title); val artist = t.artists.firstOrNull()?.name ?: return null
         val exact = try {
             Net.json("$HOST/get?artist_name=${Net.enc(artist)}&track_name=${Net.enc(title)}&duration=${t.seconds}", tries = 2)

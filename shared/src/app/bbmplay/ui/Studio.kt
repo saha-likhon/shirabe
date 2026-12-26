@@ -57,24 +57,24 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
                 Box(Modifier.tap(CircleShape, label = if (s.on) "Turn the studio off" else "Turn the studio on") { set { it.copy(on = !it.on) } }.padding(6.dp)) { Switch(s.on) }
             }
             Curve(s, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp).height(120.dp))
-            Chips(listOf("Sound", "Equaliser", "Remix", "Playback"), tab, Modifier.padding(vertical = 8.dp), 24.dp) { tab = it }
+            Segments(listOf("Sound", "Equaliser", "Remix", "Playback"), tab, Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth()) { tab = it }
         }
         when (tab) {
             0 -> item {
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     val h = s.headphones
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).tap(RoundedCornerShape(20.dp), sink = 0.98f) { menu(Menu.Headphones) }.clip(RoundedCornerShape(20.dp)).background(p.high).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(46.dp).clip(CircleShape).background(p.warm), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Headphones, 25.dp, Color.White) }; Spacer(Modifier.width(15.dp))
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Headphones, 25.dp, p.onAccent) }; Spacer(Modifier.width(15.dp))
                         Column(Modifier.weight(1f)) { T(h?.name ?: "Tune to my headphones", Type.item.copy(fontSize = 16.sp)); T(if (h != null) "Corrected from measurements" else "Measured corrections for 8,800 models", Type.small, color = p.soft) }
                         if (h != null) RoundB(Icons.Rounded.Close, "Remove the correction", 40.dp, 20.dp, p.soft) { set { it.copy(headphones = null) } } else Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.faint)
                     }
-                    Knob("Bass", "Deep and round, never muddy", s.bass) { v -> set { it.copy(bass = v) } }
+                    Grouped { Knob("Bass", "Deep and round, never muddy", s.bass) { v -> set { it.copy(bass = v) } }
                     Knob("Clarity", "Voices and strings step forward", s.clarity) { v -> set { it.copy(clarity = v) } }
                     Knob("Width", "How far apart left and right stand", s.width, -1f..1f, 0f) { v -> set { it.copy(width = v) } }
                     Knob("Speakers in the room", "Lets each ear hear a little of the other side. For headphones", s.crossfeed) { v -> set { it.copy(crossfeed = v) } }
                     Knob("Room", "From dry to a concert hall", s.room) { v -> set { it.copy(room = v) } }
                     Toggle("Same loudness for every song", "Quiet songs come up, loud ones go down, at -14 LUFS", s.even) { set { it.copy(even = !it.even) } }
-                    Toggle("Leave lossless untouched", "FLAC goes to the output as it is, without studio or volume matching", s.pure) { set { it.copy(pure = !it.pure) } }
+                    Toggle("Leave lossless untouched", "FLAC goes to the output as it is, without studio or volume matching", s.pure) { set { it.copy(pure = !it.pure) } } }
                 }
             }
             1 -> item {
@@ -93,23 +93,23 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
             2 -> item {
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     Presets.remixes.chunked(2).forEach { row -> Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { r -> val on = r.change(s) == s
-                        Column(Modifier.weight(1f).heightIn(min = 84.dp).tap(RoundedCornerShape(20.dp)) { set(r.change) }.clip(RoundedCornerShape(20.dp)).background(if (on) p.warm else SolidColor(p.high)).padding(15.dp)) { T(r.name, Type.item.copy(fontSize = 16.sp), color = if (on) Color.White else p.text); T(r.about, Type.small, color = if (on) Color.White.copy(0.9f) else p.soft, lines = 2) } }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
+                        Column(Modifier.weight(1f).heightIn(min = 84.dp).tap(RoundedCornerShape(20.dp)) { set(r.change) }.clip(RoundedCornerShape(20.dp)).background(if (on) p.accent else p.panel.part(0.9f)).border(1.dp, p.line, RoundedCornerShape(20.dp)).padding(15.dp)) { T(r.name, Type.item.copy(fontSize = 16.sp), color = if (on) p.onAccent else p.text); T(r.about, Type.small, color = if (on) p.onAccent.copy(0.9f) else p.soft, lines = 2) } }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
                     Spacer(Modifier.height(10.dp))
-                    Knob("Speed", "%.2f x".format(s.speed), s.speed, 0.5f..2f, 1f, 0.05f) { v -> set { it.copy(speed = round2(v)) } }
+                    Grouped { Knob("Speed", "%.2f x".format(s.speed), s.speed, 0.5f..2f, 1f, 0.05f) { v -> set { it.copy(speed = round2(v)) } }
                     val half = 12 * ln(s.pitch) / ln(2f)
                     Knob("Pitch", if (abs(half) < 0.05f) "As recorded" else "%+.1f semitones".format(half), half, -6f..6f, 0f, 0.5f) { v -> set { it.copy(pitch = 2f.pow((v * 2).roundToInt() / 24f)) } }
                     Toggle("Around your head", "The music circles slowly. For headphones", s.orbit) { set { it.copy(orbit = !it.orbit) } }
-                    Toggle("Sing along", "Turns down voices in the middle of the mix. Works well on most studio songs", s.sing) { set { it.copy(sing = !it.sing) } }
+                    Toggle("Sing along", "Turns down voices in the middle of the mix. Works well on most studio songs", s.sing) { set { it.copy(sing = !it.sing) } } }
                 }
             }
             else -> item {
                 Column(Modifier.padding(horizontal = 24.dp)) {
-                    Knob("Crossfade", if (s.crossfade == 0) "Off: albums play without gaps" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
+                    Grouped { Knob("Crossfade", if (s.crossfade == 0) "Off: albums play without gaps" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
                     Toggle("Skip silence", "Cuts long pauses inside songs", s.skipSilence) { set { it.copy(skipSilence = !it.skipSilence) } }
                     Toggle("Endless music", "When the queue ends, similar songs follow", d.settings.autoplay) { app.library.settings { it.copy(autoplay = !it.autoplay) } }
                     val q = d.settings
                     Choice("Streaming on Wi-Fi", Quality.entries.map { it.label }, q.quality.ordinal) { i -> app.library.settings { it.copy(quality = Quality.entries[i]) } }
-                    if (LocalForm.current == Form.Phone) Choice("Streaming on mobile data", Quality.entries.map { it.label }, q.mobile.ordinal) { i -> app.library.settings { it.copy(mobile = Quality.entries[i]) } }
+                    if (LocalForm.current == Form.Phone) Choice("Streaming on mobile data", Quality.entries.map { it.label }, q.mobile.ordinal) { i -> app.library.settings { it.copy(mobile = Quality.entries[i]) } } }
                 }
             }
         }
@@ -121,7 +121,7 @@ private fun round2(v: Float) = (v * 20).roundToInt() / 20f
 @Composable
 fun Knob(name: String, about: String, value: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, middle: Float? = null, step: Float = (range.endInclusive - range.start) / 20, change: (Float) -> Unit) {
     var hold by remember { mutableStateOf<Float?>(null) }; val v = hold ?: value
-    Column(Modifier.padding(vertical = 7.dp)) {
+    Column(Modifier.padding(vertical = 10.dp, horizontal = inset())) {
         Row(verticalAlignment = Alignment.CenterVertically) { T(name, Type.item, Modifier.weight(1f)); if (range.endInclusive == 1f) T("${(v * 100).roundToInt()} %", Type.small, color = if (v == (middle ?: range.start)) paint.faint else paint.accent) }
         T(about, Type.small, color = paint.soft, lines = 2)
         // Near its middle or start a slider snaps there, so that "off" is easy to find.
@@ -129,13 +129,13 @@ fun Knob(name: String, about: String, value: Float, range: ClosedFloatingPointRa
     }
 }
 @Composable
-fun Toggle(name: String, about: String, on: Boolean, change: () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f, role = Role.Switch, onClick = change).semantics { toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }.padding(vertical = 9.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Toggle(name: String, about: String, on: Boolean, change: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, role = Role.Switch, onClick = change).semantics { toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }.padding(vertical = 13.dp, horizontal = inset()), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(name, Type.item, lines = 2); if (about.isNotEmpty()) T(about, Type.small, color = paint.soft, lines = 3) }; Spacer(Modifier.width(16.dp)); Switch(on)
 }
 @Composable
 fun Choice(name: String, options: List<String>, chosen: Int, about: String? = null, pick: (Int) -> Unit) {
     val menu = LocalMenu.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f) { menu(Menu.Pick(name, options, chosen, pick)) }.padding(vertical = 11.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f) { menu(Menu.Pick(name, options, chosen, pick)) }.padding(vertical = 14.dp, horizontal = inset()), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { T(name, Type.item, lines = 2); if (about != null) T(about, Type.small, color = paint.soft, lines = 3) }; Spacer(Modifier.width(12.dp)); T(options.getOrElse(chosen) { "" }, Type.item, color = paint.accent); Ic(Icons.Rounded.UnfoldMore, 20.dp, paint.faint)
     }
 }
@@ -196,3 +196,7 @@ fun HeadphonePicker(close: () -> Unit) {
         }
     }
 }
+
+/** Rows on a card keep their distance from its edge themselves, so that the lit field of the remote fills the whole row. */
+val LocalInset = staticCompositionLocalOf { 2.dp }
+@Composable private fun inset() = LocalInset.current
