@@ -24,7 +24,7 @@ widgets and a quick-settings tile, in one fast, private app.
   followed artists, JSON export/import
 - **Offline downloads** with progress/pause/cancel, Wi-Fi-only option
 - **Equalizer** with presets, custom bands, bass boost and virtualizer
-- Material You dynamic color, light/dark/AMOLED, **original Shirabe companion themes**,
+- Material You dynamic color, light/dark/AMOLED, single teal accent,
   English UI
 - **Home-screen widget**, **Quick Settings tile**, app shortcuts
 - **Android Auto** browsing (liked, playlists, recently played)
@@ -67,5 +67,4 @@ Shirabe is GPL-3.0. Where code is reused from
 [Metrolist](https://github.com/mostafaalagamy/Metrolist), their license
 headers are kept and they are credited here. The player client chain
 (VISIONOS -> ANDROID -> WEB_REMIX, visitorData, per-client User-Agent)
-and the signed-out Home parsing lessons are ported/adapted from Hibiki. Shirabe's name, icon and
-companion characters are its own.
+and the signed-out Home parsing lessons are ported/adapted from Hibiki. Shirabe's name and icon are its own.
