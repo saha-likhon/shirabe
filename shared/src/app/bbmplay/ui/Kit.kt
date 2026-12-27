@@ -130,19 +130,20 @@ fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: 
 @Composable fun side(): Dp = if (LocalForm.current == Form.Tv) 51.dp else if (LocalWide.current) 32.dp else 20.dp
 
 @Composable
-fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(12.dp), px: Int = 544, icon: ImageVector = Icons.Rounded.MusicNote, at: Alignment = Alignment.Center) {
-    val p = paint; val app = LocalApp.current
+fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(12.dp), px: Int = 544, icon: ImageVector = Icons.Rounded.MusicNote, at: Alignment = Alignment.Center, soft: Boolean = false) {
+    val p = paint; val app = LocalApp.current; val ctx = LocalPlatformContext.current
     // A dark cover on a dark page keeps its edge.
     Box(modifier.clip(shape).background(Brush.linearGradient(listOf(lerp(p.high, p.glow, 0.22f), p.high))).then(if (p.dark && shape != RectangleShape) Modifier.border(1.dp, Color.White.copy(if (p.pure) 0.20f else 0.12f), shape) else Modifier), contentAlignment = Alignment.Center) {
         // The sign for "no picture" only comes when a picture really stays away, so that nothing blinks on the way to a page.
         var there by remember(url) { mutableStateOf(false) }; var late by remember(url) { mutableStateOf(url == null) }; if (!late) LaunchedEffect(url) { kotlinx.coroutines.delay(700); late = true }
         if (late && !there) BoxWithConstraints(contentAlignment = Alignment.Center) { Ic(icon, (maxWidth * 0.34f).coerceAtMost(64.dp), p.text.copy(alpha = 0.32f)) }
-        if (url != null) AsyncImage(resolveArt(app, url, sharp(px, LocalDensity.current.density)), null, Modifier.fillMaxSize(), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true })
+        // It is fetched as large as it is shown, and once more when the place grows. Without a line it is asked for again, less and less often.
+        if (url != null) { val link = remember(url) { resolveArt(app, url, px) }; var n by remember(url) { mutableIntStateOf(0) }; var lost by remember(url) { mutableIntStateOf(0) }; var bars by remember(url) { mutableStateOf(false) }; val step = remember(url) { intArrayOf(0) }
+            if (lost > 0) LaunchedEffect(lost) { kotlinx.coroutines.delay(minOf(3000L shl minOf(lost, 5), 60_000L)); n++ }
+            key(n) { val ask = remember(link) { ImageRequest.Builder(ctx).data(link).placeholderMemoryCacheKey(Covers.held(link)).apply { if (soft) size(px) }.build() }
+                AsyncImage(ask, null, Modifier.fillMaxSize().onSizeChanged { if (!soft) { val s = Covers.step(maxOf(it.width, it.height)); if (step[0] == 0) step[0] = s else if (s > step[0]) { step[0] = s; n++ } } }.then(if (bars) Modifier.graphicsLayer { scaleX = 1.34f; scaleY = 1.34f } else Modifier), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true; lost = 0; bars = Covers.barred(link) }, onError = { lost++ }) } }
     }
 }
-
-/** The size a cover is asked for: larger on dense and very large screens, so that it is as sharp there as on any other. A few steps only, or every window would fetch its own. */
-fun sharp(px: Int, density: Float): Int = (px * (if (density <= 2.4f) 1f else if (density <= 3.4f) 1.5f else if (density <= 4.6f) 2f else 3f)).toInt().coerceAtMost(2880)
 
 /** Three bars that dance on the song that plays. */
 @Composable fun Dancing(size: Dp = 18.dp, color: Color = Color.White) { val still = LocalStill.current; val st by LocalApp.current.player.state.collectAsState()
