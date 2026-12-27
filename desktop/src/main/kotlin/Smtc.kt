@@ -38,7 +38,7 @@ internal class Smtc(private val app: Bbm, window: java.awt.Window) {
         for (n in listOf(11, 13, 17, 25, 27)) ok(panel.call(n, 1.toByte()), "button $n")
         val token = Memory(8)
         ok(panel.call(32, handler("0557e996-7b23-5bae-aa81-ea0d671143a4") { a -> val b = Memory(4); a.call(6, b); val k = b.getInt(0); app.scope.launch { when (k) { 0 -> app.player.resume(); 1, 2 -> app.player.pause(); 6 -> app.player.next(); 7 -> app.player.previous() } } }, token), "buttons")
-        more.call(13, handler("44e34f15-bdc0-50a7-ace4-39e91fb753f1") { a -> val t = Memory(8); a.call(6, t); val ms = t.getLong(0) / 10_000; app.scope.launch { app.player.seek(ms); delay(150); place() } }, token)
+        more.call(13, handler("44e34f15-bdc0-50a7-ace4-39e91fb753f1") { a -> val t = Memory(8); a.call(6, t); val ms = t.getLong(0) / 10_000; app.scope.launch { app.player.seek(ms); delay(150); withContext(Dispatchers.IO) { runCatching { place() } } } }, token)
     }
     private fun names(title: String, artist: String, record: String) { text(title) { music.call(7, it) }; text(artist) { music.call(11, it) }; text(record) { album.call(7, it) }; face.call(17) }
     private fun cover(f: java.io.File?) { if (f == null) face.call(11, Pointer.NULL) else { val r = PointerByReference(); ok(NativeLibrary.getInstance("shcore").getFunction("CreateRandomAccessStreamOnFile").invokeInt(arrayOf(WString(f.path), 0, id("905a0fe1-bc53-11df-8c49-001e4fc686da"), r)), "cover"); val s = factory("Windows.Storage.Streams.RandomAccessStreamReference", "857309dc-3fbf-4e7d-986f-ef3b1a07a964"); val ref = s.get(8, r.value); face.call(11, ref); ref.free(); s.free(); r.value.free() }; face.call(17) }

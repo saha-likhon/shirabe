@@ -39,11 +39,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class BbmApplication : Application() {
-    val car by lazy { Car(this) }; val droid by lazy { Droid(this) }; val bbm by lazy { Bbm(droid) }
+    val car by lazy { Car(this) }; val droid by lazy { Droid(this) }; val bbm by lazy { Bbm(droid) }; val curtain by lazy { Curtain(this) }; var service: PlayService? = null
     override fun onCreate() { super.onCreate(); if (packageName != getProcessName2()) return
         // The service comes to life with the first song, and the widget follows along.
-        bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } }
-        app.bbmplay.ui.pictures(bbm.platform, null); car.start(bbm); runCatching { Lookout.plan(this) }; if (!BuildConfig.TV) runCatching { LockActivity.watch(this) }; if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
+        bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { if (curtain.down) launch(Dispatchers.Main) { if (curtain.down) bbm.player.close() } else { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } } }
+        app.bbmplay.ui.pictures(bbm.platform, null); car.start(bbm); runCatching { Lookout.plan(this) }; curtain.start(); if (!BuildConfig.TV) runCatching { LockActivity.watch(this) }; if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
         bbm.scope.launch { combine(bbm.player.queue, bbm.player.state) { q, s -> q.current?.id to s.playing }.distinctUntilChanged().collect { runCatching { Widget.draw(this@BbmApplication, bbm) } } }
     }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.bbmplay.ui.forgetPages(12) else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level < android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) app.bbmplay.ui.forgetPages(20) }
@@ -52,7 +52,9 @@ class BbmApplication : Application() {
         fun one(id: String, name: String, icon: Int, put: Intent.() -> Unit) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(name).setIcon(android.graphics.drawable.Icon.createWithResource(this, icon)).setIntent(Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java).apply(put)).build()
         m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("station", "My station", R.drawable.short_station) { putExtra("go", "station") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
     private fun getProcessName2() = if (Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
-    private var controller: Any? = null
+    private var controller: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
+    /** Session, notification and service go, in this order: otherwise Media3 calls a service to the front that is just leaving, and Android ends the app for it. */
+    fun hush() { controller?.let { androidx.media3.session.MediaController.releaseFuture(it) }; controller = null; service?.apply { end(); stopSelf() }; runCatching { stopService(Intent(this, PlayService::class.java)) } }
     /** A connected controller keeps the service's notification in step from the first second. */
     private fun link() { if (controller != null) return; controller = androidx.media3.session.MediaController.Builder(this, androidx.media3.session.SessionToken(this, ComponentName(this, PlayService::class.java))).buildAsync() }
 }
@@ -70,14 +72,17 @@ class MainActivity : ComponentActivity() {
     /** The small floating window: Android draws the frame and its buttons, the app the picture. */
     private var small by androidx.compose.runtime.mutableStateOf(false)
     private fun shape(): android.app.PictureInPictureParams { val on = app.player.state.value.playing
-        fun act(a: String, icon: Int, name: String) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), name, name, android.app.PendingIntent.getBroadcast(this, 40 + a.hashCode() % 7, Intent(this, Widget::class.java).setAction(a), android.app.PendingIntent.FLAG_IMMUTABLE))
+        fun act(a: String, icon: Int, name: String) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), name, name, android.app.PendingIntent.getBroadcast(this, 40 + a.hashCode() % 7, Intent(this, Widget::class.java).setAction(a).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
         return android.app.PictureInPictureParams.Builder().setAspectRatio(when (app.library.data.value.settings.floatShape) { 1 -> android.util.Rational(16, 9); 2 -> android.util.Rational(3, 4); else -> android.util.Rational(1, 1) }).setSourceRectHint(app.coverAt?.takeIf { app.nav.open && app.library.data.value.settings.floatShape == 0 && app.nav.side != "lyrics" && app.nav.side != "queue" }?.let { android.graphics.Rect(it[0], it[1], it[2], it[3]) }).setActions(listOf(act("prev", R.drawable.ic_prev, "Previous"), act("play", if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "Pause" else "Play"), act("next", R.drawable.ic_next, "Next")))
-            .apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(on && app.library.data.value.settings.autoFloat); setSeamlessResizeEnabled(true) } }.build() }
-    fun float() { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it) app.say("Allow picture in picture for 1-wave in Android's settings") }.onFailure { app.say("This device has no floating windows") } }
+            .apply { if (Build.VERSION.SDK_INT >= 31) { setAutoEnterEnabled(on && app.library.data.value.settings.autoFloat); /* Only the plain cover may be stretched; words fade over instead. */ setSeamlessResizeEnabled(app.library.data.value.settings.floatShape == 0) } }.build() }
+    fun float(asked: Boolean = true) { runCatching { enterPictureInPictureMode(shape()) }.onSuccess { if (!it && asked) { app.say("Allow picture in picture for 1-wave in Android's settings")
+        @Suppress("DEPRECATION") runCatching { if (getSystemService(android.app.AppOpsManager::class.java).checkOpNoThrow(android.app.AppOpsManager.OPSTR_PICTURE_IN_PICTURE, applicationInfo.uid, packageName) != android.app.AppOpsManager.MODE_ALLOWED) startActivity(Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", android.net.Uri.parse("package:$packageName"))) } } }.onFailure { if (asked) app.say("This device has no floating windows") } }
+    /** A file picker of our own is no farewell: the player doesn't float over it. */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION") override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) { intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION); super.startActivityForResult(intent, requestCode, options) }
     override fun onPictureInPictureModeChanged(on: Boolean, c: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, c)
         // Drawn large again, the song itself is there and not the page behind it. Closed with the cross, the activity has stopped already and stays where it was.
         if (!on && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.player.queue.value.current != null) { app.nav.shut?.takeIf { app.nav.menu }?.invoke(); app.nav.spot = false; app.nav.open = true }; small = on }
-    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float() }
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float(false) }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     /** Not every television is as quick as its memory promises. When a quarter of the pictures takes twice its time, what lies behind the player is painted more simply. The start itself doesn't count. */
     private fun watch() { val from = android.os.SystemClock.uptimeMillis() + 10_000; var n = 0; var late = 0; val each = 1_000_000_000L / ((if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)?.refreshRate ?: 60f).coerceAtLeast(24f).toLong()
@@ -87,7 +92,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        super.onCreate(b); droid.activity = this
+        super.onCreate(b); droid.activity = this; val curtain = (application as BbmApplication).curtain; curtain.rise()
+        // The last Back closes the app on a television; the pages register later and come first.
+        if (BuildConfig.TV) onBackPressedDispatcher.addCallback(this) { if (app.nav.canBack) app.nav.back() else { curtain.fall(); if (!moveTaskToBack(true)) finish() } }
         // The mark of the start picture grows towards the eye and the app stands behind it.
         if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { v -> v.iconView?.animate()?.scaleX(1.7f)?.scaleY(1.7f)?.alpha(0f)?.setDuration(300)?.start(); v.animate().alpha(0f).setDuration(340).withEndAction { v.remove() }.start() }
         setContent {
@@ -101,6 +108,8 @@ class MainActivity : ComponentActivity() {
         if (b == null) read(intent)
         swift(); if (BuildConfig.TV && !app.light) watch()
         if (droid.floats) app.scope.launch { kotlinx.coroutines.flow.combine(app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.autoFloat to it.settings.floatShape }.distinctUntilChanged(), androidx.compose.runtime.snapshotFlow { app.nav.open to app.nav.side }) { a, f, o -> Triple(a, f, o) }.takeWhile { !isDestroyed }.collect { runCatching { setPictureInPictureParams(shape()) } } }
+        // Once the cover has come to rest, Android learns where it stands: the home gesture grows the small window out of it.
+        if (droid.floats) app.scope.launch { androidx.compose.runtime.snapshotFlow { app.coverAt?.toList() }.distinctUntilChanged().takeWhile { !isDestroyed }.collectLatest { delay(250); if (!isDestroyed && !small) runCatching { setPictureInPictureParams(shape()) } } }
         if (!BuildConfig.TV) app.scope.launch { runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).takeWhile { !isDestroyed }.collect { i -> val f = i.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull { it.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED || it.isSeparating }
             app.fold = f?.let { val level = it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL; if (level) Fold(true, it.bounds.top, it.bounds.bottom) else Fold(false, it.bounds.left, it.bounds.right) } } } }
         if (Build.VERSION.SDK_INT >= 33 && !BuildConfig.TV) lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) app.scope.launch { app.player.state.first { it.playing }; if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; runCatching { notes.launch(Manifest.permission.POST_NOTIFICATIONS) } } } })
@@ -114,7 +123,9 @@ class MainActivity : ComponentActivity() {
         when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station" -> app.scope.launch { myStation(app) }; "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
         val t = if (i.action == Intent.ACTION_VIEW) i.dataString else if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT) else null; if (t != null && !app.link(t)) app.say("This link can't be opened here")
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
-    override fun onStop() { super.onStop(); app.scope.launch(Dispatchers.IO) { app.library.save() } }
+    override fun onStart() { super.onStart(); (application as BbmApplication).curtain.open() }
+    override fun onUserInteraction() { super.onUserInteraction(); (application as BbmApplication).curtain.rise() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
     override fun onDestroy() { if (droid.activity === this) droid.activity = null; super.onDestroy() }
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
     fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { save.launch(name) }.onFailure { app.say("No file picker on this device") } }

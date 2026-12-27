@@ -36,6 +36,10 @@ class EngineTest {
     }
     @Test fun seeksAndSpeeds() { val a = wave("e.wav", 0, 48_000 * 8); val t = Tape(); val ear = Ear(); val e = engine(t, ear); e.sound(SoundSettings(speed = 1.25f, pitch = 1.25f)); e.load(song(a, 8), 4000, true); assertEquals("ended", ear.said.poll(20, TimeUnit.SECONDS)); e.release(); assertEquals(4 / 1.25, t.left().size / 48_000.0, 0.15)
         val x = t.left(); var c = 0; for (i in 20_000 until 68_000) if (x[i - 1] < 0 && x[i] >= 0) c++; assertEquals(550.0, c.toDouble(), 3.0) }
+    @Test fun aBrokenLineIsNotTheEnd() { val all = wave("g.wav", 0, 48_000 * 8).readBytes(); val s = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("localhost", 0), 0)
+        s.createContext("/") { x -> val from = Regex("bytes=(\\d+)").find(x.requestHeaders.getFirst("Range"))!!.groupValues[1].toInt(); if (from > 0) x.sendResponseHeaders(403, -1) else { val b = all.copyOf(524_288); x.responseHeaders.add("Content-Range", "bytes 0-${b.size - 1}/${all.size}"); x.sendResponseHeaders(206, b.size.toLong()); x.responseBody.use { it.write(b) } }; x.close() }; s.start()
+        val u = "http://localhost:${s.address.port}/g.wav"; val ear = Ear(); val e = engine(Tape(), ear); e.load(Playable(Track(u, "g", seconds = 8, source = Source.Archive), Stream(u, "WAV")), 0, true)
+        val what = ear.said.poll(20, TimeUnit.SECONDS) ?: "nothing"; assertTrue("$what at ${e.positionMs}", what.startsWith("failed") && e.positionMs > 1500); e.release(); s.stop(0) }
     @Test fun saysWhatIsWrong() { val f = File(dir, "bad.wav").apply { writeText("not music") }; val ear = Ear(); val e = engine(Tape(), ear); e.load(song(f, 5), 0, true); assertTrue(ear.said.poll(20, TimeUnit.SECONDS)!!.startsWith("failed")); e.release() }
     /** The whole way: find a song on YouTube, fetch it, decode it, hear it, jump in it. */
     @Test fun playsYouTube() = runBlocking<Unit> {

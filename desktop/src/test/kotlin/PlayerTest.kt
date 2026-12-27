@@ -19,6 +19,7 @@ class PlayerTest {
     private suspend fun settle() = delay(60)
 
     @Test fun showsTheNewSongWhileItLoads() = with { p, e, open -> p.play(listOf(a, b)); settle(); open(); settle(); e.at = 150_000; p.next(); settle(); assertEquals(0L, p.positionMs); assertEquals(100_000L, p.durationMs); assertEquals(0L, p.bufferedMs); open(); settle(); assertEquals("b" to 0L, e.got.last()); assertEquals(200_000L, p.durationMs) }
+    @Test fun atTheEndItCanBePlayedAgain() = with { p, e, open -> p.play(listOf(a.copy(source = Source.YouTube))); settle(); open(); settle(); e.on = false; p.ended(); settle(); assertFalse(p.state.value.playing); p.resume(); settle(); open(); settle(); assertEquals(2, e.got.size) }
     @Test fun pauseWhileLoadingKeepsThePlace() = with { p, e, open -> p.play(listOf(a)); settle(); p.seek(70_000); p.pause(); assertEquals(70_000L, p.positionMs); assertFalse(p.state.value.playing); p.resume(); settle(); assertEquals(70_000L, p.positionMs); open(); settle(); assertEquals("a" to 70_000L, e.got.last()); assertTrue(p.state.value.playing) }
     @Test fun aTapOnTheBarWhileLoadingCounts() = with { p, e, open -> p.play(listOf(a, b)); settle(); p.seek(42_000); open(); settle(); assertEquals("a" to 42_000L, e.got.single()) }
 }

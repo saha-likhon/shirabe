@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.*
 import app.bbmplay.*
 import app.bbmplay.data.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.compose.asPainter
@@ -124,19 +126,21 @@ fun calm(c: Color, most: Float = 0.20f): Color { var x = c; repeat(24) { if (x.l
 
 @Composable
 fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, large: Float = 1f, content: @Composable () -> Unit) {
-    val d by app.library.data.collectAsState(); val s = d.settings
+    // Only the settings: the library itself changes every few seconds.
+    val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings)
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     val own = s.accent?.let { Color(it) }
     val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
     // The colours of a new song come in a few small steps and not with every picture: each step paints all that is in sight anew, and that would hold up a page that is just opening.
-    var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else 12
+    var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else if (form == Form.Desk) 6 else 12
     LaunchedEffect(to) { if (c != to) { val from = c; if (steps > 1) delay(260); for (i in 1..steps) { val k = i / steps.toFloat(); c = List(4) { lerp(from[it], to[it], k) }; if (i < steps) delay(55) } } }; val (glow, second, deep, acc) = c
-    val p = paintOf(dark, s.look == Look.Black, form == Form.Tv, glow, second, deep, acc)
+    val black = s.look == Look.Black; val p = remember(dark, black, form, glow, second, deep, acc) { paintOf(dark, black, form == Form.Tv, glow, second, deep, acc) }
     val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high)
+    // The same object while the colours are the same: a new one would paint the whole window anew.
+    val scheme = remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }
     val base = LocalDensity.current
     val zoom = large * when (form) { Form.Tv -> 0.94f; else -> 1f }
-    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides app.library.data.collectAsState().value.settings.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
+    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides s.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
         MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
 }
@@ -155,7 +159,7 @@ fun <T : Any> load(key: String, minutes: Int = 60, read: suspend () -> T): Loade
     val had = synchronized(kept) { kept[key] }?.takeIf { System.currentTimeMillis() - it.first < minutes * 60_000L }?.second as T?
     val s = remember(key) { mutableStateOf<Load<T>>(had?.let { Load.Done(it) } ?: Load.Busy) }; var n by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key, n) { if (s.value !is Load.Done || n > 0) { if (s.value is Load.Failed) s.value = Load.Busy
-        s.value = try { Load.Done(read().also { synchronized(kept) { kept[key] = System.currentTimeMillis() to it } }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (s.value is Load.Done) s.value else Load.Failed(plain(e)) } } }
+        s.value = try { Load.Done(withContext(Dispatchers.Default) { read() }.also { synchronized(kept) { kept[key] = System.currentTimeMillis() to it } }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (s.value is Load.Done) s.value else Load.Failed(plain(e)) } } }
     return Loader(s) { n++ }
 }
 fun plain(e: Exception): String = when { e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException -> "No connection"; e is HttpError && e.code in listOf(403, 429) -> "The service is busy. Try again in a moment"; e is HttpError -> "The service answered with an error (${e.code})"; else -> e.message ?: "That didn't work" }

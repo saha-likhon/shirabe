@@ -81,7 +81,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     private val main = Handler(Looper.getMainLooper()); private val keys = ConcurrentHashMap<String, Pair<String, Stream>>(); private val levels = ConcurrentHashMap<String, Double>()
     private var sound = SoundSettings(); private var gain = 1f; private var duck = 1f
     private var now: Playable? = null; private var after: Playable? = null; private var want = false
-    private var fadeFrom = 0L; private var fadeMs = 0L
+    private var fadeFrom = 0L; private var fadeMs = 0L; /** Where the song stood when it failed. */ private var broke = 0L
 
     /** Files that Android turned out not to read by itself. */
     private val odd = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -132,7 +132,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
              want = false; unfocus(); listener?.ended() } else listener?.changed() }
         override fun onTracksChanged(t: Tracks) { if (this === deck && !t.isEmpty && !t.isTypeSupported(C.TRACK_TYPE_AUDIO)) now?.let(::otherwise) }
         override fun onIsPlayingChanged(on: Boolean) { if (this === deck) listener?.changed() }
-        override fun onPlayerError(e: PlaybackException) { if (this !== deck) return; val t = now?.track ?: return; if (now?.let(::otherwise) == true) return; val net = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { (it as? HttpError)?.code }; now = null; listener?.failed(t, when { net != null -> "YouTube stopped sending this song"; e.errorCode in 2000..2999 -> "The connection broke off"; else -> "This phone can't read this sound" }) }
+        override fun onPlayerError(e: PlaybackException) { if (this !== deck) return; val t = now?.track ?: return; if (now?.let(::otherwise) == true) return; val net = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { (it as? HttpError)?.code }; broke = positionMs; now = null; listener?.failed(t, when { net != null -> "YouTube stopped sending this song"; e.errorCode in 2000..2999 -> "The connection broke off"; else -> "This phone can't read this sound" }) }
         fun close() { exo.removeListener(this); exo.release() }
     }
     private fun item(p: Playable) = MediaItem.Builder().setUri(uri(p)).setMediaId(p.track.id).apply { if (p.stream.hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
@@ -140,7 +140,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
 
     override val playing get() = want && now != null
     override val waiting get() = want && deck.exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING
-    override val positionMs get() = if (now == null) 0 else deck.exo.currentPosition.coerceAtLeast(0)
+    override val positionMs get() = if (now == null) broke else deck.exo.currentPosition.coerceAtLeast(0)
     override val durationMs get() = deck.exo.duration.takeIf { it != C.TIME_UNSET && now?.track?.live != true } ?: 0
     override val bufferedMs get() = deck.exo.bufferedPosition
     override val format: String? get() { val f = deck.exo.audioFormat ?: return null; val kind = f.sampleMimeType.orEmpty().substringAfter('/').removePrefix("x-").let { when { "mp4a" in it -> "AAC"; it == "mpeg" -> "MP3"; else -> it.uppercase() } }
@@ -148,7 +148,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
 
     override fun load(p: Playable?, startMs: Long, play: Boolean) {
         val same = p != null && deck.next?.let { it.track.id == p.track.id && it.stream == p.stream } == true
-        other?.exo?.let { it.stop(); it.volume = 0f }; fadeMs = 0; after = null; now = p; deck.measure(deck.mine)
+        other?.exo?.let { it.stop(); it.volume = 0f }; fadeMs = 0; after = null; now = p; broke = 0; deck.measure(deck.mine)
         if (p == null) { want = false; deck.exo.stop(); deck.exo.clearMediaItems(); deck.mine = null; unfocus(); listener?.changed(); return }
         val pure = sound.pure && p.track.lossless
         // The next song has been waiting in this player: chosen by hand, it starts at once.

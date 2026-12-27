@@ -57,6 +57,8 @@ $song = Await ($mine.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.Globa
 "media panel: $($song.Title) / $($song.Artist), cover: $($null -ne $song.Thumbnail), status $($mine.GetPlaybackInfo().PlaybackStatus), length $($mine.GetTimelineProperties().EndTime)"
 if ($song.Title -ne 'Try' -or $null -eq $song.Thumbnail) { throw 'the media panel shows the wrong song' }
 Get-Content $out -ErrorAction Ignore | Select-Object -First 60
+$pace = Join-Path $home2 'pace.txt'; foreach ($i in 1..30) { if (Test-Path $pace) { break }; Start-Sleep 1 }
+if (-not (Test-Path $pace)) { throw 'the pace was not measured' }; Get-Content $pace
 $app.Refresh()
 Get-Process 1-wave -ErrorAction Ignore | Stop-Process -Force
 "works on $([Runtime.InteropServices.RuntimeInformation]::OSDescription) $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"

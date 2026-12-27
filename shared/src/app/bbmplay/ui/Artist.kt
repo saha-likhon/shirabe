@@ -35,7 +35,7 @@ fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
 
 /** Letters with light on their upper edge and a shadow below. */
 @Composable fun Raised(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) { val d = LocalDensity.current.density; val p = paint
-    Text3(text, style.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.verticalGradient(if (p.dark) listOf(lerp(color, Color.White, 0.55f), color) else listOf(color, lerp(color, Color.Black, 0.25f))), shadow = Shadow(Color.Black.copy(if (p.dark) 0.65f else 0.10f), Offset(0f, (if (p.dark) 1.4f else 0.8f) * d), (if (p.dark) 2.2f else 1.2f) * d)), modifier) }
+    Text3(text, style.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.verticalGradient(if (p.dark) listOf(lerp(color, Color.White, 0.55f), color) else listOf(color, lerp(color, Color.Black, 0.25f))), shadow = Shadow(Color.Black.copy(if (p.dark) 0.50f else 0f), Offset(0f, (if (p.dark) 1.4f else 0.8f) * d), (if (p.dark) 2.2f else 1.2f) * d)), modifier) }
 @Composable private fun Text3(text: String, style: TextStyle, modifier: Modifier) = androidx.compose.foundation.text.BasicText(text, modifier, style = androidx.compose.material3.LocalTextStyle.current.merge(style), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 
 /** The two colours of a plate, above and below: always dark under white words and light under dark ones, whatever the song or the accent brings. */
@@ -62,7 +62,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
     var tab by rememberSaveable { mutableStateOf(page.part) }; val part = parts.firstOrNull { it.name == tab } ?: parts[0]; var sort by rememberSaveable(tab) { mutableIntStateOf(0) }; var q by rememberSaveable(tab) { mutableStateOf("") }; var full by remember { mutableStateOf(false) }; val sc = rememberCoroutineScope()
     // The complete lists are read when their part is opened.
     val more = a?.allSongs.takeIf { part.name == "Songs" }; val songs = more?.let { m -> load("songs:$id") { YtMusic.collection(Card(Kind.Playlist, m.browse, "$name: all songs", art = art, params = m.params)) } }; val first = (songs?.state?.value as? Load.Done)?.v; val later = remember(first) { mutableStateListOf<Track>() }
-    LaunchedEffect(first) { var n = first?.next; while (n != null && later.size < 3000) { val (t, m) = try { YtMusic.collectionMore(n) } catch (e: CancellationException) { throw e } catch (_: Exception) { break }; if (t.isEmpty()) break; later += t; n = m } }
+    LaunchedEffect(first) { var n = first?.next; while (n != null && later.size < 3000) { val (t, m) = try { withContext(Dispatchers.Default) { YtMusic.collectionMore(n) } } catch (e: CancellationException) { throw e } catch (_: Exception) { break }; if (t.isEmpty()) break; later += t; n = m } }
     val shelf = part.shelf; val listed = shelf?.more?.let { m -> load("part:$id:${part.name}") { if (m.browse.startsWith("VL")) YtMusic.collection(Card(Kind.Playlist, m.browse, shelf.title, params = m.params)).tracks.map { Song(it) } else YtMusic.page(m).shelves.flatMap { it.entries } } }
     val entries = ((listed?.state?.value as? Load.Done)?.v?.takeIf { it.size >= (shelf?.entries?.size ?: 0) } ?: shelf?.entries.orEmpty()).distinctBy { it.key }
     OnBack(part.name != "Overview" && page.part == "Overview") { tab = "Overview" }

@@ -8,6 +8,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import androidx.compose.foundation.window.WindowDraggableArea
@@ -21,11 +24,24 @@ import java.io.RandomAccessFile
 val Badge: androidx.compose.ui.graphics.ImageBitmap by lazy { org.jetbrains.skia.Image.makeFromEncoded(Desk::class.java.getResourceAsStream("/raw/badge.webp")!!.use { it.readBytes() }).toComposeImageBitmap() }
 object Mark : Painter() { override val intrinsicSize = Size(256f, 256f); override fun DrawScope.onDraw() = drawImage(Badge, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
 
+/** Rows that are about to come into sight are made ready between two pictures. Compose leaves this place empty on a computer, and a whole shelf would be built within the picture that first shows it. */
+@OptIn(InternalComposeUiApi::class)
+internal object Ahead : androidx.compose.ui.platform.PlatformPrefetchScheduler, Runnable {
+    private val near = ArrayDeque<androidx.compose.ui.platform.PlatformPrefetchRequest>(); private val far = ArrayDeque<androidx.compose.ui.platform.PlatformPrefetchRequest>(); private var on = false; private var tries = 0; var done = 0
+    override fun scheduleHighPriorityPrefetch(request: androidx.compose.ui.platform.PlatformPrefetchRequest) { near.addLast(request); go() }
+    override fun scheduleLowPriorityPrefetch(request: androidx.compose.ui.platform.PlatformPrefetchRequest) { far.addLast(request); go() }
+    private fun go() { if (!on) { on = true; java.awt.EventQueue.invokeLater(this) } }
+    override fun run() { on = false; val end = System.nanoTime() + 5_000_000
+        // What never fits into the small share of time gets its turn after a few tries.
+        val time = object : androidx.compose.ui.platform.PlatformPrefetchRequestScope { override fun availableTimeNanos() = if (tries > 3) Long.MAX_VALUE else (end - System.nanoTime()).coerceAtLeast(0) }
+        while (System.nanoTime() < end) { val l = if (near.isNotEmpty()) near else far; val r = l.removeFirstOrNull() ?: break; if (with(r) { time.execute() }) { l.addFirst(r); tries++; break } else { tries = 0; done++ } }
+        if (!on && (near.isNotEmpty() || far.isNotEmpty())) javax.swing.Timer(4) { go() }.apply { isRepeats = false; start() } }
+}
 /** The app that runs. */
 internal var main: Desk? = null
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 fun main(args: Array<String>) {
-    System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ System.setProperty("skiko.gpu.resourceCacheLimit", "${512L shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
+    System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ /* A chip without memory of its own takes it from the computer: half on a small one. */ val ram = if (Desk.windows) runCatching { com.sun.jna.platform.win32.WinBase.MEMORYSTATUSEX().also { com.sun.jna.platform.win32.Kernel32.INSTANCE.GlobalMemoryStatusEx(it) }.ullTotalPhys.toLong() }.getOrDefault(0L) else 0L; System.setProperty("skiko.gpu.resourceCacheLimit", "${(if (ram in 1..(10L shl 30)) 256L else 512L) shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
     runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "1-wave") }
     val desk = Desk(); desk.dir.mkdirs(); val word = File(desk.dir, "open.txt")
     // A second start hands its link over and leaves.
@@ -44,33 +60,55 @@ fun main(args: Array<String>) {
         // The large window makes room for the small one, and waits in the taskbar.
         val sc = rememberCoroutineScope(); fun leave(then: () -> Unit) { if (app.leaving) return; app.leaving = true; sc.launch { delay(140); then() } }
         // Hidden for a while, the app hands back the memory of its pictures; they are read from the disk again when it returns.
-        LaunchedEffect(shown) { if (shown) app.leaving = false else { delay(20_000); forgetPictures(coil3.PlatformContext.INSTANCE); System.gc() } }
+        LaunchedEffect(shown) { if (shown) app.leaving = false else { delay(20_000); forgetPictures(coil3.PlatformContext.INSTANCE); withContext(Dispatchers.IO) { System.gc() } } }
         LaunchedEffect(small) { if (small && shown) st.isMinimized = true }
         // A fault in one picture must never end the music: it is written down, and the window is drawn anew from the start page.
         val guard = remember { WindowExceptionHandlerFactory { w -> WindowExceptionHandler { e -> runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version}\n${e.stackTraceToString()}\n") } }; e.printStackTrace(); val now = System.currentTimeMillis(); falls.addLast(now); while (falls.isNotEmpty() && now - falls.first() > 20_000) falls.removeFirst(); if (falls.size > 4) { app.library.save(); w.dispose(); throw e }; app.nav.fresh(); life++ } } }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides guard) { key(life) {
             Window({ leave { if ((s.playing || small) && (isTraySupported || small)) shown = false else quit() } }, st, shown, title, Mark) {
-                LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); dark(window); while (true) { if (word.exists()) { val t = runCatching { word.readText() }.getOrDefault(""); word.delete(); front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
-                BbmApp(app)
+                LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); dark(window); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
+                // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
+                LaunchedEffect(Unit) { snapshotFlow { app.nav.open && s.playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides !st.isMinimized) { BbmApp(app) }
+                if (System.getenv("BBMPLAY_TRY") != null) LaunchedEffect(Unit) { pace(File(desk.dir, "pace.txt"), window) }
             }
             if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
         if (isTraySupported) Tray(Mark, tray, title, onAction = { front() }) { Item("Open") { front() }; Item("Small window") { small = true }; Separator(); Item(if (s.playing) "Pause" else "Play") { app.player.toggle() }; Item("Next") { app.player.next() }; Item("Previous") { app.player.previous() }; Separator(); Item("Quit") { quit() } }
     }
 }
 
+/** Only while the app is tried out: writes down how evenly the pictures come and how long the memory's housekeeping held things up. */
+private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow) { delay(9000); val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans(); val g0 = gc.sumOf { it.collectionTime }; val l = ArrayList<Float>(); var last = withFrameNanos { it }; val end = last + 8_000_000_000L; val hand = runCatching { java.awt.Robot().also { r -> val c = w.locationOnScreen; r.mouseMove(c.x + w.width / 2, c.y + w.height / 2) } }.getOrNull(); while (last < end) { val n = withFrameNanos { it }; l += (n - last) / 1e6f; last = n; if (l.size % 8 == 0) runCatching { hand?.mouseWheel(if (l.size / 160 % 2 == 0) 1 else -1) } }; val s = l.sorted()
+    to.writeText("drawn by ${w.renderApi}, ${Ahead.done} rows made ready, ${s.size} pictures in 8 s, gap: middle %.1f ms, slowest hundredth %.1f ms, longest %.1f ms, over 50 ms: ${s.count { it > 50 }}, memory housekeeping ${gc.sumOf { it.collectionTime } - g0} ms (${gc.joinToString { it.name }})".format(s[s.size / 2], s[s.size * 99 / 100], s.last())) }
+
 /** The small player's own window: always on top, any size, taken by any edge. It clings to the rims of the screen and remembers its place, size and pin. */
-@Composable private fun Floating(app: Bbm, title: String, close: () -> Unit, large: () -> Unit) { val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val shapes = listOf(DpSize(400.dp, 96.dp), DpSize(470.dp, 206.dp), DpSize(340.dp, 340.dp), DpSize(360.dp, 680.dp)); var pin by remember { mutableStateOf(box.getBoolean("pin", true)) }
+@Composable private fun Floating(app: Bbm, title: String, close: () -> Unit, large: () -> Unit) { val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val shapes = listOf(DpSize(440.dp, 96.dp), DpSize(470.dp, 206.dp), DpSize(340.dp, 340.dp), DpSize(360.dp, 680.dp)); var pin by remember { mutableStateOf(box.getBoolean("pin", true)) }
     val st = rememberWindowState(size = DpSize(box.getInt("w", 470).coerceIn(200, 1600).dp, box.getInt("h", 206).coerceIn(80, 1400).dp), position = box.getInt("x", Int.MIN_VALUE).let { if (it == Int.MIN_VALUE) WindowPosition(Alignment.BottomEnd) else WindowPosition(it.dp, box.getInt("y", 0).dp) })
-    Window(close, st, title = title, icon = Mark, undecorated = true, transparent = true, alwaysOnTop = pin, resizable = true) {
+    Window(close, st, title = title, icon = Mark, undecorated = true, transparent = true, alwaysOnTop = pin, resizable = true, onPreviewKeyEvent = { keys(app, it, close, large) }) {
         fun bounds(): java.awt.Rectangle { val g = window.graphicsConfiguration; val i = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(g); return g.bounds.let { java.awt.Rectangle(it.x + i.left, it.y + i.top, it.width - i.left - i.right, it.height - i.top - i.bottom) } }
         // Close to a rim it slides against it; beyond the screen it comes back.
-        fun keep() { val b = bounds(); val w = window.width; val h = window.height; val near = 26; var x = window.x; var y = window.y; if (x < b.x + near) x = b.x; if (x + w > b.x + b.width - near) x = maxOf(b.x, b.x + b.width - w); if (y < b.y + near) y = b.y; if (y + h > b.y + b.height - near) y = maxOf(b.y, b.y + b.height - h); if (x != window.x || y != window.y) st.position = WindowPosition(x.dp, y.dp); box.putInt("x", x); box.putInt("y", y); box.putInt("w", w); box.putInt("h", h) }
-        LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(200, 80); snapshotFlow { st.position to st.size }.collectLatest { delay(280); keep() } }
+        fun keep() { val b = bounds(); val w = minOf(window.width, b.width); val h = minOf(window.height, b.height); if (w != window.width || h != window.height) st.size = DpSize(w.dp, h.dp); val near = 26; var x = window.x; var y = window.y; if (x < b.x + near) x = b.x; if (x + w > b.x + b.width - near) x = maxOf(b.x, b.x + b.width - w); if (y < b.y + near) y = b.y; if (y + h > b.y + b.height - near) y = maxOf(b.y, b.y + b.height - h); if (x != window.x || y != window.y) st.position = WindowPosition(x.dp, y.dp); box.putInt("x", x); box.putInt("y", y); box.putInt("w", w); box.putInt("h", h) }
+        val held = remember { booleanArrayOf(false) }; LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(200, 80); snapshotFlow { st.position to st.size }.collectLatest { delay(280); var n = 0; while (held[0] && n++ < 80) delay(50); keep() } }
+        // It clings to a rim only once it is let go.
+        DisposableEffect(Unit) { val l = java.awt.event.AWTEventListener { e -> if (e.id == java.awt.event.MouseEvent.MOUSE_PRESSED) held[0] = true else if (e.id == java.awt.event.MouseEvent.MOUSE_RELEASED) held[0] = false }; val k = java.awt.Toolkit.getDefaultToolkit(); k.addAWTEventListener(l, java.awt.AWTEvent.MOUSE_EVENT_MASK); onDispose { k.removeAWTEventListener(l) } }
         val sc = rememberCoroutineScope()
         /** The next shape, growing towards the middle of the screen. */
-        fun turn() { val now = shapes.indices.minByOrNull { kotlin.math.abs(shapes[it].width.value - window.width) + kotlin.math.abs(shapes[it].height.value - window.height) } ?: 0; val to = shapes[(now + 1) % shapes.size]; val b = bounds(); val w0 = window.width; val h0 = window.height; val x0 = window.x; val y0 = window.y; val right = x0 + w0 / 2 > b.x + b.width / 2; val low = y0 + h0 / 2 > b.y + b.height / 2
-            sc.launch { androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(240)) { k, _ -> val w = (w0 + (to.width.value - w0) * k).toInt(); val h = (h0 + (to.height.value - h0) * k).toInt(); st.size = DpSize(w.dp, h.dp); st.position = WindowPosition((if (right) x0 + w0 - w else x0).dp, (if (low) y0 + h0 - h else y0).dp) } } }
-        WindowDraggableArea(Modifier.fillMaxSize()) { SmallPlayer(app, pin, { pin = !pin; box.putBoolean("pin", pin) }, { turn() }, close, large) } } }
+        fun turn() { val b = bounds(); /* No shape is larger than the screen: at 150 percent the tall one would lose its keys. */ val fit = shapes.map { DpSize(minOf(it.width, b.width.dp), minOf(it.height, b.height.dp)) }; val now = fit.indices.minByOrNull { kotlin.math.abs(fit[it].width.value - window.width) + kotlin.math.abs(fit[it].height.value - window.height) } ?: 0; val to = fit[(now + 1) % fit.size]; val w0 = window.width; val h0 = window.height; val x0 = window.x; val y0 = window.y; val right = x0 + w0 / 2 > b.x + b.width / 2; val low = y0 + h0 / 2 > b.y + b.height / 2
+            sc.launch { androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(240)) { k, _ -> val w = (w0 + (to.width.value - w0) * k).toInt(); val h = (h0 + (to.height.value - h0) * k).toInt(); window.setBounds(if (right) x0 + w0 - w else x0, if (low) y0 + h0 - h else y0, w, h) } } }
+        // The mark in the corner pulls the window larger. The mouse is read from the screen, as the window changes under it.
+        val grip = Modifier.pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR))).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); val m = java.awt.MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture; val w0 = window.width; val h0 = window.height
+            do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; java.awt.MouseInfo.getPointerInfo()?.location?.let { window.setSize((w0 + it.x - m.x).coerceAtLeast(200), (h0 + it.y - m.y).coerceAtLeast(80)) } } while (e.changes.any { it.pressed }) } }
+        WindowDraggableArea(Modifier.fillMaxSize()) { SmallPlayer(app, pin, { pin = !pin; box.putBoolean("pin", pin) }, { turn() }, close, grip, large) } } }
+
+/** The keys of the small window: space, arrows for ten seconds and for the volume, Ctrl with arrows for the songs, L likes, M mutes, F leads to the large window, Escape closes. */
+private var loud = 1f
+private fun keys(app: Bbm, e: KeyEvent, close: () -> Unit, large: () -> Unit): Boolean { val pl = app.player; val cmd = e.isCtrlPressed || e.isMetaPressed; val v = app.library.data.value.settings.volume; val t = app.player.queue.value.current
+    // Space acts when it is let go: held down it would start and stop over and over.
+    if (e.key == Key.Spacebar) { if (e.type == KeyEventType.KeyUp) pl.toggle(); return true }; if (e.type != KeyEventType.KeyDown || e.isAltPressed) return false
+    when (e.key) { Key.DirectionRight -> if (cmd) pl.next() else if (t?.live != true) pl.seek(pl.positionMs + 10_000); Key.DirectionLeft -> if (cmd) pl.previous() else if (t?.live != true) pl.seek((pl.positionMs - 10_000).coerceAtLeast(0))
+        Key.DirectionUp -> pl.volume((v + 0.05f).coerceAtMost(1f)); Key.DirectionDown -> pl.volume((v - 0.05f).coerceAtLeast(0f)); Key.M -> if (v > 0f) { loud = v; pl.volume(0f) } else pl.volume(loud)
+        Key.L -> if (!cmd && t != null && !t.live) app.like(t) else return false; Key.F -> if (!cmd) large() else return false; Key.Escape -> close(); else -> return false }
+    return true }
 
 /** A dark title bar on Windows 10 and 11, to match the page. */
 private fun dark(w: java.awt.Window) { if (!Desk.windows) return

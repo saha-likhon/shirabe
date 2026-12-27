@@ -125,7 +125,7 @@ fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = comp
 @Composable fun Swell(tones: Tones?, modifier: Modifier = Modifier) { val app = LocalApp.current; val p = paint; val s by app.player.state.collectAsState(); val still = LocalStill.current || app.light; val tv = LocalForm.current == Form.Tv; val layers = if (tv) 3 else 4
     val bars = remember { FloatArray(64) }; val soft = remember(still) { FloatArray(64) { if (still) 0.45f + 0.25f * sin(it * 0.5f) else 0f } }; val energy = remember(still) { FloatArray(4) { if (still) 0.6f - it * 0.08f else 0f } }; val phase = remember { FloatArray(4) { it * 1.7f } }; val tick = remember { mutableIntStateOf(0) }; val paths = remember { List(4) { Path() } }; val edges = remember { List(4) { Path() } }
     val glow by animateColorAsState(tones?.glow ?: p.glow, tween(1200), label = "swell"); val second by animateColorAsState(tones?.second ?: p.glow, tween(1200), label = "swell2")
-    if (!still) { DisposableEffect(Unit) { Meter.watchers.incrementAndGet(); onDispose { Meter.watchers.decrementAndGet() } }
+    if (!still && LocalAwake.current) { DisposableEffect(Unit) { Meter.watchers.incrementAndGet(); onDispose { Meter.watchers.decrementAndGet() } }
         LaunchedEffect(s.playing) { var last = withFrameMillis { it }; while (true) { if (tv) kotlinx.coroutines.delay(24); withFrameMillis { now -> val dt = (now - last).coerceIn(1, 60) / 1000f; last = now; if (s.playing) Meter.bars(bars) else bars.fill(0f)
             // Up at once, down like breath: independent of how many pictures a second the screen shows.
             for (i in soft.indices) soft[i] += (bars[i] - soft[i]) * (1 - exp(-dt * if (bars[i] > soft[i]) 16f else 4.2f))
