@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 
 @Composable fun rememberLyrics(t: Track?): Load<Lyrics?> = lyricsOf(t).first
 /** The words, and the way to ask for them once more. */
-@Composable private fun lyricsOf(t: Track?): Pair<Load<Lyrics?>, () -> Unit> { if (t == null || t.live) return Load.Done(null) to {}; val app = LocalApp.current; val l = load("lyrics:${t.id}", 600) { java.util.Optional.ofNullable(app.words(t)) }
+@Composable private fun lyricsOf(t: Track?): Pair<Load<Lyrics?>, () -> Unit> { if (t == null || t.live) return Load.Done(null) to {}; val app = LocalApp.current; val l = load("lyrics:${t.id}", 10) { java.util.Optional.ofNullable(app.words(t)) }
     // A connection that was gone for a moment is no reason to stay without words.
     val result = l.state.value
     val missing = result is Load.Failed || (result is Load.Done && !result.v.isPresent)

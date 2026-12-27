@@ -150,7 +150,7 @@ sealed interface Load<out T> { data object Busy : Load<Nothing>; data class Fail
 private val kept = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 80 }
 fun forgetPages(keep: Int = 0) = synchronized(kept) { val i = kept.entries.iterator(); var n = kept.size - keep; while (n-- > 0 && i.hasNext()) { i.next(); i.remove() } }
 /** Puts something in the place of what would be loaded. */
-fun hold(key: String, v: Any) = if (it !is java.util.Optional<*> || it.isPresent) synchronized(kept) { kept[key] = System.currentTimeMillis() to v }
+fun hold(key: String, v: Any) = synchronized(kept) { kept[key] = System.currentTimeMillis() to v }
 class Loader<T>(val state: State<Load<T>>, val again: () -> Unit)
 /** Reads a page once; coming back to it within the hour shows it at once. */
 @Suppress("UNCHECKED_CAST")
@@ -159,7 +159,7 @@ fun <T : Any> load(key: String, minutes: Int = 60, read: suspend () -> T): Loade
     val had = synchronized(kept) { kept[key] }?.takeIf { System.currentTimeMillis() - it.first < minutes * 60_000L }?.second as T?
     val s = remember(key) { mutableStateOf<Load<T>>(had?.let { Load.Done(it) } ?: Load.Busy) }; var n by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key, n) { if (s.value !is Load.Done || n > 0) { if (s.value is Load.Failed) s.value = Load.Busy
-        s.value = try { Load.Done(withContext(Dispatchers.Default) { read() }.also { synchronized(kept) { kept[key] = System.currentTimeMillis() to it } }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (s.value is Load.Done) s.value else Load.Failed(plain(e)) } } }
+        s.value = try { Load.Done(withContext(Dispatchers.Default) { read() }.also { if (it !is java.util.Optional<*> || it.isPresent) synchronized(kept) { kept[key] = System.currentTimeMillis() to it } }) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (s.value is Load.Done) s.value else Load.Failed(plain(e)) } } }
     return Loader(s) { n++ }
 }
 fun plain(e: Exception): String = when { e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException -> "No connection"; e is HttpError && e.code in listOf(403, 429) -> "The service is busy. Try again in a moment"; e is HttpError -> "The service answered with an error (${e.code})"; else -> e.message ?: "That didn't work" }
