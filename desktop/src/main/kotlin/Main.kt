@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
@@ -35,8 +36,8 @@ internal object Ahead : androidx.compose.ui.platform.PlatformPrefetchScheduler, 
     override fun scheduleLowPriorityPrefetch(request: androidx.compose.ui.platform.PlatformPrefetchRequest) { far.addLast(request); go() }
     private fun go() { if (!on) { on = true; java.awt.EventQueue.invokeLater(this) } }
     override fun run() { on = false; val end = System.nanoTime() + 5_000_000
-        // What never fits into the small share of time gets its turn after a few tries.
-        val time = object : androidx.compose.ui.platform.PlatformPrefetchRequestScope { override fun availableTimeNanos() = if (tries > 3) Long.MAX_VALUE else (end - System.nanoTime()).coerceAtLeast(0) }
+        // What never fits into the small share of time gets a little more with each try. Never all it wants at once: a shelf took fifty milliseconds and more that way, and the page stood still.
+        val time = object : androidx.compose.ui.platform.PlatformPrefetchRequestScope { override fun availableTimeNanos() = (end - System.nanoTime() + (tries - 3).coerceAtLeast(0) * 1_000_000L).coerceAtLeast(0) }
         while (System.nanoTime() < end) { val l = if (near.isNotEmpty()) near else far; val r = l.removeFirstOrNull() ?: break; if (with(r) { time.execute() }) { l.addFirst(r); tries++; break } else { tries = 0; done++ } }
         if (!on && (near.isNotEmpty() || far.isNotEmpty())) javax.swing.Timer(4) { go() }.apply { isRepeats = false; start() } }
 }
@@ -61,7 +62,7 @@ fun main(args: Array<String>) {
     main = desk; val app = runBlocking(Dispatchers.Main) { Bbm(desk) }; desk.said = { app.say(it) }
     Runtime.getRuntime().addShutdownHook(Thread { app.library.save() })
     if (Desk.windows) runCatching { com.sun.jna.NativeLibrary.getInstance("shell32").getFunction("SetCurrentProcessExplicitAppUserModelID").invokeInt(arrayOf(com.sun.jna.WString("xskysharma.1wave"))) }
-    pictures(desk, 160L shl 20); MediaKeys.start(app)
+    pictures(desk, 160L shl 20); MediaKeys.start(app); if (Desk.windows) lines = { (it.awtEventOrNull as? java.awt.event.MouseWheelEvent)?.let { e -> if (e.scrollType == java.awt.event.MouseWheelEvent.WHEEL_BLOCK_SCROLL) 20f else e.scrollAmount.toFloat() } ?: 3f }
     application(exitProcessOnExit = true) {
         val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val tray = rememberTrayState()
         val title = q.current?.takeIf { s.playing }?.let { "${it.title} • ${it.artist}" } ?: "1-wave"; var life by remember { mutableIntStateOf(0) }; val falls = remember { ArrayDeque<Long>() }
