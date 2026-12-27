@@ -3,6 +3,7 @@ package com.sahalikhon.shirabe.player
 import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import com.sahalikhon.shirabe.data.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -28,11 +29,14 @@ object AudioEffects {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
 
     private var attachedSessionId: Int = 0
     private var masterEnabled: Boolean = false
     private var bassStrength: Int = 0
     private var virtualizerStrength: Int = 0
+    private var preampDb: Float = 0f
+    private var loudnessStrength: Int = 0 // 0..1000, read as millibels of gain
 
     private var cachedPresetNames: List<String> = emptyList()
     private var cachedBandCount: Int = 0
@@ -56,6 +60,7 @@ object AudioEffects {
         equalizer = runCatching { Equalizer(0, audioSessionId) }.getOrNull()
         bassBoost = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
         virtualizer = runCatching { Virtualizer(0, audioSessionId) }.getOrNull()
+        loudnessEnhancer = runCatching { LoudnessEnhancer(audioSessionId) }.getOrNull()
         cacheCapabilitiesLocked()
         applySavedPrefs(context)
     }
@@ -155,8 +160,29 @@ object AudioEffects {
     }
 
     /**
-     * Master switch: EQ on/off; bass boost and virtualizer follow it when
-     * their strength is above zero.
+     * Live preamp gain -12..+12 dB. There is no dedicated preamp effect;
+     * it is folded into the [LoudnessEnhancer] target gain (see
+     * [applyGainLocked]), so a negative preamp alone cannot attenuate
+     * below the enhancer's 0 mB floor — it only offsets loudness gain.
+     */
+    @Synchronized
+    fun setPreampDb(db: Float) {
+        preampDb = db.coerceIn(-12f, 12f)
+        applyGainLocked()
+        applyEnabledLocked()
+    }
+
+    /** Live loudness strength 0..1000 (applies immediately). */
+    @Synchronized
+    fun setLoudness(strength: Int) {
+        loudnessStrength = strength.coerceIn(0, 1000)
+        applyGainLocked()
+        applyEnabledLocked()
+    }
+
+    /**
+     * Master switch: EQ on/off; bass boost, virtualizer and the
+     * preamp/loudness gain follow it when above zero.
      */
     @Synchronized
     fun setEnabled(enabled: Boolean) {
@@ -182,6 +208,8 @@ object AudioEffects {
                 masterEnabled = prefs.eqEnabled
                 bassStrength = prefs.bassBoost.coerceIn(0, 1000)
                 virtualizerStrength = prefs.virtualizer.coerceIn(0, 1000)
+                preampDb = prefs.preampDb.coerceIn(-12f, 12f)
+                loudnessStrength = prefs.loudness.coerceIn(0, 1000)
 
                 runCatching {
                     val eq = equalizer
@@ -205,15 +233,27 @@ object AudioEffects {
                         if (it.strengthSupported) it.setStrength(virtualizerStrength.toShort())
                     }
                 }
+                applyGainLocked()
                 applyEnabledLocked()
             }
         }
+    }
+
+    /** Combined preamp + loudness target gain, capped at +20 dB (2000 mB). */
+    private fun combinedGainMb(): Int =
+        ((preampDb * 100).toInt() + loudnessStrength).coerceIn(0, 2000)
+
+    private fun applyGainLocked() {
+        runCatching { loudnessEnhancer?.setTargetGain(combinedGainMb()) }
     }
 
     private fun applyEnabledLocked() {
         runCatching { equalizer?.enabled = masterEnabled }
         runCatching { bassBoost?.enabled = masterEnabled && bassStrength > 0 }
         runCatching { virtualizer?.enabled = masterEnabled && virtualizerStrength > 0 }
+        runCatching {
+            loudnessEnhancer?.enabled = masterEnabled && combinedGainMb() > 0
+        }
     }
 
     private fun cacheCapabilitiesLocked() {
@@ -262,8 +302,10 @@ object AudioEffects {
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
+        runCatching { loudnessEnhancer?.release() }
         equalizer = null
         bassBoost = null
         virtualizer = null
+        loudnessEnhancer = null
     }
 }
