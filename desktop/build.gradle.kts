@@ -18,6 +18,8 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.jb.material3)
+    // On Windows the pictures go the way Chrome takes as well: the direct one to Direct3D 12 drops parts of a rich picture on some graphics chips.
+    if (System.getProperty("os.name").startsWith("Windows")) runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-angle-windows-${if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"}:${libs.versions.skiko.get()}")
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.okhttp)

@@ -1,4 +1,6 @@
 [versions]
+# The one Compose brings along; it changes with it.
+skiko = "0.156.1"
 agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.16"

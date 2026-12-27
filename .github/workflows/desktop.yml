@@ -80,6 +80,7 @@ jobs:
         run: |
           $setup = (Get-Item dist/*Setup*.exe).FullName; $dir = "$env:LOCALAPPDATA\Programs\1-wave"
           foreach ($round in 1..2) { $p = Start-Process $setup '/SILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "setup ended with $($p.ExitCode)" } }
+          $env:SKIKO_RENDER_API = 'DIRECT3D'; ./packaging/try.ps1 $dir "$env:RUNNER_TEMP/direct.jpg"; Remove-Item Env:SKIKO_RENDER_API
           ./packaging/try.ps1 $dir "$env:RUNNER_TEMP/shot.jpg"
           Start-Process "$dir\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
           if (Test-Path "$dir\1-wave.exe") { throw 'the app is still there after uninstalling' }
@@ -87,7 +88,7 @@ jobs:
         with: { name: "1-wave-${{ matrix.system }}", path: dist/, if-no-files-found: error }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && matrix.system != 'linux-x64'
-        with: { name: "picture-${{ matrix.system }}", path: "${{ runner.temp }}/shot.jpg", if-no-files-found: ignore }
+        with: { name: "picture-${{ matrix.system }}", path: "${{ runner.temp }}/*.*g", if-no-files-found: ignore }
   linux:
     needs: build
     runs-on: ubuntu-latest
