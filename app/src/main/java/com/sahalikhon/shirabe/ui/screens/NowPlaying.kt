@@ -1,10 +1,5 @@
 package com.sahalikhon.shirabe.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.media.audiofx.Visualizer
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -418,86 +413,16 @@ fun NowPlayingScreen(vm: AppViewModel) {
 }
 
 /**
- * Waveform bars from [Visualizer]. Needs RECORD_AUDIO; asks for it when the
- * visualizer is enabled and stays hidden (gracefully) if denied. Attaches to
- * the player's audio session when reachable, else the output mix (session 0).
+ * FFT bars from the player's own PCM stream ([VisualizerBus], fed by
+ * FftAudioProcessor in PlaybackService). No microphone permission needed.
  */
 @Composable
 fun VisualizerBars(vm: AppViewModel) {
-    val context = LocalContext.current
-    var granted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
+    val magnitudes by VisualizerBus.levels.collectAsState()
+    DisposableEffect(Unit) {
+        VisualizerBus.acquireSurface()
+        onDispose { VisualizerBus.releaseSurface() }
     }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { result -> granted = result }
-
-    LaunchedEffect(Unit) {
-        if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
-    if (!granted) {
-        Text(
-            "Visualizer needs microphone permission",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-
-    var magnitudes by remember { mutableStateOf(FloatArray(0)) }
-    DisposableEffect(vm.controller) {
-        val sessionId = (vm.controller as? ExoPlayer)?.audioSessionId ?: 0
-        val visualizer = runCatching {
-            Visualizer(sessionId).apply {
-                captureSize = Visualizer.getCaptureSizeRange()[1]
-                setDataCaptureListener(
-                    object : Visualizer.OnDataCaptureListener {
-                        override fun onWaveFormDataCapture(
-                            visualizer: Visualizer?,
-                            waveform: ByteArray?,
-                            samplingRate: Int,
-                        ) {
-                            if (waveform == null || waveform.isEmpty()) return
-                            val bars = 32
-                            val chunk = (waveform.size / bars).coerceAtLeast(1)
-                            val out = FloatArray(bars)
-                            for (i in 0 until bars) {
-                                var peak = 0f
-                                val start = i * chunk
-                                val end = minOf(start + chunk, waveform.size)
-                                for (j in start until end) {
-                                    val v = abs((waveform[j].toInt() and 0xFF) - 128) / 128f
-                                    if (v > peak) peak = v
-                                }
-                                out[i] = peak.coerceIn(0.04f, 1f)
-                            }
-                            magnitudes = out
-                        }
-
-                        override fun onFftDataCapture(
-                            visualizer: Visualizer?,
-                            fft: ByteArray?,
-                            samplingRate: Int,
-                        ) = Unit
-                    },
-                    Visualizer.getMaxCaptureRate() / 2,
-                    true,
-                    false,
-                )
-                enabled = true
-            }
-        }.getOrNull()
-        onDispose {
-            runCatching {
-                visualizer?.enabled = false
-                visualizer?.release()
-            }
-        }
-    }
-
     val barColor = MaterialTheme.colorScheme.primary
     Canvas(
         Modifier
@@ -507,7 +432,7 @@ fun VisualizerBars(vm: AppViewModel) {
         val values = if (magnitudes.isEmpty()) FloatArray(32) { 0.04f } else magnitudes
         val barWidth = size.width / (values.size * 2 - 1)
         values.forEachIndexed { index, value ->
-            val barHeight = (value * size.height).coerceAtLeast(3f)
+            val barHeight = (value.coerceIn(0.04f, 1f) * size.height).coerceAtLeast(3f)
             drawRoundRect(
                 color = barColor,
                 topLeft = Offset(index * barWidth * 2, size.height - barHeight),
