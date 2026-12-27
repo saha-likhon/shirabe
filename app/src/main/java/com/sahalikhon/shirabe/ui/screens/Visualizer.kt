@@ -7,9 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -22,10 +19,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
@@ -127,25 +121,5 @@ fun VisualizerCanvas(
                 }
             }
         }
-    }
-}
-
-/**
- * Companion-theme background: Shirabe's own mascot art behind the app at
- * the chosen opacity (original character only — never Hibiki art).
- */
-@Composable
-fun CompanionBackground(prefs: Settings.Prefs, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        if (prefs.companionThemeUi) {
-            Image(
-                painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = prefs.companionBgOpacity.coerceIn(0f, 1f),
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        content()
     }
 }
