@@ -25,7 +25,10 @@ internal abstract class Reel { /** The share of everything that is in sight. */ 
 
 /** A list knows only the rows in sight. The heights of those it has shown are remembered, the others are taken as their mean. */
 private class Rowed(val st: LazyListState, val turned: Boolean) : Reel() { private val known = HashMap<Int, Int>(); private var sum = 0L; private var count = -1
-    private fun learn(): LazyListLayoutInfo { val i = st.layoutInfo; if (i.totalItemsCount != count) { known.clear(); sum = 0; count = i.totalItemsCount }; i.visibleItemsInfo.forEach { v -> val h = v.size + i.mainAxisItemSpacing; val old = known.put(v.index, h); sum += h - (old ?: 0) }; return i }
+    private var previous: LazyListLayoutInfo? = null
+    private fun learn(): LazyListLayoutInfo { val i = st.layoutInfo
+        if (i === previous) return i
+        previous = i; if (i.totalItemsCount != count) { known.clear(); sum = 0; count = i.totalItemsCount }; i.visibleItemsInfo.forEach { v -> val h = v.size + i.mainAxisItemSpacing; val old = known.put(v.index, h); sum += h - (old ?: 0) }; return i }
     private fun mean() = if (known.isEmpty()) 1f else (sum.toFloat() / known.size).coerceAtLeast(1f)
     private fun all(i: LazyListLayoutInfo) = sum + (i.totalItemsCount - known.size) * mean() + i.beforeContentPadding + i.afterContentPadding
     private fun room(i: LazyListLayoutInfo) = (i.viewportEndOffset - i.viewportStartOffset).toFloat()
@@ -41,7 +44,12 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
     if (!still) LaunchedEffect(reel) { snapshotFlow { reel.moving || held || over }.collectLatest { if (it) show.animateTo(1f, tween(110)) else { delay(900); show.animateTo(0f, tween(420)) } } }
     fun Density.thumb(h: Float): Pair<Float, Float> { val a = top.toPx() + 6.dp.toPx(); val track = (h - a - bottom.toPx() - 6.dp.toPx()).coerceAtLeast(1f); val t = (reel.view * track).coerceIn(minOf(46.dp.toPx(), track), track); return a to t }
     this.then(if (tv) Modifier else Modifier.pointerInput(reel) { awaitPointerEventScope { var grab = 0f; var job: Job? = null
-        while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.firstOrNull() ?: continue; val mouse = c.type == PointerType.Mouse; val h = size.height.toFloat(); val (a, t) = thumb(h); val rest = (h - a - bottom.toPx() - 6.dp.toPx() - t).coerceAtLeast(1f); val y = c.position.y; val near = c.position.x > size.width - (if (mouse) 15 else 26).dp.toPx() && c.position.x <= size.width && y in a..(h - bottom.toPx())
+        while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.firstOrNull() ?: continue; val mouse = c.type == PointerType.Mouse
+            if (!held && c.position.x < size.width - (if (mouse) 15 else 26).dp.toPx()) {
+                if (over) over = false
+                continue
+            }
+            val h = size.height.toFloat(); val (a, t) = thumb(h); val rest = (h - a - bottom.toPx() - 6.dp.toPx() - t).coerceAtLeast(1f); val y = c.position.y; val near = c.position.x > size.width - (if (mouse) 15 else 26).dp.toPx() && c.position.x <= size.width && y in a..(h - bottom.toPx())
             fun go() { finger = ((y - grab - a) / rest).coerceIn(0f, 1f); val f = finger; job?.cancel(); job = scope.launch { reel.to(f) } }
             if (held) { c.consume(); if (c.pressed) go() else held = false }
             else if (e.type == PointerEventType.Exit) over = false
@@ -54,22 +62,33 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
 
 /** In a window a page can be taken with the mouse and carried, as with a finger: one movement as long as the hand likes, and it glides on when let go. What a slider, a knob or the lit pane of a row of buttons takes for itself stays theirs. */
 @Composable fun Modifier.grab(st: ScrollableState, sideways: Boolean = false, turned: Boolean = false, fling: FlingBehavior = ScrollableDefaults.flingBehavior()): Modifier { if (LocalForm.current != Form.Desk) return this; val w = if (turned) 1f else -1f
-    return draggable(rememberDraggableState { st.dispatchRawDelta(it * w) }, if (sideways) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { st.stopScroll() }, onDragStopped = { v -> st.scroll { with(fling) { performFling(v * w) } } }) }
+    return draggable(rememberDraggableState { st.dispatchRawDelta(it * w) }, if (sideways) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { st.stopScroll(MutatePriority.UserInput) }, onDragStopped = { v -> st.scroll { with(fling) { performFling(v * w) } } }) }
 
 /** How many lines one notch of the wheel is worth on Windows; elsewhere nobody sets it, and the wheel stays as it is there. */
 var lines: ((PointerEvent) -> Float)? = null
 /** What a page still has to go, and how fast it goes. */
 private class Glide(val st: ScrollableState) { private var left = 0f; private var speed = 0f; private var quick = false; private var job: Job? = null
-    fun add(px: Float, fine: Boolean, scope: CoroutineScope) { if (left * px < 0f) { left = 0f; speed = 0f }; left += px; quick = fine
+    fun add(px: Float, fine: Boolean, scope: CoroutineScope, limit: Float) { if (left * px < 0f) { left = 0f; speed = 0f }; left = (left + px).coerceIn(-limit, limit); quick = fine
         if (job?.isActive != true) job = scope.launch { try { st.scroll(MutatePriority.UserInput) { var last = 0L; var on = true
             // A pull that never overshoots, worked out exactly for the time that has passed: a late picture is a longer step and not a slower one.
-            while (on) withFrameNanos { t -> val dt = if (last == 0L) 1 / 60f else ((t - last) / 1e9f).coerceIn(0f, 0.05f); last = t; val w = if (quick) 48f else 24f; val c = speed - w * left; val e = exp(-w * dt); val x = (c * dt - left) * e; val step = x + left; speed = (speed - w * c * dt) * e; left = -x
-                if (abs(left) < 0.5f && abs(speed) < 30f) { scrollBy(step + left); on = false } else if (abs(scrollBy(step) - step) > 0.5f) on = false } } } finally { left = 0f; speed = 0f } } } }
+            while (on) withFrameNanos { t -> val dt = if (last == 0L) 1 / 60f else ((t - last) / 1e9f).coerceIn(0f, 0.05f); last = t; val w = if (quick) 68f else 32f; val c = speed - w * left; val e = exp(-w * dt); val x = (c * dt - left) * e; val step = x + left; speed = (speed - w * c * dt) * e; left = -x
+                if (abs(left) < 0.5f && abs(speed) < 30f) { scrollBy(step + left); on = false } else {
+                    // Layout rounds to physical pixels. A fractional remainder
+                    // does not mean the list has reached its boundary.
+                    scrollBy(step)
+                    if (step > 0f && !st.canScrollForward || step < 0f && !st.canScrollBackward) on = false
+                } } } } finally { left = 0f; speed = 0f } } } }
 /** The wheel in a window. Compose runs each notch at one fixed speed and then stands still until the next, so that a page jerks along under a calm hand. Here every notch only moves the goal, and the page follows it without a stop. [first]: before anything on the page is asked. */
 @Composable fun Modifier.wheel(st: ScrollableState, turned: Boolean = false, first: Boolean = false, view: () -> Int = { 0 }): Modifier { val much = lines; if (much == null || LocalForm.current != Form.Desk) return this; val scope = rememberCoroutineScope(); val g = remember(st) { Glide(st) }
     return pointerInput(st, turned) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(if (first) PointerEventPass.Initial else PointerEventPass.Main); if (e.type != PointerEventType.Scroll || e.keyboardModifiers.isCtrlPressed || e.changes.any { it.isConsumed }) continue
         val y = e.changes.fold(0f) { a, c -> a + c.scrollDelta.y } * if (turned) -1 else 1; if (y == 0f || !(if (y > 0) st.canScrollForward else st.canScrollBackward)) continue
-        e.changes.forEach { it.consume() }; g.add(y * much(e) * view().let { if (it > 0) it else size.height } / 20f, abs(y - y.roundToInt()) > 0.001f, scope) } } } }
+        val viewport = view().takeIf { it > 0 } ?: size.height
+        if (viewport <= 0 || !y.isFinite()) continue
+        val lineCount = much(e)
+        if (!lineCount.isFinite() || lineCount <= 0f) continue
+        val travel = if (lineCount >= 20f) viewport * 0.9f else lineCount * min(32.dp.toPx(), viewport / 20f)
+        e.changes.forEach { it.consume() }
+        g.add(y * travel, abs(y - y.roundToInt()) > 0.001f, scope, viewport * 1.25f) } } } }
 
 /** A column that scrolls, with the scroller. */
 @Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).grab(s).verticalScroll(s).wheel(s) { s.viewportSize } }

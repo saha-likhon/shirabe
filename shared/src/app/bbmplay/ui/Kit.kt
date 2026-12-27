@@ -147,10 +147,10 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
         var there by remember(url) { mutableStateOf(false) }; var late by remember(url) { mutableStateOf(url == null) }; if (!late) LaunchedEffect(url) { kotlinx.coroutines.delay(700); late = true }
         if (late && !there) BoxWithConstraints(contentAlignment = Alignment.Center) { Ic(icon, (maxWidth * 0.34f).coerceAtMost(64.dp), p.text.copy(alpha = 0.32f)) }
         // It is fetched as large as it is shown, and once more when the place grows. Without a line it is asked for again, less and less often.
-        if (url != null) { val link = remember(url) { resolveArt(app, url, px) }; var n by remember(url) { mutableIntStateOf(0) }; var lost by remember(url) { mutableIntStateOf(0) }; var bars by remember(url) { mutableStateOf(false) }; val step = remember(url) { intArrayOf(0) }
+        if (url != null) { val link = remember(app, url, px) { resolveArt(app, url, px) }; var n by remember(url) { mutableIntStateOf(0) }; var lost by remember(url) { mutableIntStateOf(0) }; var bars by remember(url) { mutableStateOf(false) }; val step = remember(url) { intArrayOf(0) }
             if (lost > 0) LaunchedEffect(lost) { kotlinx.coroutines.delay(minOf(3000L shl minOf(lost, 5), 60_000L)); n++ }
-            key(n) { val ask = remember(link) { ImageRequest.Builder(ctx).data(link).placeholderMemoryCacheKey(Covers.held(link)).apply { if (soft) size(px) }.build() }
-                AsyncImage(ask, null, Modifier.fillMaxSize().onSizeChanged { if (!soft) { val s = Covers.step(maxOf(it.width, it.height)); if (step[0] == 0) step[0] = s else if (s > step[0]) { step[0] = s; n++ } } }.then(if (bars) Modifier.graphicsLayer { scaleX = 1.34f; scaleY = 1.34f } else Modifier), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true; lost = 0; bars = Covers.barred(link) }, onError = { lost++ }) } }
+            key(link, n) { val ask = remember(link, soft, px, ctx) { ImageRequest.Builder(ctx).data(link).placeholderMemoryCacheKey(Covers.held(link)).apply { if (soft) size(px) }.build() }
+                AsyncImage(ask, null, Modifier.fillMaxSize().onSizeChanged { if (!soft) { val s = Covers.step(maxOf(it.width, it.height)); if (step[0] == 0) step[0] = s else if (s > step[0]) { step[0] = s; n++ } } }.then(if (bars) Modifier.graphicsLayer { scaleX = 1.34f; scaleY = 1.34f } else Modifier), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true; lost = 0; bars = Covers.barred(link) }, onError = { there = false; lost++ }) } }
     }
 }
 
@@ -169,14 +169,14 @@ fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: B
     // A row listens only to what concerns it, so that a list stays light while songs change.
     val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(app.player.queue.value.current?.id == t.id); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(t.id in app.library.data.value.downloads)
     // On an open page a fine line parts the songs; inside a pane the pane draws its own.
-    val phone = LocalForm.current == Form.Phone; val pic = if (phone) 60.dp else 54.dp
+    val phone = LocalForm.current == Form.Phone; val pic = if (phone) 66.dp else 54.dp
     val line = p.line; val from = (if (art) pic + 13.dp else 13.dp) + if (number != null) 34.dp else 0.dp
     Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.text.copy(0.07f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { if (now && !art) Dancing(16.dp, p.accent) else T("$number", Type.item, color = p.faint) }
         if (art) Box { Art(t.art, Modifier.size(pic), RoundedCornerShape(13.dp), 200, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
         Spacer(Modifier.width(if (art || number == null) 13.dp else 6.dp))
-        Column(Modifier.weight(1f)) { T(t.title, if (phone) Type.item.copy(fontSize = 16.5.sp, lineHeight = 22.sp) else Type.item, color = if (now) p.accent else p.text)
-            val small = if (phone) Type.small.copy(fontSize = 14.sp, lineHeight = 19.sp) else Type.small
+        Column(Modifier.weight(1f)) { T(t.title, if (phone) Type.item.copy(fontSize = 17.5.sp, lineHeight = 23.sp) else Type.item, color = if (now) p.accent else p.text)
+            val small = if (phone) Type.small.copy(fontSize = 14.5.sp, lineHeight = 20.sp) else Type.small
             Row(verticalAlignment = Alignment.CenterVertically) { Marks(t); val on by remember(t.id) { derivedStateOf { app.downloads.jobs.firstOrNull { it.track.id == t.id && it.open } } }; on?.let { Ring(it.progress, 14.dp, p.accent, thick = 2.dp); Spacer(Modifier.width(6.dp)) }; if (here) { Ic(Icons.Rounded.DownloadForOffline, 15.dp, p.accent); Spacer(Modifier.width(5.dp)) }; if (sub == null || sub == t.artist) Names(t, small, after = if (sub == null) t.album?.name.orEmpty() else "") else T(sub, small, color = p.soft) } }
         if (t.seconds > 0 && trailing == null && LocalWide.current) T(time(t.seconds * 1000L), Type.small, color = p.faint, modifier = Modifier.padding(horizontal = 10.dp))
         if (trailing != null) trailing() else if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.MoreHoriz, "More for ${t.title}", 44.dp, 25.dp, p.soft) { menu(Menu.ForSong(t)) }
@@ -188,7 +188,7 @@ fun time(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 fun TileView(c: Card, w: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) { val app = LocalApp.current; val menu = LocalMenu.current; val round = c.kind == Kind.Artist; val sh: Shape = if (round) CircleShape else RoundedCornerShape(20.dp)
     Column(modifier.width(w), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
         Box(Modifier.tap(sh, grow = 1.05f, hold = { menu(Menu.ForCard(c)) }) { onClick?.invoke() ?: app.open(c) }.semantics { contentDescription = c.title }) { Art(c.art, Modifier.size(w), sh, 544, icon(c.kind)); if (c.kind == Kind.Concert) Box(Modifier.padding(10.dp)) { Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(0.6f)).padding(horizontal = 6.dp, vertical = 3.dp)) { T("FLAC", Type.tag, color = Color.White) } } }
-        Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(c.title, Type.item.copy(fontSize = if (ph) 15.5.sp else 14.sp), lines = if (round) 1 else 2); if (c.subtitle.isNotEmpty()) T(c.subtitle.removePrefix("Album • ").removePrefix("Playlist • "), Type.small.copy(fontSize = if (ph) 13.5.sp else 12.5.sp), color = paint.soft)
+        Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(c.title, Type.item.copy(fontSize = if (ph) 16.5.sp else 14.sp), lines = if (round) 1 else 2); if (c.subtitle.isNotEmpty()) T(c.subtitle.removePrefix("Album • ").removePrefix("Playlist • "), Type.small.copy(fontSize = if (ph) 14.sp else 12.5.sp), color = paint.soft)
     } }
 fun icon(k: Kind) = when (k) { Kind.Album -> Icons.Rounded.Album; Kind.Artist -> Icons.Rounded.Person; Kind.Playlist -> Icons.AutoMirrored.Rounded.QueueMusic; Kind.Concert -> Icons.Rounded.Stadium; Kind.Podcast -> Icons.Rounded.Podcasts }
 
@@ -216,7 +216,7 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
     }
 }
 @Composable fun tile(): Dp = when { LocalForm.current == Form.Tv -> 158.dp; LocalWide.current -> 176.dp; else -> 168.dp }
-@Composable fun VideoTile(t: Track, w: Dp, onClick: () -> Unit) { val menu = LocalMenu.current; val sq = !t.video; Column(Modifier.width(if (sq) w / 1.35f else w)) { Art(t.art, Modifier.tap(RoundedCornerShape(18.dp), grow = 1.05f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).fillMaxWidth().aspectRatio(if (sq) 1f else 16 / 9f), RoundedCornerShape(18.dp)); Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(t.title, Type.item.copy(fontSize = if (ph) 15.5.sp else 14.sp), lines = 2); Names(t, Type.small.copy(fontSize = if (ph) 13.5.sp else 12.5.sp), most = 2) } }
+@Composable fun VideoTile(t: Track, w: Dp, onClick: () -> Unit) { val menu = LocalMenu.current; val sq = !t.video; Column(Modifier.width(if (sq) w / 1.35f else w)) { Art(t.art, Modifier.tap(RoundedCornerShape(18.dp), grow = 1.05f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).fillMaxWidth().aspectRatio(if (sq) 1f else 16 / 9f), RoundedCornerShape(18.dp)); Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(t.title, Type.item.copy(fontSize = if (ph) 16.5.sp else 14.sp), lines = 2); Names(t, Type.small.copy(fontSize = if (ph) 14.sp else 12.5.sp), most = 2) } }
 
 @Composable
 fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector? = Icons.Rounded.Search, lines: Int = 1, secret: Boolean = false, focus: FocusRequester? = null, action: ImeAction = ImeAction.Search, end: (@Composable () -> Unit)? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) { val p = paint; var on by remember { mutableStateOf(false) }

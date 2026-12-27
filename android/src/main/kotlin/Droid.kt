@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(b); droid.activity = this; val curtain = (application as BbmApplication).curtain; curtain.rise()
         // The last Back closes the app on a television; the pages register later and come first.
-        if (BuildConfig.TV) onBackPressedDispatcher.addCallback(this) { if (app.nav.canBack) app.nav.back() else { curtain.fall(); if (!moveTaskToBack(true)) finish() } }
+        if (BuildConfig.TV) onBackPressedDispatcher.addCallback(this) { if (!app.nav.back()) { curtain.fall(); finishAndRemoveTask() } }
         // The mark of the start picture grows towards the eye and the app stands behind it.
         if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { v -> v.iconView?.animate()?.scaleX(1.7f)?.scaleY(1.7f)?.alpha(0f)?.setDuration(300)?.start(); v.animate().alpha(0f).setDuration(340).withEndAction { v.remove() }.start() }
         setContent {

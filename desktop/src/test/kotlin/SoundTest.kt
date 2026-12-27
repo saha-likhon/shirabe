@@ -1,12 +1,23 @@
 package app.bbmplay
 
 import app.bbmplay.audio.*
+import app.bbmplay.ui.studioSafe
 import app.bbmplay.data.*
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.*
 
 class SoundTest {
+    @Test fun equaliserAlwaysHasOneValuePerBand() {
+        val original = SoundSettings(sliders = Presets.equaliser.getValue("Rock"))
+        assertSame(original, original.studioSafe())
+        val partial = original.copy(sliders = listOf(20f, Float.NaN, -22f, 0.5f)).studioSafe()
+        assertEquals(listOf(12f, 0f, -12f, 0.5f) + List(6) { 0f }, partial.sliders)
+        val extra = original.copy(sliders = original.sliders + 5f).studioSafe()
+        assertEquals(original, extra)
+        assertTrue(extra.response(160).all { it.isFinite() })
+    }
+
     private val rate = 48_000
     private fun tone(hz: Double, amp: Double = 0.1, sec: Double = 1.0) = FloatArray((rate * sec).toInt() * 2) { i -> (amp * sin(2 * PI * hz * (i / 2) / rate)).toFloat() }
     private fun level(b: FloatArray, from: Int = b.size / 2): Double { var s = 0.0; for (i in from until b.size) s += b[i] * b[i]; return 10 * log10(s / (b.size - from)) }

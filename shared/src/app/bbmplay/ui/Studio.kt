@@ -47,26 +47,34 @@ fun Modifier.pane(shape: Shape, lit: Float = 0f): Modifier = composed { val p = 
     clip(shape).background(Brush.verticalGradient(listOf(w.copy(a * 1.35f), w.copy(a * 0.8f)))).then(if (lit > 0f) Modifier.background(Brush.linearGradient(listOf(p.glow.copy(0.42f * lit), p.second.copy(0.20f * lit)))) else Modifier)
         .border(1.dp, Brush.verticalGradient(if (p.dark) listOf(lerp(Color.White, p.glow, lit * 0.5f).copy((if (p.pure) 0.36f else 0.26f) + 0.4f * lit), Color.White.copy((if (p.pure) 0.14f else 0.07f) + 0.2f * lit)) else listOf(lerp(Color.White, p.glow, lit).copy(0.95f), lerp(Color(0xFF14161A), p.glow, lit).copy(0.08f + 0.4f * lit))), shape) }
 
+// Older backups may contain a partial or oversized bank. Never index it directly.
+internal fun SoundSettings.studioSafe(): SoundSettings {
+    if (sliders.size == SoundSettings.HZ.size && sliders.all { it in -12f..12f }) return this
+    return copy(sliders = SoundSettings.HZ.indices.map { i ->
+        sliders.getOrNull(i)?.takeIf { it.isFinite() }?.coerceIn(-12f, 12f) ?: 0f
+    })
+}
+
 /** The sound studio. The music runs through the curve at the top; its points are taken by hand, and every change is heard at once. */
 @Composable
 fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(), close: (() -> Unit)? = null) {
     val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; val form = LocalForm.current; val tv = form == Form.Tv; val scope = rememberCoroutineScope()
     // While a finger moves something the studio follows here and is saved a few times a second: the rest of the app has nothing to do.
-    var live by remember { mutableStateOf<SoundSettings?>(null) }; val s = live ?: d.sound; val back = remember { mutableStateListOf<SoundSettings>() }; val ahead = remember { mutableStateListOf<SoundSettings>() }
+    var live by remember { mutableStateOf<SoundSettings?>(null) }; val s = live ?: remember(d.sound) { d.sound.studioSafe() }; val back = remember { mutableStateListOf<SoundSettings>() }; val ahead = remember { mutableStateListOf<SoundSettings>() }
     LaunchedEffect(Unit) { snapshotFlow { live }.collect { x -> if (x != null) { app.library.sound { x }; delay(45) } } }
     fun note(old: SoundSettings) { if (back.lastOrNull() != old) back += old; if (back.size > 40) back.removeAt(0); ahead.clear() }
-    fun set(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound; val n = f(old); if (n == old) return; note(old); live = null; app.library.sound { n } }
-    fun slide(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound.also(::note); live = f(old) }
+    fun set(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound.studioSafe(); val n = f(old).studioSafe(); if (n == old) return; note(old); live = null; app.library.sound { n } }
+    fun slide(f: (SoundSettings) -> SoundSettings) { val old = live ?: app.library.data.value.sound.studioSafe().also(::note); live = f(old) }
     fun done() { live?.let { x -> app.library.sound { x } }; live = null }
     val nav = LocalApp.current.nav; var tab by nav::studio
     BoxWithConstraints(modifier.fillMaxWidth()) { val wide = maxWidth >= 760.dp; val side = if (maxWidth < 420.dp) 18.dp else 24.dp; val tall = maxHeight
         val head = @Composable { Row(Modifier.fillMaxWidth().padding(start = side, end = if (close != null) 14.dp else side, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (close == null && !tv && !LocalWide.current) { RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { nav.back() }; Spacer(Modifier.width(12.dp)) }; Column(Modifier.weight(1f)) { T("Studio", Type.title.copy(fontSize = 28.sp), Modifier.semantics { heading() }); T(app.player.format?.ifEmpty { null } ?: "Shape the sound of everything you play", Type.small, color = p.soft) }
-            RoundB(Icons.AutoMirrored.Rounded.Undo, "Undo", 40.dp, 20.dp, if (back.isEmpty()) p.faint.part(0.45f) else p.text) { back.removeLastOrNull()?.let { o -> ahead += d.sound; live = null; app.library.sound { o } } }
-            RoundB(Icons.AutoMirrored.Rounded.Redo, "Redo", 40.dp, 20.dp, if (ahead.isEmpty()) p.faint.part(0.45f) else p.text) { ahead.removeLastOrNull()?.let { o -> back += d.sound; live = null; app.library.sound { o } } }
+            RoundB(Icons.AutoMirrored.Rounded.Undo, "Undo", 40.dp, 20.dp, if (back.isEmpty()) p.faint.part(0.45f) else p.text) { back.removeLastOrNull()?.let { o -> ahead += d.sound.studioSafe(); live = null; app.library.sound { o } } }
+            RoundB(Icons.AutoMirrored.Rounded.Redo, "Redo", 40.dp, 20.dp, if (ahead.isEmpty()) p.faint.part(0.45f) else p.text) { ahead.removeLastOrNull()?.let { o -> back += d.sound.studioSafe(); live = null; app.library.sound { o } } }
             Spacer(Modifier.width(6.dp)); Box(Modifier.tap(CircleShape, role = Role.Switch, label = if (s.on) "Turn the studio off" else "Turn the studio on") { app.library.sound { it.copy(on = !it.on) } }.padding(6.dp)) { Switch(s.on) }
             if (close != null && !tv) { Spacer(Modifier.width(8.dp)); RoundB(Icons.Rounded.Close, "Close", 42.dp, 22.dp, fill = p.text.copy(0.10f), onClick = close) } } }
-        val scope1 = @Composable { h: Dp, edit: Boolean -> Scope(s, h, edit, { i, v -> slide { it.copy(sliders = it.sliders.toMutableList().also { l -> l[i] = v }) } }, { i, b -> slide { it.copy(parametric = it.parametric.toMutableList().also { l -> l[i] = b }) } }, ::done) }
+        val scope1 = @Composable { h: Dp, edit: Boolean -> Scope(s, h, edit, { i, v -> slide { it.copy(sliders = it.sliders.toMutableList().also { l -> l[i] = v }) } }, { i, b -> slide { it.copy(parametric = it.parametric.toMutableList().also { l -> if (i in l.indices) l[i] = b }) } }, ::done) }
         val eq = @Composable { val own = d.sounds; Column(Modifier.fillMaxWidth()) {
             Curves(s, side) { l -> set { it.copy(sliders = l) } }
             // The user's own sounds: everything the studio does, under one name.
@@ -76,7 +84,7 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
                     if (at < 0) Chip("Keep this sound", false, Icons.Rounded.Add) { var n = own.size + 1; while (own.any { it.name == "My sound $n" }) n++; app.library.keepSound("My sound $n", s); app.say("Kept as My sound $n") } } } } }
         val bands = @Composable { Column(Modifier.padding(horizontal = side)) { if (!tv) Faders(s, { i, v -> slide { it.copy(sliders = it.sliders.toMutableList().also { l -> l[i] = v }) } }, ::done) { set { it.copy(sliders = Presets.equaliser.getValue("Flat")) } }; Row(verticalAlignment = Alignment.CenterVertically) { Label("Fine bands", Modifier.weight(1f)); if (s.parametric.size < 12) Pill("Add", Icons.Rounded.Add) { set { it.copy(parametric = it.parametric + EqBand(BandType.Peak, 1000f, 3f, 1f)) } } }
             if (s.parametric.isEmpty()) T(if (tv) "One exact correction at a frequency of your choice" else "One exact correction at a frequency of your choice. Each gets a ring on the curve that you can drag.", Type.small, Modifier.padding(vertical = 6.dp), p.soft, 3)
-            s.parametric.forEachIndexed { i, b -> BandView(b, { n -> slide { it.copy(parametric = it.parametric.toMutableList().also { l -> l[i] = n }) } }, ::done) { set { it.copy(parametric = it.parametric.filterIndexed { k, _ -> k != i }) } } }
+            s.parametric.forEachIndexed { i, b -> BandView(b, { n -> slide { it.copy(parametric = it.parametric.toMutableList().also { l -> if (i in l.indices) l[i] = n }) } }, ::done) { set { it.copy(parametric = it.parametric.filterIndexed { k, _ -> k != i }) } } }
             Column(Modifier.padding(vertical = 10.dp).pane(RoundedCornerShape(28.dp))) { CompositionLocalProvider(LocalInset provides 20.dp) { Toggle("Clean headroom", "Turns everything down by as much as the curve goes up, so that loud songs stay clean", s.headroom) { set { it.copy(headroom = !it.headroom) } } } }
             if (!tv) Pill("Load a curve from a file", Icons.Rounded.FileOpen) { app.platform.pickText { x -> runCatching { AutoEq.parse(x, "My curve") }.onSuccess { c -> set { it.copy(headphones = c) } }.onFailure { app.say("No equaliser in this file") } } } } }
         val body = @Composable { Box(Modifier.fillMaxWidth()) { AnimatedContent(tab, transitionSpec = { (fadeIn(tween(160), 0.3f) + slideInHorizontally(spring(1f, 700f)) { (if (targetState > initialState) 1 else -1) * it / 16 }) togetherWith fadeOut(tween(70)) using SizeTransform(false) { _, _ -> spring(1f, 500f) } }, label = "studio") { v -> Column(Modifier.fillMaxWidth()) { when (v) {
@@ -175,7 +183,7 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
     val shown = remember { r.copyOf() }; val bars = remember { FloatArray(64) }; val soft = remember { FloatArray(64) { if (still) 0.75f - it * 0.006f + 0.14f * sin(it * 0.9f) else 0f } }; val tick = remember { mutableIntStateOf(0) }; val aim by rememberUpdatedState(r)
     var hold by remember { mutableIntStateOf(-1) }; var focus by remember { mutableIntStateOf(-1) }; var grip by remember { mutableStateOf(false) }; if (tv) { OnBack(grip) { grip = false }; LaunchedEffect(focus) { if (focus < 0) grip = false } }; val now by rememberUpdatedState(s); val set by rememberUpdatedState(band); val put by rememberUpdatedState(fine); val end by rememberUpdatedState(done)
     if (still) SideEffect { r.copyInto(shown) } else { DisposableEffect(Unit) { Meter.watchers.incrementAndGet(); onDispose { Meter.watchers.decrementAndGet() } }
-        LaunchedEffect(play.playing, r) { var last = withFrameMillis { it }; while (true) { if (tv) delay(30); var move = play.playing; withFrameMillis { t -> val dt = (t - last).coerceIn(1, 60) / 1000f; last = t; if (play.playing) Meter.bars(bars) else bars.fill(0f)
+        LaunchedEffect(play.playing, r) { var last = withFrameMillis { it }; while (true) { if (tv || app.light) delay(30) else delay(16); var move = play.playing; withFrameMillis { t -> val dt = (t - last).coerceIn(1, 60) / 1000f; last = t; if (play.playing) Meter.bars(bars) else bars.fill(0f)
             for (i in soft.indices) { val e = bars[i] - soft[i]; soft[i] += e * (1 - exp(-dt * if (e > 0) 22f else 7f)); if (soft[i] > 0.004f) move = true }
             val k = 1 - exp(-dt * if (hold >= 0) 60f else 14f); for (i in shown.indices) { val e = aim[i] - shown[i]; if (abs(e) > 0.01f) { shown[i] += e * k; move = true } else shown[i] = aim[i] }; tick.intValue++ }; if (!move) break } } }
     val sh = RoundedCornerShape(26.dp); val path = remember { Path() }; val fill = remember { Path() }
@@ -193,7 +201,14 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
                 tick.intValue; val mid = size.height / 2; val db = mid / 15f; val on = if (s.on) 1f else 0.35f
                 for (g in -10..10 step 5) drawLine(p.text.copy(if (g == 0) 0.17f else 0.055f), Offset(0f, mid - g * db), Offset(size.width, mid - g * db)); for (h in SoundSettings.HZ) { val x = size.width * log10(h / 20f) / 3f; drawLine(p.text.copy(0.045f), Offset(x, 0f), Offset(x, size.height)) }
                 // The bars run from 40 to 14 000 Hz, on the same scale as the curve.
-                val n = soft.size; for (i in 0 until n) { val a = size.width * log10(2f * 350f.pow(i.toFloat() / n)) / 3f; val b = size.width * log10(2f * 350f.pow((i + 1f) / n)) / 3f; val v = soft[i] * size.height * 0.80f; if (v < 1f) continue; val w = (b - a) * 0.62f; drawRoundRect(Brush.verticalGradient(listOf(p.glow.copy(0.62f * on), p.second.copy(0.10f)), size.height - v, size.height), Offset(a, size.height - v), Size(w, v), CornerRadius(w / 2)) }
+                val step = size.width * log10(350f) / (3f * soft.size)
+                val start = size.width * log10(2f) / 3f
+                val spectrum = Brush.verticalGradient(listOf(p.glow.copy(0.68f * on), p.second.copy(0.18f)))
+                for (i in soft.indices) {
+                    val v = soft[i] * size.height * 0.80f
+                    if (!v.isFinite() || v < 1f) continue
+                    drawRoundRect(spectrum, Offset(start + i * step, size.height - v), Size(step * 0.62f, v), CornerRadius(step * 0.31f))
+                }
                 path.reset(); shown.forEachIndexed { i, v -> val x = size.width * i / (shown.size - 1); val y = mid - v.coerceIn(-14f, 14f) * db; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
                 fill.reset(); fill.addPath(path); fill.lineTo(size.width, mid); fill.lineTo(0f, mid); fill.close(); drawPath(fill, Brush.horizontalGradient(listOf(p.glow.copy(0.30f * on), p.second.copy(0.30f * on))))
                 drawPath(path, Brush.horizontalGradient(listOf(p.glow.copy(0.28f * on), p.second.copy(0.28f * on))), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round)); drawPath(path, if (p.dark) Brush.horizontalGradient(listOf(lerp(p.glow, Color.White, 0.45f), lerp(p.second, Color.White, 0.45f))) else p.warm, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round), alpha = on)
@@ -207,7 +222,7 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
                 .semantics { contentDescription = "${tone(h)} hertz"; progressBarRangeInfo = ProgressBarRangeInfo(g, -12f..12f); setProgress { set(i, it); end(); true } }) }
             val at = if (hold >= 0) hold else focus; if (at >= 0) { val b = s.parametric.getOrNull(at - 10); val hz = b?.hz ?: SoundSettings.HZ[at.coerceAtMost(9)]; val g = b?.gain ?: s.sliders[at.coerceAtMost(9)]; Box(Modifier.align(Alignment.TopCenter).padding(9.dp).clip(CircleShape).background(Color.Black.copy(0.62f)).padding(horizontal = 13.dp, vertical = 6.dp)) { T("${tone(hz)} Hz   %+.1f dB".format(g) + (if (!tv) "" else if (grip) "   OK: done" else "   OK, then up and down"), Type.item.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"), color = Color.White) } }
         }
-        Layout({ SoundSettings.HZ.forEach { T(tone(it), Type.tag.copy(letterSpacing = 0.sp), color = p.faint) } }, Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { }) { l, c -> val x = l.map { it.measure(Constraints()) }; layout(c.maxWidth, x.maxOf { it.height }) { x.forEachIndexed { i, q -> q.place((c.maxWidth * log10(SoundSettings.HZ[i] / 20f) / 3f - q.width / 2f).roundToInt().coerceIn(0, c.maxWidth - q.width), 0) } } }
+        Layout({ SoundSettings.HZ.forEach { T(tone(it), Type.tag.copy(letterSpacing = 0.sp), color = p.faint) } }, Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { }) { l, c -> val x = l.map { it.measure(Constraints()) }; layout(c.maxWidth, x.maxOf { it.height }) { x.forEachIndexed { i, q -> q.place((c.maxWidth * log10(SoundSettings.HZ[i] / 20f) / 3f - q.width / 2f).roundToInt().coerceIn(0, (c.maxWidth - q.width).coerceAtLeast(0)), 0) } } }
     }
 }
 
@@ -227,19 +242,23 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
 @Composable private fun Faders(s: SoundSettings, change: (Int, Float) -> Unit, done: () -> Unit, flat: () -> Unit) { val p = paint; val app = LocalApp.current; val n = SoundSettings.HZ.size; val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); var hold by remember { mutableIntStateOf(-1) }; var over by remember { mutableIntStateOf(-1) }
     val v = s.sliders.mapIndexed { i, g -> animateFloatAsState(g, if (hold >= 0) spring(1f, 5000f) else spring(0.78f, 380f), label = "fader") }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).pane(RoundedCornerShape(28.dp)).padding(horizontal = 10.dp, vertical = 14.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { T("Ten bands", Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), Modifier.weight(1f)); if (s.sliders.any { it != 0f }) Pill("Flat", Icons.Rounded.RestartAlt, onClick = flat) else Spacer(Modifier.height(36.dp)) }
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { T("10-band EQ", Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), Modifier.weight(1f)); if (s.sliders.any { it != 0f }) Pill("Flat", Icons.Rounded.RestartAlt, onClick = flat) else Spacer(Modifier.height(36.dp)) }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics { }) { s.sliders.forEachIndexed { i, g -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { T(if (g == 0f) "0" else "%+.0f".format(g), Type.small.copy(fontSize = 12.sp, fontFeatureSettings = "tnum"), color = if (i == hold) p.text else if (g == 0f) p.faint else p.accent) } } }
         Canvas(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(176.dp).semantics { contentDescription = "Ten faders" }.pointerInput(Unit) {
             val pad = 13.dp.toPx()
             fun at(x: Float) = (x / size.width * n).toInt().coerceIn(0, n - 1)
-            fun gain(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad) * 12f).coerceIn(-12f, 12f).let { if (abs(it) < 0.6f) 0f else (it * 2).roundToInt() / 2f }
+            fun gain(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad).coerceAtLeast(1f) * 12f).coerceIn(-12f, 12f).let { if (abs(it) < 0.6f) 0f else (it * 2).roundToInt() / 2f }
             awaitEachGesture { val f = awaitFirstDown(); f.consume(); var i = at(f.position.x); hold = i; app.platform.tick(); set(i, gain(f.position.y))
                 try { drag(f.id) { c -> c.consume(); val to = at(c.position.x); val g = gain(c.position.y); val w = if (to >= i) 1 else -1; while (i != to) { i += w; set(i, g) }; hold = i; set(i, g) } } finally { hold = -1; end() } } }
             .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); over = if (e.type == PointerEventType.Exit || e.changes.first().type != PointerType.Mouse) -1 else (e.changes.first().position.x / size.width * n).toInt().coerceIn(0, n - 1) } } }) {
             val cell = size.width / n; val w = min(cell * 0.56f, 30.dp.toPx()); val pad = 13.dp.toPx(); val mid = size.height / 2; val r = CornerRadius(w / 2); val on = if (s.on) 1f else 0.4f
-            for (i in 0 until n) { val x = cell * (i + 0.5f); val big = i == hold; val y = mid - v[i].value / 12f * (mid - pad); val c = lerp(p.glow, p.second, i / (n - 1f)); val o = Offset(x - w / 2, 0f)
+            for (i in 0 until n) { val x = cell * (i + 0.5f); val big = i == hold; val y = mid - v[i].value.coerceIn(-12f, 12f) / 12f * (mid - pad); val c = lerp(p.glow, p.second, i / (n - 1f)); val o = Offset(x - w / 2, 0f)
                 drawRoundRect(p.text.copy(if (i == over || big) 0.15f else 0.085f), o, Size(w, size.height), r); drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.20f else 0.8f), Color.Transparent, Color.White.copy(if (p.dark) 0.08f else 0.4f))), o, Size(w, size.height), r, style = Stroke(1.dp.toPx()))
-                clipPath(Path().apply { addRoundRect(RoundRect(Rect(o, Size(w, size.height)), r)) }) { drawRect(Brush.verticalGradient(listOf(lerp(c, Color.White, if (p.dark) 0.25f else 0f).copy(0.95f * on), c.copy(0.55f * on)), min(y, mid), max(y, mid) + 1f), Offset(o.x, min(y, mid)), Size(w, abs(y - mid))) }
+                val span = abs(y - mid)
+                if (span >= 0.5f && w > 0f) drawRoundRect(
+                    Brush.verticalGradient(listOf(lerp(c, Color.White, if (p.dark) 0.25f else 0f).copy(0.95f * on), c.copy(0.55f * on)), min(y, mid), max(y, mid) + 1f),
+                    Offset(o.x, min(y, mid)), Size(w, span), CornerRadius(min(w, span) / 2f)
+                )
                 drawLine(p.text.copy(0.22f), Offset(x - w * 0.22f, mid), Offset(x + w * 0.22f, mid), 1.5.dp.toPx(), StrokeCap.Round)
                 val tw = w + (if (big) 9 else 5).dp.toPx(); val th = (if (big) 17 else 14).dp.toPx(); val q = Offset(x - tw / 2, y - th / 2); for (k in 3 downTo 1) drawRoundRect(Color.Black.copy(0.07f), q + Offset(0f, k * 1.1.dp.toPx()), Size(tw, th), CornerRadius(th / 2)); drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFE6E8EF)), q.y, q.y + th), q, Size(tw, th), CornerRadius(th / 2)); drawLine(Color(0xFF14161A).copy(0.35f), Offset(x - tw * 0.18f, y), Offset(x + tw * 0.18f, y), 1.6.dp.toPx(), StrokeCap.Round) } }
         Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) { SoundSettings.HZ.forEach { h -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { T(tone(h), Type.tag.copy(letterSpacing = 0.sp), color = p.soft) } } }
