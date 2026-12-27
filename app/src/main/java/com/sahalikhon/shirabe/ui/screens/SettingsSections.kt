@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
@@ -252,7 +252,7 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
                     )
                 },
                 trailingContent = {
-                    Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
                 modifier = Modifier.clickable { onOpen(item.section) },
             )
@@ -792,7 +792,7 @@ private fun AboutSection() {
     ListItem(
         headlineContent = { Text(stringResource(R.string.terms)) },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable { showTerms = true },
     )
@@ -800,7 +800,7 @@ private fun AboutSection() {
         headlineContent = { Text(stringResource(R.string.github_repo)) },
         supportingContent = { Text("github.com/saha-likhon/shirabe") },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable {
             runCatching {
@@ -822,7 +822,7 @@ private fun AboutSection() {
         headlineContent = { Text(stringResource(R.string.about_telegram)) },
         supportingContent = { Text("@saha807") },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable {
             runCatching {
@@ -836,7 +836,7 @@ private fun AboutSection() {
         headlineContent = { Text(stringResource(R.string.about_email)) },
         supportingContent = { Text("sahalikhon.official@gmail.com") },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable {
             runCatching {
