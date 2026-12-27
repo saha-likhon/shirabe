@@ -103,6 +103,12 @@ class WalkTest {
         back(); assertTrue(app.nav.open); assertEquals("cover", app.nav.side); val hand = on(); assertTrue("something in hand", hand.isNotEmpty()); key(KeyEvent.KEYCODE_DPAD_UP); println("up: ${on()}"); assertNotEquals("the remote works again", hand, on()); key(KeyEvent.KEYCODE_DPAD_CENTER); assertTrue(app.nav.open); back(); assertFalse(app.nav.open); assertTrue(app.nav.inBar); assertTrue(on() in listOf("Pause", "Play"))
     }
     /** The song at the foot of a television: whatever way one comes, the remote is on Pause; Up, Back and OK each lead to one place, and never round in a circle. */
+    /** The channel keys of the remote change the song, on a page and in the player; in the studio they are left to its points. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun theChannelKeys() { Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, welcomed = true, updates = false) }; pass(2000)
+        org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); fun at() = app.player.queue.value.index
+        rule.runOnUiThread { app.player.play((1..9).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }, 3) }; pass(900); assertEquals(3, at()); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals(4, at()); key(KeyEvent.KEYCODE_CHANNEL_DOWN); assertEquals(3, at())
+        rule.runOnUiThread { app.nav.show(); app.player.sleep(25) }; pass(1500); snap("tv-sleep"); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals(4, at()); rule.runOnUiThread { app.nav.go(Page.Studio) }; pass(1500); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("in the studio", 4, at()) }
+
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun theSongAtTheFoot() {
         Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, welcomed = true, updates = false) }; pass(2500)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val nav = app.nav

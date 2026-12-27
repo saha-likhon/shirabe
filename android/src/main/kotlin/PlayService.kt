@@ -129,7 +129,7 @@ class PlayService : MediaLibraryService() {
 /** The song on the home screen. */
 class Widget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { val app = (c.applicationContext as BbmApplication).bbm; app.scope.launch { draw(c.applicationContext, app) } }
-    override fun onReceive(c: Context, i: Intent) { val app = (c.applicationContext as BbmApplication).bbm; when (i.action) { "play" -> app.player.toggle(); "next" -> app.player.next(); "prev" -> app.player.previous(); else -> super.onReceive(c, i) } }
+    override fun onReceive(c: Context, i: Intent) { val app = (c.applicationContext as BbmApplication).bbm; when (i.action) { "play" -> app.player.toggle(); "next" -> app.player.next(); "prev" -> app.player.previous(); "like" -> app.player.queue.value.current?.takeIf { !it.live }?.let { app.like(it) }; else -> super.onReceive(c, i) } }
     companion object { private var last: Pair<String?, Bitmap?>? = null
         suspend fun draw(c: Context, app: Bbm) { val m = AppWidgetManager.getInstance(c) ?: return; val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java)); if (ids.isEmpty()) return; val t = app.player.queue.value.current; val v = RemoteViews(c.packageName, R.layout.widget)
             fun act(a: String) = PendingIntent.getBroadcast(c, a.hashCode(), Intent(c, Widget::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
