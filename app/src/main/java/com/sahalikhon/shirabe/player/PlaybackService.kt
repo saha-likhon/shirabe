@@ -10,7 +10,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -37,7 +39,6 @@ import kotlinx.coroutines.withContext
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -94,6 +95,12 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Per-item User-Agent of the resolving InnerTube client.
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(this, UaDataSource.Factory()),
+                ),
+            )
             .build()
 
         player.addListener(playerListener)
@@ -157,7 +164,7 @@ class PlaybackService : MediaLibraryService() {
                         val uri = if (!path.isNullOrBlank() && File(path).exists()) {
                             Uri.fromFile(File(path)).toString()
                         } else {
-                            runCatching { innerTube.stream(song.id)?.url }.getOrNull()
+                            runCatching { innerTube.stream(song.id)?.playbackUri() }.getOrNull()
                         } ?: continue
                         kept.add(song)
                         items.add(song.toPlayableMediaItem(uri))
