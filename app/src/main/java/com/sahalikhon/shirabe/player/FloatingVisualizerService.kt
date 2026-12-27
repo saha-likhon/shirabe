@@ -144,8 +144,8 @@ class FloatingVisualizerService : Service() {
         /** Wave height (dp) at 100% size; mirrors VISUALIZER_BASE_DP. */
         private const val BASE_HEIGHT_DP = 88
 
-        /** Stitch accent teal (ui/theme Accent), static colour mode. */
-        private const val STATIC_COLOR = 0xFF2D9D8F.toInt()
+        /** Figma accent lime (ui/theme Accent), static colour mode. */
+        private const val STATIC_COLOR = 0xFFD7FA77.toInt()
 
         fun start(context: Context) {
             if (!AndroidSettings.canDrawOverlays(context)) return

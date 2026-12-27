@@ -23,24 +23,24 @@ import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 
 /**
- * Approved Stitch design (2026-12-27): mature dark premium / clean light,
- * flat Material You, 12dp corners, one muted teal accent. Backgrounds
- * and surfaces are the fixed tokens in Color.kt.
+ * Approved Figma Make design (2026-12-27): near-black olive surfaces,
+ * one lime-green accent, rounded cards, glass mini-player/nav.
+ * Backgrounds and surfaces are the fixed tokens in Color.kt.
  */
-private fun stitchScheme(dark: Boolean): ColorScheme {
-    val accent = Accent
+private fun figmaScheme(dark: Boolean): ColorScheme {
+    val accent = if (dark) Accent else AccentOnLight
     return if (dark) {
         darkColorScheme(
             primary = accent,
             onPrimary = OnAccent,
             primaryContainer = AccentContainerDark,
-            onPrimaryContainer = Color(0xFFB9EAE2),
+            onPrimaryContainer = OnAccentContainerDark,
             secondary = TextDarkSecondary,
             onSecondary = BgDark,
             secondaryContainer = SurfaceDarkVariant,
             onSecondaryContainer = TextDark,
-            tertiary = accent,
-            onTertiary = OnAccent,
+            tertiary = WaveDark,
+            onTertiary = TextDark,
             background = BgDark,
             onBackground = TextDark,
             surface = SurfaceDark,
@@ -50,25 +50,25 @@ private fun stitchScheme(dark: Boolean): ColorScheme {
             surfaceContainer = SurfaceDark,
             surfaceContainerHigh = SurfaceDarkHigh,
             surfaceContainerHighest = SurfaceDarkVariant,
-            surfaceContainerLow = Color(0xFF15181E),
+            surfaceContainerLow = GlassDark,
             surfaceContainerLowest = BgDarkDeep,
             outline = OutlineDark,
-            outlineVariant = Color(0xFF242934),
+            outlineVariant = OutlineDark,
             error = ErrorDark,
-            onError = Color(0xFF2B0B0B),
+            onError = Color(0xFF3A0A06),
         )
     } else {
         lightColorScheme(
             primary = accent,
             onPrimary = Color.White,
-            primaryContainer = AccentContainerLight,
-            onPrimaryContainer = Color(0xFF0E3A34),
+            primaryContainer = AccentFillLight,
+            onPrimaryContainer = OnAccentLight,
             secondary = TextLightSecondary,
             onSecondary = Color.White,
             secondaryContainer = SurfaceLightVariant,
             onSecondaryContainer = TextLight,
-            tertiary = accent,
-            onTertiary = Color.White,
+            tertiary = WaveLight,
+            onTertiary = TextLight,
             background = BgLight,
             onBackground = TextLight,
             surface = SurfaceLight,
@@ -77,11 +77,11 @@ private fun stitchScheme(dark: Boolean): ColorScheme {
             onSurfaceVariant = TextLightSecondary,
             surfaceContainer = SurfaceLight,
             surfaceContainerHigh = SurfaceLightVariant,
-            surfaceContainerHighest = Color(0xFFE8EAEE),
-            surfaceContainerLow = BgLight,
-            surfaceContainerLowest = SurfaceLight,
+            surfaceContainerHighest = SurfaceLightVariant,
+            surfaceContainerLow = GlassLight,
+            surfaceContainerLowest = BgLight,
             outline = OutlineLight,
-            outlineVariant = Color(0xFFECEEF1),
+            outlineVariant = OutlineLight,
             error = ErrorLight,
             onError = Color.White,
         )
@@ -91,10 +91,10 @@ private fun stitchScheme(dark: Boolean): ColorScheme {
 private fun ColorScheme.asAmoled(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
-    surfaceVariant = Color(0xFF12151B),
-    surfaceContainer = Color(0xFF0B0D11),
-    surfaceContainerHigh = Color(0xFF15181E),
-    surfaceContainerHighest = Color(0xFF1A1D24),
+    surfaceVariant = GlassDark,
+    surfaceContainer = BgDarkDeep,
+    surfaceContainerHigh = GlassDark,
+    surfaceContainerHighest = SurfaceDark,
     surfaceContainerLow = Color.Black,
     surfaceContainerLowest = Color.Black,
     onBackground = TextDark,
@@ -103,7 +103,7 @@ private fun ColorScheme.asAmoled(): ColorScheme = copy(
 
 /**
  * Full theme from user prefs: [ThemeMode] (SYSTEM/LIGHT/DARK/AMOLED true
- * black) on the approved Stitch tokens; Material You dynamic color
+ * black) on the approved Figma tokens; Material You dynamic color
  * remains opt-in.
  */
 @Composable
@@ -121,9 +121,11 @@ fun ShirabeTheme(
     var scheme = when {
         prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> stitchScheme(dark)
+        else -> figmaScheme(dark)
     }
-    if (prefs.themeMode == ThemeMode.AMOLED) scheme = scheme.asAmoled()
+    if (prefs.themeMode == ThemeMode.AMOLED) {
+        scheme = figmaScheme(dark = true).asAmoled()
+    }
 
     // System bars follow the theme: without this the nav bar stayed
     // light (dark icons on light scrim) in Dark/AMOLED. Edge-to-edge is
@@ -146,12 +148,13 @@ fun ShirabeTheme(
     }
     MaterialTheme(
         colorScheme = scheme,
+        typography = ShirabeTypography,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(12.dp),
-            large = RoundedCornerShape(16.dp),
-            extraLarge = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(28.dp),
         ),
         content = content,
     )

@@ -21,6 +21,7 @@ import com.sahalikhon.shirabe.data.ArtistPage
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.Lyrics
+import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Repo
 import com.sahalikhon.shirabe.data.SearchResults
 import com.sahalikhon.shirabe.data.Settings
@@ -72,6 +73,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- settings / navigation ----
     private val _prefs = MutableStateFlow(Settings.Prefs())
     val prefs: StateFlow<Settings.Prefs> = _prefs.asStateFlow()
+
+    /** False until DataStore has emitted once (onboarding gate). */
+    private val _prefsLoaded = MutableStateFlow(false)
+    val prefsLoaded: StateFlow<Boolean> = _prefsLoaded.asStateFlow()
 
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -242,24 +247,75 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var deviceScanJob: Job? = null
 
     /**
-     * (Re)scan songs on the phone. No-op without the audio permission
-     * (the Library Device tab owns the request flow) and, unless
-     * [force], after the first successful scan.
+     * (Re)scan offline songs for the chosen source. Folder choice
+     * needs no runtime permission; all-audio needs the permission
+     * (Library/onboarding own the request flow). Unless [force],
+     * no-op after the first successful scan.
      */
     fun scanDeviceSongs(force: Boolean = false) {
         val app = getApplication<Application>()
-        if (!DeviceMusic.hasPermission(app)) return
         if (deviceScanned && !force) return
         if (deviceScanJob?.isActive == true && !force) return
         deviceScanJob?.cancel()
         deviceScanJob = viewModelScope.launch {
-            _deviceLoading.value = true
             val prefs = runCatching { settings.current() }.getOrNull() ?: _prefs.value
+            val folderMode = prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
+                prefs.onboardingFolderUri.isNotBlank()
+            if (!folderMode && !DeviceMusic.hasPermission(app)) return@launch
+            _deviceLoading.value = true
             val songs = DeviceMusic.scan(app, prefs)
             cache(songs)
             _deviceSongs.value = songs
             deviceScanned = true
             _deviceLoading.value = false
+        }
+    }
+
+    /**
+     * Finish first-launch onboarding: persist acceptance + source
+     * choice, scan immediately when a source was granted/picked,
+     * and land in Library so device songs (or the permission card,
+     * if denied) are visible. Skip lands on Home.
+     */
+    /** Change offline source from Settings, then rescan in order. */
+    fun setMusicSource(
+        choice: MusicSourceChoice,
+        folderUri: String = "",
+        libraryFolders: String? = null,
+        scan: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                if (libraryFolders != null) settings.setLibraryFolders(libraryFolders)
+                if (folderUri.isNotBlank()) settings.setOnboardingFolderUri(folderUri)
+                settings.setMusicSourceChoice(choice)
+            }
+            if (scan) scanDeviceSongs(force = true)
+        }
+    }
+
+    fun completeOnboarding(
+        choice: MusicSourceChoice,
+        granted: Boolean = false,
+        folderUri: String = "",
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                if (folderUri.isNotBlank()) settings.setOnboardingFolderUri(folderUri)
+                settings.setMusicSourceChoice(choice)
+                settings.setOnboardingAccepted(true)
+            }
+            when (choice) {
+                MusicSourceChoice.FOLDER -> {
+                    scanDeviceSongs(force = true)
+                    goRoot(Screen.Library)
+                }
+                MusicSourceChoice.ALL_AUDIO -> {
+                    if (granted) scanDeviceSongs(force = true)
+                    goRoot(Screen.Library)
+                }
+                else -> goRoot(Screen.Home)
+            }
         }
     }
 
@@ -398,7 +454,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        viewModelScope.launch { settings.prefs.collect { _prefs.value = it } }
+        viewModelScope.launch {
+            settings.prefs.collect {
+                _prefs.value = it
+                _prefsLoaded.value = true
+            }
+        }
         viewModelScope.launch { dao.liked().collect { list ->
             _liked.value = list
             _likedIds.value = list.map { it.id }.toSet()

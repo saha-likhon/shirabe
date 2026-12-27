@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,7 +75,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.LibrarySource
+import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.data.VisualizerColorMode
@@ -516,12 +519,50 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
                 )
             }
             val existing = prefs.libraryFolders.lines().filter { it.isNotBlank() }
-            if (uri.toString() !in existing) {
-                val updated = (existing + uri.toString()).joinToString("\n")
-                vm.updateSettings { it.setLibraryFolders(updated) }
+            val updated = if (uri.toString() in existing) {
+                existing.joinToString("\n")
+            } else {
+                (existing + uri.toString()).joinToString("\n")
             }
+            // Picking a folder here makes it the offline source,
+            // exactly like the onboarding choice.
+            vm.setMusicSource(
+                MusicSourceChoice.FOLDER,
+                folderUri = uri.toString(),
+                libraryFolders = updated,
+                scan = true,
+            )
         }
     }
+
+    val allowAllLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        vm.setMusicSource(MusicSourceChoice.ALL_AUDIO, scan = granted)
+    }
+
+    SettingsLabel("Where your songs come from")
+    SettingsBodyText(
+        when (prefs.musicSourceChoice) {
+            MusicSourceChoice.FOLDER ->
+                "Only songs inside your chosen folder are shown."
+            MusicSourceChoice.ALL_AUDIO ->
+                "Every song on your phone and SD card is shown."
+            else -> "Choose a folder, or allow all audio on this phone."
+        },
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { addFolderLauncher.launch(null) }) {
+            Text("Choose a folder")
+        }
+        OutlinedButton(
+            onClick = { allowAllLauncher.launch(DeviceMusic.permission) },
+        ) {
+            Text("Allow all audio")
+        }
+    }
+    Spacer(Modifier.height(8.dp))
 
     SettingsLabel(stringResource(R.string.library_folders))
     SettingsBodyText(stringResource(R.string.library_folders_desc))
@@ -742,7 +783,15 @@ private fun AboutSection() {
         AlertDialog(
             onDismissRequest = { showTerms = false },
             title = { Text(stringResource(R.string.terms)) },
-            text = { Text(stringResource(R.string.about_license)) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    TermsCards()
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { showTerms = false }) { Text("OK") }
             },

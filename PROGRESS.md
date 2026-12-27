@@ -138,3 +138,59 @@ theme incl. AMOLED black.
   About-screen display not added yet.
 - Note: these changes were swept into commit 1a0e14f (Companion removal)
   by concurrent work; tree clean after.
+
+## 2026-12-27 Figma redesign + onboarding + offline permission (local, NOT pushed)
+- Saha approved Figma Make "Shirabe UI Preview" (Online icon changed
+  Home -> globe). Implemented its identity across Light/Dark/AMOLED:
+  olive-black dark bg #10110F, surface/card #20221E, lime accent
+  #D7FA77, on-accent #171F0B, text #F4F5EF / #ADB0A7, line
+  #30332B, wave #454C38, glass #161814 at 93% alpha; light bg
+  #FAFBF6, surface #E9EDE3, accent fill #CBE96B, accent mark/text
+  #426119, on-accent #1D2C09, text #191D16 / #52594B, line
+  #D7DCCF, wave #B8C1AC, glass #F6F8EF at 93%. AMOLED true black +
+  dark accent/text. (Exact values inspected from the Figma Make
+  generated code 2026-12-27, replacing the first coherent set;
+  container levels Figma does not name are derived tonal steps.)
+  Radii: featured/artwork 16dp, shelf artwork + mini-player 12dp,
+  tiles/nav 8dp, mini-player artwork 6dp, chips/pills full.
+  Greeting: Jakarta 800, -0.045em tracking.
+- Typography bundled: Plus Jakarta Sans Bold/ExtraBold headlines
+  (tight tracking), Inter Medium-SemiBold-Bold-ExtraBold UI/body
+  (res/font, OFL licences in assets/licenses). Shapes 8/12/16/20/28.
+- Bottom nav Online icon = Language (globe); glass nav bar and
+  floating rounded glass mini-player. No feature removed.
+- New app icon (Saha selected option 5 of 5, 2026-12-27): chibi
+  girl, white/lime headphones, lime star, dark olive glow.
+  Replaced everywhere: adaptive launcher (artwork at 80% with
+  feathered edges over #171C0A so masks do not double-crop;
+  character inside safe zone), legacy mipmap densities + round,
+  in-app branding (Home header, onboarding Welcome, About, lock
+  screen). Old lavender/mint/starlight/rose alias icons deleted;
+  the disabled alias components now point at the new icon so
+  upgraded installs keep a launcher entry. Notification/widget/
+  shortcut keep the monochrome music-note vector (small-icon
+  silhouette requirement).
+- Offline songs fix: permission asked on app launch (all-audio
+  choice) and on every Library visit until granted (denial no longer
+  suppresses re-asking; once per visit, no loop); prominent Library
+  permission card with Allow + Open app settings; songs list no
+  longer hidden behind the card; granted-but-empty shows message +
+  Rescan. MediaStore query no longer IS_MUSIC-only (hid real songs);
+  excludes ringtone/alarm/notification only.
+- First-launch onboarding (own wording): Welcome/terms cards
+  (online/offline, privacy, permissions, EQ/visualizer, as-is,
+  GPL-3.0) with "Sounds good — start listening", then source choice:
+  "Just one folder" (SAF OpenDocumentTree, persistable permission,
+  recursive DocumentsContract scan, playable content URIs) /
+  "Every song on this phone" (Allow all audio -> permission +
+  MediaStore scan) / "Skip for now". Persisted in DataStore
+  (onboarding_accepted, music_source_choice, onboarding_folder_uri);
+  existing installs see it once. Same choice changeable in
+  Settings > Library; terms re-readable in Settings > About.
+- versionCode 2 -> 3 (versionName stays 1.0.0).
+- Static checks only: XML well-formed, brace scan clean, no
+  teal/Stitch leftovers in code, font files verified TrueType.
+  No Gradle/device test (sandbox loopback blocked); CI + Saha phone
+  test pending. Untested: onboarding flow, folder picker/persistable
+  permission, permission dialogs, device-song scan/playback, new
+  theme/font rendering in all modes.

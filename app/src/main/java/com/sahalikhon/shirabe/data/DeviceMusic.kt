@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -38,12 +39,97 @@ object DeviceMusic {
         ContextCompat.checkSelfPermission(context, permission) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** All device songs (title-sorted), filtered by library settings. */
+    /**
+     * All offline songs for the chosen source (title-sorted).
+     * FOLDER choice scans the picked SAF tree recursively and needs
+     * no runtime permission; otherwise the MediaStore library is used
+     * (caller checks the audio permission first).
+     */
     suspend fun scan(context: Context, prefs: Settings.Prefs): List<Song> =
         withContext(Dispatchers.IO) {
-            runCatching { query(context.applicationContext, prefs) }
-                .getOrDefault(emptyList())
+            runCatching {
+                if (prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
+                    prefs.onboardingFolderUri.isNotBlank()
+                ) {
+                    scanFolder(context.applicationContext, prefs.onboardingFolderUri)
+                } else {
+                    query(context.applicationContext, prefs)
+                }
+            }.getOrDefault(emptyList())
         }
+
+    private val audioExtensions = setOf(
+        "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav",
+        "wma", "aiff", "aif", "amr", "mid", "midi", "mp4",
+    )
+
+    /**
+     * Recursive SAF tree walk via DocumentsContract (no extra
+     * dependency). Songs keep their document content URIs, so the
+     * existing local playback path plays them unchanged. Metadata
+     * beyond the file name is not read here (basic): title from the
+     * file name, artist left as unknown.
+     */
+    private fun scanFolder(context: Context, treeUriString: String): List<Song> {
+        val treeUri = Uri.parse(treeUriString)
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val songs = mutableListOf<Song>()
+        val stack = ArrayDeque<Pair<String, String>>() // documentId to folder name
+        stack.addLast(rootId to "")
+        var guard = 0
+        while (stack.isNotEmpty() && guard < 500) {
+            guard++
+            val (parentId, folderName) = stack.removeLast()
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, parentId,
+            )
+            val columns = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
+            context.contentResolver.query(childrenUri, columns, null, null, null)
+                ?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    )
+                    val nameCol = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    )
+                    val mimeCol = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    )
+                    while (cursor.moveToNext()) {
+                        val docId = cursor.getString(idCol) ?: continue
+                        val name = cursor.getString(nameCol).orEmpty()
+                        val mime = cursor.getString(mimeCol).orEmpty()
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            stack.addLast(docId to name)
+                            continue
+                        }
+                        val ext = name.substringAfterLast('.', "").lowercase()
+                        if (!mime.startsWith("audio/") && ext !in audioExtensions) {
+                            continue
+                        }
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(
+                            treeUri, docId,
+                        )
+                        songs += Song(
+                            id = Song.LOCAL_ID_PREFIX + "folder:" +
+                                docUri.toString().hashCode().toUInt().toString(),
+                            title = name.substringBeforeLast('.')
+                                .ifBlank { "Unknown" },
+                            artist = "Unknown artist",
+                            album = folderName.ifBlank { null },
+                            durationSec = 0,
+                            artworkUrl = null,
+                            localUri = docUri.toString(),
+                        )
+                    }
+                }
+        }
+        return songs.sortedBy { it.title.lowercase() }
+    }
 
     private fun query(context: Context, prefs: Settings.Prefs): List<Song> {
         val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -68,7 +154,12 @@ object DeviceMusic {
         context.contentResolver.query(
             audio,
             columns.toTypedArray(),
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+            // Not IS_MUSIC-only: many real songs (downloads, some
+            // rips) are not flagged as music and were hidden. Keep
+            // all audio except ringtones/alarms/notifications.
+            "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
+                "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
+                "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0",
             null,
             "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
         )?.use { cursor ->
