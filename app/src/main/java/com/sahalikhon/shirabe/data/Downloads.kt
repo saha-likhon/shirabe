@@ -70,7 +70,7 @@ object DownloadManager {
             val existing = if (target.exists()) target.length() else 0L
             setProgress(song.id, 0, "Downloading")
             val ok = withContext(Dispatchers.IO) {
-                transfer(stream.url, target, existing) { percent ->
+                transfer(stream.url, target, existing, stream.userAgent) { percent ->
                     setProgress(song.id, percent, "Downloading")
                 }
             }
@@ -111,10 +111,12 @@ object DownloadManager {
         url: String,
         target: File,
         existingBytes: Long,
+        // Same UA as the resolving InnerTube client (URL is bound to it).
+        userAgent: String = "",
         onPercent: (Int) -> Unit,
     ): Boolean {
         val request = Request.Builder().url(url)
-            .header("User-Agent", "Mozilla/5.0")
+            .header("User-Agent", userAgent.ifBlank { "Mozilla/5.0" })
             .apply {
                 if (existingBytes > 0) header("Range", "bytes=$existingBytes-")
             }
