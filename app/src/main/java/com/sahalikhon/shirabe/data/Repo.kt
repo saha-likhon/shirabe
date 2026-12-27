@@ -32,6 +32,7 @@ class Repo(context: Context) {
         runCatching { settings.current().cookie }.getOrDefault("")
     })
     val lyricsRepo = LyricsRepo(dao)
+    val homeCache = HomeCache(appContext)
 
     suspend fun recordPlay(song: Song) {
         dao.insertSong(SongEntity.from(song))
