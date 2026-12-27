@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -17,6 +18,7 @@ import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.AlbumPage
 import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.ArtistPage
+import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.Lyrics
 import com.sahalikhon.shirabe.data.Repo
@@ -33,6 +35,7 @@ import com.sahalikhon.shirabe.data.innertube.StreamError
 import com.sahalikhon.shirabe.data.innertube.StreamResult
 import com.sahalikhon.shirabe.player.PlaybackService
 import java.io.File
+import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
@@ -228,6 +231,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _downloaded = MutableStateFlow<List<SongEntity>>(emptyList())
     val downloaded: StateFlow<List<SongEntity>> = _downloaded.asStateFlow()
 
+    // ---- offline device music (MediaStore) ----
+    private val _deviceSongs = MutableStateFlow<List<Song>>(emptyList())
+    val deviceSongs: StateFlow<List<Song>> = _deviceSongs.asStateFlow()
+
+    private val _deviceLoading = MutableStateFlow(false)
+    val deviceLoading: StateFlow<Boolean> = _deviceLoading.asStateFlow()
+
+    @Volatile private var deviceScanned = false
+    private var deviceScanJob: Job? = null
+
+    /**
+     * (Re)scan songs on the phone. No-op without the audio permission
+     * (the Library Device tab owns the request flow) and, unless
+     * [force], after the first successful scan.
+     */
+    fun scanDeviceSongs(force: Boolean = false) {
+        val app = getApplication<Application>()
+        if (!DeviceMusic.hasPermission(app)) return
+        if (deviceScanned && !force) return
+        if (deviceScanJob?.isActive == true && !force) return
+        deviceScanJob?.cancel()
+        deviceScanJob = viewModelScope.launch {
+            _deviceLoading.value = true
+            val prefs = runCatching { settings.current() }.getOrNull() ?: _prefs.value
+            val songs = DeviceMusic.scan(app, prefs)
+            cache(songs)
+            _deviceSongs.value = songs
+            deviceScanned = true
+            _deviceLoading.value = false
+        }
+    }
+
     private val _playlists = MutableStateFlow<List<PlaylistEntity>>(emptyList())
     val playlists: StateFlow<List<PlaylistEntity>> = _playlists.asStateFlow()
 
@@ -280,6 +315,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed.asStateFlow()
 
+    /** Pitch shift in semitones, -12..12 (0 = original). */
+    private val _pitch = MutableStateFlow(0)
+    val pitch: StateFlow<Int> = _pitch.asStateFlow()
+
+    /** Basic reverse-scrub on/off (see [setReverse]). */
+    private val _reverse = MutableStateFlow(false)
+    val reverse: StateFlow<Boolean> = _reverse.asStateFlow()
+    private var reverseJob: Job? = null
+
     private val _sleepMinutes = MutableStateFlow(0)
     val sleepMinutes: StateFlow<Int> = _sleepMinutes.asStateFlow()
     private var sleepJob: Job? = null
@@ -329,7 +373,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // URL and re-resolve the current song once before giving up.
             val song = _currentSong.value
             val c = controller
-            if (song != null && c != null && retriedSongId != song.id) {
+            if (song != null && !song.isLocal && c != null && retriedSongId != song.id) {
                 retriedSongId = song.id
                 innerTube.invalidateStream(song.id)
                 viewModelScope.launch {
@@ -368,6 +412,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connectController()
         loadHome()
 
+        // Silent auto update check: at most once per 3 hours, and only
+        // speaks up when a newer release than this build exists.
+        viewModelScope.launch {
+            val p = runCatching { settings.current() }.getOrNull() ?: return@launch
+            val stale = System.currentTimeMillis() - p.lastUpdateCheckMs > 3 * 60 * 60_000L
+            if (p.autoUpdateCheck && stale) checkUpdate(silent = true)
+        }
+
         // Position polling for seek bar / synced lyrics.
         viewModelScope.launch {
             while (true) {
@@ -398,8 +450,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val c = future.get()
                         controller = c
                         c.addListener(playerListener)
-                        _speed.value = _prefs.value.playbackSpeed
-                        runCatching { c.setPlaybackSpeed(_speed.value) }
+                        // Restore saved speed + pitch together (prefs flow
+                        // may not have emitted yet, so read Settings once).
+                        viewModelScope.launch {
+                            val p = runCatching { settings.current() }.getOrNull()
+                            if (p != null) {
+                                _speed.value = p.playbackSpeed
+                                _pitch.value = p.pitchSemitones.coerceIn(-12, 12)
+                            }
+                            applyPlaybackParameters()
+                        }
                         syncFromPlayer()
                     }.onFailure { showMessage("Player connect failed: ${it.message}") }
                 },
@@ -439,8 +499,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ).also { songCache[it.id] = it }
     }
 
-    /** Local download file if present, else a resolved stream URL. */
+    /**
+     * Device song content:// URI, else local download file, else a
+     * resolved stream URL. Local songs never hit the stream resolver.
+     */
     private suspend fun resolveUri(song: Song, video: Boolean = false): String? {
+        song.localContentUri()?.let { return if (video) null else it }
         if (!video) {
             val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
             if (!path.isNullOrBlank() && File(path).exists()) {
@@ -534,7 +598,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             queueFillJob = viewModelScope.launch {
                 val following: List<Song>
                 val preceding: List<Song>
-                if (songs.size == 1) {
+                if (songs.size == 1 && !tapped.isLocal) {
                     val related = runCatching { innerTube.related(tapped.id) }
                         .getOrDefault(emptyList())
                         .filter { it.id != tapped.id }
@@ -543,8 +607,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     following = related
                     preceding = emptyList()
                 } else {
-                    following = songs.drop(start + 1)
-                    preceding = songs.take(start)
+                    following = if (songs.size == 1) emptyList() else songs.drop(start + 1)
+                    preceding = if (songs.size == 1) emptyList() else songs.take(start)
                 }
                 for (song in following) {
                     if (!isActive) return@launch
@@ -580,6 +644,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _positionMs.value = positionMs
     }
 
+    /** Relative seek (e.g. -10s / +10s chips), clamped to the track. */
+    fun seekBy(deltaMs: Long) {
+        val c = controller ?: return
+        val duration = runCatching { c.duration }.getOrDefault(0L)
+        var target = (runCatching { c.currentPosition }.getOrDefault(_positionMs.value) +
+            deltaMs).coerceAtLeast(0L)
+        if (duration > 0) target = target.coerceAtMost(duration)
+        seekTo(target)
+    }
+
     fun jumpToQueue(index: Int) {
         val c = controller ?: return
         runCatching {
@@ -603,10 +677,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { controller?.repeatMode = nextMode }
     }
 
+    /**
+     * Speed and pitch are applied as one [PlaybackParameters] so changing
+     * one never resets the other (setPlaybackSpeed alone would drop pitch
+     * back to 1f). Pitch factor for n semitones is 2^(n/12).
+     */
+    private fun applyPlaybackParameters() {
+        val pitchFactor = 2.0.pow(_pitch.value / 12.0).toFloat()
+        runCatching {
+            controller?.playbackParameters =
+                PlaybackParameters(_speed.value.coerceIn(0.25f, 2f), pitchFactor)
+        }
+    }
+
     fun setSpeed(speed: Float) {
-        _speed.value = speed
-        runCatching { controller?.setPlaybackSpeed(speed) }
-        viewModelScope.launch { runCatching { settings.setSpeed(speed) } }
+        _speed.value = speed.coerceIn(0.25f, 2f)
+        applyPlaybackParameters()
+        viewModelScope.launch { runCatching { settings.setSpeed(_speed.value) } }
+    }
+
+    fun setPitch(semitones: Int) {
+        _pitch.value = semitones.coerceIn(-12, 12)
+        applyPlaybackParameters()
+        viewModelScope.launch {
+            runCatching { settings.setPitchSemitones(_pitch.value) }
+        }
+    }
+
+    /**
+     * Basic reverse-scrub, NOT true DSP reverse playback: while on, a job
+     * steps the position backwards (seek back 500 ms every 400 ms) while
+     * the player keeps playing, so short forward fragments are heard in
+     * reverse order — choppy by design. Turning it off cancels the job
+     * and resumes normal forward play.
+     */
+    fun setReverse(enabled: Boolean) {
+        if (_reverse.value == enabled) return
+        _reverse.value = enabled
+        reverseJob?.cancel()
+        reverseJob = null
+        if (!enabled) {
+            runCatching { controller?.play() }
+            return
+        }
+        reverseJob = viewModelScope.launch {
+            runCatching { controller?.play() }
+            while (isActive && _reverse.value) {
+                delay(400)
+                val c = controller ?: continue
+                val pos = runCatching { c.currentPosition }.getOrDefault(0L)
+                if (pos <= 0L) {
+                    runCatching { c.pause() }
+                    _reverse.value = false
+                    break
+                }
+                runCatching { c.seekTo((pos - 500L).coerceAtLeast(0L)) }
+                _positionMs.value = (pos - 500L).coerceAtLeast(0L)
+            }
+        }
     }
 
     /** Pause playback after [minutes]; 0 cancels. */
@@ -716,6 +844,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun download(song: Song) {
+        if (song.isLocal) {
+            showMessage("Already on your device: ${song.title}")
+            return
+        }
         cache(listOf(song))
         viewModelScope.launch {
             showMessage("Downloading: ${song.title}")
@@ -854,16 +986,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun checkUpdate() {
+    /**
+     * Manual check fills [updateResult]; the silent auto check (init,
+     * every 3h when enabled) only messages when a newer release than
+     * this build (1.0.0) exists. Either way the attempt is timestamped.
+     */
+    fun checkUpdate(silent: Boolean = false) {
         viewModelScope.launch {
-            _updateResult.value = "Checking…"
+            runCatching { settings.setLastUpdateCheckMs(System.currentTimeMillis()) }
+            if (!silent) _updateResult.value = "Checking…"
             val latest = runCatching { UpdateCheck.latestRelease() }.getOrNull()
+            if (silent) {
+                if (latest != null && isNewerVersion(latest.first, "1.0.0")) {
+                    showMessage("Update available: ${latest.first}")
+                }
+                return@launch
+            }
             _updateResult.value = if (latest == null) {
                 "No update info available"
             } else {
                 "Latest release: ${latest.first}\n${latest.second}"
             }
         }
+    }
+
+    /** Simple semver compare: "v1.2.0" / "1.2" vs current, numeric parts. */
+    private fun isNewerVersion(candidate: String, current: String): Boolean {
+        fun parts(v: String): List<Int> = v.trim().removePrefix("v").removePrefix("V")
+            .substringBefore('-').split('.')
+            .map { it.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }
+        val a = parts(candidate)
+        val b = parts(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
     }
 
     fun exportTo(uri: Uri) {
