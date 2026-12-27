@@ -7,7 +7,7 @@ Shirabe 5,747 lines). Every PLAN.md feature marked:
 - **basic** — code exists but shallow, fragile, or missing pieces
 - **missing** — no code, whatever PLAN.md claims
 
-**Totals (79 features): complete 17 · basic 45 · missing 17.**
+**Totals (79 features, 2026-12-27 screenshot round): complete ~19 · basic ~48 · missing ~12** (lock/floating visualizer, loudness, in-library search moved out of missing; still untested on device).
 Nothing here is phone-tested yet; "complete" means code depth, not proven
 behaviour. Where Hibiki also lacks a feature, that is said plainly.
 
@@ -32,7 +32,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | Follow artists (local) | complete | `followArtist`, Flow, export/import | Account subscriptions sync on top |
 | Save albums (local) | complete | `saveAlbum`, Flow, export/import | Reads account-saved albums; no local save |
 | Library sorting | missing | Fixed DAO orders, no sort setting | 6 persisted sort orders |
-| In-library search | missing | No DAO LIKE / filter | Hibiki also has none |
+| In-library search | complete | Library search field filters title/artist; All/Favorites/Recent chips | Hibiki also has none in audit |
 | Export/import | basic | JSON round-trip; no downloads/settings, re-import duplicates playlists | Hibiki has no export/import — Shirabe ahead |
 | Lyrics line-sync | basic | LRCLIB exact-match only; no search fallback/title cleaning/YTM lyrics | `Lyrics.kt` (1,355L): YTM + LRCLIB get→search, cleaned titles, sidecar/embedded/imported |
 | Lyrics word-sync | missing | `LyricLine(timeMs,text)` only | Hibiki also line-only |
@@ -42,7 +42,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | Download pause/resume | basic | Pause/cancel + Range resume; no Resume UI, no 403 refresh | `.part` file, chunked Range, 403 → fresh URL retry |
 | Download quality | missing | Always max bitrate, no setting | No audio quality either; selectable video quality + muxed save |
 | Wi-Fi-only downloads | basic | Checked once at start, no auto-resume | Hibiki has no Wi-Fi gate — Shirabe ahead |
-| Offline playback | basic | Prefers downloadPath; artwork remote, opaque `.audio` file | Public Downloads via MediaStore, stored thumbnail, offline video |
+| Offline playback | basic+ (device music, untested) | Prefers downloadPath; artwork remote, opaque `.audio` file. Device songs: READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE(maxSdk 32) runtime flow in Library>Device, MediaStore scan (title/artist/album/duration/album-art), content:// playback bypassing InnerTube, search + All/Favorites/Recent, folder/source filter basic (SAF tree→relative path; SD volume by path only) | Public Downloads via MediaStore, stored thumbnail, offline video |
 
 ## Player / audio / system
 
@@ -50,27 +50,27 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 |---|---|---|---|
 | Background playback | complete | Foreground `MediaLibraryService`, wake mode, START_STICKY, persisted queue+position restore (Group 2, CI pending), expired-URL re-resolve once | Error skip to next track |
 | Notification | complete | DefaultMediaNotification + metadata artwork; play restores persisted queue after process death (Group 2, CI pending) | Session alive while paused |
-| Lock-screen controls/artwork | basic | System media-session only | Full `LockScreenActivity`: art, transport, lyrics, visualizer, theme |
+| Lock-screen controls/artwork | basic+ (screenshot round, untested) | LockScreenActivity: art/title/seek/transport/visualizer over keyguard, launched on screen-off while playing if enabled; OEM background-launch may block | Hibiki: + lyrics, theme |
 | Queue play-next / add | complete | `playNext()`/`addToQueue()` | Pending-action queue before controller connects; expired-URL re-resolve |
 | Queue reorder | basic | Up/down buttons, no drag | Hibiki has none — Shirabe ahead |
 | Queue clear | missing | No function/UI | Hibiki also lacks it |
 | Shuffle / repeat | complete | Controller flags synced + persisted/restored with queue (Group 2, CI pending) | Parity |
 | Gapless | basic | One playlist; streams pre-resolved sequentially, no refresh | Ranged fetching, tuned LoadControl, retry instead of stall |
 | Crossfade | missing | No code (PLAN: later) | Hibiki also has none |
-| Mini player | basic | Art/title/play/next; no progress/prev/close | Progress bar + glass card, survives restore |
-| Now Playing | complete | Art, scrub, shuffle/repeat, like, download, queue, lyrics/EQ/speed/sleep/video | 1,446-line screen: art modes, dislike, pitch, reverse, sleep countdown |
+| Mini player | basic+ | Art/title/artist, prev/play/next, progress bar, optional translucency, bottom FFT wave above it; Stitch dark/light tokens | Glass card, survives restore |
+| Now Playing | complete- (untested) | Art, seek, chip row Up Next/±10s/Speed/Pitch±/Reverse(basic scrub), shuffle/repeat, like, lyrics/EQ/sleep/video, bottom visualizer | Art modes, dislike, true DSP reverse |
 | Video mode | basic | Audio↔video swap keeping position; fixed 16:9, no quality/fullscreen/PiP, next track reverts | Merged video+audio streams, quality picker, fullscreen, gestures, audio fallback |
-| Visualizer in-app | basic+ (Group 2, CI pending) | Own PCM FFT processor (`FftVisualizer`), 32 bars, no RECORD_AUDIO (permission removed), surface-gated analysis; no styles/settings, pre-EQ tap | FFT post-EQ, styles/settings |
-| Visualizer floating | missing | No overlay code/permission | `FloatingVisualizer` overlay over other apps |
-| Visualizer lock-screen | missing | Despite PLAN step 4 | Full-screen-intent lock visualizer + FFT wave |
+| Visualizer in-app | basic+ | PCM FFT, Beam/Box styles, static/Auto-RGB, size/speed settings, bottom wave on all main screens + Now Playing, preview in Settings | Post-EQ tap |
+| Visualizer floating | basic (untested) | Overlay service, touch-through bottom wave over other apps while playing, permission flow in Settings | Parity-ish |
+| Visualizer lock-screen | basic (untested) | BottomVisualizer inside LockScreenActivity, master switch gates it | Full-screen-intent launch |
 | Audio focus | complete | `handleAudioFocus=true` | Parity |
 | Headphone unplug | basic | Pauses on noisy; no resume-on-reconnect | Parity (also no reconnect-resume) |
-| Speed | basic | 0.5–2x presets persisted | 0.25–4x + pitch ±12 + reverse playback |
+| Speed | basic+ | 0.25–2x + pitch ±12 semitones (PlaybackParameters, persisted), reverse = basic seek-back scrub, not DSP | 0.25–4x, true reverse |
 | Sleep timer | basic | Preset minutes, dies with ViewModel, no end-of-song | Service-owned persisted timer, custom up to 24h, end-of-song, countdown |
-| EQ presets | basic | Device audiofx presets, live-apply + sliders follow, preset/custom mutually exclusive (Group 2, CI pending) | Own 10-band DSP, built-in+user presets, import/export, quick bar |
-| EQ custom bands | basic | Sliders persisted; no named preset | Named user presets, pre-amp, limiter |
+| EQ presets | basic+ | Built-in curves + device presets + saved custom presets, export/import JSON, save/reset, draggable curve | Quick bar, per-preset effects |
+| EQ custom bands | basic+ | Draggable curve dots + sliders, named custom presets, preamp | Limiter |
 | Bass boost / virtualizer | basic+ (Group 2, CI pending) | Sliders live-apply to attached effects + persist | Live DSP application + stereo widening |
-| Loudness | missing | No effect | DSP loudness gain in presets |
+| Loudness | basic | LoudnessEnhancer gain folded with preamp, live + persisted | DSP loudness in presets |
 | Per-output EQ memory | missing | Single global prefs | Hibiki also has none |
 | Android Auto | basic | Browse tree exists but items unresolved — Auto playback won't start; no search | No browse tree — Shirabe ahead on browsing |
 | Bluetooth/media buttons | basic+ (Group 2, CI pending) | Receiver+session; service restores persisted queue on start/toggle (BT resumption untested on device) | Resumption rebuilds persisted queue for BT/system play |
@@ -88,15 +88,15 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | Home recommendations | basic (untested) | Signed-out cards kept + charts fallback; disk cache renders instantly, skeleton while first load, empty-state never during loading | Hero card, greeting, shelf de-duplication |
 | Album/artist screens | basic | Art/play-all/save/follow; no singles/description/subscribers/related | Generic browse tiles + persisted subscribe state |
 | Artwork/shimmer/error | basic | Coil defaults; no placeholder/shimmer | Gradient placeholder, companion fallback, anti-flash (also no shimmer) |
-| Bottom nav | complete | 4-item bar + mini player | 3 tabs + drawer, more destinations |
-| Material You | complete | Dynamic color toggle, instant | Dynamic + character recolor + Liquid Glass |
+| Bottom nav | complete | Online/Library/Equalizer like reference, settings gear, mini-player + bottom visualizer | Drawer destinations |
+| Material You | complete | Approved Stitch tokens (dark #0F1115/#1A1D24, light #FAFAFA/white, teal accent, 12dp); dynamic color opt-in | Character recolor |
 | Light/dark/AMOLED | complete | SYSTEM/LIGHT/DARK/AMOLED | No SYSTEM; deeper AMOLED blackening |
 | Player styles/blur | missing | Fixed square artwork, no blur | 3 art modes, lyrics blur, visualizer styles |
-| bn+en language | basic+ | 58 strings each; ALL Settings strings in resources en+bn incl. theme/companion chips, About+credits; other screens still partly hardcoded English | English-only — Shirabe ahead |
-| Companion themes | basic | 4 palettes + same static icon; system nav/status bar colours + light/dark appearance flags follow theme (AMOLED black bar); no characters/expressions | 11 characters × expressions/poses, greetings, per-character icons |
+| Language | English-only | Bengali (bn) removed by Saha's decision 2026-12-27: values-bn, language setting and locale wrapper deleted; Settings strings in resources (English) | English-only |
+| Companion themes | basic+ | Subtle accent variants only on fixed Stitch surfaces, optional companion bg + opacity, launcher-icon picker; one original character, no expressions | 11 characters × expressions/greetings |
 | App shortcuts | basic | 3 static, same icon; liked opens Library only | None — Shirabe ahead |
 | Modules/extensions | missing | No manager/loader/sandbox despite PLAN step 11 | Hibiki also has none |
-| Update check | basic | Manual, tag+URL, no version compare | Version compare, auto-check, notification+snooze |
+| Update check | basic+ | Auto-check pref (3h), last-checked shown, version compare message, manual check | Notification+snooze |
 | Release signing/R8/per-ABI | basic | R8 on; no signingConfig, no ABI splits | Keystore/env signing V1+V2+V3 (also no per-ABI) |
 | README/privacy | basic | 69 lines, no screenshots/privacy page | 421 lines, screenshots, release instructions, known limits |
 | F-Droid metadata | missing | No fastlane/ | Full fastlane metadata + changelogs |
