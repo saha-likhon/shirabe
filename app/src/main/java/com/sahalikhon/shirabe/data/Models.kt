@@ -1,6 +1,10 @@
 package com.sahalikhon.shirabe.data
 
-/** A playable track. [id] is the YouTube videoId. */
+/**
+ * A playable track. Online: [id] is the YouTube videoId. Device/offline:
+ * [id] is `local:<MediaStore id>` and [localUri] is the content:// URI —
+ * such songs must never go through the InnerTube stream resolver.
+ */
 data class Song(
     val id: String,
     val title: String,
@@ -10,7 +14,23 @@ data class Song(
     val albumId: String? = null,
     val durationSec: Int = 0,
     val artworkUrl: String? = null,
-)
+    val localUri: String? = null,
+) {
+    val isLocal: Boolean get() = localUri != null || id.startsWith(LOCAL_ID_PREFIX)
+
+    /** content:// URI for device songs, rebuilt from the id if needed
+     *  (Room/queue round-trips may drop [localUri]). Null when online. */
+    fun localContentUri(): String? {
+        if (localUri != null) return localUri
+        val mediaId = id.removePrefix(LOCAL_ID_PREFIX).toLongOrNull() ?: return null
+        if (!id.startsWith(LOCAL_ID_PREFIX)) return null
+        return "content://media/external/audio/media/$mediaId"
+    }
+
+    companion object {
+        const val LOCAL_ID_PREFIX = "local:"
+    }
+}
 
 data class AlbumItem(
     val id: String, // browseId
