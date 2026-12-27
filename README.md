@@ -59,7 +59,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 - **Simple with the TV remote:** Back closes the player and lands on Pause in the song bar, Up returns to the exact place in the list, and a line above the bar says where each key leads
 - **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
 - **Playback you can rely on:** the loading circle ends with the first sound. A broken connection or a song that cannot be played no longer loses your place, and nothing starts by itself after you press pause
-- **Like from Android's floating window:** a heart beside pause and next, and the song's name for screen readers
+- **Like from Android's floating window:** a heart beside pause and next. Where Android has room for three buttons only, it stands in the place of previous
 - **The sleep timer on the player:** a small moon says how long the music still plays. Touch it to change that
 - **Clear what is up next** with one press, and bring it back with the arrow if it was a mistake
 - **Channel keys on the TV remote** change the song
