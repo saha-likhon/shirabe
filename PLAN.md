@@ -120,7 +120,7 @@ written from scratch for Shirabe (no code copied from Hibiki or any other app).
 - Material You dynamic color toggle; brand theme (mint/lavender) as default
 - Light / dark / system theme; pure-black AMOLED option
 - Player styles (artwork size/shape, background blur from artwork)
-- Bengali + English UI strings; in-app language choice
+- English UI strings only (Bengali removed 2026-12-27 by Saha's decision)
 - **Widgets**: home-screen widgets (mini player with controls, liked songs shortcut)
 - **Quick Settings tile**: play/pause + now-playing tile in the QS panel
 - **Original companion themes**: Shirabe's own mascot companion themes
