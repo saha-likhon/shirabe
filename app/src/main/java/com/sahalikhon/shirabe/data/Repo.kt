@@ -28,9 +28,18 @@ class Repo(context: Context) {
     private val appContext = context.applicationContext
     val dao = ShirabeDb.get(appContext).dao()
     val settings = Settings(appContext)
-    val innerTube = InnerTube(cookieProvider = {
-        runCatching { settings.current().cookie }.getOrDefault("")
-    })
+    val innerTube = InnerTube(
+        cookieProvider = {
+            runCatching { settings.current().cookie }.getOrDefault("")
+        },
+        context = appContext,
+        visitorDataLoad = {
+            runCatching { settings.current().visitorData }.getOrDefault("")
+        },
+        visitorDataSave = { vd ->
+            runCatching { settings.setVisitorData(vd) }
+        },
+    )
     val lyricsRepo = LyricsRepo(dao)
     val homeCache = HomeCache(appContext)
 

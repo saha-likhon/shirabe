@@ -83,6 +83,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -204,7 +205,17 @@ fun ShirabeRoot(vm: AppViewModel) {
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text(
+                            data.visuals.message,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            },
             bottomBar = {
                 if (showChrome) {
                     Column {

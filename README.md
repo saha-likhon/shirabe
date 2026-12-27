@@ -69,3 +69,5 @@ Shirabe is licensed under GPL-3.0.
   patterns, via Hibiki.
   github.com/MetrolistGroup/Metrolist
 Modified for Shirabe, December 2026.
+- yt-dlp EJS solver (Unlicense) with meriyah (ISC) and astring
+  (MIT): stream signature deciphering, bundled in assets/ytsolver.

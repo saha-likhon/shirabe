@@ -220,9 +220,18 @@ class PlaybackService : MediaLibraryService() {
                 val saved = runCatching { queueStore.load() }.getOrNull()
                 if (saved != null && player.mediaItemCount == 0) {
                     val settings = Settings(this@PlaybackService)
-                    val innerTube = InnerTube(cookieProvider = {
-                        runCatching { settings.current().cookie }.getOrDefault("")
-                    })
+                    val innerTube = InnerTube(
+                        cookieProvider = {
+                            runCatching { settings.current().cookie }.getOrDefault("")
+                        },
+                        context = applicationContext,
+                        visitorDataLoad = {
+                            runCatching { settings.current().visitorData }.getOrDefault("")
+                        },
+                        visitorDataSave = { vd ->
+                            runCatching { settings.setVisitorData(vd) }
+                        },
+                    )
                     val dao = ShirabeDb.get(this@PlaybackService).dao()
                     val items = mutableListOf<MediaItem>()
                     val kept = mutableListOf<Song>()
@@ -267,6 +276,11 @@ class PlaybackService : MediaLibraryService() {
         MediaItem.Builder()
             .setMediaId(id)
             .setUri(uri)
+            .apply {
+                if (uri.contains("manifest/hls") || uri.contains(".m3u8")) {
+                    setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                }
+            }
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
