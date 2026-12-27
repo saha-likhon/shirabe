@@ -65,5 +65,7 @@ availability can change if the service changes. Use at your own responsibility.
 Shirabe is GPL-3.0. Where code is reused from
 [Hibiki](https://github.com/paradox1905006/Hibiki) or
 [Metrolist](https://github.com/mostafaalagamy/Metrolist), their license
-headers are kept and they are credited here. Shirabe's name, icon and
+headers are kept and they are credited here. The player client chain
+(VISIONOS -> ANDROID -> WEB_REMIX, visitorData, per-client User-Agent)
+and the signed-out Home parsing lessons are ported/adapted from Hibiki. Shirabe's name, icon and
 companion characters are its own.
