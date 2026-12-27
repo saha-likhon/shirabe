@@ -19,7 +19,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | InnerTube home | basic | `InnerTube.home`: one `FEmusic_home` browse; no continuation, mix tiles, charts fallback | `homeDetailed`: continuation, playlist/album/artist/mix tiles, charts fallback, visitorData refresh |
 | Album page | basic | `InnerTube.album`: header + items; no continuation/description/related | `browseTracks/getPlaylist`: params-aware, continuation paging, unavailable-track flags |
 | Artist page | basic | `InnerTube.artist`: undifferentiated walk; no singles split, subscribers, related | Subscribed-artist library with subscriber counts; no dedicated artist model either |
-| Stream resolution | basic+ (Group 2, CI pending) | `InnerTube.streamResult`: 64-entry cache w/ URL-expiry, single-flight, failure memory/backoff, typed `StreamError`, real cached sts, 3 clients sequential w/ network retry; no parallel race, ciphered skipped | Parallel client race, failed-client exclusion |
+| Stream resolution | basic+ (phone-failed, reworked, untested) | Phone test: no song played with ANDROID_MUSIC/ANDROID/WEB_REMIX chain. Now Hibiki chain: VISIONOS 1.02/1.04/Safari (guest, fresh visitorData, LOGIN_REQUIRED refresh+retry) -> ANDROID 20.10.38 -> WEB_REMIX+sts; per-client UA on player AND stream (UaDataSource fragment / download header); per-client failure reasons in UI+log; cache/single-flight/failure memory kept; sequential (no parallel race), ciphered skipped | Parallel client race, failed-client exclusion |
 | Related/autoplay | basic | `InnerTube.related` next+RDAMVM, 15 taken; IDs dropped | No public related API in Hibiki data layer either |
 | Sign-in | basic | Cookie in plain DataStore, SAPISID-presence only, hardcoded account-name fallback | `OnlineAuth`: visitorData/dataSyncId/session index, verified vs rejected states, account name/email |
 | Likes sync | basic | `Repo.toggleLike`→`setLiked` only; no dislike, no account library fetch, failures swallowed | Like/dislike/none + account playlists/liked albums/library fetch |
@@ -85,7 +85,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 |---|---|---|---|
 | Skeleton/CI/APK artifact | basic | Debug APK workflow only; CI/phone test pending per PLAN | Shipped maturity: v0.5.59, fastlane changelogs (no CI in snapshot either) |
 | Search tabs/suggestions | basic | Tabs+suggestions; no recents, hardcoded labels | Debounce, cached results restored, subscriber counts |
-| Home recommendations | basic | Recent-10 + shelves, retry state | Hero card, greeting, shelf de-duplication |
+| Home recommendations | basic (phone-empty, fixed, untested) | Signed-out home was empty: parser dropped playlist/mix cards + two-row songs. Now keeps all card kinds, one continuation, FEmusic_charts fallback when no songs, visitorData bootstrap | Hero card, greeting, shelf de-duplication |
 | Album/artist screens | basic | Art/play-all/save/follow; no singles/description/subscribers/related | Generic browse tiles + persisted subscribe state |
 | Artwork/shimmer/error | basic | Coil defaults; no placeholder/shimmer | Gradient placeholder, companion fallback, anti-flash (also no shimmer) |
 | Bottom nav | complete | 4-item bar + mini player | 3 tabs + drawer, more destinations |
@@ -100,7 +100,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | Release signing/R8/per-ABI | basic | R8 on; no signingConfig, no ABI splits | Keystore/env signing V1+V2+V3 (also no per-ABI) |
 | README/privacy | basic | 69 lines, no screenshots/privacy page | 421 lines, screenshots, release instructions, known limits |
 | F-Droid metadata | missing | No fastlane/ | Full fastlane metadata + changelogs |
-| Crash-free/rotation/process death | missing | No crash reporter/saveable state; untested | Crash report on next launch, configChanges, persisted queue |
+| Crash-free/rotation/process death | basic (untested) | Settings crashed on phone: createConfigurationContext lost Activity for rememberLauncherForActivityResult; now LocalizedContextWrapper keeps Activity chain. ScreenSmokeTest opens every screen (androidTest; CI assembleDebug does not run/compile it — assembleDebugAndroidTest compiles, connectedDebugAndroidTest runs). No crash reporter | Crash report on next launch, configChanges |
 
 ## Top gaps worth fixing first (impact vs effort)
 
