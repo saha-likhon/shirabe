@@ -63,7 +63,11 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
             SideEffect { if (app.nav.menu != (menu != null)) { app.nav.menu = menu != null; if (app.nav.menu && !app.nav.open) app.nav.barred = app.nav.inBar }; app.nav.shut = { sheets.removeLastOrNull() } }
             val covered = menu != null || app.nav.open && q.current != null || app.nav.spot; var was by remember { mutableStateOf(false) }; if (tv) LaunchedEffect(covered, app.updates.card) { if (app.updates.card && !covered) { delay(700); app.updates.card = false; sheets += Menu.Update } }; if (tv) LaunchedEffect(covered) { if (!covered && was) repeat(30) { delay(60); if (app.nav.barred && app.nav.controls != null && it < 15) { if (app.nav.controls?.invoke() == true) { app.nav.barred = false; was = false; return@LaunchedEffect } } else if (app.nav.page?.invoke() == true || app.nav.page == null && runCatching { root.requestFocus() }.getOrDefault(false)) { was = false; return@LaunchedEffect } }; was = covered }
             CompositionLocalProvider(LocalMenu provides { x -> if (x == null) sheets.clear() else if (sheets.lastOrNull() != x) sheets += x }, LocalHaze provides haze) { val top = remember { HazeState() }; var veil by remember { mutableStateOf(false) }; LaunchedEffect(menu != null) { if (menu != null) veil = true else { delay(320); veil = false } }; SideEffect { app.nav.roomy = wide }
-                val lead = LocalKeys.current; val held = remember { Held() }; Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (tv && held.again(e) && (e.key in Once || e.key in Winding && held.fast())) true else if (menu != null && e.key !in Songs) false else shortcut(app, form, e) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
+                val lead = LocalKeys.current; val held = remember { Held() }
+                val hit = { e: KeyEvent -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Tab || e.key == Key.DirectionUp || e.key == Key.DirectionDown || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) lead.value = true; if (tv && held.again(e) && (e.key in Once || e.key in Winding && held.fast() || e.key in Channels && (menu == null && (app.nav.open || app.nav.current.page != Page.Studio)))) true else if (menu != null && e.key !in Songs) false else shortcut(app, form, e) }
+                // As long as nothing on the page has been reached yet, a window brings its keys here itself.
+                SideEffect { app.nav.keys = hit }
+                Box(Modifier.fillMaxSize().background(paint.ground).graphicsLayer { val k = door.value; if (k < 0.999f || k > 1.001f) { alpha = k.coerceIn(0f, 1f); val z = 0.94f + 0.06f * k; scaleX = z; scaleY = z } }.onPreviewKeyEvent(hit).pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); if (e.type == PointerEventType.Press) lead.value = false; if (e.type == PointerEventType.Press && e.buttons.isBackPressed) { e.changes.forEach { it.consume() }; app.nav.back() } } } }) {
                     // The page steps back a little while the player lies over it.
                     // Sheets are glass over all that lies below them, the player included.
                     Box(Modifier.fillMaxSize().then(if (veil && !tv && app.platform.blurs) Modifier.hazeSource(top) else Modifier)) {
@@ -100,6 +104,8 @@ private class Held { private val since = HashMap<Key, Long>(); private var acted
     fun fast(): Boolean { val n = now(); if (n - acted < 170) return true; acted = n; return false } }
 private val Winding = setOf(Key.MediaFastForward, Key.MediaRewind)
 private val Songs = Winding + setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaNext, Key.MediaPrevious)
+/** The channel keys of a TV remote change the song. In the studio they lift and lower a point. */
+private val Channels = setOf(Key.ChannelUp, Key.ChannelDown)
 private val Once = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape, Key.Search, Key.Menu, Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaNext, Key.MediaPrevious)
 
 private fun shortcut(app: Bbm, form: Form, e: KeyEvent): Boolean {
@@ -116,6 +122,10 @@ private fun shortcut(app: Bbm, form: Form, e: KeyEvent): Boolean {
         Key.F, Key.K -> if (cmd) { app.nav.open = false; app.nav.spot = !app.nav.spot } else return false
         Key.L -> if (cmd) { app.nav.side = "lyrics"; app.nav.open = true } else return false
         Key.P -> if (cmd) app.player.toggle() else return false
+        Key.S -> if (cmd) { app.player.toggleShuffle(); app.say(if (app.player.queue.value.shuffled) "Shuffle on" else "Shuffle off") } else return false
+        Key.R -> if (cmd) { app.player.cycleRepeat(); app.say(when (app.player.queue.value.repeat) { Repeat.Off -> "Repeat off"; Repeat.All -> "Repeat all"; Repeat.One -> "Repeat this song" }) } else return false
+        Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six -> if (cmd && !e.isAltPressed) app.nav.go(when (e.key) { Key.One -> Page.Home; Key.Two -> Page.Explore; Key.Three -> Page.Mine; Key.Four -> Page.RadioPage; Key.Five -> Page.Studio; else -> Page.SettingsPage }) else return false
+        Key.ChannelUp, Key.ChannelDown -> if (form == Form.Tv && (app.nav.open || app.nav.current.page != Page.Studio)) { if (e.key == Key.ChannelUp) app.player.next() else app.player.previous() } else return false
         else -> return false
     }
     return true

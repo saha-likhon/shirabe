@@ -157,7 +157,10 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         val l = q.tracks.toMutableList(); l.add(b, l.removeAt(a)); val c = q.index
         _queue.value = q.copy(tracks = l, index = when { a == c -> b; a < c && b >= c -> c - 1; a > c && b <= c -> c + 1; else -> c }); again()
     }
-    fun clearUpNext() { _queue.update { it.copy(tracks = it.tracks.take(it.index + 1)) }; again() }
+    /** Empties what is still to come, and hands it back for [bring]. What was shuffled away does not come back by itself later on. */
+    fun clearUpNext(): List<Track> { val q = _queue.value; val gone = q.upNext; if (gone.isEmpty()) return gone; val kept = q.tracks.take(q.index + 1); if (q.shuffled) { val ids = kept.mapTo(HashSet()) { it.id }; order = order.filter { it.id in ids } }; _queue.value = q.copy(tracks = kept); again(); return gone }
+    /** Puts back what was cleared a moment ago. */
+    fun bring(l: List<Track>) { val q = _queue.value; if (q.index < 0 || l.isEmpty()) return; order = order + l; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l + q.upNext.filter { t -> l.none { it.id == t.id } }); again() }
 
     /** The next song changed: whatever was made ready no longer counts. */
     private fun again() { preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
