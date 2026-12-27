@@ -1,7 +1,11 @@
 package com.sahalikhon.shirabe.player
 
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.provider.Settings as AndroidSettings
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
@@ -70,6 +74,34 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var pendingPlay = false
     @Volatile private var restoredOnce = false
 
+    /**
+     * Lock-screen player: when the screen turns off while music plays and
+     * the user enabled it, show [LockScreenActivity] over the keyguard.
+     * Direct startActivity from a foreground service; some OEMs block
+     * background launches, hence runCatching (basic, device-untested).
+     */
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            if (!::player.isInitialized || !player.isPlaying) return
+            scope.launch {
+                val prefs = runCatching { Settings(context).current() }.getOrNull()
+                    ?: return@launch
+                if (prefs.lockScreenPlayer && prefs.visualizerEnabled) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(context, LockScreenActivity::class.java)
+                                .addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -118,6 +150,9 @@ class PlaybackService : MediaLibraryService() {
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             AudioEffects.attach(this, player.audioSessionId)
         }
+        runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        }
         restoreQueueIfNeeded()
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
@@ -135,6 +170,15 @@ class PlaybackService : MediaLibraryService() {
                 if (snapshot != null) {
                     runCatching { queueStore.savePosition(snapshot.first, snapshot.second) }
                 }
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        PlayerState.setPosition(
+                            player.currentPosition,
+                            if (player.duration > 0) player.duration else 0L,
+                        )
+                    }
+                }
+                syncFloatingVisualizer()
             }
         }
     }
@@ -161,7 +205,8 @@ class PlaybackService : MediaLibraryService() {
                     for (song in saved.songs) {
                         val path = runCatching { dao.song(song.id)?.downloadPath }
                             .getOrNull()
-                        val uri = if (!path.isNullOrBlank() && File(path).exists()) {
+                        val uri = song.localContentUri()
+                            ?: if (!path.isNullOrBlank() && File(path).exists()) {
                             Uri.fromFile(File(path)).toString()
                         } else {
                             runCatching { innerTube.stream(song.id)?.playbackUri() }.getOrNull()
@@ -249,7 +294,10 @@ class PlaybackService : MediaLibraryService() {
                     // Process was dead: restore persisted queue, then play.
                     pendingPlay = true
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        }
+        restoreQueueIfNeeded()
                     scope.launch {
                         delay(15_000)
                         if (player.mediaItemCount == 0 && !player.isPlaying) stopSelf()
@@ -265,7 +313,10 @@ class PlaybackService : MediaLibraryService() {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        }
+        restoreQueueIfNeeded()
                 } else {
                     player.seekToNext()
                 }
@@ -274,9 +325,22 @@ class PlaybackService : MediaLibraryService() {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        }
+        restoreQueueIfNeeded()
                 } else {
                     player.seekToPrevious()
+                }
+            }
+            ACTION_SEEK -> {
+                val position = intent.getLongExtra(EXTRA_POSITION_MS, -1L)
+                if (position >= 0 && player.mediaItemCount > 0) {
+                    player.seekTo(position)
+                    PlayerState.setPosition(
+                        position,
+                        if (player.duration > 0) player.duration else 0L,
+                    )
                 }
             }
             ACTION_STOP -> {
@@ -297,6 +361,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
         scope.cancel()
         AudioEffects.release()
         mediaSession?.run {
@@ -315,6 +381,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
+            syncFloatingVisualizer()
             if (!isPlaying) persistQueue()
         }
 
@@ -354,6 +421,28 @@ class PlaybackService : MediaLibraryService() {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                 AudioEffects.attach(this@PlaybackService, audioSessionId)
+            }
+        }
+    }
+
+    /**
+     * Floating visualizer overlay: runs only while playing, the master
+     * visualizer switch and the floating toggle are on, and the user has
+     * granted draw-over-apps. Checked on play/pause and every 5s.
+     */
+    private fun syncFloatingVisualizer() {
+        scope.launch {
+            val prefs = runCatching { Settings(this@PlaybackService).current() }.getOrNull()
+            val want = prefs != null && prefs.visualizerEnabled &&
+                prefs.floatingVisualizer && ::player.isInitialized && player.isPlaying &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    AndroidSettings.canDrawOverlays(this@PlaybackService))
+            runCatching {
+                if (want) {
+                    startService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
+                } else {
+                    stopService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
+                }
             }
         }
     }
@@ -485,6 +574,8 @@ class PlaybackService : MediaLibraryService() {
         const val ACTION_NEXT = "com.sahalikhon.shirabe.NEXT"
         const val ACTION_PREV = "com.sahalikhon.shirabe.PREV"
         const val ACTION_STOP = "com.sahalikhon.shirabe.STOP"
+        const val ACTION_SEEK = "com.sahalikhon.shirabe.SEEK"
+        const val EXTRA_POSITION_MS = "positionMs"
 
         const val NOTIFICATION_ID = 1001
 
