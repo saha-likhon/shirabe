@@ -93,7 +93,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | Light/dark/AMOLED | complete | SYSTEM/LIGHT/DARK/AMOLED | No SYSTEM; deeper AMOLED blackening |
 | Player styles/blur | missing | Fixed square artwork, no blur | 3 art modes, lyrics blur, visualizer styles |
 | Language | English-only | Bengali (bn) removed by Saha's decision 2026-12-27: values-bn, language setting and locale wrapper deleted; Settings strings in resources (English) | English-only |
-| Companion themes | basic+ | Subtle accent variants only on fixed Stitch surfaces, optional companion bg + opacity, launcher-icon picker; one original character, no expressions | 11 characters × expressions/greetings |
+| Companion themes | removed | Removed entirely 2026-12-27 by Saha's decision: no Companion settings, accent variants, background artwork or launcher-icon picker; single teal accent #2D9D8F, default icon | 11 characters × expressions/greetings |
 | App shortcuts | basic | 3 static, same icon; liked opens Library only | None — Shirabe ahead |
 | Modules/extensions | missing | No manager/loader/sandbox despite PLAN step 11 | Hibiki also has none |
 | Update check | basic+ | Auto-check pref (3h), last-checked shown, version compare message, manual check | Notification+snooze |
