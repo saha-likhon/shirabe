@@ -112,14 +112,46 @@ object AudioEffects {
         }
     }
 
-    /** Apply a device preset by index (see [presetNames]). */
+    /**
+     * Apply a device preset by index (see [presetNames]) live and return
+     * the resulting band levels so the UI sliders can follow. Choosing a
+     * preset replaces custom bands (caller clears saved eqBands).
+     */
     @Synchronized
-    fun applyPreset(index: Int) {
+    fun applyPreset(index: Int): List<Int> {
         runCatching {
-            val eq = equalizer ?: return
-            if (index < 0 || index >= eq.numberOfPresets.toInt()) return
+            val eq = equalizer ?: return emptyList()
+            if (index < 0 || index >= eq.numberOfPresets.toInt()) return emptyList()
             eq.usePreset(index.toShort())
         }
+        return bandLevels()
+    }
+
+    /** All current band levels in millibels. */
+    @Synchronized
+    fun bandLevels(): List<Int> =
+        (0 until bandCount()).map { bandLevel(it) }
+
+    /** Live bass-boost strength 0..1000 (applies immediately). */
+    @Synchronized
+    fun setBassBoost(strength: Int) {
+        bassStrength = strength.coerceIn(0, 1000)
+        runCatching {
+            bassBoost?.let { if (it.strengthSupported) it.setStrength(bassStrength.toShort()) }
+        }
+        applyEnabledLocked()
+    }
+
+    /** Live virtualizer strength 0..1000 (applies immediately). */
+    @Synchronized
+    fun setVirtualizer(strength: Int) {
+        virtualizerStrength = strength.coerceIn(0, 1000)
+        runCatching {
+            virtualizer?.let {
+                if (it.strengthSupported) it.setStrength(virtualizerStrength.toShort())
+            }
+        }
+        applyEnabledLocked()
     }
 
     /**
