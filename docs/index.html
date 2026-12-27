@@ -3,69 +3,222 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Shirabe — Your melody, your way</title>
-<meta name="description" content="Shirabe is a free and open-source Android music player. Online and offline music, synced lyrics, studio equalizer, visualizer — no ads, no tracking.">
+<title>Shirabe — Free &amp; Open Source Android Music Player | Online + Offline, Lyrics, Equalizer</title>
+<meta name="description" content="Shirabe is a free, open-source Android music player: stream online, play offline phone songs, synced lyrics, studio equalizer and live visualizer. No ads, no tracking. Android 8.0–16.">
+<meta name="keywords" content="Shirabe, Android music player, free music player, open source music player, offline music player, YouTube Music client, synced lyrics, equalizer, visualizer, GPL-3.0">
+<meta name="author" content="Rakesh Saha Likhon">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://saha-likhon.github.io/shirabe/">
 <link rel="icon" href="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shirabe">
+<meta property="og:title" content="Shirabe — Your melody, your way">
+<meta property="og:description" content="Free and open-source Android music player. Online + offline music, synced lyrics, studio equalizer, visualizer — no ads, no tracking.">
+<meta property="og:url" content="https://saha-likhon.github.io/shirabe/">
+<meta property="og:image" content="https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/screenshots/online.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shirabe — Your melody, your way">
+<meta name="twitter:description" content="Free and open-source Android music player. Online + offline, lyrics, equalizer, visualizer. No ads, no tracking.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/screenshots/online.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Shirabe",
+  "operatingSystem": "Android 8.0 to Android 16",
+  "applicationCategory": "MultimediaApplication",
+  "softwareVersion": "1.0.0",
+  "downloadUrl": "https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk",
+  "url": "https://saha-likhon.github.io/shirabe/",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Rakesh Saha Likhon", "email": "sahalikhon.official@gmail.com" },
+  "description": "Free and open-source Android music player with online streaming, offline phone songs, synced lyrics, studio equalizer and live visualizer. No ads, no tracking."
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Is Shirabe really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Shirabe is free and open source under the GPL-3.0 license. There is no paid tier, no ads and no tracking." } },
+    { "@type": "Question", "name": "Does Shirabe show ads or track me?", "acceptedAnswer": { "@type": "Answer", "text": "No. There are no ads, analytics or trackers. Your library, playlists, likes, downloads and history stay on your device." } },
+    { "@type": "Question", "name": "Can I play songs already on my phone, offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Shirabe can scan every song on your phone, or play from just one folder you choose. Offline playback needs no internet." } },
+    { "@type": "Question", "name": "Do I need to sign in?", "acceptedAnswer": { "@type": "Answer", "text": "No. Browsing, searching and playing work signed-out. Sign-in is optional for likes, playlists and subscriptions, and using a third-party client may violate YouTube's Terms of Service, so it is your choice and your risk." } },
+    { "@type": "Question", "name": "Which Android versions are supported?", "acceptedAnswer": { "@type": "Answer", "text": "Shirabe runs on Android 8.0 to Android 16." } },
+    { "@type": "Question", "name": "How do I update Shirabe?", "acceptedAnswer": { "@type": "Answer", "text": "Shirabe checks GitHub Releases for updates in the app (you can turn this off in Settings). Download the newest APK from the releases page and install it over the old version." } },
+    { "@type": "Question", "name": "Is Shirabe open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, the full source code is on GitHub under the GPL-3.0 license. You may use, study, share and modify it under that license." } },
+    { "@type": "Question", "name": "What sound features does Shirabe have?", "acceptedAnswer": { "@type": "Answer", "text": "A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus a live FFT visualizer in the app, on the lock screen and as an optional floating overlay." } },
+    { "@type": "Question", "name": "Can I download songs for offline listening?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Downloads include progress, pause and resume, and an optional Wi-Fi-only setting." } }
+  ]
+}
+</script>
 <style>
-:root{--bg:#10110f;--surface:#20221e;--lime:#d7fa77;--on-lime:#171f0b;--text:#f4f5ef;--muted:#adb0a7;--border:#30332b}
+:root{--bg:#10110f;--surface:#20221e;--surface2:#161814;--lime:#d7fa77;--on-lime:#171f0b;--text:#f4f5ef;--muted:#adb0a7;--border:#30332b}
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.6}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-header{padding:72px 0 40px;text-align:center}
-header img{width:128px;height:128px;border-radius:28px;box-shadow:0 12px 40px rgba(215,250,119,.18)}
-h1{font-size:56px;letter-spacing:-2px;margin:20px 0 6px}
-.tag{color:var(--muted);font-size:20px}
-.btn{display:inline-block;margin:28px 8px 0;padding:14px 32px;border-radius:999px;background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;font-size:17px}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;line-height:1.65}
+h1,h2,h3{font-family:'Plus Jakarta Sans','Inter',sans-serif;letter-spacing:-.02em}
+a{color:var(--lime)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:10;background:rgba(22,24,20,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+nav .wrap{display:flex;align-items:center;gap:24px;padding-top:12px;padding-bottom:12px}
+nav .brand{display:flex;align-items:center;gap:10px;font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:19px;color:var(--text);text-decoration:none;margin-right:auto}
+nav .brand img{width:34px;height:34px;border-radius:9px}
+nav a.link{color:var(--muted);text-decoration:none;font-weight:600;font-size:15px}
+nav a.link:hover{color:var(--lime)}
+nav .cta{background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;padding:8px 18px;border-radius:999px;font-size:15px}
+header{padding:84px 0 30px;text-align:center;background:radial-gradient(ellipse 70% 55% at 50% 0%,rgba(215,250,119,.13),transparent)}
+header img.icon{width:136px;height:136px;border-radius:30px;box-shadow:0 16px 48px rgba(215,250,119,.20)}
+h1{font-size:64px;font-weight:800;letter-spacing:-2.5px;margin:22px 0 4px}
+.jp{color:var(--lime);font-weight:600}
+.tag{color:var(--muted);font-size:20px;max-width:620px;margin:10px auto 0}
+.btn{display:inline-block;margin:30px 7px 0;padding:15px 34px;border-radius:999px;background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;font-size:17px}
 .btn.ghost{background:transparent;color:var(--lime);border:1.5px solid var(--lime)}
-.meta{color:var(--muted);margin-top:14px;font-size:14px}
-.shots{display:flex;gap:16px;overflow-x:auto;padding:36px 4px;scroll-snap-type:x mandatory}
-.shots img{width:230px;border-radius:20px;scroll-snap-align:center;flex:0 0 auto}
-section{padding:44px 0}
-h2{font-size:32px;letter-spacing:-1px;margin-bottom:22px;text-align:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px}
+.badges{margin-top:22px;display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.badges span{border:1px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:999px;padding:5px 14px;font-size:13.5px;font-weight:600}
+section{padding:56px 0}
+h2{font-size:34px;font-weight:800;text-align:center;margin-bottom:10px}
+.sub{color:var(--muted);text-align:center;max-width:600px;margin:0 auto 32px}
+.shots{display:flex;gap:18px;overflow-x:auto;padding:10px 4px 22px;scroll-snap-type:x mandatory}
+figure{flex:0 0 auto;scroll-snap-align:center;text-align:center}
+figure img{width:238px;border-radius:20px;display:block}
+figcaption{color:var(--muted);font-size:14px;font-weight:600;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px}
 .card h3{color:var(--lime);margin-bottom:8px;font-size:18px}
 .card p{color:var(--muted);font-size:15px}
-footer{border-top:1px solid var(--border);padding:32px 0 44px;text-align:center;color:var(--muted);font-size:14px}
-footer a{color:var(--lime);text-decoration:none}
+.why{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:38px}
+.why p{color:var(--muted);max-width:760px;margin:0 auto 14px;text-align:center;font-size:16.5px}
+.why p strong{color:var(--text)}
+.steps{max-width:640px;margin:26px auto 0;color:var(--muted)}
+.steps li{margin-bottom:10px;margin-left:20px}
+.center{text-align:center}
+details{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-bottom:12px;max-width:800px;margin-left:auto;margin-right:auto}
+summary{font-weight:700;cursor:pointer;font-size:16.5px}
+details p{color:var(--muted);margin-top:10px;font-size:15px}
+.about{text-align:center}
+.about p{color:var(--muted);max-width:640px;margin:0 auto 12px}
+footer{border-top:1px solid var(--border);padding:34px 0 46px;text-align:center;color:var(--muted);font-size:14px}
+footer a{text-decoration:none}
+@media(max-width:640px){h1{font-size:46px}nav a.link{display:none}figure img{width:200px}}
 </style>
 </head>
 <body>
+<nav aria-label="Main">
 <div class="wrap">
+<a class="brand" href="#"><img src="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png" alt="Shirabe app icon">Shirabe</a>
+<a class="link" href="#screenshots">Screenshots</a>
+<a class="link" href="#features">Features</a>
+<a class="link" href="#download">Download</a>
+<a class="link" href="#faq">FAQ</a>
+<a class="link" href="#about">About</a>
+<a class="cta" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download</a>
+</div>
+</nav>
+
 <header>
-<img src="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png" alt="Shirabe icon">
+<div class="wrap">
+<img class="icon" src="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png" alt="Shirabe — free Android music player app icon">
 <h1>Shirabe</h1>
-<p class="tag">Your melody, your way — free and open source.</p>
+<p class="jp">しらべ — “melody / tune”</p>
+<p class="tag">Your melody, your way. A free, open-source Android music player — stream online, play the songs already on your phone, shape the sound. No ads, no tracking.</p>
 <a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download v1.0.0 APK</a>
-<a class="btn ghost" href="https://github.com/saha-likhon/shirabe">GitHub</a>
-<p class="meta">Android 8.0 – 16 · 26 MB · GPL-3.0 · No ads, no tracking</p>
+<a class="btn ghost" href="https://github.com/saha-likhon/shirabe">View on GitHub</a>
+<div class="badges"><span>Android 8.0 – 16</span><span>26 MB</span><span>GPL-3.0</span><span>No ads</span><span>No tracking</span></div>
+</div>
 </header>
 
+<main>
+<section id="screenshots">
+<div class="wrap">
+<h2>See Shirabe</h2>
+<p class="sub">Olive-black and lime, artwork-forward, in Light, Dark and AMOLED.</p>
 <div class="shots">
-<img src="screenshots/online.png" alt="Online home">
-<img src="screenshots/library.png" alt="Library">
-<img src="screenshots/equalizer.png" alt="Equalizer">
-<img src="screenshots/settings.png" alt="Settings">
-<img src="screenshots/appearance.png" alt="Appearance">
-<img src="screenshots/about.png" alt="About">
+<figure><img src="screenshots/online.png" alt="Shirabe Online home with recent songs and music shelves" loading="lazy"><figcaption>Online</figcaption></figure>
+<figure><img src="screenshots/library.png" alt="Shirabe Library with device songs and downloads" loading="lazy"><figcaption>Library</figcaption></figure>
+<figure><img src="screenshots/equalizer.png" alt="Shirabe studio equalizer with draggable band curve and effects" loading="lazy"><figcaption>Equalizer</figcaption></figure>
+<figure><img src="screenshots/settings.png" alt="Shirabe Settings with appearance, visualizer and library options" loading="lazy"><figcaption>Settings</figcaption></figure>
+<figure><img src="screenshots/appearance.png" alt="Shirabe Appearance settings with Light, Dark and AMOLED themes" loading="lazy"><figcaption>Appearance</figcaption></figure>
+<figure><img src="screenshots/about.png" alt="About Shirabe version 1.0.0 with developer contact details" loading="lazy"><figcaption>About</figcaption></figure>
 </div>
-
-<section>
-<h2>Everything your music needs</h2>
-<div class="grid">
-<div class="card"><h3>Online music</h3><p>Home shelves, search for songs, albums, artists and playlists — browse as guest or sign in for likes and subscriptions.</p></div>
-<div class="card"><h3>Offline library</h3><p>Every song on your phone, or just one folder you choose. Downloads, playlists, favorites and history included.</p></div>
-<div class="card"><h3>Lyrics &amp; queue</h3><p>Synced lyrics, up-next queue, speed and pitch control, sleep timer — all in a beautiful Now Playing screen.</p></div>
-<div class="card"><h3>Studio equalizer</h3><p>Draggable band curve, presets, preamp, bass boost, virtualizer and loudness. Shape your sound, your way.</p></div>
-<div class="card"><h3>Visualizer</h3><p>An FFT visualizer that moves with your music — in the app, floating over other apps, and on the lock screen.</p></div>
-<div class="card"><h3>Yours, truly</h3><p>Light, Dark and AMOLED themes, widget, Quick Settings tile, shortcuts and Android Auto. Free forever, open source.</p></div>
 </div>
 </section>
 
-<footer>
-<p>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist and Hibiki (GPL-3.0).</p>
-<p style="margin-top:8px">Developer: Rakesh Saha Likhon · <a href="https://t.me/saha807">Telegram</a> · <a href="mailto:sahalikhon.official@gmail.com">Email</a></p>
-</footer>
+<section id="features">
+<div class="wrap">
+<h2>Everything your music needs</h2>
+<p class="sub">One fast, private app for streaming and your own collection.</p>
+<div class="grid">
+<article class="card"><h3>🎧 Online music</h3><p>Home shelves and search for songs, albums, artists and playlists. Browse as guest, or sign in for likes and subscriptions.</p></article>
+<article class="card"><h3>📱 Offline library</h3><p>Every song on your phone, or just one folder you choose — plus downloads, playlists, favorites and history.</p></article>
+<article class="card"><h3>🎤 Synced lyrics</h3><p>Line-synced lyrics with tap-to-seek, plain-lyrics fallback and an offline cache.</p></article>
+<article class="card"><h3>🎛️ Studio equalizer</h3><p>Draggable band curve, built-in, device and saved presets, preamp, bass boost, virtualizer and loudness — applied live.</p></article>
+<article class="card"><h3>🌈 Live visualizer</h3><p>An FFT visualizer that moves with your music — in the app, on the lock screen, and as an optional floating overlay.</p></article>
+<article class="card"><h3>🎚️ Full playback control</h3><p>Queue, autoplay, shuffle, repeat, ±10s, speed 0.25×–2×, pitch, sleep timer, widget, Quick Settings tile and Android Auto.</p></article>
 </div>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="why">
+<h2>Why Shirabe?</h2>
+<p><strong>Your music, without the noise.</strong> No ads interrupting songs, no analytics watching you, no account required to press play.</p>
+<p>Shirabe brings online streaming and the songs already on your phone into <strong>one library</strong>, with the sound-shaping tools music lovers actually use — and because it is <strong>free and open source (GPL-3.0)</strong>, anyone can read exactly what it does.</p>
+</div>
+</div>
+</section>
+
+<section id="download">
+<div class="wrap center">
+<h2>Download Shirabe</h2>
+<p class="sub">Version 1.0.0 · Android 8.0 to Android 16 · 26 MB</p>
+<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download shirabe-v1.0.0.apk</a>
+<a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/tag/v1.0.0">Release notes</a>
+<ol class="steps" style="text-align:left">
+<li>Download the APK above on your Android phone.</li>
+<li>Open it. If asked, allow installing from your browser or files app.</li>
+<li>Open Shirabe, read the short welcome, and choose where your songs come from — one folder, every song on your phone, or skip and stream online.</li>
+<li>Press play. That is it.</li>
+</ol>
+</div>
+</section>
+
+<section id="faq">
+<div class="wrap">
+<h2>Frequently asked questions</h2>
+<p class="sub">Everything people ask about Shirabe.</p>
+<details><summary>Is Shirabe really free?</summary><p>Yes. Shirabe is free and open source under the GPL-3.0 license. There is no paid tier, no ads and no tracking.</p></details>
+<details><summary>Does Shirabe show ads or track me?</summary><p>No. There are no ads, analytics or trackers. Your library, playlists, likes, downloads and history stay on your device, and the sign-in cookie is excluded from Android backups.</p></details>
+<details><summary>Can I play songs already on my phone, offline?</summary><p>Yes. Shirabe can scan every song on your phone, or play from just one folder you choose. Offline playback needs no internet, and you can change the source anytime in Settings.</p></details>
+<details><summary>Do I need to sign in?</summary><p>No. Browsing, searching and playing work signed-out. Sign-in is optional for likes, playlists and subscriptions — and using a third-party client may violate YouTube's Terms of Service, so it is your choice and your risk.</p></details>
+<details><summary>Which Android versions are supported?</summary><p>Shirabe runs on Android 8.0 to Android 16.</p></details>
+<details><summary>How do I update Shirabe?</summary><p>Shirabe checks GitHub Releases for updates in the app (you can turn this off in Settings &gt; Updates). Download the newest APK from the <a href="https://github.com/saha-likhon/shirabe/releases">releases page</a> and install it over the old version — your library stays.</p></details>
+<details><summary>Is Shirabe open source?</summary><p>Yes, the full source code is on <a href="https://github.com/saha-likhon/shirabe">GitHub</a> under the GPL-3.0 license. You may use, study, share and modify it under that license.</p></details>
+<details><summary>What sound features does Shirabe have?</summary><p>A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus a live FFT visualizer in the app, on the lock screen and as an optional floating overlay.</p></details>
+<details><summary>Can I download songs for offline listening?</summary><p>Yes. Downloads include progress, pause and resume, and an optional Wi-Fi-only setting.</p></details>
+</div>
+</section>
+
+<section id="about" class="about">
+<div class="wrap">
+<h2>About</h2>
+<p>Shirabe (しらべ, “melody / tune”) is made by <strong>Rakesh Saha Likhon</strong>, an independent developer who wanted one honest music player: online and offline, beautiful, and private by design.</p>
+<p>Questions or feedback: <a href="https://t.me/saha807">Telegram @saha807</a> · <a href="mailto:sahalikhon.official@gmail.com">sahalikhon.official@gmail.com</a></p>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<p>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist and Hibiki (GPL-3.0).</p>
+<p style="margin-top:8px"><a href="https://github.com/saha-likhon/shirabe">GitHub</a> · <a href="https://github.com/saha-likhon/shirabe/releases">Releases</a> · <a href="https://t.me/saha807">Telegram</a></p>
+<p style="margin-top:8px">Shirabe is not affiliated with YouTube or Google.</p>
+</div>
+</footer>
 </body>
 </html>
