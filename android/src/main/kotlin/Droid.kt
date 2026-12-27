@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStart() { super.onStart(); (application as BbmApplication).curtain.open() }
     override fun onUserInteraction() { super.onUserInteraction(); (application as BbmApplication).curtain.rise() }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing || BuildConfig.TV && !isInPictureInPictureMode) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
     override fun onDestroy() { if (droid.activity === this) droid.activity = null; super.onDestroy() }
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
     fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { save.launch(name) }.onFailure { app.say("No file picker on this device") } }
