@@ -1,34 +1,32 @@
 package com.sahalikhon.shirabe.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,10 +35,11 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,8 +49,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,25 +58,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.ui.AppViewModel
-import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.Screen
-import kotlin.math.abs
 
+/**
+ * Now Playing: artwork (or video), title/artist with lyrics + like,
+ * seek slider, a horizontally scrollable chip row (Up Next, -10s/+10s,
+ * Speed, Pitch -/value/+, Reverse), transport, and the bottom
+ * visualizer when not in video mode. Video toggle, download, EQ and
+ * the sleep timer stay reachable from the top bar / overflow menu.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScreen(vm: AppViewModel) {
@@ -94,19 +93,21 @@ fun NowPlayingScreen(vm: AppViewModel) {
     val queue by vm.queue.collectAsState()
     val queueIndex by vm.queueIndex.collectAsState()
     val speed by vm.speed.collectAsState()
+    val pitch by vm.pitch.collectAsState()
+    val reverse by vm.reverse.collectAsState()
     val sleepMinutes by vm.sleepMinutes.collectAsState()
     val prefs by vm.prefs.collectAsState()
 
     var showQueue by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
-    var sleepMenu by remember { mutableStateOf(false) }
+    var overflowMenu by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableFloatStateOf(0f) }
 
     val current = song
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Now Playing") },
+            title = { Text(stringResource(R.string.now_playing)) },
             navigationIcon = {
                 IconButton(onClick = { vm.back() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -121,13 +122,54 @@ fun NowPlayingScreen(vm: AppViewModel) {
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { showQueue = !showQueue }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = "Queue",
-                        tint = if (showQueue) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                if (current != null) {
+                    IconButton(onClick = { vm.download(current) }) {
+                        Icon(Icons.Filled.Download, contentDescription = "Download")
+                    }
+                }
+                Box {
+                    IconButton(onClick = { overflowMenu = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                    }
+                    DropdownMenu(
+                        expanded = overflowMenu,
+                        onDismissRequest = { overflowMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.equalizer)) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Equalizer, contentDescription = null)
+                            },
+                            onClick = {
+                                overflowMenu = false
+                                vm.go(Screen.Equalizer)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.lyrics)) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Lyrics, contentDescription = null)
+                            },
+                            onClick = {
+                                overflowMenu = false
+                                vm.go(Screen.Lyrics)
+                            },
+                        )
+                        listOf(0, 5, 10, 15, 30, 45, 60).forEach { minutes ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (minutes == 0) "Sleep timer: Off"
+                                        else "Sleep timer: $minutes minutes",
+                                    )
+                                },
+                                onClick = {
+                                    vm.sleepTimer(minutes)
+                                    overflowMenu = false
+                                },
+                            )
+                        }
+                    }
                 }
             },
         )
@@ -141,7 +183,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
 
         if (showQueue) {
             Text(
-                "Queue",
+                stringResource(R.string.queue),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -200,36 +242,37 @@ fun NowPlayingScreen(vm: AppViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(8.dp))
-                if (videoMode) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                player = vm.controller
-                                useController = false
-                            }
-                        },
-                        update = { view -> view.player = vm.controller },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(16.dp)),
-                    )
-                } else {
-                    AsyncImage(
-                        model = current.artworkUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(20.dp)),
-                    )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (videoMode) {
+                        AndroidView(
+                            factory = { ctx ->
+                                PlayerView(ctx).apply {
+                                    player = vm.controller
+                                    useController = false
+                                }
+                            },
+                            update = { view -> view.player = vm.controller },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp)),
+                        )
+                    } else {
+                        AsyncImage(
+                            model = current.artworkUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                    }
                 }
-                if (prefs.visualizerEnabled && !videoMode) {
-                    Spacer(Modifier.height(12.dp))
-                    VisualizerBars(vm)
-                }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -250,6 +293,12 @@ fun NowPlayingScreen(vm: AppViewModel) {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    IconButton(onClick = { vm.go(Screen.Lyrics) }) {
+                        Icon(
+                            Icons.Filled.Lyrics,
+                            contentDescription = stringResource(R.string.lyrics),
+                        )
+                    }
                     val liked = current.id in likedIds
                     IconButton(onClick = { vm.toggleLikeCurrent() }) {
                         Icon(
@@ -258,9 +307,6 @@ fun NowPlayingScreen(vm: AppViewModel) {
                             tint = if (liked) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    IconButton(onClick = { vm.download(current) }) {
-                        Icon(Icons.Filled.Download, contentDescription = "Download")
                     }
                 }
             }
@@ -294,7 +340,77 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     textAlign = TextAlign.End,
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
+
+            // Chip row: Up Next / seek steps / speed / pitch / reverse.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = showQueue,
+                    onClick = { showQueue = !showQueue },
+                    label = { Text(stringResource(R.string.up_next, queue.size)) },
+                )
+                AssistChip(
+                    onClick = { vm.seekBy(-10_000L) },
+                    label = { Text("-10s") },
+                )
+                AssistChip(
+                    onClick = { vm.seekBy(10_000L) },
+                    label = { Text("+10s") },
+                )
+                Box {
+                    FilterChip(
+                        selected = speed != 1f,
+                        onClick = { speedMenu = true },
+                        label = {
+                            Text(stringResource(R.string.speed_label, formatSpeed(speed)))
+                        },
+                    )
+                    DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                        listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+                            .forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text("${formatSpeed(option)}x") },
+                                    onClick = {
+                                        vm.setSpeed(option)
+                                        speedMenu = false
+                                    },
+                                )
+                            }
+                    }
+                }
+                AssistChip(
+                    onClick = { vm.setPitch(pitch - 1) },
+                    label = { Text("${stringResource(R.string.pitch_label)} -") },
+                )
+                FilterChip(
+                    selected = pitch != 0,
+                    onClick = { vm.setPitch(0) },
+                    label = {
+                        Text(
+                            "${stringResource(R.string.pitch_label)} " +
+                                if (pitch > 0) "+$pitch" else "$pitch",
+                        )
+                    },
+                )
+                AssistChip(
+                    onClick = { vm.setPitch(pitch + 1) },
+                    label = { Text("${stringResource(R.string.pitch_label)} +") },
+                )
+                FilterChip(
+                    selected = reverse,
+                    onClick = { vm.setReverse(!reverse) },
+                    label = { Text(stringResource(R.string.reverse)) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+
+            // Transport: shuffle / previous / play / next / repeat.
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -342,63 +458,6 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { vm.go(Screen.Lyrics) }) {
-                    Icon(Icons.Filled.Lyrics, contentDescription = "Lyrics")
-                }
-                IconButton(onClick = { vm.go(Screen.Equalizer) }) {
-                    Icon(Icons.Filled.Equalizer, contentDescription = "Equalizer")
-                }
-                Box {
-                    IconButton(onClick = { speedMenu = true }) {
-                        Icon(
-                            Icons.Filled.Speed,
-                            contentDescription = "Playback speed",
-                            tint = if (speed != 1f) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text("${option}x") },
-                                onClick = {
-                                    vm.setSpeed(option)
-                                    speedMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-                Box {
-                    IconButton(onClick = { sleepMenu = true }) {
-                        Icon(
-                            Icons.Filled.Bedtime,
-                            contentDescription = "Sleep timer",
-                            tint = if (sleepMinutes > 0) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
-                        listOf(0, 5, 10, 15, 30, 45, 60).forEach { minutes ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(if (minutes == 0) "Off" else "$minutes minutes")
-                                },
-                                onClick = {
-                                    vm.sleepTimer(minutes)
-                                    sleepMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-            }
             if (sleepMinutes > 0) {
                 Text(
                     "Sleep timer: pauses in $sleepMinutes min",
@@ -408,38 +467,16 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
+        }
+
+        if (!videoMode) {
+            BottomVisualizer(prefs)
         }
     }
 }
 
-/**
- * FFT bars from the player's own PCM stream ([VisualizerBus], fed by
- * FftAudioProcessor in PlaybackService). No microphone permission needed.
- */
-@Composable
-fun VisualizerBars(vm: AppViewModel) {
-    val magnitudes by VisualizerBus.levels.collectAsState()
-    DisposableEffect(Unit) {
-        VisualizerBus.acquireSurface()
-        onDispose { VisualizerBus.releaseSurface() }
-    }
-    val barColor = MaterialTheme.colorScheme.primary
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-    ) {
-        val values = if (magnitudes.isEmpty()) FloatArray(32) { 0.04f } else magnitudes
-        val barWidth = size.width / (values.size * 2 - 1)
-        values.forEachIndexed { index, value ->
-            val barHeight = (value.coerceIn(0.04f, 1f) * size.height).coerceAtLeast(3f)
-            drawRoundRect(
-                color = barColor,
-                topLeft = Offset(index * barWidth * 2, size.height - barHeight),
-                size = Size(barWidth, barHeight),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2, barWidth / 2),
-            )
-        }
-    }
-}
+/** "1", "0.25", "1.5" — no trailing zeros for the speed chip/menu. */
+private fun formatSpeed(speed: Float): String =
+    if (speed % 1f == 0f) speed.toInt().toString()
+    else speed.toString().trimEnd('0').trimEnd('.')
