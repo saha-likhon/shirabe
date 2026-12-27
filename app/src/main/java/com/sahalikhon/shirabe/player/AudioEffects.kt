@@ -1,0 +1,237 @@
+package com.sahalikhon.shirabe.player
+
+import android.content.Context
+import android.media.audiofx.BassBoost
+import android.media.audiofx.Equalizer
+import android.media.audiofx.Virtualizer
+import com.sahalikhon.shirabe.data.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Equalizer + bass boost + virtualizer attached to the player's audio
+ * session (android.media.audiofx, priority 0).
+ *
+ * [PlaybackService] calls [attach] whenever ExoPlayer reports a (new)
+ * audioSessionId; the saved [Settings] prefs (eqEnabled, eqPreset, eqBands
+ * as comma-separated millibels, bassBoost/virtualizer 0..1000) are then
+ * applied. The settings UI can drive the live effects through [setBand],
+ * [applyPreset] and [setEnabled] and persist the same values itself.
+ *
+ * Every call is wrapped in runCatching: audio effects are best-effort and
+ * must never take playback down (some devices throw on creation).
+ */
+object AudioEffects {
+
+    private var equalizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
+
+    private var attachedSessionId: Int = 0
+    private var masterEnabled: Boolean = false
+    private var bassStrength: Int = 0
+    private var virtualizerStrength: Int = 0
+
+    private var cachedPresetNames: List<String> = emptyList()
+    private var cachedBandCount: Int = 0
+    private var cachedBandLevelRange: Pair<Int, Int> = Pair(-1500, 1500)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * (Re)create the effects for [audioSessionId] and apply saved prefs.
+     * Session 0 / unset is ignored. Safe to call repeatedly.
+     */
+    @Synchronized
+    fun attach(context: Context, audioSessionId: Int) {
+        if (audioSessionId == 0) return
+        if (audioSessionId == attachedSessionId && equalizer != null) {
+            applySavedPrefs(context)
+            return
+        }
+        releaseLocked()
+        attachedSessionId = audioSessionId
+        equalizer = runCatching { Equalizer(0, audioSessionId) }.getOrNull()
+        bassBoost = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
+        virtualizer = runCatching { Virtualizer(0, audioSessionId) }.getOrNull()
+        cacheCapabilitiesLocked()
+        applySavedPrefs(context)
+    }
+
+    /** Names of the device EQ presets, in preset-index order. */
+    @Synchronized
+    fun presetNames(): List<String> {
+        if (cachedPresetNames.isEmpty()) queryCapabilitiesWithoutSession()
+        return cachedPresetNames
+    }
+
+    /** Number of EQ bands (0 if the device reports none / unknown yet). */
+    @Synchronized
+    fun bandCount(): Int {
+        if (cachedBandCount == 0) queryCapabilitiesWithoutSession()
+        return cachedBandCount
+    }
+
+    /** Frequency range of [band] in milliHertz, low to high. */
+    @Synchronized
+    fun bandFreqRange(band: Int): Pair<Int, Int> = runCatching {
+        val eq = equalizer ?: return Pair(0, 0)
+        if (band < 0 || band >= eq.numberOfBands.toInt()) return Pair(0, 0)
+        val range = eq.getBandFreqRange(band.toShort())
+        Pair(range[0], range[1])
+    }.getOrDefault(Pair(0, 0))
+
+    /** Allowed band level range in millibels, low to high. */
+    @Synchronized
+    fun bandLevelRange(): Pair<Int, Int> {
+        if (equalizer == null) queryCapabilitiesWithoutSession()
+        return cachedBandLevelRange
+    }
+
+    /** Current level of [band] in millibels (0 when unavailable). */
+    @Synchronized
+    fun bandLevel(band: Int): Int = runCatching {
+        val eq = equalizer ?: return 0
+        if (band < 0 || band >= eq.numberOfBands.toInt()) return 0
+        eq.getBandLevel(band.toShort()).toInt()
+    }.getOrDefault(0)
+
+    /** Set one band's level in millibels, clamped to the device range. */
+    @Synchronized
+    fun setBand(band: Int, millibels: Int) {
+        runCatching {
+            val eq = equalizer ?: return
+            if (band < 0 || band >= eq.numberOfBands.toInt()) return
+            val range = bandLevelRange()
+            eq.setBandLevel(
+                band.toShort(),
+                millibels.coerceIn(range.first, range.second).toShort(),
+            )
+        }
+    }
+
+    /** Apply a device preset by index (see [presetNames]). */
+    @Synchronized
+    fun applyPreset(index: Int) {
+        runCatching {
+            val eq = equalizer ?: return
+            if (index < 0 || index >= eq.numberOfPresets.toInt()) return
+            eq.usePreset(index.toShort())
+        }
+    }
+
+    /**
+     * Master switch: EQ on/off; bass boost and virtualizer follow it when
+     * their strength is above zero.
+     */
+    @Synchronized
+    fun setEnabled(enabled: Boolean) {
+        masterEnabled = enabled
+        applyEnabledLocked()
+    }
+
+    /** Release all effects. Playback continues without them. */
+    @Synchronized
+    fun release() {
+        releaseLocked()
+        attachedSessionId = 0
+    }
+
+    // -- internals ---------------------------------------------------------
+
+    private fun applySavedPrefs(context: Context) {
+        val appContext = context.applicationContext
+        scope.launch {
+            val prefs = runCatching { Settings(appContext).current() }.getOrNull()
+                ?: return@launch
+            synchronized(this@AudioEffects) {
+                masterEnabled = prefs.eqEnabled
+                bassStrength = prefs.bassBoost.coerceIn(0, 1000)
+                virtualizerStrength = prefs.virtualizer.coerceIn(0, 1000)
+
+                runCatching {
+                    val eq = equalizer
+                    if (eq != null) {
+                        val bands = prefs.eqBands
+                            .split(',')
+                            .mapNotNull { it.trim().toIntOrNull() }
+                        if (bands.isNotEmpty()) {
+                            // Explicit band levels win over the preset.
+                            bands.forEachIndexed { band, level -> setBand(band, level) }
+                        } else if (prefs.eqPreset in 0 until eq.numberOfPresets.toInt()) {
+                            eq.usePreset(prefs.eqPreset.toShort())
+                        }
+                    }
+                }
+                runCatching {
+                    bassBoost?.let { if (it.strengthSupported) it.setStrength(bassStrength.toShort()) }
+                }
+                runCatching {
+                    virtualizer?.let {
+                        if (it.strengthSupported) it.setStrength(virtualizerStrength.toShort())
+                    }
+                }
+                applyEnabledLocked()
+            }
+        }
+    }
+
+    private fun applyEnabledLocked() {
+        runCatching { equalizer?.enabled = masterEnabled }
+        runCatching { bassBoost?.enabled = masterEnabled && bassStrength > 0 }
+        runCatching { virtualizer?.enabled = masterEnabled && virtualizerStrength > 0 }
+    }
+
+    private fun cacheCapabilitiesLocked() {
+        runCatching {
+            val eq = equalizer ?: return
+            cachedBandCount = eq.numberOfBands.toInt()
+            val range = eq.bandLevelRange
+            if (range.size >= 2) {
+                cachedBandLevelRange = Pair(range[0].toInt(), range[1].toInt())
+            }
+            cachedPresetNames = (0 until eq.numberOfPresets.toInt()).map { preset ->
+                runCatching { eq.getPresetName(preset.toShort()) }.getOrDefault("Preset $preset")
+            }
+        }
+    }
+
+    /**
+     * Before playback starts there is no session yet; a throwaway Equalizer
+     * on the global session (0) still reports presets/bands on most devices
+     * so the settings UI can render. Failure just leaves the defaults.
+     */
+    private fun queryCapabilitiesWithoutSession() {
+        if (equalizer != null) {
+            cacheCapabilitiesLocked()
+            return
+        }
+        runCatching {
+            val probe = Equalizer(0, 0)
+            try {
+                cachedBandCount = probe.numberOfBands.toInt()
+                val range = probe.bandLevelRange
+                if (range.size >= 2) {
+                    cachedBandLevelRange = Pair(range[0].toInt(), range[1].toInt())
+                }
+                cachedPresetNames = (0 until probe.numberOfPresets.toInt()).map { preset ->
+                    runCatching { probe.getPresetName(preset.toShort()) }
+                        .getOrDefault("Preset $preset")
+                }
+            } finally {
+                runCatching { probe.release() }
+            }
+        }
+    }
+
+    private fun releaseLocked() {
+        runCatching { equalizer?.release() }
+        runCatching { bassBoost?.release() }
+        runCatching { virtualizer?.release() }
+        equalizer = null
+        bassBoost = null
+        virtualizer = null
+    }
+}
