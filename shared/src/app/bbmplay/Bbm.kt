@@ -141,10 +141,13 @@ class Bbm(val platform: Platform) {
     fun open(c: Card) = nav.go(if (c.kind == Kind.Artist) Page.ArtistPage(c.id, c.title, c.art) else Page.Opened(c))
 }
 
+/** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
+suspend fun Bbm.words(t: Track): Lyrics? { if (t.seconds !in 1..3600) repeat(50) { if (player.queue.value.current?.id != t.id) return LyricsFinder.find(t); val ms = player.durationMs; if (ms > 0) return LyricsFinder.find(t.copy(seconds = (ms / 1000).toInt())); delay(200) }; return LyricsFinder.find(t) }
+
 /** The line being sung, for places outside the app: lock screen, notification, taskbar. Null when the song has no timed words. */
 class Verse(app: Bbm) { private val _line = MutableStateFlow<String?>(null); val line: StateFlow<String?> = _line
     init { if (app.platform.form != Form.Tv) app.scope.launch { combine(app.player.queue.map { it.current }.distinctUntilChangedBy { it?.id }, app.library.data.map { it.settings.lockLyrics }.distinctUntilChanged()) { t, on -> t.takeIf { on } }.collectLatest { t -> _line.value = null; if (t == null || t.live) return@collectLatest
-        app.player.state.first { it.playing }; val l = try { LyricsFinder.find(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }?.takeIf { it.synced } ?: return@collectLatest
+        app.player.state.first { it.playing }; val l = try { app.words(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }?.takeIf { it.synced } ?: return@collectLatest
         val foreign = Latin.reads(l)
         while (true) { val at = app.player.positionMs + app.library.data.value.settings.lyricsOffset + 200; _line.value = l.lines.lastOrNull { it.start <= at }?.text.orEmpty().let { if (!foreign || app.library.data.value.settings.letters == Letters.Own) it else Latin.of(it) }; delay(if (app.player.state.value.playing) 250 else 900) } } } } }
 
