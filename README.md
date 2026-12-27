@@ -21,18 +21,20 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
+### 1-wave 1.0.7 on Android
+
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home.jpg" width="100%" alt="1-wave Android Home with greeting, My station, Liked songs and Downloads"></td>
-<td width="50%" valign="top" align="center"><strong>Play it again</strong><br><br><img src="docs/images/android-discover.jpg" width="100%" alt="1-wave Play it again and New for you, learned from your listening"></td>
+<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-107.jpg" width="100%" alt="1-wave 1.0.7 Android Home, Good afternoon, My station"></td>
+<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-107.jpg" width="100%" alt="1-wave 1.0.7 Android player"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Player, Up next</strong><br><br><img src="docs/images/android-up-next.jpg" width="100%" alt="1-wave player Up next queue with waveform and playback controls"></td>
-<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search.jpg" width="100%" alt="1-wave floating search with Play it again, Go to shortcuts and searched lately"></td>
+<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave 1.0.7 floating search"></td>
+<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-keyboard-107.jpg" width="100%" alt="1-wave 1.0.7 search with keyboard"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Search results</strong><br><br><img src="docs/images/android-search-results.jpg" width="100%" alt="1-wave search results with top hits and your library"></td>
-<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about.jpg" width="100%" alt="1-wave Premium About page, version 1.0.6, designed and developed by Aakash Sharma"></td>
+<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-107.jpg" width="100%" alt="1-wave 1.0.7 Android Settings"></td>
+<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About version 1.0.7, designed and developed by Aakash Sharma"></td>
 </tr>
 </table>
 
@@ -51,34 +53,23 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 1.0.7
 
-- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is two to three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. The mouse wheel carries the page along without a stop. Made for Intel, AMD Ryzen and Snapdragon PCs
-- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on. If a graphics driver crashes, the next start chooses a safer way. What went wrong is written down on your PC only
-- **Press the song at the bottom to open the player:** it grows out of the bar, the cover flies to its place, and closing brings it back
-- **Sharp covers everywhere:** every cover is fetched in the size it is shown at, up to 2880 x 2880. Videos show their wide picture without black bars, and a cover that could not be loaded is tried again
-- **Better small players:** the strip, the card, the square and the tall one are all tidied up on Windows, Linux and Android
-- **Simple with the TV remote:** Back closes the player and lands on Pause in the song bar, Up returns to the exact place in the list, and a line above the bar says where each key leads
-- **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
-- **Playback you can rely on:** the loading circle ends with the first sound. A broken connection or a song that cannot be played no longer loses your place, and nothing starts by itself after you press pause
-- **Like from Android's floating window:** a heart beside pause and next. Where Android has room for three buttons only, it stands in the place of previous
-- **The sleep timer on the player:** a small moon says how long the music still plays. Touch it to change that
-- **Clear what is up next** with one press, and bring it back with the arrow if it was a mistake
-- **Channel keys on the TV remote** change the song
-- **More keys on a computer:** Ctrl with 1 to 6 opens the pages, Ctrl+S shuffles, Ctrl+R repeats, Ctrl+F searches. They work from the moment the window opens
-- **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
+All your music in one app, without ads and without an account. Already have 1.0.6? Install this over it. Your library, playlists and settings stay.
 
-## What's new in 1.0.6, the first release
+- **Smooth on Windows 10 and 11:** scrolling two to three times as fluid, mouse wheel without a stop, for Intel, AMD Ryzen and Snapdragon PCs.
+- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on.
+- **Press the song at the bottom to open the player:** it grows out of the bar and the cover flies to its place.
+- **Sharp covers everywhere:** every cover fetched in the size it is shown at, up to 2880 x 2880.
+- **Better small players:** the strip, the card, the square and the tall one tidied up on Windows, Linux and Android.
 
-All your music in one app, without ads and without an account.
+## What's new in 1.0.7
 
-- **My station:** endless music that learns what you love, counted on your device only.
-- **Frosted glass design** in the colours of each cover, with light, dark and true black looks.
-- **Full-screen player on the lock screen**, with the cover as wallpaper and a large clock.
-- **Lyrics that follow the voice**, and Hinglish lyrics for Punjabi, Hindi and Urdu songs, made on your device.
-- **Small floating player** on phones, Windows and Linux, and Android Auto for the car.
-- **Studio sound** with equaliser, measured corrections for 8,800 headphones, gapless or crossfade, and exact USB DAC output.
-- **One floating bar**, a round search button, and swipes between sections, sized right from small flip phones to 4K and 8K.
-- **Download manager** with speed, time left, pause, order and a folder of your choice.
-- **Updates come to you:** a new version downloads in the background on Wi-Fi and is checked before installation.
+All your music in one app, without ads and without an account. Already have 1.0.6? Install this over it. Your library, playlists and settings stay.
+
+- **Smooth on Windows 10 and 11:** scrolling two to three times as fluid, mouse wheel without a stop, for Intel, AMD Ryzen and Snapdragon PCs.
+- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on.
+- **Press the song at the bottom to open the player:** it grows out of the bar and the cover flies to its place.
+- **Sharp covers everywhere:** every cover fetched in the size it is shown at, up to 2880 x 2880.
+- **Better small players:** the strip, the card, the square and the tall one tidied up on Windows, Linux and Android.
 
 ## Music from everywhere
 
