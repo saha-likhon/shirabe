@@ -64,3 +64,48 @@ search tabs: album/artist list rows without videoId now parsed
 (4) all Settings strings -> resources, 58 en + 58 bn, About credits
 Hibiki/Metrolist; (5) nav/status bar colour + appearance flags per
 theme incl. AMOLED black.
+
+## 2026-12-27 screenshot round (Hibiki reference, local only, NOT pushed)
+- CI #49 green for the 5 phone fixes (parent-verified).
+- Bottom nav Online/Library/Equalizer, Online sign-in warning card, Library
+  greeting/Device/Downloads + All/Favorites/Recent + in-library search,
+  mini-player prev+progress, bottom Beam/Box visualizer (static/RGB,
+  size/speed), Now Playing chip row (Up Next/±10s/Speed/Pitch/Reverse-basic),
+  EQ draggable curve + built-in/device/custom presets + export/import/save/
+  reset + Preamp/Bass/Virtualizer/Loudness, Settings hub sections
+  (Companion/Appearance/Visualizer/Lock screen/Widgets/Library folders/
+  Updates/About + Account/Backup), companion bg opacity,
+  launcher-icon aliases, Liquid Glass (basic translucency),
+  LockScreenActivity + FloatingVisualizerService wired in PlaybackService.
+- 178 strings en+bn at that point; Bengali removed 2026-12-27 by Saha's
+  decision (English-only: values-bn, language setting, locale wrapper
+  deleted). aapt2 resource compile OK; no Gradle/device test.
+
+## 2026-12-27 offline device music (local only, NOT pushed)
+- Saha: app took no permission for songs on the phone, so none showed.
+- Manifest READ_MEDIA_AUDIO + READ_EXTERNAL_STORAGE (maxSdkVersion 32);
+  Library Device tab runtime request (rationale card + Allow button,
+  re-scan on grant, Rescan button), MediaStore.Audio scan
+  (IS_MUSIC, title/artist/album/duration/album-art URI), device count,
+  in-library search + All/Favorites/Recent over device songs.
+- Device songs are Song(id="local:<id>", localUri=content://…):
+  resolveUri/queue-restore return the content URI directly (InnerTube
+  resolver never invoked), single local tap fetches no related tracks,
+  likes stay local (no setLiked sync), Download hidden/guarded,
+  localUri persisted in queue. Library folders selected-only +
+  Internal/SD-card source honoured best-effort via RELATIVE_PATH /
+  VOLUME_NAME (path-only across volumes = basic).
+- English strings only. No Gradle/device test; CI pending push.
+
+## 2026-12-27 Stitch design approved + retheme (local only, NOT pushed)
+- Saha approved Google Stitch design: mature dark premium + light mode
+  (Lovable preview rejected as too cartoonish; credits out).
+- Tokens: dark bg #0F1115, surface #1A1D24, accent teal #2D9D8F/#32A193,
+  white/gray text; light #FAFAFA/white/dark text, same accent; AMOLED
+  true black. Flat Material You, 12dp shape system, no pastel gradients.
+- Companion = subtle accent variant only (surfaces fixed); mascot removed
+  from Library greeting, stays in Companion settings + app icon.
+  Search/artwork corners capped 12dp (circular artist art kept).
+- Checks: no hardcoded colours outside ui/theme, no gradients, brace/
+  import clean, XML well-formed, aapt2 compile+link OK (package attr
+  supplied in /tmp manifest copy). No Gradle/device test; CI pending.
