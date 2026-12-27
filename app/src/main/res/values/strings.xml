@@ -60,7 +60,7 @@
     <string name="about">About</string>
     <string name="about_tagline">Your melody, your way — free and open source.</string>
     <string name="about_license">Shirabe is free software licensed under the GNU General Public License v3.0 (GPL-3.0). You may use, study, share and modify it under the terms of that license. It comes with no warranty.</string>
-    <string name="about_credits">Credits: Metrolist and Hibiki (GPL-3.0) — Shirabe was built with reference to their work, and has its own name, icon and characters.</string>
+    <string name="about_credits">Credits: Metrolist and Hibiki (GPL-3.0)</string>
     <string name="home_empty">Nothing here yet — search for a song to start listening.</string>
     <string name="retry">Retry</string>
     <string name="nav_online">Online</string>
