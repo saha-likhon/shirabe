@@ -14,6 +14,9 @@ in one fast, private app with no ads and no tracking.
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
 [![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
+[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
+
+### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
 </div>
 
@@ -84,10 +87,15 @@ in one fast, private app with no ads and no tracking.
 
 ## Download
 
-Get the latest APK from
-[GitHub Releases](https://github.com/saha-likhon/shirabe/releases),
-or build it yourself (below). Every push to `main` also builds a debug
-APK in GitHub Actions (`shirabe-debug-apk` artifact).
+**[⬇️ Download Shirabe v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk)**
+(26 MB, Android 8.0–16) — or browse
+[all releases](https://github.com/saha-likhon/shirabe/releases) and the
+[website](https://saha-likhon.github.io/shirabe/).
+
+Install: open the APK on your phone (allow installing from your
+browser/files app if asked), then choose where your songs come from.
+You can also build it yourself (below). Every push to `main` builds a
+debug APK in GitHub Actions (`shirabe-debug-apk` artifact).
 
 ## Requirements
 
