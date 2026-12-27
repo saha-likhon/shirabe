@@ -538,7 +538,9 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
     val allowAllLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        vm.setMusicSource(MusicSourceChoice.ALL_AUDIO, scan = granted)
+        // Only switch source when actually granted, else every
+        // launch/Library visit would nag for the same permission.
+        if (granted) vm.setMusicSource(MusicSourceChoice.ALL_AUDIO, scan = true)
     }
 
     SettingsLabel("Where your songs come from")
@@ -613,7 +615,18 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
                 IconButton(
                     onClick = {
                         val updated = folders.filter { it != folderUri }.joinToString("\n")
-                        vm.updateSettingsAndRescan { it.setLibraryFolders(updated) }
+                        if (folderUri == prefs.onboardingFolderUri) {
+                            // The removed folder WAS the offline source:
+                            // clear it so Library stops scanning it.
+                            vm.setMusicSource(
+                                MusicSourceChoice.SKIPPED,
+                                libraryFolders = updated,
+                                scan = true,
+                            )
+                            vm.updateSettings { it.setOnboardingFolderUri("") }
+                        } else {
+                            vm.updateSettingsAndRescan { it.setLibraryFolders(updated) }
+                        }
                     },
                 ) {
                     Icon(

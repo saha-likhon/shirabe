@@ -13,6 +13,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.ui.AppViewModel
@@ -22,12 +25,25 @@ import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModelRef: AppViewModel by viewModels()
+    private var notificationAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
         enableEdgeToEdge()
-        requestNotificationPermission()
+        // Ask for notifications only after onboarding is accepted, so
+        // the first thing a new user sees is the Welcome screen, not a
+        // permission dialog.
+        lifecycleScope.launch {
+            combine(viewModelRef.prefsLoaded, viewModelRef.prefs) { loaded, prefs ->
+                loaded && prefs.onboardingAccepted
+            }.collect { ready ->
+                if (ready && !notificationAsked) {
+                    notificationAsked = true
+                    requestNotificationPermission()
+                }
+            }
+        }
         resetLauncherIcon()
         setContent {
             val vm: AppViewModel = viewModelRef
@@ -38,7 +54,9 @@ class MainActivity : ComponentActivity() {
                 ShirabeRoot(vm)
             }
         }
-        handleIntent(intent)
+        // Only on a fresh start: on rotation/process recreation the
+        // same intent would replay a shared song / shortcut route.
+        if (savedInstanceState == null) handleIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -85,7 +103,9 @@ class MainActivity : ComponentActivity() {
             }
             else -> null
         }
-        if (!videoId.isNullOrBlank()) {
+        if (!videoId.isNullOrBlank() &&
+            videoId.matches(Regex("[A-Za-z0-9_-]{11}"))
+        ) {
             vm.playSong(Song(id = videoId, title = "Shared song", artist = ""))
         }
     }

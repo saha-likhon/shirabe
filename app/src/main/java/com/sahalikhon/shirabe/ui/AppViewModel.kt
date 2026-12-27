@@ -38,6 +38,7 @@ import com.sahalikhon.shirabe.data.innertube.StreamResult
 import com.sahalikhon.shirabe.player.PlaybackService
 import java.io.File
 import kotlin.math.pow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
@@ -89,6 +90,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val message: StateFlow<String?> = _message.asStateFlow()
     fun clearMessage() { _message.value = null }
     private fun showMessage(text: String) { _message.value = text }
+
+    /**
+     * runCatching also catches CancellationException, which must never
+     * be shown as an error (a superseded search once displayed
+     * "Search failed: StandaloneCoroutine was cancelled" over good
+     * results). Rethrow it so the cancelled job just stops.
+     */
+    private fun <T> Result<T>.onFailureNotCancelled(
+        action: (Throwable) -> Unit,
+    ): Result<T> = onFailure {
+        if (it is CancellationException) throw it
+        action(it)
+    }
 
     fun go(to: Screen) {
         if (_screen.value != to) {
@@ -172,7 +186,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         _error.value = "Could not load home"
                     }
                 }
-                .onFailure {
+                .onFailureNotCancelled {
                     // Keep showing cache; only error when there is nothing.
                     if (_homeShelves.value.isEmpty()) {
                         _error.value = "Could not load home: ${it.message}"
@@ -197,9 +211,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _loading.value = true
             _error.value = null
             _suggestions.value = emptyList()
-            runCatching { innerTube.search(query.trim()) }
-                .onSuccess { _searchResults.value = it }
-                .onFailure { _error.value = "Search failed: ${it.message}" }
+            val result = runCatching { innerTube.search(query.trim()) }
+            if (!isActive) return@launch // superseded by a newer search
+            result
+                .onSuccess { _searchResults.value = it; _error.value = null }
+                .onFailureNotCancelled { _error.value = "Search failed: ${it.message}" }
             _loading.value = false
         }
     }
@@ -211,8 +227,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         suggestJob?.cancel()
         suggestJob = viewModelScope.launch {
-            runCatching { innerTube.suggestions(query) }
-                .onSuccess { _suggestions.value = it }
+            val result = runCatching { innerTube.suggestions(query) }
+            if (!isActive) return@launch
+            result.onSuccess { _suggestions.value = it }
         }
     }
 
@@ -223,9 +240,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         albumJob?.cancel()
         albumJob = viewModelScope.launch {
             _loading.value = true
-            runCatching { innerTube.album(id) }
+            val result = runCatching { innerTube.album(id) }
+            if (!isActive) return@launch
+            result
                 .onSuccess { _albumPage.value = it }
-                .onFailure { _error.value = "Could not load album: ${it.message}" }
+                .onFailureNotCancelled { _error.value = "Could not load album: ${it.message}" }
             _loading.value = false
         }
     }
@@ -237,9 +256,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         artistJob?.cancel()
         artistJob = viewModelScope.launch {
             _loading.value = true
-            runCatching { innerTube.artist(id) }
+            val result = runCatching { innerTube.artist(id) }
+            if (!isActive) return@launch
+            result
                 .onSuccess { _artistPage.value = it }
-                .onFailure { _error.value = "Could not load artist: ${it.message}" }
+                .onFailureNotCancelled { _error.value = "Could not load artist: ${it.message}" }
             _loading.value = false
         }
     }
@@ -319,10 +340,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         granted: Boolean = false,
         folderUri: String = "",
     ) {
+        // Denied all-audio: persist SKIPPED so the launch/Library
+        // auto-ask does not instantly re-prompt after onboarding;
+        // the Library permission card remains for a manual retry.
+        val effectiveChoice =
+            if (choice == MusicSourceChoice.ALL_AUDIO && !granted) {
+                MusicSourceChoice.SKIPPED
+            } else {
+                choice
+            }
         viewModelScope.launch {
             runCatching {
                 if (folderUri.isNotBlank()) settings.setOnboardingFolderUri(folderUri)
-                settings.setMusicSourceChoice(choice)
+                settings.setMusicSourceChoice(effectiveChoice)
                 settings.setOnboardingAccepted(true)
             }
             when (choice) {
@@ -644,14 +674,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         return when (
-            val result = runCatching {
+            val result = try {
                 innerTube.streamResult(
                     song.id,
                     video,
                     excludeClients = excludeClients,
                     forceFresh = excludeClients.isNotEmpty(),
                 )
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         ) {
             is StreamResult.Success -> {
                 if (result.info.clientName.isNotBlank()) {
@@ -757,7 +791,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.setMediaItem(mediaItem(tapped, uri))
                 c.prepare()
                 c.play()
-            }.onFailure { showMessage("Playback failed: ${it.message}") }
+            }.onFailureNotCancelled { showMessage("Playback failed: ${it.message}") }
             _resolvingSongId.value = null
             runCatching { repo.recordPlay(tapped) }
 
@@ -990,7 +1024,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.seekTo(index, position)
                 c.prepare()
                 if (wasPlaying) c.play()
-            }.onFailure { showMessage("Video switch failed: ${it.message}") }
+            }.onFailureNotCancelled { showMessage("Video switch failed: ${it.message}") }
             _videoMode.value = target
             _loading.value = false
         }
@@ -1004,7 +1038,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { likedNow ->
                     showMessage(if (likedNow) "Added to liked songs" else "Removed from liked songs")
                 }
-                .onFailure { showMessage("Like failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Like failed: ${it.message}") }
         }
     }
 
@@ -1020,9 +1054,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         cache(listOf(song))
         viewModelScope.launch {
             showMessage("Downloading: ${song.title}")
-            val ok = runCatching {
+            val ok = try {
                 DownloadManager.download(getApplication(), song, innerTube, settings)
-            }.getOrDefault(false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
             showMessage(if (ok) "Downloaded: ${song.title}" else "Download failed: ${song.title}")
         }
     }
@@ -1035,7 +1073,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { DownloadManager.delete(getApplication(), song) }
                 .onSuccess { showMessage("Download deleted") }
-                .onFailure { showMessage("Delete failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Delete failed: ${it.message}") }
         }
     }
 
@@ -1075,7 +1113,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val id = repo.createPlaylist(name.trim())
                 if (thenAdd != null) repo.addToPlaylist(id, thenAdd)
             }.onSuccess { showMessage("Playlist created") }
-                .onFailure { showMessage("Create failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Create failed: ${it.message}") }
         }
     }
 
@@ -1100,7 +1138,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { repo.addToPlaylist(playlistId, song) }
                 .onSuccess { showMessage("Added to playlist") }
-                .onFailure { showMessage("Add failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Add failed: ${it.message}") }
         }
     }
 
@@ -1129,9 +1167,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lyricsJob?.cancel()
         lyricsJob = viewModelScope.launch {
             _lyricsLoading.value = true
-            runCatching { repo.lyricsRepo.lyrics(song) }
+            val result = runCatching { repo.lyricsRepo.lyrics(song) }
+            if (!isActive) return@launch
+            result
                 .onSuccess { _lyrics.value = it }
-                .onFailure {
+                .onFailureNotCancelled {
                     _lyrics.value = Lyrics()
                     showMessage("Lyrics failed: ${it.message}")
                 }
@@ -1149,7 +1189,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     back()
                     loadHome()
                 }
-                .onFailure { showMessage("Sign-in save failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Sign-in save failed: ${it.message}") }
         }
     }
 
@@ -1213,7 +1253,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .openOutputStream(uri)?.use { it.write(json.toByteArray()) }
                     ?: error("Could not open file")
             }.onSuccess { showMessage("Library exported") }
-                .onFailure { showMessage("Export failed: ${it.message}") }
+                .onFailureNotCancelled { showMessage("Export failed: ${it.message}") }
         }
     }
 
@@ -1226,7 +1266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 repo.importJson(json)
             }.onSuccess { ok ->
                 showMessage(if (ok) "Library imported" else "Import failed: bad file")
-            }.onFailure { showMessage("Import failed: ${it.message}") }
+            }.onFailureNotCancelled { showMessage("Import failed: ${it.message}") }
         }
     }
 

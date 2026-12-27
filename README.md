@@ -1,37 +1,124 @@
-# Shirabe 🎧
+<div align="center">
 
-**Shirabe** (しらべ, "melody / tune") is a free, open-source **online music app for Android** —
-streaming playback, synced lyrics, a studio equalizer, a live visualizer, offline downloads,
-widgets and a quick-settings tile, in one fast, private app.
+<img src="app/src/main/res/drawable-nodpi/shirabe_icon.png" width="128" alt="Shirabe app icon" />
 
-- Package: `com.sahalikhon.shirabe`
-- Stack: Kotlin, Jetpack Compose, Material 3, Media3 (ExoPlayer + MediaSession), MVVM, Room
-- License: [GPL-3.0](LICENSE)
-- Music source: Shirabe's **own InnerTube client** for YouTube Music, written from scratch.
-  Shirabe does not host or distribute any music.
-- Privacy: no ads, no analytics, no tracking. Library, playlists, likes, downloads, settings
-  and listening history stay on your device. Sign-in is optional; cookies are kept only
-  on-device and the app works fully signed-out.
+# Shirabe
+
+**しらべ — "melody / tune"**
+
+A free, open-source music player for Android.
+Stream online, play the songs already on your phone, shape the sound —
+in one fast, private app with no ads and no tracking.
+
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
+[![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
+[![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
+[![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
+
+</div>
+
+---
+
+## Highlights
+
+- 🎧 **Online + offline in one library** — stream from YouTube Music with
+  Shirabe's own InnerTube client, or play songs stored on your phone
+  (all audio, or just one folder you choose), no internet needed.
+- 🎤 **Synced lyrics** with tap-to-seek, plain-lyrics fallback and an
+  offline cache.
+- 🎛️ **Studio equalizer** — draggable band curve, built-in / device /
+  saved presets, preamp, bass boost, virtualizer and loudness.
+- 🌈 **Live visualizer** in the player, on the lock screen, and as an
+  optional floating overlay.
+- ⬇️ **Offline downloads** with progress, pause/resume and a
+  Wi-Fi-only option.
+- 🔒 **Private by design** — no ads, no analytics, no tracking. Your
+  library, playlists, likes, downloads and history stay on your device.
+  Sign-in is optional; the app works fully signed-out.
+
+## Screenshots
+
+<!--
+  Screenshots go in docs/screenshots/ — drop the files there and
+  uncomment the table below (adjust file names if needed).
+
+| Online | Library | Now Playing |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/now-playing.png" width="220" alt="Now Playing" /> |
+
+| Lyrics | Equalizer | Settings |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/lyrics.png" width="220" alt="Lyrics" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> | <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> |
+-->
+
+*Screenshots coming soon.*
 
 ## Features
 
-- Search songs / albums / artists, home shelves, album & artist pages, autoplay queue
-- Streaming playback with queue, shuffle/repeat, seek, speed, sleep timer
-- Background playback, media notification, **lock-screen controls** and artwork
-- **Video mode** in the player, **live visualizer** (optional, asks permission only if enabled)
-- **Synced lyrics** (LRCLIB) with tap-to-seek, plain fallback, offline cache
-- Library: **likes**, history, playlists with full **playlist edit**, saved albums,
-  followed artists, JSON export/import
-- **Offline downloads** with progress/pause/cancel, Wi-Fi-only option
-- **Equalizer** with presets, custom bands, bass boost and virtualizer
-- Material You dynamic color, light/dark/AMOLED, single teal accent,
-  English UI
-- **Home-screen widget**, **Quick Settings tile**, app shortcuts
-- **Android Auto** browsing (liked, playlists, recently played)
-- Open shared YouTube Music links with Shirabe
-- Optional in-app update check against GitHub Releases (only when you tap it)
+### Playback
+- Streaming playback with queue, autoplay (related tracks), shuffle,
+  repeat, seek, ±10s chips, speed (0.25×–2×), pitch (±12 semitones),
+  sleep timer and a video mode
+- Background playback with media notification, lock-screen player and
+  artwork, queue persistence across process death
+- Home-screen widget, Quick Settings tile and app shortcuts
+- Android Auto browsing (liked, playlists, recently played) with
+  playback resolution
+- Open shared YouTube / YouTube Music links with Shirabe
 
-See [PLAN.md](PLAN.md) for the full build plan and step status.
+### Library
+- Search songs, albums and artists; home shelves; album and artist pages
+- Likes, listening history, playlists with full editing and reordering,
+  saved albums, followed artists
+- JSON export / import of your library
+- Offline device music: all-audio scan or a single chosen folder,
+  changeable anytime in Settings
+- First-launch Welcome/terms and music-source choice
+
+### Sound & look
+- Equalizer with presets (built-in, device, custom saved), export/import,
+  preamp, bass, virtualizer, loudness — applied live
+- FFT visualizer (in-app, lock screen, optional floating overlay)
+- Olive-black + lime design in Light, Dark and AMOLED themes, optional
+  Material You dynamic color, Plus Jakarta Sans + Inter typography,
+  English UI
+
+### Account & updates
+- Optional YouTube Music sign-in for account library and like sync;
+  cookies are kept only on your device and excluded from backups
+- In-app update check against GitHub Releases (on by default, at most
+  every 3 hours; turn it off in Settings > Updates)
+
+## Download
+
+Get the latest APK from
+[GitHub Releases](https://github.com/saha-likhon/shirabe/releases),
+or build it yourself (below). Every push to `main` also builds a debug
+APK in GitHub Actions (`shirabe-debug-apk` artifact).
+
+## Requirements
+
+- **Android 8.0 (API 26) to Android 16 (API 36)**
+- Package: `com.sahalikhon.shirabe`
+- Version: **1.0.0**
+
+## Build
+
+Requirements: JDK 17 and the Android SDK (platform 37 to compile,
+build-tools 36.1.0). The app itself runs on Android 8.0–16.
+
+```bash
+git clone https://github.com/saha-likhon/shirabe.git
+cd shirabe
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Stack: Kotlin, Jetpack Compose, Material 3, Media3 (ExoPlayer +
+MediaSession), MVVM, Room, DataStore.
+
+See [PLAN.md](PLAN.md) for the feature plan and
+[PROGRESS.md](PROGRESS.md) for development status.
 
 ## Permissions
 
@@ -39,26 +126,30 @@ See [PLAN.md](PLAN.md) for the full build plan and step status.
 |---|---|
 | Internet / network state | Streaming, search, lyrics, downloads, Wi-Fi-only check |
 | Foreground service (media playback) | Background playback + notification |
-| Notifications | Playback controls notification |
+| Notifications | Playback controls notification (asked after first-launch setup) |
 | Wake lock | Keep playback running with the screen off |
-| Record audio | **Only** for the visualizer, requested at runtime if you enable it |
+| Music and audio *(runtime, optional)* | Find and play songs stored on your phone; folder mode needs no permission |
+| Display over other apps *(optional)* | Only for the floating visualizer, if you turn it on |
+| Modify audio settings | Equalizer, bass boost, virtualizer, loudness |
 
-## Build
+## Privacy
 
-```bash
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
-```
-
-Or use GitHub Actions: every push to `main` builds a debug APK and uploads it as the
-`shirabe-debug-apk` artifact (Actions tab → latest run → Artifacts).
-
-Requirements: JDK 17, Android SDK platform 36.
+Shirabe does not host or distribute any music. Streaming uses the
+InnerTube protocol against YouTube Music. There are no ads, analytics
+or trackers; library data stays on your device, and the sign-in cookie
+is excluded from Android backups. The only network contacts are
+YouTube Music (streaming/search), LRCLIB (lyrics) and, if the update
+check is enabled, GitHub Releases.
 
 ## Disclaimer
 
-Shirabe is not affiliated with YouTube or Google. Streaming uses the InnerTube protocol;
-availability can change if the service changes. Use at your own responsibility.
+Shirabe is not affiliated with YouTube or Google. Streaming availability
+can change if the service changes. Use at your own responsibility.
+
+Third-party: yt-dlp EJS solver (Unlicense) with meriyah (ISC) and
+astring (MIT) for stream signature deciphering, bundled in
+`assets/ytsolver` with license texts in `assets/licenses`.
+Plus Jakarta Sans and Inter fonts (OFL-1.1).
 
 ## Credits and license
 Shirabe is licensed under GPL-3.0.
@@ -69,5 +160,3 @@ Shirabe is licensed under GPL-3.0.
   patterns, via Hibiki.
   github.com/MetrolistGroup/Metrolist
 Modified for Shirabe, December 2026.
-- yt-dlp EJS solver (Unlicense) with meriyah (ISC) and astring
-  (MIT): stream signature deciphering, bundled in assets/ytsolver.

@@ -46,7 +46,8 @@ object DownloadManager {
         File(context.filesDir, "downloads").apply { mkdirs() }
 
     private fun fileFor(context: Context, songId: String): File =
-        File(dir(context), "$songId.audio")
+        // Song ids come from links/search: never let one escape downloads/.
+        File(dir(context), songId.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".audio")
 
     fun storageUsed(context: Context): Long =
         dir(context).listFiles()?.sumOf { it.length() } ?: 0L
@@ -73,7 +74,11 @@ object DownloadManager {
         paused.remove(song.id)
         return try {
             val stream = innerTube.stream(song.id, video = false)
-            if (stream == null) {
+            // An HLS manifest is a playlist, not audio: saving it as
+            // .audio would mark a text file as a downloaded song.
+            if (stream == null || stream.url.contains(".m3u8") ||
+                stream.mimeType?.contains("mpegURL") == true
+            ) {
                 setProgress(song.id, 0, "Failed", song.title)
                 return false
             }
@@ -105,16 +110,21 @@ object DownloadManager {
             ok
         } catch (e: CancellationException) {
             if (song.id in paused) {
+                // Pause is implemented as cancellation: keep the partial
+                // file and report Paused instead of propagating.
                 setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
+                false
             } else {
                 _progress.update { it - song.id }
+                throw e
             }
-            false
         } catch (e: Exception) {
             setProgress(song.id, 0, "Failed")
             false
         } finally {
-            jobs.remove(song.id)
+            // Conditional: a cancel+redownload may have registered a
+            // newer job for this song; don't unregister that one.
+            if (job != null) jobs.remove(song.id, job)
         }
     }
 

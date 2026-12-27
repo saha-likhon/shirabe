@@ -61,14 +61,16 @@ class FloatingVisualizerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (overlayView != null) return START_STICKY
+        if (overlayView != null) return START_NOT_STICKY
 
         // Read prefs once, then attach the overlay on the main thread.
         scope.launch {
             val prefs = runCatching { Settings(applicationContext).current() }
                 .getOrDefault(Settings.Prefs())
             if (destroyed) return@launch
-            if (!prefs.floatingVisualizer || !prefs.visualizerEnabled) {
+            if (!prefs.floatingVisualizer || !prefs.visualizerEnabled ||
+                !PlayerState.isPlaying.value
+            ) {
                 stopSelf()
                 return@launch
             }
@@ -78,7 +80,7 @@ class FloatingVisualizerService : Service() {
             }
             attachOverlay(prefs)
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun attachOverlay(prefs: Settings.Prefs) {

@@ -1,5 +1,55 @@
 # Shirabe progress
 
+## v1.0.0 release (2026-12-27, versionCode 6)
+- Owner phone-tested run #115: online songs play (VISIONOS 0.1 +
+  visitor rotation), Figma olive-lime UI, icon option 5, onboarding,
+  offline device music. One visible bug: red "Search failed:
+  StandaloneCoroutine was cancelled" over good results.
+- Final A-Z round fixes: CancellationException never surfaces as an
+  error (search/suggestions/album/artist/lyrics/home/playback/
+  downloads; stale-result guards); Android Auto items resolve in
+  onAddMediaItems; sign-in cookie excluded from backups
+  (backup_rules + data_extraction_rules); notification permission
+  asked only after onboarding; shared-link/shortcut intent not
+  replayed on rotation; no double music-permission prompt after
+  onboarding/Settings denial; dead back arrow on root screens;
+  Liquid Glass toggle wired to mini-player/nav alpha; onboarding
+  system-bar insets + step-2 back; search empty-state gated on
+  loading; theme colour roles completed (no baseline purple),
+  AMOLED cards/nav separate from true-black background; light
+  window background (dark in values-night); removing the onboarding
+  folder in Settings resets the offline source; 10 unused strings
+  removed; README rewritten professionally (screenshots section
+  ready under docs/screenshots/, template commented until the
+  owner's screenshots arrive).
+- Second audit pass fixes: backup also excludes WebView cookies +
+  downloads folder; Android Auto meta-data (automotive_app_desc);
+  cold-start restore resolves start song first, rest lazy, persist
+  suppressed during restore, NEXT/PREV offset + stop guard, widget
+  FGS placeholder while paused, Auto local: songs resolve; floating
+  visualizer not sticky + only while playing; HLS manifest never
+  saved as a download; download job unregister race; song-id path
+  sanitising + shared-link id validation; 60 s stream-resolve
+  deadline; transport cancellation rethrown; unused Wi-Fi permission
+  dropped.
+- Deferred (documented, post-v1): downloads die with process
+  (needs FGS/WorkManager) and resume can splice a different format;
+  exported PlaybackService ACTION_* intents / media-browser access
+  callable by other apps (needs controller allowlist + token);
+  service-side player-error recovery when UI is gone (ViewModel
+  handles it while alive); speed/pitch + sleep timer live in
+  ViewModel; lock-screen power-button relaunch suppression;
+  Now Playing landscape/small-height clipping; sign-in WebView
+  back/error/rotation state; EQ preset selection persistence and
+  band-count refresh; lyrics auto-scroll vs manual scroll.
+- Untested on owner's phone: this round's fixes, Android Auto
+  playback, backup exclusion, permission timing. CI is the compiler
+  (no local Gradle in sandbox).
+
+---
+
+## Historical log (pre-v1.0.0, superseded where noted below)
+
 Updated: 2026-12-27 Group 2 (local commits, CI pending parent push)
 
 ## Done (verified)
