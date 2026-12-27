@@ -25,7 +25,7 @@ widgets and a quick-settings tile, in one fast, private app.
 - **Offline downloads** with progress/pause/cancel, Wi-Fi-only option
 - **Equalizer** with presets, custom bands, bass boost and virtualizer
 - Material You dynamic color, light/dark/AMOLED, **original Shirabe companion themes**,
-  English + Bengali UI
+  English UI
 - **Home-screen widget**, **Quick Settings tile**, app shortcuts
 - **Android Auto** browsing (liked, playlists, recently played)
 - Open shared YouTube Music links with Shirabe
