@@ -34,6 +34,7 @@ import com.sahalikhon.shirabe.data.innertube.StreamResult
 import com.sahalikhon.shirabe.player.PlaybackService
 import java.io.File
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,6 +114,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _homeShelves = MutableStateFlow<List<Shelf>>(emptyList())
     val homeShelves: StateFlow<List<Shelf>> = _homeShelves.asStateFlow()
 
+    /** Home-specific loading (skeleton), separate from global [loading]. */
+    private val _homeLoading = MutableStateFlow(true)
+    val homeLoading: StateFlow<Boolean> = _homeLoading.asStateFlow()
+
     private val _searchResults = MutableStateFlow(SearchResults())
     val searchResults: StateFlow<SearchResults> = _searchResults.asStateFlow()
 
@@ -133,12 +138,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadHome() {
         viewModelScope.launch {
-            _loading.value = true
-            _error.value = null
+            _homeLoading.value = true
+            // Cached shelves first: instant render, no empty-state flash.
+            if (_homeShelves.value.isEmpty()) {
+                val cached = runCatching { repo.homeCache.load() }.getOrDefault(emptyList())
+                if (cached.isNotEmpty()) {
+                    _homeShelves.value = cached
+                    cache(cached.flatMap { it.songs })
+                }
+            }
             runCatching { innerTube.home() }
-                .onSuccess { _homeShelves.value = it }
-                .onFailure { _error.value = "Could not load home: ${it.message}" }
-            _loading.value = false
+                .onSuccess { shelves ->
+                    if (shelves.isNotEmpty()) {
+                        _homeShelves.value = shelves
+                        cache(shelves.flatMap { it.songs })
+                        _error.value = null
+                        launch { repo.homeCache.save(shelves) }
+                    } else if (_homeShelves.value.isEmpty()) {
+                        _error.value = "Could not load home"
+                    }
+                }
+                .onFailure {
+                    // Keep showing cache; only error when there is nothing.
+                    if (_homeShelves.value.isEmpty()) {
+                        _error.value = "Could not load home: ${it.message}"
+                    }
+                }
+            _homeLoading.value = false
         }
     }
 
@@ -241,6 +267,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _queueIndex = MutableStateFlow(-1)
     val queueIndex: StateFlow<Int> = _queueIndex.asStateFlow()
+
+    /** Song whose stream is resolving right now (row spinner). */
+    private val _resolvingSongId = MutableStateFlow<String?>(null)
+    val resolvingSongId: StateFlow<String?> = _resolvingSongId.asStateFlow()
+    private var playJob: Job? = null
+    private var queueFillJob: Job? = null
 
     private val _videoMode = MutableStateFlow(false)
     val videoMode: StateFlow<Boolean> = _videoMode.asStateFlow()
@@ -456,59 +488,80 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .build()
 
     /**
-     * Play [songs] starting at [startIndex]. Streams are resolved up front
-     * (downloaded file first); a single song also appends related tracks so
-     * autoplay continues.
+     * Play [songs] starting at [startIndex]. ONLY the tapped song is
+     * resolved before playback starts (resolving 15 related tracks first
+     * made tap-to-play take >60s on a phone). The rest of the queue —
+     * following tracks, then preceding ones, or related tracks for a
+     * single tapped song — is resolved lazily in the background and
+     * appended/inserted as each stream arrives. A new tap cancels the
+     * previous resolution jobs.
      */
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
         if (songs.isEmpty()) return
         cache(songs)
-        viewModelScope.launch {
-            _loading.value = true
-            val playable = mutableListOf<Pair<Song, MediaItem>>()
-            for (song in songs) {
-                val uri = resolveUri(song) ?: continue
-                playable.add(song to mediaItem(song, uri))
-            }
-            if (playable.isEmpty()) {
-                _loading.value = false
+        playJob?.cancel()
+        queueFillJob?.cancel()
+        val start = startIndex.coerceIn(0, songs.lastIndex)
+        val tapped = songs[start]
+        playJob = viewModelScope.launch {
+            _resolvingSongId.value = tapped.id
+            val uri = resolveUri(tapped)
+            if (!isActive) return@launch // superseded by a newer tap
+            if (uri == null) {
+                _resolvingSongId.value = null
                 showMessage(streamErrorMessage())
                 return@launch
             }
-            val startSong = songs.getOrNull(startIndex)
-            var start = playable.indexOfFirst { it.first.id == startSong?.id }
-            if (start < 0) start = 0
-
-            // Autoplay: one tapped song pulls in related tracks behind it.
-            if (songs.size == 1) {
-                val related = runCatching { innerTube.related(songs[0].id) }
-                    .getOrDefault(emptyList())
-                    .filter { it.id != songs[0].id }
-                    .take(15)
-                cache(related)
-                for (song in related) {
-                    val uri = resolveUri(song) ?: continue
-                    playable.add(song to mediaItem(song, uri))
-                }
-            }
-
             val c = controller
             if (c == null) {
-                _loading.value = false
+                _resolvingSongId.value = null
                 showMessage("Player is not ready yet")
                 return@launch
             }
             _videoMode.value = false
-            _queue.value = playable.map { it.first }
+            _queue.value = listOf(tapped)
+            _currentSong.value = tapped
+            _queueIndex.value = 0
             runCatching {
-                c.setMediaItems(playable.map { it.second }, start, 0L)
+                c.setMediaItem(mediaItem(tapped, uri))
                 c.prepare()
                 c.play()
             }.onFailure { showMessage("Playback failed: ${it.message}") }
-            _currentSong.value = playable[start].first
-            _queueIndex.value = start
-            runCatching { repo.recordPlay(playable[start].first) }
-            _loading.value = false
+            _resolvingSongId.value = null
+            runCatching { repo.recordPlay(tapped) }
+
+            // Lazy queue fill, behind the already-playing song.
+            queueFillJob = viewModelScope.launch {
+                val following: List<Song>
+                val preceding: List<Song>
+                if (songs.size == 1) {
+                    val related = runCatching { innerTube.related(tapped.id) }
+                        .getOrDefault(emptyList())
+                        .filter { it.id != tapped.id }
+                        .take(15)
+                    cache(related)
+                    following = related
+                    preceding = emptyList()
+                } else {
+                    following = songs.drop(start + 1)
+                    preceding = songs.take(start)
+                }
+                for (song in following) {
+                    if (!isActive) return@launch
+                    val nextUri = resolveUri(song) ?: continue
+                    if (controller?.currentMediaItem?.mediaId == null) return@launch
+                    runCatching { c.addMediaItem(mediaItem(song, nextUri)) }
+                    syncFromPlayer()
+                }
+                // Earlier tracks go in front, last-to-first so order holds;
+                // playback of the current item is not interrupted.
+                for (song in preceding.asReversed()) {
+                    if (!isActive) return@launch
+                    val prevUri = resolveUri(song) ?: continue
+                    runCatching { c.addMediaItem(0, mediaItem(song, prevUri)) }
+                    syncFromPlayer()
+                }
+            }
         }
     }
 
