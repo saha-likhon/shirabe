@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore(name = "shirabe_settings")
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
-enum class CompanionTheme { MINT, LAVENDER, STARLIGHT, ROSE }
 enum class VisualizerStyle { BEAM, BOX }
 enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
@@ -26,7 +25,6 @@ class Settings(private val context: Context) {
     data class Prefs(
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
         val dynamicColor: Boolean = false,
-        val companion: CompanionTheme = CompanionTheme.MINT,
         val wifiOnlyDownloads: Boolean = false,
         val visualizerEnabled: Boolean = true,
         val visualizerStyle: VisualizerStyle = VisualizerStyle.BOX,
@@ -36,9 +34,6 @@ class Settings(private val context: Context) {
         val floatingVisualizer: Boolean = false,
         val lockScreenPlayer: Boolean = false,
         val liquidGlass: Boolean = false,
-        val companionThemeUi: Boolean = false,
-        val companionBgOpacity: Float = 0.4f,
-        val launcherIcon: String = "default",
         val autoUpdateCheck: Boolean = true,
         val lastUpdateCheckMs: Long = 0L,
         val librarySource: LibrarySource = LibrarySource.ALL,
@@ -61,7 +56,6 @@ class Settings(private val context: Context) {
     private object Keys {
         val themeMode = stringPreferencesKey("theme_mode")
         val dynamicColor = booleanPreferencesKey("dynamic_color")
-        val companion = stringPreferencesKey("companion")
         val wifiOnly = booleanPreferencesKey("wifi_only_downloads")
         val visualizer = booleanPreferencesKey("visualizer")
         val visualizerStyle = stringPreferencesKey("visualizer_style")
@@ -71,9 +65,6 @@ class Settings(private val context: Context) {
         val floatingVisualizer = booleanPreferencesKey("floating_visualizer")
         val lockScreenPlayer = booleanPreferencesKey("lock_screen_player")
         val liquidGlass = booleanPreferencesKey("liquid_glass")
-        val companionThemeUi = booleanPreferencesKey("companion_theme_ui")
-        val companionBgOpacity = floatPreferencesKey("companion_bg_opacity")
-        val launcherIcon = stringPreferencesKey("launcher_icon")
         val autoUpdateCheck = booleanPreferencesKey("auto_update_check")
         val lastUpdateCheckMs = longPreferencesKey("last_update_check_ms")
         val librarySource = stringPreferencesKey("library_source")
@@ -98,8 +89,6 @@ class Settings(private val context: Context) {
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.themeMode] ?: "SYSTEM") }
                 .getOrDefault(ThemeMode.SYSTEM),
             dynamicColor = p[Keys.dynamicColor] ?: false,
-            companion = runCatching { CompanionTheme.valueOf(p[Keys.companion] ?: "MINT") }
-                .getOrDefault(CompanionTheme.MINT),
             wifiOnlyDownloads = p[Keys.wifiOnly] ?: false,
             visualizerEnabled = p[Keys.visualizer] ?: true,
             visualizerStyle = runCatching { VisualizerStyle.valueOf(p[Keys.visualizerStyle] ?: "BOX") }.getOrDefault(VisualizerStyle.BOX),
@@ -109,9 +98,6 @@ class Settings(private val context: Context) {
             floatingVisualizer = p[Keys.floatingVisualizer] ?: false,
             lockScreenPlayer = p[Keys.lockScreenPlayer] ?: false,
             liquidGlass = p[Keys.liquidGlass] ?: false,
-            companionThemeUi = p[Keys.companionThemeUi] ?: false,
-            companionBgOpacity = (p[Keys.companionBgOpacity] ?: 0.4f).coerceIn(0f, 1f),
-            launcherIcon = p[Keys.launcherIcon] ?: "default",
             autoUpdateCheck = p[Keys.autoUpdateCheck] ?: true,
             lastUpdateCheckMs = p[Keys.lastUpdateCheckMs] ?: 0L,
             librarySource = runCatching { LibrarySource.valueOf(p[Keys.librarySource] ?: "ALL") }.getOrDefault(LibrarySource.ALL),
@@ -136,7 +122,6 @@ class Settings(private val context: Context) {
 
     suspend fun setThemeMode(v: ThemeMode) = edit { it[Keys.themeMode] = v.name }
     suspend fun setDynamicColor(v: Boolean) = edit { it[Keys.dynamicColor] = v }
-    suspend fun setCompanion(v: CompanionTheme) = edit { it[Keys.companion] = v.name }
     suspend fun setWifiOnly(v: Boolean) = edit { it[Keys.wifiOnly] = v }
     suspend fun setVisualizer(v: Boolean) = edit { it[Keys.visualizer] = v }
     suspend fun setVisualizerStyle(v: VisualizerStyle) = edit { it[Keys.visualizerStyle] = v.name }
@@ -146,9 +131,6 @@ class Settings(private val context: Context) {
     suspend fun setFloatingVisualizer(v: Boolean) = edit { it[Keys.floatingVisualizer] = v }
     suspend fun setLockScreenPlayer(v: Boolean) = edit { it[Keys.lockScreenPlayer] = v }
     suspend fun setLiquidGlass(v: Boolean) = edit { it[Keys.liquidGlass] = v }
-    suspend fun setCompanionThemeUi(v: Boolean) = edit { it[Keys.companionThemeUi] = v }
-    suspend fun setCompanionBgOpacity(v: Float) = edit { it[Keys.companionBgOpacity] = v.coerceIn(0f, 1f) }
-    suspend fun setLauncherIcon(v: String) = edit { it[Keys.launcherIcon] = v }
     suspend fun setAutoUpdateCheck(v: Boolean) = edit { it[Keys.autoUpdateCheck] = v }
     suspend fun setLastUpdateCheckMs(v: Long) = edit { it[Keys.lastUpdateCheckMs] = v }
     suspend fun setLibrarySource(v: LibrarySource) = edit { it[Keys.librarySource] = v.name }
