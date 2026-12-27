@@ -120,3 +120,12 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
    artwork saved offline** — mostly wiring existing code.
 8. **Android Auto item resolution** — browse tree already exists; resolving
    mediaIds makes it actually play.
+
+## Priority order (Saha, 2026-12-27)
+
+1. Green build, and songs actually play.
+2. Stream resolution, queue persistence, EQ live-apply, FFT visualizer.
+3. Lock screen, floating visualizer, sign-in + subscribe sync, downloads.
+4. All other basic/missing Hibiki features.
+Later: Android Auto, modules, F-Droid.
+After each group: push, keep CI green, update this file.
