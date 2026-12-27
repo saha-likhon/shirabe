@@ -1,6 +1,6 @@
 # Shirabe progress
 
-Updated: 2026-12-27 15:45 Dhaka
+Updated: 2026-12-27 Group 2 (local commits, CI pending parent push)
 
 ## Done (verified)
 - Full app implemented locally: 60 project files + assets-b64, own InnerTube
@@ -27,3 +27,14 @@ Updated: 2026-12-27 15:45 Dhaka
 ## Resume
 Check repo commits/tree, finish missing uploads via browser, watch Actions,
 fix compile errors by uploading corrected files, repeat until green.
+
+## Group 2 (implemented locally, NOT yet CI-verified)
+- Stream: cache+expiry, single-flight, failure memory, typed errors,
+  real cached sts, network retry, expired-URL re-resolve once.
+- Queue persistence (QueueStore) + restore in PlaybackService;
+  toggle/next/prev after process death restores then plays.
+- EQ: bass/virtualizer live-apply; preset vs custom bands exclusive.
+- FFT visualizer: own PCM processor + VisualizerBus; RECORD_AUDIO removed.
+- Still basic: no parallel client race / cipher descramble; visualizer
+  no styles, pre-EQ tap; widget render state in-memory; BT resumption
+  and all Group 2 behaviour untested on device.
