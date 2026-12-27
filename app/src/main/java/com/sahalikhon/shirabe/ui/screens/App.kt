@@ -1,0 +1,1491 @@
+package com.sahalikhon.shirabe.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.AlbumItem
+import com.sahalikhon.shirabe.data.ArtistItem
+import com.sahalikhon.shirabe.data.CompanionTheme
+import com.sahalikhon.shirabe.data.DownloadManager
+import com.sahalikhon.shirabe.data.Shelf
+import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.data.ThemeMode
+import com.sahalikhon.shirabe.data.db.PlaylistEntity
+import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.ui.Screen
+
+fun formatDuration(sec: Int): String {
+    if (sec <= 0) return ""
+    val m = sec / 60
+    val s = sec % 60
+    return "%d:%02d".format(m, s)
+}
+
+fun formatMs(ms: Long): String = formatDuration((ms / 1000).toInt()).ifEmpty { "0:00" }
+
+/**
+ * Root composable: bottom navigation (Home/Search/Library/Settings), mini
+ * player above it, and routing for every [Screen]. The host activity should
+ * forward launcher-shortcut extras to [AppViewModel.navigate].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShirabeRoot(vm: AppViewModel) {
+    val screen by vm.screen.collectAsState()
+    val currentSong by vm.currentSong.collectAsState()
+    val message by vm.message.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        snackbar.showSnackbar(text)
+        vm.clearMessage()
+    }
+    BackHandler(enabled = screen !is Screen.Home) { vm.back() }
+
+    val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (showChrome) {
+                Column {
+                    if (currentSong != null) MiniPlayer(vm)
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = screen is Screen.Home,
+                            onClick = { vm.goRoot(Screen.Home) },
+                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_home)) },
+                        )
+                        NavigationBarItem(
+                            selected = screen is Screen.Search,
+                            onClick = { vm.goRoot(Screen.Search) },
+                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_search)) },
+                        )
+                        NavigationBarItem(
+                            selected = screen is Screen.Library ||
+                                screen is Screen.Playlists ||
+                                screen is Screen.PlaylistDetail ||
+                                screen is Screen.Downloads,
+                            onClick = { vm.goRoot(Screen.Library) },
+                            icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_library)) },
+                        )
+                        NavigationBarItem(
+                            selected = screen is Screen.Settings || screen is Screen.Equalizer,
+                            onClick = { vm.goRoot(Screen.Settings) },
+                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_settings)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when (val s = screen) {
+                Screen.Home -> HomeScreen(vm)
+                Screen.Search -> SearchScreen(vm)
+                Screen.Library -> LibraryScreen(vm)
+                Screen.Playlists -> PlaylistsScreen(vm)
+                is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
+                is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
+                is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
+                Screen.NowPlaying -> NowPlayingScreen(vm)
+                Screen.Lyrics -> LyricsScreen(vm)
+                Screen.Equalizer -> EqualizerScreen(vm)
+                Screen.Settings -> SettingsScreen(vm)
+                Screen.SignIn -> SignInScreen(vm)
+                Screen.Downloads -> DownloadsScreen(vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayer(vm: AppViewModel) {
+    val song by vm.currentSong.collectAsState()
+    val isPlaying by vm.isPlaying.collectAsState()
+    val current = song ?: return
+    Surface(
+        tonalElevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { vm.go(Screen.NowPlaying) },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = current.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    current.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    current.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = { vm.togglePlay() }) {
+                Icon(
+                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                )
+            }
+            IconButton(onClick = { vm.next() }) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "Next")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean = true) {
+    TopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            if (showBack) {
+                IconButton(onClick = { vm.back() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+        },
+    )
+}
+
+@Composable
+fun LoadingOrError(vm: AppViewModel) {
+    val loading by vm.loading.collectAsState()
+    val error by vm.error.collectAsState()
+    if (loading) {
+        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    }
+    error?.let {
+        Text(
+            it,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** One track row: artwork, title/artist, duration, like heart, overflow menu. */
+@Composable
+fun SongRow(
+    vm: AppViewModel,
+    song: Song,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val likedIds by vm.likedIds.collectAsState()
+    val liked = song.id in likedIds
+    var menuOpen by remember { mutableStateOf(false) }
+    var playlistDialog by remember { mutableStateOf(false) }
+
+    ListItem(
+        modifier = modifier.clickable { onClick() },
+        leadingContent = {
+            AsyncImage(
+                model = song.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+        },
+        headlineContent = {
+            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        supportingContent = {
+            Text(
+                listOf(song.artist, formatDuration(song.durationSec))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" • "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.toggleLike(song) }) {
+                    Icon(
+                        if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (liked) "Unlike" else "Like",
+                        tint = if (liked) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Play next") },
+                            leadingIcon = { Icon(Icons.Filled.SkipNext, contentDescription = null) },
+                            onClick = { menuOpen = false; vm.playNext(song) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add to queue") },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; vm.addToQueue(song) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add to playlist") },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; playlistDialog = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Download") },
+                            leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                            onClick = { menuOpen = false; vm.download(song) },
+                        )
+                        if (song.albumId != null) {
+                            DropdownMenuItem(
+                                text = { Text("Go to album") },
+                                leadingIcon = { Icon(Icons.Filled.Album, contentDescription = null) },
+                                onClick = { menuOpen = false; vm.openAlbum(song.albumId) },
+                            )
+                        }
+                        if (song.artistId != null) {
+                            DropdownMenuItem(
+                                text = { Text("Go to artist") },
+                                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                                onClick = { menuOpen = false; vm.openArtist(song.artistId) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+    if (playlistDialog) {
+        AddToPlaylistDialog(vm, song) { playlistDialog = false }
+    }
+}
+
+@Composable
+fun AddToPlaylistDialog(vm: AppViewModel, song: Song, onDismiss: () -> Unit) {
+    val playlists by vm.playlists.collectAsState()
+    var newName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to playlist") },
+        text = {
+            Column {
+                if (playlists.isEmpty()) {
+                    Text("No playlists yet — create one below.")
+                }
+                playlists.forEach { playlist ->
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            vm.addToPlaylist(playlist.id, song)
+                            onDismiss()
+                        },
+                        headlineContent = { Text(playlist.name) },
+                        leadingContent = {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
+                        },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text("New playlist name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = newName.isNotBlank(),
+                onClick = {
+                    vm.createPlaylist(newName, thenAdd = song)
+                    onDismiss()
+                },
+            ) { Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun AlbumCard(vm: AppViewModel, album: AlbumItem) {
+    Card(
+        modifier = Modifier
+            .width(148.dp)
+            .clickable { vm.openAlbum(album.id) },
+    ) {
+        Column {
+            AsyncImage(
+                model = album.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(148.dp),
+            )
+            Column(Modifier.padding(10.dp)) {
+                Text(
+                    album.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOf(album.artist, album.year ?: "")
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ArtistCard(vm: AppViewModel, artist: ArtistItem) {
+    Card(
+        modifier = Modifier
+            .width(128.dp)
+            .clickable { vm.openArtist(artist.id) },
+    ) {
+        Column(
+            Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AsyncImage(
+                model = artist.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(48.dp)),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                artist.name,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+/** A home shelf: horizontal cards for albums/artists, rows for songs. */
+@Composable
+fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
+    if (shelf.songs.isEmpty() && shelf.albums.isEmpty() && shelf.artists.isEmpty()) return
+    SectionTitle(shelf.title)
+    if (shelf.albums.isNotEmpty()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(shelf.albums, key = { it.id }) { AlbumCard(vm, it) }
+        }
+    }
+    if (shelf.artists.isNotEmpty()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(shelf.artists, key = { it.id }) { ArtistCard(vm, it) }
+        }
+    }
+    shelf.songs.forEachIndexed { index, song ->
+        SongRow(vm, song, onClick = { vm.playSongs(shelf.songs, index) })
+    }
+}
+
+@Composable
+fun HomeScreen(vm: AppViewModel) {
+    val shelves by vm.homeShelves.collectAsState()
+    val history by vm.history.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.shirabe_icon),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        LoadingOrError(vm)
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (history.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.recently_played)) }
+                val recent = history.take(10).map { it.toSong() }
+                itemsIndexed(recent, key = { _, s -> "recent-" + s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(recent, index) })
+                }
+            }
+            shelves.forEach { shelf ->
+                item(key = "shelf-" + shelf.title) { ShelfSection(vm, shelf) }
+            }
+            if (shelves.isEmpty() && history.isEmpty()) {
+                item {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.Filled.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(56.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("Nothing here yet — search for a song to start listening.")
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = { vm.loadHome() }) { Text("Retry") }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(vm: AppViewModel) {
+    var query by remember { mutableStateOf("") }
+    var tab by remember { mutableIntStateOf(0) }
+    val results by vm.searchResults.collectAsState()
+    val suggestions by vm.suggestions.collectAsState()
+
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                vm.suggest(it)
+            },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = ""; vm.suggest("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear")
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                onSearch = { vm.search(query) },
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        )
+        if (suggestions.isNotEmpty()) {
+            LazyColumn {
+                items(suggestions) { suggestion ->
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            query = suggestion
+                            vm.search(suggestion)
+                        },
+                        headlineContent = { Text(suggestion) },
+                        leadingContent = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    )
+                }
+            }
+            return@Column
+        }
+        LoadingOrError(vm)
+        TabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Songs") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Albums") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Artists") })
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            when (tab) {
+                0 -> itemsIndexed(results.songs, key = { _, s -> s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(results.songs, index) })
+                }
+                1 -> items(results.albums, key = { it.id }) { album ->
+                    ListItem(
+                        modifier = Modifier.clickable { vm.openAlbum(album.id) },
+                        leadingContent = {
+                            AsyncImage(
+                                model = album.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        supportingContent = {
+                            Text(
+                                listOf(album.artist, album.year ?: "")
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" • "),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+                else -> items(results.artists, key = { it.id }) { artist ->
+                    ListItem(
+                        modifier = Modifier.clickable { vm.openArtist(artist.id) },
+                        leadingContent = {
+                            AsyncImage(
+                                model = artist.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(26.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(vm: AppViewModel) {
+    val liked by vm.liked.collectAsState()
+    val history by vm.history.collectAsState()
+    val downloaded by vm.downloaded.collectAsState()
+    val savedAlbums by vm.savedAlbums.collectAsState()
+    val followed by vm.followedArtists.collectAsState()
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(stringResource(R.string.nav_library), vm, showBack = false)
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        onClick = { vm.go(Screen.Playlists) },
+                        label = { Text(stringResource(R.string.playlists)) },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
+                        },
+                    )
+                    AssistChip(
+                        onClick = { vm.go(Screen.Downloads) },
+                        label = { Text(stringResource(R.string.downloads)) },
+                        leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    )
+                }
+            }
+            if (liked.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.liked_songs)) }
+                val songs = liked.map { it.toSong() }
+                itemsIndexed(songs, key = { _, s -> "liked-" + s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                }
+            }
+            if (downloaded.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.downloads)) }
+                val songs = downloaded.map { it.toSong() }
+                itemsIndexed(songs, key = { _, s -> "dl-" + s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                }
+            }
+            if (savedAlbums.isNotEmpty()) {
+                item { SectionTitle("Saved albums") }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(savedAlbums, key = { it.id }) { album ->
+                            AlbumCard(
+                                vm,
+                                AlbumItem(album.id, album.title, album.artist, album.year, album.artworkUrl),
+                            )
+                        }
+                    }
+                }
+            }
+            if (followed.isNotEmpty()) {
+                item { SectionTitle("Followed artists") }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(followed, key = { it.id }) { artist ->
+                            ArtistCard(vm, ArtistItem(artist.id, artist.name, artist.artworkUrl))
+                        }
+                    }
+                }
+            }
+            if (history.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.history)) }
+                val songs = history.map { it.toSong() }
+                itemsIndexed(songs, key = { _, s -> "hist-" + s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                }
+            }
+            if (liked.isEmpty() && history.isEmpty() && downloaded.isEmpty() &&
+                savedAlbums.isEmpty() && followed.isEmpty()
+            ) {
+                item {
+                    Text(
+                        "Your library is empty. Like a song or play something and it will show up here.",
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+fun PlaylistsScreen(vm: AppViewModel) {
+    val playlists by vm.playlists.collectAsState()
+    var createDialog by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(stringResource(R.string.playlists), vm)
+        Row(Modifier.padding(horizontal = 16.dp)) {
+            Button(onClick = { createDialog = true }) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("New playlist")
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(playlists, key = { it.id }) { playlist ->
+                ListItem(
+                    modifier = Modifier.clickable { vm.go(Screen.PlaylistDetail(playlist.id)) },
+                    leadingContent = {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
+                    },
+                    headlineContent = { Text(playlist.name) },
+                    supportingContent = {
+                        if (playlist.description.isNotBlank()) Text(playlist.description)
+                    },
+                    trailingContent = {
+                        Row {
+                            IconButton(onClick = { renameTarget = playlist }) {
+                                Icon(Icons.Filled.Edit, contentDescription = "Rename")
+                            }
+                            IconButton(onClick = { deleteTarget = playlist }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                            }
+                        }
+                    },
+                )
+            }
+            if (playlists.isEmpty()) {
+                item { Text("No playlists yet.", modifier = Modifier.padding(32.dp)) }
+            }
+        }
+    }
+
+    if (createDialog) {
+        NameDialog(
+            title = "New playlist",
+            initial = "",
+            confirmLabel = "Create",
+            onDismiss = { createDialog = false },
+            onConfirm = { name ->
+                vm.createPlaylist(name)
+                createDialog = false
+            },
+        )
+    }
+    renameTarget?.let { playlist ->
+        NameDialog(
+            title = "Rename playlist",
+            initial = playlist.name,
+            confirmLabel = "Rename",
+            onDismiss = { renameTarget = null },
+            onConfirm = { name ->
+                vm.renamePlaylist(playlist, name)
+                renameTarget = null
+            },
+        )
+    }
+    deleteTarget?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete playlist?") },
+            text = { Text("\"${playlist.name}\" will be deleted. The songs stay in your library.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deletePlaylist(playlist.id)
+                    deleteTarget = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+fun NameDialog(
+    title: String,
+    initial: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onConfirm(name) }) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
+    val playlists by vm.playlists.collectAsState()
+    val playlist = playlists.firstOrNull { it.id == playlistId }
+    val entities by vm.playlistSongs(playlistId).collectAsState(initial = emptyList())
+    val songs = entities.map { it.toSong() }
+    var editMode by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(playlist?.name ?: "Playlist", vm)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                enabled = songs.isNotEmpty(),
+                onClick = { vm.playSongs(songs, 0) },
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Play all")
+            }
+            OutlinedButton(onClick = { editMode = !editMode }) {
+                Icon(if (editMode) Icons.Filled.Check else Icons.Filled.Edit, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (editMode) "Done" else "Edit")
+            }
+            Text(
+                "${songs.size} songs",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                if (editMode) {
+                    ListItem(
+                        leadingContent = {
+                            AsyncImage(
+                                model = song.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        supportingContent = {
+                            Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        trailingContent = {
+                            Row {
+                                IconButton(
+                                    enabled = index > 0,
+                                    onClick = {
+                                        val ids = songs.map { it.id }.toMutableList()
+                                        ids.add(index - 1, ids.removeAt(index))
+                                        vm.reorderPlaylist(playlistId, ids)
+                                    },
+                                ) { Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up") }
+                                IconButton(
+                                    enabled = index < songs.lastIndex,
+                                    onClick = {
+                                        val ids = songs.map { it.id }.toMutableList()
+                                        ids.add(index + 1, ids.removeAt(index))
+                                        vm.reorderPlaylist(playlistId, ids)
+                                    },
+                                ) { Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down") }
+                                IconButton(
+                                    onClick = { vm.removeFromPlaylist(playlistId, song.id) },
+                                ) { Icon(Icons.Filled.Delete, contentDescription = "Remove") }
+                            }
+                        },
+                    )
+                } else {
+                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                }
+            }
+            if (songs.isEmpty()) {
+                item {
+                    Text(
+                        "This playlist is empty. Add songs from any song's menu.",
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
+    val page by vm.albumPage.collectAsState()
+    val savedAlbums by vm.savedAlbums.collectAsState()
+    val saved = savedAlbums.any { it.id == albumId }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(page?.album?.title ?: "Album", vm)
+        LoadingOrError(vm)
+        val current = page
+        if (current == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AsyncImage(
+                        model = current.album.artworkUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(200.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        current.album.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        listOf(current.album.artist, current.album.year ?: "")
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • "),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = current.songs.isNotEmpty(),
+                            onClick = { vm.playSongs(current.songs, 0) },
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Play all")
+                        }
+                        OutlinedButton(onClick = { vm.saveAlbum(current.album, !saved) }) {
+                            Icon(
+                                if (saved) Icons.Filled.Check else Icons.Filled.Add,
+                                contentDescription = null,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (saved) "Saved" else "Save album")
+                        }
+                    }
+                }
+            }
+            itemsIndexed(current.songs, key = { _, s -> s.id }) { index, song ->
+                SongRow(vm, song, onClick = { vm.playSongs(current.songs, index) })
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
+    val page by vm.artistPage.collectAsState()
+    val followed by vm.followedArtists.collectAsState()
+    val isFollowing = followed.any { it.id == artistId }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(page?.artist?.name ?: "Artist", vm)
+        LoadingOrError(vm)
+        val current = page
+        if (current == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AsyncImage(
+                        model = current.artist.artworkUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(160.dp)
+                            .clip(RoundedCornerShape(80.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        current.artist.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = current.topSongs.isNotEmpty(),
+                            onClick = { vm.playSongs(current.topSongs, 0) },
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Play top songs")
+                        }
+                        OutlinedButton(onClick = { vm.followArtist(current.artist, !isFollowing) }) {
+                            Icon(
+                                if (isFollowing) Icons.Filled.Check else Icons.Filled.Add,
+                                contentDescription = null,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isFollowing) "Following" else "Follow")
+                        }
+                    }
+                }
+            }
+            if (current.topSongs.isNotEmpty()) {
+                item { SectionTitle("Top songs") }
+                itemsIndexed(current.topSongs, key = { _, s -> s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(current.topSongs, index) })
+                }
+            }
+            if (current.albums.isNotEmpty()) {
+                item { SectionTitle("Albums") }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(current.albums, key = { it.id }) { AlbumCard(vm, it) }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+fun DownloadsScreen(vm: AppViewModel) {
+    val downloaded by vm.downloaded.collectAsState()
+    val progress by DownloadManager.progress.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var storageBytes by remember { mutableStateOf(0L) }
+    LaunchedEffect(downloaded.size, progress) {
+        storageBytes = runCatching { DownloadManager.storageUsed(context) }.getOrDefault(0L)
+    }
+    val songs = downloaded.map { it.toSong() }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(stringResource(R.string.downloads), vm)
+        Text(
+            "Storage used: ${"%.1f".format(storageBytes / 1024.0 / 1024.0)} MB",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (progress.isNotEmpty()) {
+                item { SectionTitle("In progress") }
+                items(progress.values.toList(), key = { it.songId }) { item ->
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.songId, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${item.state} • ${item.percent}%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { DownloadManager.pause(item.songId) }) {
+                                Text("Pause")
+                            }
+                            TextButton(onClick = { DownloadManager.cancel(context, item.songId) }) {
+                                Text("Cancel")
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { (item.percent.toFloat() / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            if (songs.isNotEmpty()) {
+                item { SectionTitle("Downloaded") }
+                itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                        }
+                        IconButton(onClick = { vm.deleteDownload(song) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete download")
+                        }
+                    }
+                }
+            }
+            if (songs.isEmpty() && progress.isEmpty()) {
+                item {
+                    Text(
+                        "No downloads yet. Use a song's menu to download it for offline listening.",
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val prefs by vm.prefs.collectAsState()
+    val updateResult by vm.updateResult.collectAsState()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) vm.exportTo(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) vm.importFrom(uri) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(stringResource(R.string.nav_settings), vm, showBack = false)
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { SectionTitle(stringResource(R.string.appearance)) }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text("Theme", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = prefs.themeMode == mode,
+                                onClick = { vm.updateSettings { it.setThemeMode(mode) } },
+                                label = { Text(mode.name.lowercase().replaceFirstChar { c -> c.uppercase() }) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Dynamic color", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Use Material You colors from your wallpaper",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.dynamicColor,
+                            onCheckedChange = { v -> vm.updateSettings { it.setDynamicColor(v) } },
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Companion theme", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.shirabe_icon),
+                            contentDescription = "Shirabe mascot",
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CompanionTheme.entries.take(2).forEach { companion ->
+                                    FilterChip(
+                                        selected = prefs.companion == companion,
+                                        onClick = {
+                                            vm.updateSettings { it.setCompanion(companion) }
+                                        },
+                                        label = {
+                                            Text(
+                                                companion.name.lowercase()
+                                                    .replaceFirstChar { c -> c.uppercase() },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CompanionTheme.entries.drop(2).forEach { companion ->
+                                    FilterChip(
+                                        selected = prefs.companion == companion,
+                                        onClick = {
+                                            vm.updateSettings { it.setCompanion(companion) }
+                                        },
+                                        label = {
+                                            Text(
+                                                companion.name.lowercase()
+                                                    .replaceFirstChar { c -> c.uppercase() },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionTitle("Language") }
+            item {
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = prefs.language == "en",
+                        onClick = { vm.updateSettings { it.setLanguage("en") } },
+                        label = { Text("English") },
+                    )
+                    FilterChip(
+                        selected = prefs.language == "bn",
+                        onClick = { vm.updateSettings { it.setLanguage("bn") } },
+                        label = { Text("বাংলা") },
+                    )
+                }
+            }
+
+            item { SectionTitle("Playback & downloads") }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wi-Fi only downloads", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Do not download on mobile data",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.wifiOnlyDownloads,
+                            onCheckedChange = { v -> vm.updateSettings { it.setWifiOnly(v) } },
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Visualizer", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Show audio bars on Now Playing (needs microphone permission)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.visualizerEnabled,
+                            onCheckedChange = { v -> vm.updateSettings { it.setVisualizer(v) } },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { vm.go(Screen.Equalizer) }) {
+                        Text("Equalizer")
+                    }
+                }
+            }
+
+            item { SectionTitle("Account") }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    if (prefs.cookie.isBlank()) {
+                        Text(
+                            "Not signed in. Sign in to see your own YouTube Music library and recommendations.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { vm.go(Screen.SignIn) }) { Text("Sign in") }
+                    } else {
+                        Text(
+                            "Signed in as ${prefs.accountName.ifBlank { "YouTube Music" }}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { vm.signOut() }) { Text("Sign out") }
+                    }
+                }
+            }
+
+            item { SectionTitle("Backup") }
+            item {
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(onClick = { exportLauncher.launch("shirabe-backup.json") }) {
+                        Text("Export JSON")
+                    }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                        Text("Import JSON")
+                    }
+                }
+            }
+
+            item { SectionTitle("Updates") }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = { vm.checkUpdate() }) { Text("Check for updates") }
+                    updateResult?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            item { SectionTitle("About") }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.shirabe_icon),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "A free and open-source music player.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Shirabe is free software licensed under the GNU General Public " +
+                            "License v3.0 (GPL-3.0). You may use, study, share and modify it " +
+                            "under the terms of that license. It comes with no warranty.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+}
