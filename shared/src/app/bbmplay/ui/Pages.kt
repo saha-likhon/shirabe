@@ -97,7 +97,9 @@ fun HomePage() {
 @Composable
 private fun HomeFeed(market: String) {
     val menu = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val hist by app.library.history.collectAsState(); val form = LocalForm.current; val st = rememberLazyListState(); val sc = rememberCoroutineScope()
-    LaunchedEffect(Unit) { if (app.nav.rise > 0 && !app.nav.forward) st.scrollToItem(0) }
+    var seenRise by rememberSaveable { mutableIntStateOf(app.nav.rise) }
+    LaunchedEffect(Unit) { if (seenRise != app.nav.rise) st.scrollToItem(0) }
+    LaunchedEffect(app.nav.rise) { seenRise = app.nav.rise }
     var mood by remember { mutableStateOf<Mood?>(null) }
     val home = load("home:$market:${mood?.params}") { YtMusic.home(mood?.params) }; val chips = remember { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember { mutableStateOf(false) }
