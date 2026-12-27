@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +112,14 @@ fun EqualizerScreen(vm: AppViewModel) {
         val parsed = prefs.eqBands.split(",").mapNotNull { it.trim().toIntOrNull() }
         List(displayCount) { index -> parsed.getOrElse(index) { 0 } }
     }
-    var bands by remember(savedBands) { mutableStateOf(savedBands) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+    var bands by remember(displayCount) { mutableStateOf(savedBands) }
+    // Follow persisted bands (async prefs load) except while a device
+    // preset is active: choosing one clears eqBands in prefs, which
+    // must not flatten the curve on screen.
+    LaunchedEffect(savedBands) {
+        if (selectedKey?.startsWith("device:") != true) bands = savedBands
+    }
     var preamp by remember(prefs.preampDb) { mutableStateOf(prefs.preampDb) }
     var bass by remember(prefs.bassBoost) { mutableStateOf(prefs.bassBoost.toFloat()) }
     var virtualizer by remember(prefs.virtualizer) {
@@ -120,7 +128,6 @@ fun EqualizerScreen(vm: AppViewModel) {
     var loudness by remember(prefs.loudness) { mutableStateOf(prefs.loudness.toFloat()) }
     // "builtin:<name>" / "device:<index>" / "custom:<name>"; null = Custom
     // (or a device preset restored from prefs.eqPreset).
-    var selectedKey by remember { mutableStateOf<String?>(null) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var presetNameInput by remember { mutableStateOf("") }
 

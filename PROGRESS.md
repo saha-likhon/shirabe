@@ -194,3 +194,59 @@ theme incl. AMOLED black.
   test pending. Untested: onboarding flow, folder picker/persistable
   permission, permission dialogs, device-song scan/playback, new
   theme/font rendering in all modes.
+
+## Playback source-error fix (2026-12-27 evening, run #113 phone test)
+- Phone evidence: search/songs load, tap -> mini-player + "Playback
+  error: Source error", Now Playing 0:00/0:00, play does nothing.
+  Stream resolution returned a URL the player rejected (403-class),
+  and recovery was broken: retry-once flag never reset and the retry
+  re-resolved through the SAME client chain, so it got the same kind
+  of dead URL and then showed the bare error.
+- Fix: every candidate stream is probed before use (ranged GET of
+  first 1 KB with the exact client User-Agent; 200/206 required),
+  trying up to 3 formats per client, then the next client. Audio
+  preference is now itag 140 (AAC) before 251 (Opus/WebM). Chain
+  gained ANDROID_VR and IOS guest clients between VISIONOS variants
+  and ANDROID/WEB_REMIX. Stream cache TTL capped at 30 minutes.
+  UA fragment encoding uses %20 (not '+').
+- Player error recovery: up to 2 automatic retries, each excluding
+  every client that already failed for that song; failure memory
+  cleared when playback starts. Final error message includes the
+  ExoPlayer error code name, HTTP status when present, and clients
+  tried.
+- UI: bottom FFT visualizer hidden while idle/paused (was a row of
+  green dots above the mini-player); Now Playing chip row end
+  padding so the last chip is fully visible when scrolled.
+- versionCode 3 -> 4. Static checks only; CI + phone test pending.
+  Untested: actual playback of online songs, probe behaviour on
+  Saha's network, ANDROID_VR/IOS client acceptance, retry path,
+  visualizer hide/show, chip scroll.
+- Audit sweep same round (owner: fix all problems): MODIFY_AUDIO_
+  SETTINGS added (EQ/bass/virtualizer/loudness were silently dead),
+  ACCESS_WIFI_STATE added, unused USE_FULL_SCREEN_INTENT removed;
+  dead back button on root screens fixed (canGoBack); cold-start
+  share/shortcut intents no longer lost (viewModels delegate);
+  sign-out clears WebView cookies; album/artist load failure shows
+  Retry instead of endless spinner; lock screen keeps screen on
+  only while playing; Library respects onboarding Skip (no
+  permission nag); search/suggest/album/artist/lyrics jobs cancel
+  stale results; EQ device preset no longer flattens curve;
+  add-to-playlist dialog scrolls; Settings library-source changes
+  rescan and folder mode scans every chosen folder; downloads:
+  duplicate/already-downloaded guard, title shown, Resume button,
+  416 treated as complete, failed resolve shows Failed; corrupt
+  downloaded file no longer retry-loops (streams instead); queue
+  fill/error-retry races re-check current song; folder-song
+  localUri survives queue persist/restore (metadata extras);
+  notification tap opens app (session activity); widget/tile cold
+  start posts placeholder foreground notification within deadline;
+  search query/tab survive rotation; search empty state + lyrics
+  retry; folder scan guard 500->5000 dirs, .mp4 needs audio MIME,
+  folder song ids are SHA-256 based.
+- Found but NOT fixed this round (bigger/riskier, needs own round):
+  downloads still die with process (needs FGS/WorkManager);
+  Android Auto browse items still cannot start playback (needs
+  onAddMediaItems resolution); exported service custom actions;
+  cookie in backups (needs backup rules); widget/tile stale after
+  process death; queue-save ordering races; Now Playing small-
+  height clipping; notification permission asked before onboarding.

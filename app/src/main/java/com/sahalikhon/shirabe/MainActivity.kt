@@ -12,7 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.ui.AppViewModel
@@ -21,7 +21,7 @@ import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
 
 class MainActivity : ComponentActivity() {
 
-    private var viewModelRef: AppViewModel? = null
+    private val viewModelRef: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,8 +30,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermission()
         resetLauncherIcon()
         setContent {
-            val vm: AppViewModel = viewModel()
-            viewModelRef = vm
+            val vm: AppViewModel = viewModelRef
             val prefs by vm.prefs.collectAsState()
             // English-only (Bengali removed 2026-12-27): no locale wrapper,
             // so LocalContext remains this Activity for launcher-result walks.
@@ -72,7 +71,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val vm = viewModelRef ?: return
+        val vm = viewModelRef
         if (intent == null) return
         intent.getStringExtra("screen")?.let { vm.navigate(it) }
         val videoId = when (intent.action) {

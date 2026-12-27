@@ -90,7 +90,8 @@ data class StreamInfo(
      */
     fun playbackUri(): String =
         if (userAgent.isBlank()) url
-        else url + "#shirabeua=" + java.net.URLEncoder.encode(userAgent, "UTF-8")
+        else url + "#shirabeua=" +
+            java.net.URLEncoder.encode(userAgent, "UTF-8").replace("+", "%20")
 }
 
 data class LyricLine(val timeMs: Long, val text: String)

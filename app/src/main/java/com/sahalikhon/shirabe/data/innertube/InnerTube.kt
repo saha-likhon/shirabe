@@ -317,18 +317,45 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
      * OnlineSts, GPL-3.0, credited in README). Ciphered formats are
      * skipped — Shirabe does not descramble signatures.
      */
-    suspend fun streamResult(videoId: String, video: Boolean = false): StreamResult {
+    suspend fun streamResult(
+        videoId: String,
+        video: Boolean = false,
+        excludeClients: Set<String> = emptySet(),
+        forceFresh: Boolean = false,
+    ): StreamResult {
         val key = "$videoId|${if (video) "v" else "a"}"
         val now = System.currentTimeMillis()
-        streamCache[key]?.let { cached ->
-            if (cached.expiresAtMs > now) return StreamResult.Success(cached.info)
+        if (forceFresh) {
             streamCache.remove(key)
-        }
-        failureCache[key]?.let { (failure, until) ->
-            if (until > now) return failure
             failureCache.remove(key)
         }
-        // Single-flight: concurrent callers for the same song share one job.
+        streamCache[key]?.let { cached ->
+            if (cached.expiresAtMs > now &&
+                cached.info.clientName !in excludeClients
+            ) {
+                return StreamResult.Success(cached.info)
+            }
+            streamCache.remove(key)
+        }
+        if (excludeClients.isEmpty()) {
+            failureCache[key]?.let { (failure, until) ->
+                if (until > now) return failure
+                failureCache.remove(key)
+            }
+        }
+        // Single-flight only for plain resolves; exclusion retries (after a
+        // player source error) must not join a job that may use the client
+        // that just failed.
+        if (excludeClients.isNotEmpty()) {
+            val result = resolveStream(videoId, video, excludeClients)
+            if (result is StreamResult.Success) {
+                streamCache[key] = CachedStream(
+                    result.info,
+                    System.currentTimeMillis() + expiryMs(result.info.url),
+                )
+            }
+            return result
+        }
         val deferred = synchronized(inFlight) {
             inFlight[key] ?: scope.async { resolveStream(videoId, video) }
                 .also { inFlight[key] = it }
@@ -377,13 +404,21 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
      * LOGIN_REQUIRED means stale/missing visitorData, so refresh it from
      * the homepage and retry 1.02 once. Reasons accumulate for the UI.
      */
-    private suspend fun resolveStream(videoId: String, video: Boolean): StreamResult {
+    private suspend fun resolveStream(
+        videoId: String,
+        video: Boolean,
+        excludeClients: Set<String> = emptySet(),
+    ): StreamResult {
         val reasons = mutableListOf<String>()
         var sawNetwork = false
         var sawUnplayable = false
         var sawCiphered = false
 
         suspend fun attempt(client: Client, label: String = client.label): StreamInfo? {
+            if (client.label in excludeClients) {
+                reasons.add("$label: skipped (already failed in player)")
+                return null
+            }
             var tries = 0
             while (tries < 2) {
                 tries++
@@ -426,6 +461,8 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         }
         attempt(CLIENT_VISIONOS_104)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_VISIONOS_SAFARI)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_ANDROID_VR)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_IOS)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_ANDROID)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_WEB_REMIX)?.let { return StreamResult.Success(it) }
 
@@ -458,9 +495,9 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             ?.groupValues?.get(1)?.toLongOrNull()
         if (expireSec != null) {
             val until = expireSec * 1000 - System.currentTimeMillis() - 60_000
-            if (until > 0) return until.coerceAtMost(6 * 60 * 60 * 1000L)
+            if (until > 0) return until.coerceAtMost(30 * 60 * 1000L)
         }
-        return 4 * 60 * 60 * 1000L
+        return 30 * 60 * 1000L
     }
 
     @Volatile private var cachedVisitorData: String = ""
@@ -604,36 +641,86 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
 
         val adaptive = formats("adaptiveFormats")
         val progressive = formats("formats")
-        val chosen = if (video) {
-            progressive.filter { it.hasVideo && it.hasAudio }
-                .maxByOrNull { it.height }
-                ?: adaptive.filter { it.hasVideo }.maxByOrNull { it.height }
+        // Ordered candidates, best first. Audio prefers itag 140
+        // (AAC/m4a, decodable on every device) over 251 (Opus/WebM,
+        // which some devices reject as a source error), then the rest
+        // by bitrate. Each candidate is probed before it is handed to
+        // the player: a URL YouTube will 403 must fail here so the
+        // chain moves to the next format/client instead of surfacing
+        // as a bare "Source error" in the UI.
+        val candidates: List<Format> = if (video) {
+            (progressive.filter { it.hasVideo && it.hasAudio }
+                .sortedByDescending { it.height } +
+                adaptive.filter { it.hasVideo }
+                    .sortedByDescending { it.height })
+                .distinctBy { it.itag }
         } else {
-            // Hibiki preference: Opus 251, then AAC 140, then bitrate.
             val audio = adaptive.filter { it.hasAudio && !it.hasVideo }
-            audio.firstOrNull { it.itag == 251 }
-                ?: audio.firstOrNull { it.itag == 140 }
-                ?: audio.maxByOrNull { it.bitrate }
-                ?: progressive.firstOrNull()
+            (listOfNotNull(
+                audio.firstOrNull { it.itag == 140 },
+                audio.firstOrNull { it.itag == 251 },
+            ) + audio.sortedByDescending { it.bitrate } +
+                progressive.filter { it.hasAudio })
+                .distinctBy { it.itag }
         }
-        if (chosen == null) {
+        if (candidates.isEmpty()) {
             return if (sawCiphered) {
                 ClientOutcome.Failed(StreamError.CIPHERED_ONLY, "ciphered formats only")
             } else {
                 ClientOutcome.Failed(StreamError.NO_FORMAT, "no direct audio format")
             }
         }
-        return ClientOutcome.Ok(
-            StreamInfo(
-                url = chosen.url,
-                mimeType = chosen.mime,
-                bitrate = chosen.bitrate,
-                isVideo = video && chosen.hasVideo,
-                userAgent = client.userAgent,
-                clientName = client.label,
-            ),
+        var lastProbe = ""
+        for (chosen in candidates.take(3)) {
+            val probe = probeStream(chosen.url, client.userAgent)
+            if (probe == null) {
+                return ClientOutcome.Ok(
+                    StreamInfo(
+                        url = chosen.url,
+                        mimeType = chosen.mime,
+                        bitrate = chosen.bitrate,
+                        isVideo = video && chosen.hasVideo,
+                        userAgent = client.userAgent,
+                        clientName = client.label,
+                    ),
+                )
+            }
+            lastProbe = "itag ${chosen.itag} probe $probe"
+            Log.w(TAG, "stream $videoId ${client.label} $lastProbe")
+        }
+        return ClientOutcome.Failed(
+            StreamError.NO_FORMAT,
+            "stream rejected ($lastProbe)",
         )
     }
+
+    /**
+     * Ranged GET of the first bytes with exactly the User-Agent the
+     * player will send. Returns null when the stream answers 200/206
+     * (playable), else a short reason ("HTTP 403", "network error").
+     * Short timeouts; runs on IO via the caller's context.
+     */
+    private suspend fun probeStream(url: String, userAgent: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val probeClient = http.newBuilder()
+                    .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", userAgent)
+                    .header("Range", "bytes=0-1023")
+                    .build()
+                probeClient.newCall(request).execute().use { response ->
+                    if (response.code == 200 || response.code == 206) {
+                        null
+                    } else {
+                        "HTTP ${response.code}"
+                    }
+                }
+            }.getOrElse { "network error" }
+        }
 
     /** Sync a like to the signed-in account. No-op when signed out. */
     suspend fun setLiked(videoId: String, liked: Boolean) {
@@ -1056,6 +1143,38 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             osVersion = "14",
             deviceMake = "Google",
             deviceModel = "Pixel 8",
+        )
+        // ANDROID_VR / IOS: guest clients whose direct stream URLs are
+        // not PO-token bound the way VISIONOS/WEB ones can be; the
+        // probe above decides per song which client actually serves.
+        val CLIENT_ANDROID_VR = Client(
+            label = "ANDROID_VR",
+            name = "ANDROID_VR",
+            version = "1.65.10",
+            id = "28",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            androidSdk = 32,
+            osName = "Android",
+            osVersion = "12L",
+            deviceMake = "Oculus",
+            deviceModel = "Quest 3",
+            loginSupported = false,
+            useSts = false,
+        )
+        val CLIENT_IOS = Client(
+            label = "IOS",
+            name = "IOS",
+            version = "20.10.4",
+            id = "5",
+            userAgent = "com.google.ios.youtube/20.10.4 " +
+                "(iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            osName = "iOS",
+            osVersion = "18.3.2",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            loginSupported = false,
+            useSts = false,
         )
         const val MAX_CACHE_ENTRIES = 64
         // Last-known-good signatureTimestamp fallback (see signatureTimestamp()).

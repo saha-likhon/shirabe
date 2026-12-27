@@ -38,8 +38,14 @@ const val VISUALIZER_BASE_DP = 88
  * README/About); Shirabe's drawing code is its own.
  */
 @Composable
-fun BottomVisualizer(prefs: Settings.Prefs, modifier: Modifier = Modifier) {
-    if (!prefs.visualizerEnabled) return
+fun BottomVisualizer(
+    prefs: Settings.Prefs,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // Hidden while idle/paused: an always-on row of green dots above
+    // the mini-player looked broken when nothing was playing.
+    if (!prefs.visualizerEnabled || !isPlaying) return
     val magnitudes by VisualizerBus.levels.collectAsState()
     DisposableEffect(Unit) {
         VisualizerBus.acquireSurface()
@@ -87,7 +93,8 @@ fun VisualizerCanvas(
         val exponent = 1.4f - (speedPct.coerceIn(50, 200) - 50) / 150f * 0.8f
         val slot = size.width / values.size
         values.forEachIndexed { index, raw ->
-            val level = raw.coerceIn(0f, 1f).pow(exponent).coerceAtLeast(0.03f)
+            val level = raw.coerceIn(0f, 1f).pow(exponent)
+            if (level < 0.02f) return@forEachIndexed
             val color = if (colorMode == VisualizerColorMode.AUTO_RGB) {
                 Color.hsv((hueShift + index * 360f / values.size) % 360f, 0.65f, 0.9f)
             } else {

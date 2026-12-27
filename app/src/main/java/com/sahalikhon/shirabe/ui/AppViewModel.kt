@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -81,6 +82,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
     private val backStack = ArrayDeque<Screen>()
+    private val _canGoBack = MutableStateFlow(false)
+    val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -90,6 +93,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun go(to: Screen) {
         if (_screen.value != to) {
             backStack.addLast(_screen.value)
+            _canGoBack.value = true
             _screen.value = to
         }
     }
@@ -97,11 +101,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Bottom-nav / shortcut navigation: resets the back stack. */
     fun goRoot(to: Screen) {
         backStack.clear()
+        _canGoBack.value = false
         _screen.value = to
     }
 
     fun back(): Boolean {
         val prev = backStack.removeLastOrNull() ?: return false
+        _canGoBack.value = backStack.isNotEmpty()
         _screen.value = prev
         return true
     }
@@ -176,9 +182,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var searchJob: Job? = null
+    private var suggestJob: Job? = null
+    private var albumJob: Job? = null
+    private var artistJob: Job? = null
+    private var lyricsJob: Job? = null
+
     fun search(query: String) {
         if (query.isBlank()) return
-        viewModelScope.launch {
+        suggestJob?.cancel()
+        _suggestions.value = emptyList()
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _loading.value = true
             _error.value = null
             _suggestions.value = emptyList()
@@ -194,16 +209,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _suggestions.value = emptyList()
             return
         }
-        viewModelScope.launch {
+        suggestJob?.cancel()
+        suggestJob = viewModelScope.launch {
             runCatching { innerTube.suggestions(query) }
                 .onSuccess { _suggestions.value = it }
         }
     }
 
-    fun openAlbum(id: String) {
+    fun openAlbum(id: String, navigate: Boolean = true) {
         _albumPage.value = null
-        go(Screen.AlbumDetail(id))
-        viewModelScope.launch {
+        _error.value = null
+        if (navigate) go(Screen.AlbumDetail(id))
+        albumJob?.cancel()
+        albumJob = viewModelScope.launch {
             _loading.value = true
             runCatching { innerTube.album(id) }
                 .onSuccess { _albumPage.value = it }
@@ -212,10 +230,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openArtist(id: String) {
+    fun openArtist(id: String, navigate: Boolean = true) {
         _artistPage.value = null
-        go(Screen.ArtistDetail(id))
-        viewModelScope.launch {
+        _error.value = null
+        if (navigate) go(Screen.ArtistDetail(id))
+        artistJob?.cancel()
+        artistJob = viewModelScope.launch {
             _loading.value = true
             runCatching { innerTube.artist(id) }
                 .onSuccess { _artistPage.value = it }
@@ -396,11 +416,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val songCache = mutableMapOf<String, Song>()
     private fun cache(songs: List<Song>) { songs.forEach { songCache[it.id] = it } }
 
-    @Volatile private var retriedSongId: String? = null
+    // Player source-error recovery: per song, which InnerTube clients
+    // already produced a URL the player rejected, so each retry
+    // re-resolves through a DIFFERENT client. Cleared when playback
+    // actually starts or the track changes.
+    private val failedClientsBySong = mutableMapOf<String, MutableSet<String>>()
+    private val errorAttemptsBySong = mutableMapOf<String, Int>()
+    private val lastClientBySong = mutableMapOf<String, String>()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
+            if (isPlaying) {
+                _currentSong.value?.id?.let {
+                    failedClientsBySong.remove(it)
+                    errorAttemptsBySong.remove(it)
+                }
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -425,30 +457,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            // Expired stream URLs surface as source errors: drop the cached
-            // URL and re-resolve the current song once before giving up.
+            // A resolved URL the player rejects (403/expired/format):
+            // invalidate the cache and re-resolve through a different
+            // InnerTube client, up to two automatic retries, before
+            // showing the user anything. The final message carries the
+            // real reason (HTTP code + clients tried), never a bare
+            // "Source error".
             val song = _currentSong.value
             val c = controller
-            if (song != null && !song.isLocal && c != null && retriedSongId != song.id) {
-                retriedSongId = song.id
-                innerTube.invalidateStream(song.id)
-                viewModelScope.launch {
-                    val uri = resolveUri(song, video = _videoMode.value)
-                    if (uri != null) {
-                        val index = c.currentMediaItemIndex
-                        val position = c.currentPosition
-                        runCatching {
-                            c.replaceMediaItem(index, mediaItem(song, uri))
-                            c.seekTo(index, position)
-                            c.prepare()
-                            c.play()
-                        }
-                        return@launch
+            val httpCode = generateSequence(error.cause) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                .firstOrNull()?.responseCode
+            val reason = buildString {
+                append(error.errorCodeName)
+                if (httpCode != null) append(" HTTP ").append(httpCode)
+            }
+            if (song == null || song.isLocal || c == null) {
+                showMessage("Playback error: $reason")
+                return
+            }
+            val failed = failedClientsBySong.getOrPut(song.id) { mutableSetOf() }
+            lastClientBySong[song.id]?.let { failed.add(it) }
+            val attempts = (errorAttemptsBySong[song.id] ?: 0) + 1
+            errorAttemptsBySong[song.id] = attempts
+            if (failed.size >= 3 || attempts > 2) {
+                showMessage(
+                    "Playback error: $reason\nTried clients: " +
+                        failed.joinToString(", "),
+                )
+                return
+            }
+            innerTube.invalidateStream(song.id)
+            val exclude = failed.toSet()
+            viewModelScope.launch {
+                // skipDownload: a corrupt downloaded file must not be
+                // handed back forever; stream instead.
+                val uri = resolveUri(
+                    song,
+                    video = _videoMode.value,
+                    excludeClients = exclude,
+                    skipDownload = true,
+                )
+                if (_currentSong.value?.id != song.id) return@launch
+                if (uri != null) {
+                    val index = c.currentMediaItemIndex
+                    val position = c.currentPosition
+                    runCatching {
+                        c.replaceMediaItem(index, mediaItem(song, uri))
+                        c.seekTo(index, position)
+                        c.prepare()
+                        c.play()
                     }
-                    showMessage(streamErrorMessage())
+                    return@launch
                 }
-            } else {
-                showMessage("Playback error: ${error.message}")
+                showMessage(
+                    "Playback error: $reason\n" + streamErrorMessage(),
+                )
             }
         }
     }
@@ -557,6 +621,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             artist = md.artist?.toString() ?: "",
             album = md.albumTitle?.toString(),
             artworkUrl = md.artworkUri?.toString(),
+            localUri = md.extras?.getString("localUri"),
+            durationSec = md.extras?.getInt("durationSec") ?: 0,
         ).also { songCache[it.id] = it }
     }
 
@@ -564,17 +630,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Device song content:// URI, else local download file, else a
      * resolved stream URL. Local songs never hit the stream resolver.
      */
-    private suspend fun resolveUri(song: Song, video: Boolean = false): String? {
+    private suspend fun resolveUri(
+        song: Song,
+        video: Boolean = false,
+        excludeClients: Set<String> = emptySet(),
+        skipDownload: Boolean = false,
+    ): String? {
         song.localContentUri()?.let { return if (video) null else it }
-        if (!video) {
+        if (!video && !skipDownload) {
             val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
             if (!path.isNullOrBlank() && File(path).exists()) {
                 return Uri.fromFile(File(path)).toString()
             }
         }
-        return when (val result = runCatching { innerTube.streamResult(song.id, video) }
-            .getOrNull()) {
-            is StreamResult.Success -> result.info.playbackUri()
+        return when (
+            val result = runCatching {
+                innerTube.streamResult(
+                    song.id,
+                    video,
+                    excludeClients = excludeClients,
+                    forceFresh = excludeClients.isNotEmpty(),
+                )
+            }.getOrNull()
+        ) {
+            is StreamResult.Success -> {
+                if (result.info.clientName.isNotBlank()) {
+                    lastClientBySong[song.id] = result.info.clientName
+                }
+                result.info.playbackUri()
+            }
             is StreamResult.Failure -> {
                 lastStreamError = result.error
                 lastStreamDetail = result.detail
@@ -608,6 +692,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .setArtist(song.artist)
                     .setAlbumTitle(song.album)
                     .setArtworkUri(song.artworkUrl?.let { Uri.parse(it) })
+                    .setExtras(
+                        android.os.Bundle().apply {
+                            song.localUri?.let { putString("localUri", it) }
+                            if (song.durationSec > 0) {
+                                putInt("durationSec", song.durationSec)
+                            }
+                        },
+                    )
                     .build(),
             )
             .build()
@@ -674,6 +766,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (song in following) {
                     if (!isActive) return@launch
                     val nextUri = resolveUri(song) ?: continue
+                    if (!isActive) return@launch
                     if (controller?.currentMediaItem?.mediaId == null) return@launch
                     runCatching { c.addMediaItem(mediaItem(song, nextUri)) }
                     syncFromPlayer()
@@ -683,6 +776,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (song in preceding.asReversed()) {
                     if (!isActive) return@launch
                     val prevUri = resolveUri(song) ?: continue
+                    if (!isActive) return@launch
                     runCatching { c.addMediaItem(0, mediaItem(song, prevUri)) }
                     syncFromPlayer()
                 }
@@ -919,6 +1013,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun resumeDownload(songId: String, title: String) {
+        download(Song(id = songId, title = title.ifBlank { "Song" }, artist = ""))
+    }
+
     fun deleteDownload(song: Song) {
         viewModelScope.launch {
             runCatching { DownloadManager.delete(getApplication(), song) }
@@ -1014,7 +1112,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- lyrics ----
     fun loadLyrics() {
         val song = _currentSong.value ?: return
-        viewModelScope.launch {
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch {
             _lyricsLoading.value = true
             runCatching { repo.lyricsRepo.lyrics(song) }
                 .onSuccess { _lyrics.value = it }
@@ -1041,6 +1140,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
+        // Clear WebView cookies too, else SignIn poll re-saves the old
+        // SAPISID and sign-out silently undoes itself.
+        runCatching {
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            android.webkit.CookieManager.getInstance().flush()
+        }
         viewModelScope.launch {
             runCatching { settings.signOut() }
             showMessage("Signed out")
@@ -1114,6 +1219,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- settings setters (thin wrappers so screens stay declarative) ----
     fun updateSettings(block: suspend (Settings) -> Unit) {
         viewModelScope.launch { runCatching { block(settings) } }
+    }
+
+    /** Settings change that affects the device-song list: apply, then rescan. */
+    fun updateSettingsAndRescan(block: suspend (Settings) -> Unit) {
+        viewModelScope.launch {
+            runCatching { block(settings) }
+            deviceScanned = false
+            scanDeviceSongs(force = true)
+        }
     }
 
     override fun onCleared() {
