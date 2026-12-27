@@ -9,11 +9,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.screens.ShirabeRoot
@@ -25,13 +25,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         enableEdgeToEdge()
         requestNotificationPermission()
+        resetLauncherIcon()
         setContent {
             val vm: AppViewModel = viewModel()
             viewModelRef = vm
             val prefs by vm.prefs.collectAsState()
-            LaunchedEffect(prefs.launcherIcon) { applyLauncherIcon(prefs.launcherIcon) }
             // English-only (Bengali removed 2026-12-27): no locale wrapper,
             // so LocalContext remains this Activity for launcher-result walks.
             ShirabeTheme(prefs = prefs) {
@@ -48,30 +49,21 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Launcher-icon picker: enable exactly one MAIN/LAUNCHER component
-     * (MainActivity itself for "default", else its activity-alias with a
-     * companion-coloured adaptive icon). DONT_KILL_APP keeps us running.
+     * Companion/launcher-icon picker removed (2026-12-27): restore the
+     * default launcher component in case a companion-coloured alias was
+     * enabled by an older build. Aliases stay in the manifest (disabled)
+     * so an upgraded install never loses its launcher entry.
      */
-    private fun applyLauncherIcon(choice: String) {
+    private fun resetLauncherIcon() {
         runCatching {
-            val aliases = mapOf(
-                "default" to ".MainActivity",
-                "mint" to ".MainActivityMint",
-                "lavender" to ".MainActivityLavender",
-                "starlight" to ".MainActivityStarlight",
-                "rose" to ".MainActivityRose",
-            )
-            val wanted = aliases[choice] ?: ".MainActivity"
-            // Enable the wanted component first so the app never has no
-            // launcher entry, then disable the rest.
             packageManager.setComponentEnabledSetting(
-                ComponentName(this, packageName + wanted),
+                ComponentName(this, packageName + ".MainActivity"),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP,
             )
-            aliases.values.filter { it != wanted }.forEach { other ->
+            listOf("Mint", "Lavender", "Starlight", "Rose").forEach { name ->
                 packageManager.setComponentEnabledSetting(
-                    ComponentName(this, packageName + other),
+                    ComponentName(this, packageName + ".MainActivity" + name),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP,
                 )
