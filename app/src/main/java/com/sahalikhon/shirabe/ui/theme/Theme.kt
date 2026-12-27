@@ -19,25 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.sahalikhon.shirabe.data.CompanionTheme
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 
 /**
  * Approved Stitch design (2026-12-27): mature dark premium / clean light,
- * flat Material You, 12dp corners, one muted teal accent. The companion
- * choice is a subtle optional accent only — backgrounds and surfaces are
- * the fixed tokens in Color.kt for every companion.
+ * flat Material You, 12dp corners, one muted teal accent. Backgrounds
+ * and surfaces are the fixed tokens in Color.kt.
  */
-private fun accentFor(companion: CompanionTheme): Color = when (companion) {
-    CompanionTheme.MINT -> Accent
-    CompanionTheme.LAVENDER -> AccentLavender
-    CompanionTheme.STARLIGHT -> AccentStarlight
-    CompanionTheme.ROSE -> AccentRose
-}
-
-private fun stitchScheme(companion: CompanionTheme, dark: Boolean): ColorScheme {
-    val accent = accentFor(companion)
+private fun stitchScheme(dark: Boolean): ColorScheme {
+    val accent = Accent
     return if (dark) {
         darkColorScheme(
             primary = accent,
@@ -112,8 +103,8 @@ private fun ColorScheme.asAmoled(): ColorScheme = copy(
 
 /**
  * Full theme from user prefs: [ThemeMode] (SYSTEM/LIGHT/DARK/AMOLED true
- * black) on the approved Stitch tokens; Material You dynamic color and
- * the companion accent remain opt-in.
+ * black) on the approved Stitch tokens; Material You dynamic color
+ * remains opt-in.
  */
 @Composable
 fun ShirabeTheme(
@@ -130,7 +121,7 @@ fun ShirabeTheme(
     var scheme = when {
         prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> stitchScheme(prefs.companion, dark)
+        else -> stitchScheme(dark)
     }
     if (prefs.themeMode == ThemeMode.AMOLED) scheme = scheme.asAmoled()
 
