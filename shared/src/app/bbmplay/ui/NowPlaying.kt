@@ -53,7 +53,16 @@ import androidx.compose.ui.text.style.TextAlign
 /** The words, and the way to ask for them once more. */
 @Composable private fun lyricsOf(t: Track?): Pair<Load<Lyrics?>, () -> Unit> { if (t == null || t.live) return Load.Done(null) to {}; val app = LocalApp.current; val l = load("lyrics:${t.id}", 600) { java.util.Optional.ofNullable(app.words(t)) }
     // A connection that was gone for a moment is no reason to stay without words.
-    val why = (l.state.value as? Load.Failed)?.why; if (why != null) LaunchedEffect(t.id) { while (true) { delay(15_000); l.again() } }
+    val result = l.state.value
+    val missing = result is Load.Failed || (result is Load.Done && !result.v.isPresent)
+    var retries by remember(t.id) { mutableIntStateOf(0) }
+    if (missing && LocalAwake.current && !LocalStill.current && retries < 2) {
+        LaunchedEffect(t.id, retries) {
+            delay(if (retries == 0) 8_000L else 24_000L)
+            retries++
+            l.again()
+        }
+    }
     return l.state.value.let<Load<java.util.Optional<Lyrics>>, Load<Lyrics?>> { when (it) { is Load.Done -> Load.Done(it.v.orElse(null)); is Load.Failed -> it; Load.Busy -> Load.Busy } } to l.again }
 
 /** Soft light that moves: painted in small, laid down in large. */
@@ -153,17 +162,17 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
 @Composable fun LyricsView(t: Track, modifier: Modifier = Modifier, size: Float = 30f, pad: Dp = 24.dp, plain: Boolean = false) { val app = LocalApp.current; val (l, again) = lyricsOf(t); val tv = LocalForm.current == Form.Tv; val d by app.library.data.collectAsState(); val p = paint
     when (l) { Load.Busy -> Busy(modifier.padding(top = 80.dp)); is Load.Failed -> Sorry(l.why, modifier = modifier.padding(top = 60.dp), again = again); is Load.Done -> { val raw = l.v; val foreign = remember(raw) { raw != null && Latin.reads(raw) }; val letters = if (foreign) d.settings.letters else Letters.Own; val ly = remember(raw, letters) { if (raw != null && letters == Letters.Hinglish) Latin.of(raw) else raw }; val under = remember(raw, letters) { if (raw != null && letters == Letters.Both) Latin.of(raw) else null }
         if (ly == null) Sorry(if (t.live) "Lyrics are unavailable for live audio." else "No lyrics found for this track.", Icons.Rounded.MusicOff, if (t.live) null else "Try again", modifier.padding(top = 32.dp), again = again) else {
-            val pos = rememberPosition(if (tv || LocalForm.current == Form.Desk) 80L else 40L); val off = d.settings.lyricsOffset; val st = rememberLazyListState(); val at by remember(ly, off, pos) { derivedStateOf { if (!ly.synced) -1 else ly.lines.indexOfLast { it.start <= pos.value + off + 120 } } }; var hands by remember { mutableLongStateOf(0L) }
+            val pos = rememberPosition(if (tv || LocalForm.current == Form.Desk) 80L else 40L); val off = d.settings.lyricsOffset; val st = key(t.id) { rememberLazyListState() }; val at by remember(ly, off, pos) { derivedStateOf { if (!ly.synced) -1 else ly.lines.indexOfLast { it.start <= pos.value + off + 120 } } }; var hands by remember(t.id) { mutableLongStateOf(0L) }
             
-            BoxWithConstraints(modifier.nestedScroll(remember { object : NestedScrollConnection { override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset { if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) hands = System.currentTimeMillis(); return Offset.Zero } } })) {
+            BoxWithConstraints(modifier.nestedScroll(remember(t.id) { object : NestedScrollConnection { override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset { if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) hands = System.currentTimeMillis(); return Offset.Zero } } })) {
                 val top = maxHeight * 0.26f; val topPx = with(LocalDensity.current) { top.roundToPx() }
                 LaunchedEffect(at, ly) { if (at >= 0 && System.currentTimeMillis() - hands > (if (tv) 8000 else 3500)) { val v = st.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }; if (v != null) st.animateScrollBy(v.offset.toFloat(), spring(dampingRatio = 0.92f, stiffness = 90f)) else st.scrollToItem(at) } }
                 val zoom = size * d.settings.lyricsSize
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.10f to Color.Black, 0.80f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }.grab(st), st, PaddingValues(top = if (ly.synced) top else if (foreign) 84.dp else 40.dp, bottom = maxHeight * 0.6f)) {
                     items(ly.lines.size) { i -> val line = ly.lines[i]; val far = if (at < 0) 0 else abs(i - at); val on = i == at || !ly.synced
-                        val a = animateFloatAsState(if (!ly.synced) 0.95f else if (on) 1f else (0.46f - far * 0.045f).coerceAtLeast(0.16f), tween(380), label = "a"); val z = animateFloatAsState(if (on) 1f else 0.95f, spring(dampingRatio = 0.75f, stiffness = 200f), label = "z")
+                        val a = animateFloatAsState(if (!ly.synced) 0.95f else if (on) 1f else (0.73f - far * 0.055f).coerceAtLeast(0.48f), tween(380), label = "a"); val z = animateFloatAsState(if (on) 1f else 0.95f, spring(dampingRatio = 0.75f, stiffness = 200f), label = "z")
                         Box(Modifier.fillMaxWidth().padding(horizontal = (pad - 10.dp).coerceAtLeast(0.dp)).then(if (tv) Modifier.onFocusChanged { if (it.isFocused) hands = System.currentTimeMillis() } else Modifier).then(if (ly.synced) Modifier.tap(RoundedCornerShape(16.dp), sink = 0.97f) { hands = 0; app.player.seek((line.start - off).coerceAtLeast(0)); app.player.resume() } else if (tv && line.text.isNotEmpty()) Modifier.tap(RoundedCornerShape(16.dp), sink = 1f, role = null) { } else Modifier).padding(horizontal = 10.dp, vertical = if (ly.synced) (zoom * 0.30f).dp else 3.dp).graphicsLayer { alpha = a.value; scaleX = z.value; scaleY = z.value; transformOrigin = TransformOrigin(0f, 0.5f) }) {
-                            if (line.text.isEmpty()) { if (ly.synced) T(if (on) "•  •  •" else "", Type.title.copy(fontSize = (zoom * 0.7f).sp)) } else Column { LineView(line, on && ly.synced, pos, off, if (ly.synced) zoom else zoom * 0.66f); if (under != null && under.lines[i].text != line.text) T(under.lines[i].text, Type.item.copy(fontSize = (zoom * if (ly.synced) 0.58f else 0.5f).sp, lineHeight = (zoom * 0.76f).sp), Modifier.padding(top = 3.dp), Color.White.copy(0.86f), lines = 3) } } }
+                            if (line.text.isEmpty()) { if (ly.synced) T(if (on) "•  •  •" else "", Type.title.copy(fontSize = (zoom * 0.7f).sp)) } else Column { LineView(line, on && ly.synced, pos, off, if (ly.synced) zoom else zoom * 0.66f); val translation = under?.lines?.getOrNull(i)?.text; if (!translation.isNullOrBlank() && translation != line.text) T(translation, Type.item.copy(fontSize = (zoom * if (ly.synced) 0.58f else 0.5f).sp, lineHeight = (zoom * 0.76f).sp), Modifier.padding(top = 3.dp), Color.White.copy(0.86f), lines = 3) } } }
                     item { T("Lyrics from ${ly.source}", Type.small, color = p.faint, modifier = Modifier.padding(start = pad, top = 30.dp)) } }
                 // Punjabi and Hindi in their own letters, in Latin ones, or in both.
                 if (foreign && raw != null && !plain) { val names = listOf(remember(raw) { Latin.own(raw) }, "Hinglish", "Both"); if (maxHeight > 260.dp) Segments(names, d.settings.letters.ordinal, Modifier.align(Alignment.TopCenter).padding(top = 6.dp).widthIn(max = 300.dp).fillMaxWidth(0.86f), 38.dp) { k -> app.library.settings { it.copy(letters = Letters.entries[k]) } }

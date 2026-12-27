@@ -150,7 +150,7 @@ sealed interface Load<out T> { data object Busy : Load<Nothing>; data class Fail
 private val kept = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 80 }
 fun forgetPages(keep: Int = 0) = synchronized(kept) { val i = kept.entries.iterator(); var n = kept.size - keep; while (n-- > 0 && i.hasNext()) { i.next(); i.remove() } }
 /** Puts something in the place of what would be loaded. */
-fun hold(key: String, v: Any) = synchronized(kept) { kept[key] = System.currentTimeMillis() to v }
+fun hold(key: String, v: Any) = if (it !is java.util.Optional<*> || it.isPresent) synchronized(kept) { kept[key] = System.currentTimeMillis() to v }
 class Loader<T>(val state: State<Load<T>>, val again: () -> Unit)
 /** Reads a page once; coming back to it within the hour shows it at once. */
 @Suppress("UNCHECKED_CAST")
