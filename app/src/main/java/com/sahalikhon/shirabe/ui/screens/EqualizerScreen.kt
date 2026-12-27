@@ -96,8 +96,14 @@ fun EqualizerScreen(vm: AppViewModel) {
                         FilterChip(
                             selected = prefs.eqPreset == index,
                             onClick = {
-                                runCatching { AudioEffects.applyPreset(index) }
-                                vm.updateSettings { it.setEqPreset(index) }
+                                val levels = runCatching { AudioEffects.applyPreset(index) }
+                                    .getOrDefault(emptyList())
+                                if (levels.isNotEmpty()) bands = levels
+                                // Preset replaces custom bands (no conflict on re-attach).
+                                vm.updateSettings { s ->
+                                    s.setEqPreset(index)
+                                    s.setEqBands("")
+                                }
                             },
                             label = { Text(name) },
                             modifier = Modifier.padding(end = 8.dp),
@@ -127,7 +133,13 @@ fun EqualizerScreen(vm: AppViewModel) {
                         bands = updated
                         runCatching { AudioEffects.setBand(index, value.toInt()) }
                     },
-                    onValueChangeFinished = { persistBands(bands) },
+                    onValueChangeFinished = {
+                        persistBands(bands)
+                        // Custom bands: no preset is selected anymore.
+                        if (prefs.eqPreset >= 0) {
+                            vm.updateSettings { it.setEqPreset(-1) }
+                        }
+                    },
                     valueRange = range.first.toFloat()..range.second.toFloat(),
                     enabled = prefs.eqEnabled,
                 )
@@ -137,7 +149,10 @@ fun EqualizerScreen(vm: AppViewModel) {
             Text("Bass boost: ${bass.toInt() / 10}%", style = MaterialTheme.typography.bodyMedium)
             Slider(
                 value = bass,
-                onValueChange = { bass = it },
+                onValueChange = {
+                    bass = it
+                    runCatching { AudioEffects.setBassBoost(it.toInt()) }
+                },
                 onValueChangeFinished = {
                     vm.updateSettings { s -> s.setBassBoost(bass.toInt()) }
                 },
@@ -150,7 +165,10 @@ fun EqualizerScreen(vm: AppViewModel) {
             )
             Slider(
                 value = virtualizer,
-                onValueChange = { virtualizer = it },
+                onValueChange = {
+                    virtualizer = it
+                    runCatching { AudioEffects.setVirtualizer(it.toInt()) }
+                },
                 onValueChangeFinished = {
                     vm.updateSettings { s -> s.setVirtualizer(virtualizer.toInt()) }
                 },
