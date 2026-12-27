@@ -2,9 +2,11 @@ package com.sahalikhon.shirabe
 
 import android.Manifest
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
             viewModelRef = vm
             val prefs by vm.prefs.collectAsState()
             val baseContext = LocalContext.current
-            val localizedContext = remember(prefs.language) {
+            val localizedContext = remember(baseContext, prefs.language) {
                 localized(baseContext, prefs.language)
             }
             CompositionLocalProvider(
@@ -94,6 +96,28 @@ class MainActivity : ComponentActivity() {
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration)
         config.setLocale(locale)
-        return base.createConfigurationContext(config)
+        // NOT createConfigurationContext() directly: that returns a plain
+        // ContextImpl whose base chain no longer reaches this Activity,
+        // so anything that walks LocalContext to find the Activity
+        // (rememberLauncherForActivityResult in Settings export/import)
+        // crashes. The wrapper keeps baseContext = Activity.
+        return LocalizedContextWrapper(base, config)
     }
+}
+
+/**
+ * Locale override that keeps the Activity in the base-context chain:
+ * resources/configuration come from a configuration context, everything
+ * else (startActivity, findActivity walks, theme) delegates to [base].
+ */
+class LocalizedContextWrapper(
+    base: Context,
+    config: Configuration,
+) : ContextWrapper(base) {
+    private val localized: Context = base.createConfigurationContext(config)
+
+    override fun getResources(): Resources = localized.resources
+
+    override fun getAssets(): android.content.res.AssetManager =
+        localized.resources.assets
 }
