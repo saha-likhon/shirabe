@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -295,6 +296,8 @@ fun SongRow(
 ) {
     val likedIds by vm.likedIds.collectAsState()
     val liked = song.id in likedIds
+    val resolvingSongId by vm.resolvingSongId.collectAsState()
+    val resolving = resolvingSongId == song.id
     var menuOpen by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
 
@@ -324,6 +327,13 @@ fun SongRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (resolving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 IconButton(onClick = { vm.toggleLike(song) }) {
                     Icon(
                         if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -535,10 +545,49 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
     }
 }
 
+/** Grey placeholder shelves while the first home load runs. */
+@Composable
+fun HomeSkeleton() {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        repeat(3) {
+            Spacer(Modifier.height(20.dp))
+            Box(
+                Modifier
+                    .width(160.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(3) {
+                    Column {
+                        Box(
+                            Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier
+                                .width(100.dp)
+                                .height(14.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val shelves by vm.homeShelves.collectAsState()
     val history by vm.history.collectAsState()
+    val homeLoading by vm.homeLoading.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
@@ -570,7 +619,10 @@ fun HomeScreen(vm: AppViewModel) {
             shelves.forEach { shelf ->
                 item(key = "shelf-" + shelf.title) { ShelfSection(vm, shelf) }
             }
-            if (shelves.isEmpty() && history.isEmpty()) {
+            if (homeLoading && shelves.isEmpty() && history.isEmpty()) {
+                item { HomeSkeleton() }
+            }
+            if (!homeLoading && shelves.isEmpty() && history.isEmpty()) {
                 item {
                     Column(
                         Modifier
@@ -585,9 +637,9 @@ fun HomeScreen(vm: AppViewModel) {
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("Nothing here yet — search for a song to start listening.")
+                        Text(stringResource(R.string.home_empty))
                         Spacer(Modifier.height(12.dp))
-                        OutlinedButton(onClick = { vm.loadHome() }) { Text("Retry") }
+                        OutlinedButton(onClick = { vm.loadHome() }) { Text(stringResource(R.string.retry)) }
                     }
                 }
             }
@@ -647,9 +699,9 @@ fun SearchScreen(vm: AppViewModel) {
         }
         LoadingOrError(vm)
         TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Songs") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Albums") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Artists") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.songs)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.albums)) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.artists)) })
         }
         LazyColumn(Modifier.fillMaxSize()) {
             when (tab) {
@@ -1243,6 +1295,16 @@ fun DownloadsScreen(vm: AppViewModel) {
 }
 
 @Composable
+private fun companionLabel(companion: CompanionTheme): String = stringResource(
+    when (companion) {
+        CompanionTheme.MINT -> R.string.companion_mint
+        CompanionTheme.LAVENDER -> R.string.companion_lavender
+        CompanionTheme.STARLIGHT -> R.string.companion_starlight
+        CompanionTheme.ROSE -> R.string.companion_rose
+    },
+)
+
+@Composable
 fun SettingsScreen(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     val updateResult by vm.updateResult.collectAsState()
@@ -1260,14 +1322,25 @@ fun SettingsScreen(vm: AppViewModel) {
             item { SectionTitle(stringResource(R.string.appearance)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Theme", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = prefs.themeMode == mode,
                                 onClick = { vm.updateSettings { it.setThemeMode(mode) } },
-                                label = { Text(mode.name.lowercase().replaceFirstChar { c -> c.uppercase() }) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (mode) {
+                                                ThemeMode.SYSTEM -> R.string.theme_system
+                                                ThemeMode.LIGHT -> R.string.theme_light
+                                                ThemeMode.DARK -> R.string.theme_dark
+                                                ThemeMode.AMOLED -> R.string.theme_amoled
+                                            },
+                                        ),
+                                    )
+                                },
                             )
                         }
                     }
@@ -1277,9 +1350,9 @@ fun SettingsScreen(vm: AppViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Dynamic color", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.dynamic_color), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Use Material You colors from your wallpaper",
+                                stringResource(R.string.dynamic_color_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1290,7 +1363,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Companion theme", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.companion_theme), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1298,7 +1371,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     ) {
                         Image(
                             painter = painterResource(R.drawable.shirabe_icon),
-                            contentDescription = "Shirabe mascot",
+                            contentDescription = stringResource(R.string.mascot_desc),
                             modifier = Modifier
                                 .size(72.dp)
                                 .clip(RoundedCornerShape(18.dp)),
@@ -1311,12 +1384,7 @@ fun SettingsScreen(vm: AppViewModel) {
                                         onClick = {
                                             vm.updateSettings { it.setCompanion(companion) }
                                         },
-                                        label = {
-                                            Text(
-                                                companion.name.lowercase()
-                                                    .replaceFirstChar { c -> c.uppercase() },
-                                            )
-                                        },
+                                        label = { Text(companionLabel(companion)) },
                                     )
                                 }
                             }
@@ -1327,12 +1395,7 @@ fun SettingsScreen(vm: AppViewModel) {
                                         onClick = {
                                             vm.updateSettings { it.setCompanion(companion) }
                                         },
-                                        label = {
-                                            Text(
-                                                companion.name.lowercase()
-                                                    .replaceFirstChar { c -> c.uppercase() },
-                                            )
-                                        },
+                                        label = { Text(companionLabel(companion)) },
                                     )
                                 }
                             }
@@ -1341,7 +1404,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
 
-            item { SectionTitle("Language") }
+            item { SectionTitle(stringResource(R.string.language)) }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp),
@@ -1360,7 +1423,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
 
-            item { SectionTitle("Playback & downloads") }
+            item { SectionTitle(stringResource(R.string.playback_downloads)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Row(
@@ -1368,9 +1431,9 @@ fun SettingsScreen(vm: AppViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Wi-Fi only downloads", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.wifi_only), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Do not download on mobile data",
+                                stringResource(R.string.wifi_only_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1385,9 +1448,9 @@ fun SettingsScreen(vm: AppViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Visualizer", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.visualizer), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Show audio bars on Now Playing (needs microphone permission)",
+                                stringResource(R.string.visualizer_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1399,51 +1462,51 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { vm.go(Screen.Equalizer) }) {
-                        Text("Equalizer")
+                        Text(stringResource(R.string.equalizer))
                     }
                 }
             }
 
-            item { SectionTitle("Account") }
+            item { SectionTitle(stringResource(R.string.account)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     if (prefs.cookie.isBlank()) {
                         Text(
-                            "Not signed in. Sign in to see your own YouTube Music library and recommendations.",
+                            stringResource(R.string.not_signed_in),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = { vm.go(Screen.SignIn) }) { Text("Sign in") }
+                        Button(onClick = { vm.go(Screen.SignIn) }) { Text(stringResource(R.string.sign_in)) }
                     } else {
                         Text(
-                            "Signed in as ${prefs.accountName.ifBlank { "YouTube Music" }}",
+                            stringResource(R.string.signed_in_as, prefs.accountName.ifBlank { "YouTube Music" }),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { vm.signOut() }) { Text("Sign out") }
+                        OutlinedButton(onClick = { vm.signOut() }) { Text(stringResource(R.string.sign_out)) }
                     }
                 }
             }
 
-            item { SectionTitle("Backup") }
+            item { SectionTitle(stringResource(R.string.backup)) }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedButton(onClick = { exportLauncher.launch("shirabe-backup.json") }) {
-                        Text("Export JSON")
+                        Text(stringResource(R.string.export_json))
                     }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                        Text("Import JSON")
+                        Text(stringResource(R.string.import_json))
                     }
                 }
             }
 
-            item { SectionTitle("Updates") }
+            item { SectionTitle(stringResource(R.string.updates)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    OutlinedButton(onClick = { vm.checkUpdate() }) { Text("Check for updates") }
+                    OutlinedButton(onClick = { vm.checkUpdate() }) { Text(stringResource(R.string.check_updates)) }
                     updateResult?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(it, style = MaterialTheme.typography.bodyMedium)
@@ -1451,7 +1514,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
 
-            item { SectionTitle("About") }
+            item { SectionTitle(stringResource(R.string.about)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1470,7 +1533,7 @@ fun SettingsScreen(vm: AppViewModel) {
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                "A free and open-source music player.",
+                                stringResource(R.string.about_tagline),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1478,10 +1541,14 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Shirabe is free software licensed under the GNU General Public " +
-                            "License v3.0 (GPL-3.0). You may use, study, share and modify it " +
-                            "under the terms of that license. It comes with no warranty.",
+                        stringResource(R.string.about_license),
                         style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.about_credits),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
