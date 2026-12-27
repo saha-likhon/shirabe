@@ -59,6 +59,7 @@ class QueueStore(private val context: Context) {
                         song.albumId?.let { put("albumId", it) }
                         put("durationSec", song.durationSec)
                         song.artworkUrl?.let { put("artworkUrl", it) }
+                        song.localUri?.let { put("localUri", it) }
                     },
                 )
             }
@@ -100,6 +101,7 @@ class QueueStore(private val context: Context) {
                     albumId = obj["albumId"]?.jsonPrimitive?.contentOrNull,
                     durationSec = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: 0,
                     artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+                    localUri = obj["localUri"]?.jsonPrimitive?.contentOrNull,
                 )
             }
         }.getOrDefault(emptyList())
