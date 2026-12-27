@@ -1,5 +1,6 @@
 package app.bbmplay.ui
 
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -42,8 +43,9 @@ import dev.chrisbanes.haze.*
 import kotlin.math.*
 
 /** 3D touch: the surface tilts away under the finger or the mouse like a pane of glass, and the light runs after it. It lies flat again as soon as the list moves. */
+/* A mouse that only rests on something turns nothing: while a page runs past below it, one thing after another would tip over. */
 fun Modifier.deep(shape: Shape): Modifier = composed { val press = remember { mutableFloatStateOf(0f) }; val at = remember { mutableStateOf(Offset(0.5f, 0.5f)) }; val k = animateFloatAsState(press.floatValue, spring(0.58f, 380f), label = "deep"); val dark = paint.dark
-    pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Final); val c = e.changes.firstOrNull() ?: continue; press.floatValue = if (c.pressed) { if (e.type == PointerEventType.Move && c.isConsumed) 0f else if (e.type == PointerEventType.Press || press.floatValue > 0f) 1f else 0f } else if (c.type == PointerType.Mouse && e.type != PointerEventType.Exit) 0.5f else 0f
+    pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Final); val c = e.changes.firstOrNull() ?: continue; press.floatValue = if (c.pressed) { if (e.type == PointerEventType.Move && c.isConsumed) 0f else if (e.type == PointerEventType.Press || press.floatValue > 0f) 1f else 0f } else 0f
         if (press.floatValue > 0f && size.width > 0 && size.height > 0) at.value = Offset((c.position.x / size.width).coerceIn(0f, 1f), (c.position.y / size.height).coerceIn(0f, 1f)) } } }
         .graphicsLayer { val v = k.value; if (abs(v) > 0.002f) { val far = 9.dp.toPx(); val most = { side: Float -> Math.toDegrees(atan(far / (side / 2).coerceAtLeast(1f)).toDouble()).toFloat().coerceAtMost(12f) }; rotationY = (at.value.x - 0.5f) * 2 * most(size.width) * v; rotationX = (0.5f - at.value.y) * 2 * most(size.height) * v; cameraDistance = 11f } }
         .drawWithContent { drawContent(); val v = k.value.coerceIn(0f, 1f); if (v > 0.01f) { val o = shape.createOutline(size, layoutDirection, this); val c = Offset(at.value.x * size.width, at.value.y * size.height); drawOutline(o, Brush.radialGradient(listOf(Color.White.copy((if (dark) 0.20f else 0.42f) * v), Color.Transparent), c, size.maxDimension.coerceAtMost(260.dp.toPx()) * 0.75f)); drawOutline(o, Brush.linearGradient(listOf(Color.White.copy(0.55f * v), Color.Transparent, Color.White.copy(0.16f * v)), c, Offset(size.width - c.x, size.height - c.y)), style = Stroke(1.2.dp.toPx())) } } }
@@ -74,10 +76,12 @@ val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 /** Frosted glass: what lies behind melts into soft colour, and the upper rim catches the light. On a TV, and when glass is off, it is a plain pane. */
 fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
+    // On a computer the glass is worked out from a smaller picture: behind so wide a blur nobody can tell, and a plain graphics chip keeps up while the page moves.
+    val desk = LocalForm.current == Form.Desk
     val tint = if (p.pure) Color(0xFF101013) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.11f), p.glow, 0.05f) else lerp(Color.White, p.glow, 0.02f)
     // Thin tint over a wide blur, the colours behind made a little richer, and the finest grain: the depth of real frosted glass.
     val a = if (strong) (if (p.dark) 0.50f else 0.58f) else if (p.dark) 0.42f else 0.46f
-    val m = if (on) clip(shape).hazeEffect(h) { blurRadius = if (strong) 64.dp else 52.dp; noiseFactor = 0.045f; inputScale = HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(p.glow.copy(if (p.dark) 0.09f else 0.05f)), HazeTint(tint.copy(alpha = a))) } else clip(shape).background(if (strong) tint else tint.copy(alpha = 0.98f))
+    val m = if (on) clip(shape).hazeEffect(h) { blurRadius = if (strong) 64.dp else 52.dp; noiseFactor = 0.045f; inputScale = if (desk) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(p.glow.copy(if (p.dark) 0.09f else 0.05f)), HazeTint(tint.copy(alpha = a))) } else clip(shape).background(if (strong) tint else tint.copy(alpha = 0.98f))
     m.drawWithCache { val d = density; val b = Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.11f else 0.55f), 0.30f to Color.White.copy(if (p.dark) 0.025f else 0.14f), 0.70f to Color.Transparent, 1f to (if (p.dark) Color.Black.copy(0.10f) else p.glow.copy(0.05f))); val g = Offset(size.width * 0.12f, 0f); val z = maxOf(size.width * 0.75f, 120f * d); val s = Brush.radialGradient(listOf(Color.White.copy(if (p.dark) 0.09f else 0.40f), Color.Transparent), g, z)
         onDrawWithContent { drawRect(b); drawRect(s); drawContent() } }
         // Light on the rim: bright above on the left, a second gleam below on the right.
@@ -106,7 +110,7 @@ fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: 
 fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: Dp = side(), onPick: (Int) -> Unit) { val st = androidx.compose.foundation.lazy.rememberLazyListState()
     // The chosen one is always seen whole.
     LaunchedEffect(chosen) { if (chosen < 0) return@LaunchedEffect; val l = st.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == chosen }; val over = v?.let { it.offset + it.size - (l.viewportEndOffset - l.afterContentPadding) }; if (v == null) st.scrollToItem(chosen) else if (v.offset < 0) st.animateScrollBy(v.offset.toFloat()) else if (over!! > 0) st.animateScrollBy(over.toFloat()) }
-    LazyRow(modifier.focusGroup(), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(modifier.focusGroup().grab(st, true), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(items.size) { i -> val on = i == chosen; val p = paint; val c by animateColorAsState(if (on) p.text else p.high.part(0.8f), label = "chip")
         Box(Modifier.height(36.dp).tap(CircleShape, role = Role.Tab) { onPick(i) }.semantics { selected = on }.clip(CircleShape).background(c).border(1.dp, if (on) Color.Transparent else p.line, CircleShape).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(items[i], Type.item.copy(fontSize = 13.5.sp), color = if (on) p.ground else p.text) } }
 } }
@@ -115,7 +119,8 @@ fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: 
 @Composable
 fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(12.dp), px: Int = 544, icon: ImageVector = Icons.Rounded.MusicNote, at: Alignment = Alignment.Center) {
     val p = paint; val app = LocalApp.current
-    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(lerp(p.high, p.glow, 0.22f), p.high))), contentAlignment = Alignment.Center) {
+    // A dark cover on a dark page keeps its edge.
+    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(lerp(p.high, p.glow, 0.22f), p.high))).then(if (p.dark && shape != RectangleShape) Modifier.border(1.dp, Color.White.copy(if (p.pure) 0.20f else 0.12f), shape) else Modifier), contentAlignment = Alignment.Center) {
         // The sign for "no picture" only comes when a picture really stays away, so that nothing blinks on the way to a page.
         var there by remember(url) { mutableStateOf(false) }; var late by remember(url) { mutableStateOf(url == null) }; if (!late) LaunchedEffect(url) { kotlinx.coroutines.delay(700); late = true }
         if (late && !there) BoxWithConstraints(contentAlignment = Alignment.Center) { Ic(icon, (maxWidth * 0.34f).coerceAtMost(64.dp), p.text.copy(alpha = 0.32f)) }
@@ -140,14 +145,18 @@ fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: B
     val app = LocalApp.current; val p = paint; val menu = LocalMenu.current
     // A row listens only to what concerns it, so that a list stays light while songs change.
     val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(app.player.queue.value.current?.id == t.id); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(t.id in app.library.data.value.downloads)
-    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.text.copy(0.07f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    // On an open page a fine line parts the songs; inside a pane the pane draws its own.
+    val phone = LocalForm.current == Form.Phone; val pic = if (phone) 60.dp else 54.dp
+    val line = p.line; val from = (if (art) pic + 13.dp else 13.dp) + if (number != null) 34.dp else 0.dp
+    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.text.copy(0.07f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { if (now && !art) Dancing(16.dp, p.accent) else T("$number", Type.item, color = p.faint) }
-        if (art) Box { Art(t.art, Modifier.size(52.dp), RoundedCornerShape(11.dp), 160, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
+        if (art) Box { Art(t.art, Modifier.size(pic), RoundedCornerShape(13.dp), 200, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
         Spacer(Modifier.width(if (art || number == null) 13.dp else 6.dp))
-        Column(Modifier.weight(1f)) { T(t.title, Type.item, color = if (now) p.accent else p.text)
-            Row(verticalAlignment = Alignment.CenterVertically) { Marks(t); val on by remember(t.id) { derivedStateOf { app.downloads.jobs.firstOrNull { it.track.id == t.id && it.open } } }; on?.let { Ring(it.progress, 14.dp, p.accent, thick = 2.dp); Spacer(Modifier.width(6.dp)) }; if (here) { Ic(Icons.Rounded.DownloadForOffline, 15.dp, p.accent); Spacer(Modifier.width(5.dp)) }; if (sub == null || sub == t.artist) Names(t, after = if (sub == null) t.album?.name.orEmpty() else "") else T(sub, Type.small, color = p.soft) } }
+        Column(Modifier.weight(1f)) { T(t.title, if (phone) Type.item.copy(fontSize = 16.5.sp, lineHeight = 22.sp) else Type.item, color = if (now) p.accent else p.text)
+            val small = if (phone) Type.small.copy(fontSize = 14.sp, lineHeight = 19.sp) else Type.small
+            Row(verticalAlignment = Alignment.CenterVertically) { Marks(t); val on by remember(t.id) { derivedStateOf { app.downloads.jobs.firstOrNull { it.track.id == t.id && it.open } } }; on?.let { Ring(it.progress, 14.dp, p.accent, thick = 2.dp); Spacer(Modifier.width(6.dp)) }; if (here) { Ic(Icons.Rounded.DownloadForOffline, 15.dp, p.accent); Spacer(Modifier.width(5.dp)) }; if (sub == null || sub == t.artist) Names(t, small, after = if (sub == null) t.album?.name.orEmpty() else "") else T(sub, small, color = p.soft) } }
         if (t.seconds > 0 && trailing == null && LocalWide.current) T(time(t.seconds * 1000L), Type.small, color = p.faint, modifier = Modifier.padding(horizontal = 10.dp))
-        if (trailing != null) trailing() else if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.MoreHoriz, "More for ${t.title}", 42.dp, 21.dp, p.soft) { menu(Menu.ForSong(t)) }
+        if (trailing != null) trailing() else if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.MoreHoriz, "More for ${t.title}", 44.dp, 25.dp, p.soft) { menu(Menu.ForSong(t)) }
     }
 }
 fun time(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
@@ -156,14 +165,16 @@ fun time(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 fun TileView(c: Card, w: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) { val app = LocalApp.current; val menu = LocalMenu.current; val round = c.kind == Kind.Artist; val sh: Shape = if (round) CircleShape else RoundedCornerShape(20.dp)
     Column(modifier.width(w), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
         Box(Modifier.tap(sh, grow = 1.05f, hold = { menu(Menu.ForCard(c)) }) { onClick?.invoke() ?: app.open(c) }.semantics { contentDescription = c.title }) { Art(c.art, Modifier.size(w), sh, 544, icon(c.kind)); if (c.kind == Kind.Concert) Box(Modifier.padding(10.dp)) { Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(0.6f)).padding(horizontal = 6.dp, vertical = 3.dp)) { T("FLAC", Type.tag, color = Color.White) } } }
-        Spacer(Modifier.height(9.dp)); T(c.title, Type.item.copy(fontSize = 14.sp), lines = if (round) 1 else 2); if (c.subtitle.isNotEmpty()) T(c.subtitle.removePrefix("Album • ").removePrefix("Playlist • "), Type.small.copy(fontSize = 12.5.sp), color = paint.soft)
+        Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(c.title, Type.item.copy(fontSize = if (ph) 15.5.sp else 14.sp), lines = if (round) 1 else 2); if (c.subtitle.isNotEmpty()) T(c.subtitle.removePrefix("Album • ").removePrefix("Playlist • "), Type.small.copy(fontSize = if (ph) 13.5.sp else 12.5.sp), color = paint.soft)
     } }
 fun icon(k: Kind) = when (k) { Kind.Album -> Icons.Rounded.Album; Kind.Artist -> Icons.Rounded.Person; Kind.Playlist -> Icons.AutoMirrored.Rounded.QueueMusic; Kind.Concert -> Icons.Rounded.Stadium; Kind.Podcast -> Icons.Rounded.Podcasts }
 
 @Composable
-fun Heading(text: String, strap: String? = null, modifier: Modifier = Modifier, pad: Dp = side(), more: (() -> Unit)? = null) = Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (more != null) Modifier.tap(RoundedCornerShape(12.dp), sink = 0.98f, onClick = more) else Modifier).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f, false)) { if (strap != null) T(strap.uppercase(), Type.tag, color = paint.accent, modifier = Modifier.padding(bottom = 3.dp)); T(text, Type.head, modifier = Modifier.semantics { heading() }) }
-    if (more != null) Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, paint.faint, Modifier.padding(start = 3.dp))
+fun Heading(text: String, strap: String? = null, modifier: Modifier = Modifier, pad: Dp = side(), more: (() -> Unit)? = null) { val p = paint; val sh = RoundedCornerShape(if (strap != null) 26.dp else 24.dp)
+    // Every part of a page begins with a bar of glass, shaped like the one at the foot of the app: it says what comes, and where one part ends.
+    Row(modifier.fillMaxWidth().padding(horizontal = pad).then(if (more != null) Modifier.tap(sh, sink = 0.985f, grow = 1.01f, onClick = more) else Modifier).pane(sh).heightIn(min = 48.dp).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { if (strap != null) T(strap.uppercase(), Type.tag, color = p.accent, modifier = Modifier.padding(bottom = 1.dp)); T(text, Type.head.copy(fontSize = 19.sp, lineHeight = 24.sp), modifier = Modifier.semantics { heading() }) }
+        if (more != null) Lens(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 32.dp) }
 }
 
 /** A shelf: songs stand in stacks of four, everything else in one row. */
@@ -172,17 +183,17 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
     val songs = s.entries.filterIsInstance<Song>().map { it.track }
     Column(Modifier.fillMaxWidth()) {
         Heading(s.title, s.strap, more = more ?: s.more?.let { m -> { app.nav.go(if (m.browse.startsWith("UC")) Page.ArtistPage(m.browse, s.title) else if (m.browse.startsWith("VL")) Page.Opened(Card(Kind.Playlist, m.browse, s.title, params = m.params)) else Page.Listing(s.title, m)) } }.takeIf { form != Form.Tv || s.more != null })
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         if (songs.size > s.entries.size / 2 && songs.size > 5 && songs.none { it.video && it.art.orEmpty().contains("ytimg") && songs.size < 24 }) {
             val st = rememberLazyListState(); val rows = 4
             BoxWithConstraints { val cw = if (maxWidth > 700.dp) 380.dp else maxWidth * 0.88f
-                LazyRow(Modifier.focusGroup(), st, PaddingValues(horizontal = side() - 8.dp), flingBehavior = rememberSnapFlingBehavior(st)) { items(songs.chunked(rows).size) { c -> Column(Modifier.width(cw)) { songs.chunked(rows)[c].forEachIndexed { r, t -> val i = c * rows + r; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
-        } else LazyRow(Modifier.focusGroup(), contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
-            items(s.entries.size) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } }
+                val snap = rememberSnapFlingBehavior(st); LazyRow(Modifier.focusGroup().grab(st, true, fling = snap), st, PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = snap) { items(songs.chunked(rows).size) { c -> Grouped(Modifier.width(cw), inset = 14.dp, radius = 24.dp) { songs.chunked(rows)[c].forEachIndexed { r, t -> val i = c * rows + r; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
+        } else { val st = rememberLazyListState(); LazyRow(Modifier.focusGroup().grab(st, true), st, contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
+            items(s.entries.size) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } } }
     }
 }
-@Composable fun tile(): Dp = when { LocalForm.current == Form.Tv -> 158.dp; LocalWide.current -> 176.dp; else -> 154.dp }
-@Composable fun VideoTile(t: Track, w: Dp, onClick: () -> Unit) { val menu = LocalMenu.current; val sq = !t.video; Column(Modifier.width(if (sq) w / 1.35f else w)) { Art(t.art, Modifier.tap(RoundedCornerShape(18.dp), grow = 1.05f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).fillMaxWidth().aspectRatio(if (sq) 1f else 16 / 9f), RoundedCornerShape(18.dp)); Spacer(Modifier.height(9.dp)); T(t.title, Type.item.copy(fontSize = 14.sp), lines = 2); Names(t, Type.small.copy(fontSize = 12.5.sp), most = 2) } }
+@Composable fun tile(): Dp = when { LocalForm.current == Form.Tv -> 158.dp; LocalWide.current -> 176.dp; else -> 168.dp }
+@Composable fun VideoTile(t: Track, w: Dp, onClick: () -> Unit) { val menu = LocalMenu.current; val sq = !t.video; Column(Modifier.width(if (sq) w / 1.35f else w)) { Art(t.art, Modifier.tap(RoundedCornerShape(18.dp), grow = 1.05f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).fillMaxWidth().aspectRatio(if (sq) 1f else 16 / 9f), RoundedCornerShape(18.dp)); Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(t.title, Type.item.copy(fontSize = if (ph) 15.5.sp else 14.sp), lines = 2); Names(t, Type.small.copy(fontSize = if (ph) 13.5.sp else 12.5.sp), most = 2) } }
 
 @Composable
 fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector? = Icons.Rounded.Search, lines: Int = 1, secret: Boolean = false, focus: FocusRequester? = null, action: ImeAction = ImeAction.Search, end: (@Composable () -> Unit)? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) { val p = paint; var on by remember { mutableStateOf(false) }
@@ -223,8 +234,11 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
 
 /** A calm ground with one large soft disc of the song's colour. It stands still: what never moves costs nothing, and the glass above stays quick. */
 @Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; if (p.pure) { Box(modifier.fillMaxSize().background(Color.Black)); return }; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
-    Canvas(modifier.fillMaxSize()) { drawRect(p.ground); drawRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.025f else 0.35f), Color.Transparent, Color.Black.copy(if (p.dark) 0.12f else 0.045f))))
+    val light: DrawScope.() -> Unit = { drawRect(p.ground); drawRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.025f else 0.35f), Color.Transparent, Color.Black.copy(if (p.dark) 0.12f else 0.045f))))
         val r = (if (size.width > size.height) size.height * 0.62f else size.width * 0.80f); val a = (if (p.dark) 0.34f else 0.42f) * strength; val c = Offset(at.x * size.width, at.y * size.height)
         drawCircle(Brush.radialGradient(0f to p.glow.copy(a), 0.45f to p.glow.copy(a * 0.72f), 0.75f to lerp(p.glow, p.second, 0.5f).copy(a * 0.25f), 1f to p.second.copy(0f), center = c, radius = r), r, c)
         // Two softer lights further back give the glass something to work with.
-        val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) } }
+        val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
+    // In a window the light is worked out once for each song and size, and then only laid down: a page that moves above it costs far less.
+    if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().drawWithCache { val w = (size.width / 2).toInt().coerceAtLeast(1); val h = (size.height / 2).toInt().coerceAtLeast(1); val b = ImageBitmap(w, h); CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) { light() }; val to = IntSize(size.width.roundToInt(), size.height.roundToInt()); onDrawBehind { drawImage(b, dstSize = to, filterQuality = FilterQuality.Low) } })
+    else Canvas(modifier.fillMaxSize()) { light() } }

@@ -25,7 +25,7 @@ object Mark : Painter() { override val intrinsicSize = Size(256f, 256f); overrid
 internal var main: Desk? = null
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
-    System.setProperty("skiko.vsync.enabled", "true"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
+    System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ System.setProperty("skiko.gpu.resourceCacheLimit", "${512L shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
     runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "1-wave") }
     val desk = Desk(); desk.dir.mkdirs(); val word = File(desk.dir, "open.txt")
     // A second start hands its link over and leaves.
