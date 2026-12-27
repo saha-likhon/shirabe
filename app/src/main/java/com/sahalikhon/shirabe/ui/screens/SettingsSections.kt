@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
@@ -75,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.R
-import com.sahalikhon.shirabe.data.CompanionTheme
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
@@ -98,7 +96,7 @@ import kotlinx.coroutines.delay
  */
 
 private enum class SettingsSection {
-    COMPANION, APPEARANCE, VISUALIZER, LOCK_SCREEN, WIDGETS, LIBRARY,
+    APPEARANCE, VISUALIZER, LOCK_SCREEN, WIDGETS, LIBRARY,
     UPDATES, ABOUT, ACCOUNT, PLAYBACK, BACKUP,
 }
 
@@ -112,7 +110,6 @@ private data class SettingsHubItem(
 @Composable
 private fun settingsSectionTitle(section: SettingsSection): String = stringResource(
     when (section) {
-        SettingsSection.COMPANION -> R.string.companion
         SettingsSection.APPEARANCE -> R.string.appearance
         SettingsSection.VISUALIZER -> R.string.visualizer
         SettingsSection.LOCK_SCREEN -> R.string.lock_screen
@@ -165,7 +162,6 @@ fun SettingsHome(vm: AppViewModel) {
             ) {
                 Spacer(Modifier.height(8.dp))
                 when (current) {
-                    SettingsSection.COMPANION -> CompanionSection(vm, prefs)
                     SettingsSection.APPEARANCE -> AppearanceSection(vm, prefs)
                     SettingsSection.VISUALIZER -> VisualizerSection(vm, prefs)
                     SettingsSection.LOCK_SCREEN -> LockScreenSection(vm, prefs)
@@ -186,10 +182,6 @@ fun SettingsHome(vm: AppViewModel) {
 @Composable
 private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
     val items = listOf(
-        SettingsHubItem(
-            SettingsSection.COMPANION, Icons.Filled.Face,
-            stringResource(R.string.companion), stringResource(R.string.companion_sub),
-        ),
         SettingsHubItem(
             SettingsSection.APPEARANCE, Icons.Filled.Palette,
             stringResource(R.string.appearance), stringResource(R.string.appearance_sub),
@@ -330,110 +322,6 @@ private fun <T> SettingsChipRows(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun companionPaletteLabel(companion: CompanionTheme): String = stringResource(
-    when (companion) {
-        CompanionTheme.MINT -> R.string.companion_mint
-        CompanionTheme.LAVENDER -> R.string.companion_lavender
-        CompanionTheme.STARLIGHT -> R.string.companion_starlight
-        CompanionTheme.ROSE -> R.string.companion_rose
-    },
-)
-
-// ---------------------------------------------------------------- sections
-
-@Composable
-private fun CompanionSection(vm: AppViewModel, prefs: Settings.Prefs) {
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.shirabe_icon),
-            contentDescription = stringResource(R.string.mascot_desc),
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(12.dp)),
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.companion_greeting),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    SettingsLabel(stringResource(R.string.companion_theme))
-    SettingsChipRows(
-        options = CompanionTheme.entries.map { it to companionPaletteLabel(it) },
-        selected = prefs.companion,
-        onSelect = { companion -> vm.updateSettings { it.setCompanion(companion) } },
-    )
-
-    Spacer(Modifier.height(8.dp))
-    SettingsSwitchRow(
-        title = stringResource(R.string.use_companion_theme),
-        description = stringResource(R.string.use_companion_theme_desc),
-        checked = prefs.companionThemeUi,
-        onCheckedChange = { v -> vm.updateSettings { it.setCompanionThemeUi(v) } },
-    )
-    if (prefs.companionThemeUi) {
-        var opacity by remember(prefs.companionBgOpacity) {
-            mutableFloatStateOf(prefs.companionBgOpacity)
-        }
-        SettingsLabel(
-            "${stringResource(R.string.background_opacity)} · ${(opacity * 100).toInt()}%",
-        )
-        SettingsBodyText(stringResource(R.string.background_opacity_desc))
-        Slider(
-            value = opacity,
-            onValueChange = { opacity = it },
-            onValueChangeFinished = {
-                vm.updateSettings { it.setCompanionBgOpacity(opacity) }
-            },
-            valueRange = 0f..1f,
-        )
-    }
-
-    // Launcher icon: only the pref is written here; alias switching is
-    // wired by the caller observing prefs.launcherIcon.
-    var pendingIcon by remember { mutableStateOf<String?>(null) }
-    SettingsLabel(stringResource(R.string.launcher_icon))
-    SettingsBodyText(stringResource(R.string.launcher_icon_desc))
-    Spacer(Modifier.height(8.dp))
-    SettingsChipRows(
-        options = listOf(
-            "default" to stringResource(R.string.default_icon),
-            "mint" to stringResource(R.string.companion_mint),
-            "lavender" to stringResource(R.string.companion_lavender),
-            "starlight" to stringResource(R.string.companion_starlight),
-            "rose" to stringResource(R.string.companion_rose),
-        ),
-        selected = prefs.launcherIcon,
-        onSelect = { value -> if (value != prefs.launcherIcon) pendingIcon = value },
-    )
-    pendingIcon?.let { value ->
-        AlertDialog(
-            onDismissRequest = { pendingIcon = null },
-            title = { Text(stringResource(R.string.change_launcher_icon)) },
-            text = { Text(stringResource(R.string.change_launcher_icon_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        vm.updateSettings { it.setLauncherIcon(value) }
-                        pendingIcon = null
-                    },
-                ) { Text(stringResource(R.string.change)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingIcon = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
     }
 }
 
@@ -757,7 +645,7 @@ private fun AboutSection() {
     ) {
         Image(
             painter = painterResource(R.drawable.shirabe_icon),
-            contentDescription = stringResource(R.string.mascot_desc),
+            contentDescription = stringResource(R.string.app_icon_desc),
             modifier = Modifier
                 .size(96.dp)
                 .clip(RoundedCornerShape(12.dp)),
