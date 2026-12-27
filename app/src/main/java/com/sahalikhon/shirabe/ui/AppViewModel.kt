@@ -417,9 +417,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         return when (val result = runCatching { innerTube.streamResult(song.id, video) }
             .getOrNull()) {
-            is StreamResult.Success -> result.info.url
+            is StreamResult.Success -> result.info.playbackUri()
             is StreamResult.Failure -> {
                 lastStreamError = result.error
+                lastStreamDetail = result.detail
                 null
             }
             null -> null
@@ -427,12 +428,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     @Volatile private var lastStreamError: StreamError? = null
+    @Volatile private var lastStreamDetail: String = ""
 
-    private fun streamErrorMessage(): String = when (lastStreamError) {
-        StreamError.NETWORK -> "Network problem — check your connection and retry"
-        StreamError.UNPLAYABLE -> "This song is not playable right now"
-        StreamError.CIPHERED_ONLY -> "This song's stream is protected and cannot play yet"
-        StreamError.NO_FORMAT, null -> "Could not resolve a stream for this song"
+    /** Short message + why each player client failed (never a bare null). */
+    private fun streamErrorMessage(): String {
+        val base = when (lastStreamError) {
+            StreamError.NETWORK -> "Network problem — check your connection and retry"
+            StreamError.UNPLAYABLE -> "This song is not playable right now"
+            StreamError.CIPHERED_ONLY -> "This song's stream is protected and cannot play yet"
+            StreamError.NO_FORMAT, null -> "Could not resolve a stream for this song"
+        }
+        return if (lastStreamDetail.isBlank()) base else "$base\n$lastStreamDetail"
     }
 
     private fun mediaItem(song: Song, uri: String): MediaItem =
