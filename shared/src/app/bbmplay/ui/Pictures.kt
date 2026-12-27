@@ -25,17 +25,29 @@ fun pictures(p: Platform, memory: Long?) = SingletonImageLoader.setSafe { c -> I
 /** Every cover comes in the size it is really shown at, on a watch-sized window as on an 8K screen, and the best one there is of it. What cannot be reached is replaced by the next best, and without a network by any copy that lies on the disk. */
 class Covers(private val p: Platform) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult { val url = chain.request.data as? String ?: return chain.proceed(); if (!url.startsWith("http")) return chain.proceed()
-        val px = listOf(chain.size.width, chain.size.height).maxOf { (it as? Dimension.Pixels)?.px ?: 0 }; val step = if (px == 0) 1200 else step(px); val ways = YtMusic.ways(url, step); var last: ImageResult? = null
+        val px = listOf(chain.size.width, chain.size.height).maxOf { (it as? Dimension.Pixels)?.px ?: 0 }; val step = if (px == 0) 1200 else step(px); val preferred = YtMusic.ways(url, step)
+        // Some cover servers reject large sizes. Try a normal album cover before
+        // falling back to a cached thumbnail. Do not upscale thumbnails on the wire.
+        val ways = if (step > 544 && preferred.size == 1) (preferred + YtMusic.ways(url, 544)).distinct() else preferred
+        var last: ImageResult? = null
         suspend fun ask(at: String, web: Boolean) = chain.withRequest(chain.request.newBuilder().data(at).apply { if (!web) networkCachePolicy(CachePolicy.DISABLED); if (YtMusic.square(at)) p.soft(this) }.build()).proceed()
-        for (w in ways) { if (w in gone) continue; val r = ask(w, true); if (r is SuccessResult) { if (YtMusic.square(w)) bars(r, url); held[name(url)] = w; return r }; last = r; if (((r as? ErrorResult)?.throwable as? HttpException)?.response?.code in 400..499) gone += w else break }
-        if (last is ErrorResult && (last.throwable as? HttpException) == null) for (s in Steps.reversed()) if (s != step) for (w in YtMusic.ways(url, s).minus(ways)) { val r = ask(w, false); if (r is SuccessResult) return r }
+        for (w in ways) { val until = gone[w]; if (until != null) { if (System.nanoTime() - until < 0L) continue; gone.remove(w, until) }; val r = ask(w, true); if (r is SuccessResult) { if (YtMusic.square(w)) bars(r, url); held[name(url)] = w; return r }; last = r; when (((r as? ErrorResult)?.throwable as? HttpException)?.response?.code) {
+                400, 404, 410 -> gone[w] = System.nanoTime() + 600_000_000_000L
+                else -> break
+            } }
+        val seen = mutableSetOf<String>()
+        for (s in Steps.reversed()) for (w in YtMusic.ways(url, s)) {
+            if (!seen.add(w)) continue
+            val r = ask(w, false)
+            if (r is SuccessResult) { held[name(url)] = w; return r }
+        }
         return last ?: chain.proceed() }
     private fun bars(r: SuccessResult, url: String) { val k = name(url); if (barred.containsKey(k)) return; barred[k] = runCatching { val b = ImageBitmap(24, 36); CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(b), Size(24f, 36f)) { with(r.image.asPainter(r.request.context)) { draw(size) } }; val m = b.toPixelMap()
         fun row(y: Int) = (0 until 24).maxOf { m[it, y].luminance() }
         listOf(0, 1, 2, 33, 34, 35).all { row(it) < 0.012f } && (6..29).any { row(it) > 0.03f } }.getOrDefault(false) }
     companion object { private val Steps = listOf(120, 180, 240, 360, 544, 720, 900, 1200, 1600, 2160, 2880)
         fun step(px: Int) = Steps.firstOrNull { it * 1.02f >= px } ?: Steps.last()
-        /** What the server has not got. */ private val gone: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        /** What the server has not got. */ private val gone = java.util.concurrent.ConcurrentHashMap<String, Long>()
         private val held = java.util.concurrent.ConcurrentHashMap<String, String>(); private val barred = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
         /** One name for a picture in all its sizes. */ private fun name(url: String) = url.replace(Regex("=[wsh]\\d+[^/]*$"), "").substringBefore('?').let { if ("/rest/getCoverArt" in it) url.replace(Regex("&size=\\d+"), "") else it }
         /** The copy that is already in memory: it stands there until the one that fits has come. */ fun held(url: String?) = url?.let { held[name(it)] }

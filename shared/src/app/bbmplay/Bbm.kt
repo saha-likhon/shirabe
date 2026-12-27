@@ -218,15 +218,15 @@ class Nav {
     /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
-    val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
+    val canBack get() = menu || side == "queue" || side == "lyrics" || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
     /** From the song at the foot, or on the way out, Back leads to the page before; from Home to the rail. */ val deeper get() = stack.size > 1 || tab != Page.Home
-    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else { close(); side = null }; side == "queue" || side == "lyrics" -> side = null; inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
 }
 
 /** A place where songs can be kept. */
 data class Place(val id: String, val name: String, val about: String = "", val free: Long = -1)
 /** What the system shows of the songs on their way: taskbar, dock, notification. */
-data class Loading(val left: Int, val name: String, val share: Float, val speed: Long, val paused: Boolean)
+data class Loading(val left: Int, val name: String, val share: Float, val speed: Long, val paused: Boolean, val update: Boolean = false)
 
 /** The names of all sounds that can be chosen with one touch, and what each does to the present one. */
 fun Bbm.sounds(): List<String> = Presets.equaliser.keys.toList() + library.data.value.sounds.map { it.name }
@@ -304,6 +304,7 @@ class Updates(private val app: Bbm) {
     suspend fun look(quiet: Boolean) {
         // The file that is being installed must not be put away by a look in between.
         if (installing) return
+        if (job?.isActive == true) { if (!quiet) shown = true; return }
         try {
             val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
             val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
@@ -330,22 +331,25 @@ class Updates(private val app: Bbm) {
     fun install() { val f = ready ?: return; if (!f.exists()) { ready = null; fetch(); return }; installing = true; note = null; app.platform.install(f); app.scope.launch { delay(60_000); installing = false } }
     /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked. */
     fun fetch(byHand: Boolean = true) { if (byHand) hand = true
-        val r = found ?: return; if (job?.isActive == true) return; hand = byHand; progress = 0f; note = null
+        val r = found ?: return; if (job?.isActive == true || installing || ready != null) return; hand = byHand; progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null
+        if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, 0L, false, update = true))
         job = app.scope.launch {
             try {
                 val part = File(dir, "${r.version}-${r.file}.part"); val f = File(dir, r.file)
                 withContext(Dispatchers.IO) {
-                    dir.mkdirs(); dir.listFiles()?.filter { it != part }?.forEach { it.deleteRecursively() }; if (part.length() > r.size) part.delete(); var misses = 0
+                    dir.mkdirs(); dir.listFiles()?.filter { it != part }?.forEach { it.deleteRecursively() }; if (part.length() > r.size) part.delete(); var misses = 0; var furthest = part.length()
                     while (part.length() < r.size) try { val from = part.length()
-                        Net.media.newCall(Net.request(r.url, if (from > 0) mapOf("Range" to "bytes=$from-") else emptyMap())).execute().use { x -> if (!x.isSuccessful) throw HttpError(x.code, r.url); val on = x.code == 206; var n = if (on) from else 0L; val b = ByteArray(1 shl 16); var told = 0L; var mark = n; var at = System.nanoTime(); var pace = 0.0
-                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) break; ensureActive(); o.write(b, 0, k); n += k; misses = 0; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if (hand && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, s, false)) } } } } }
+                        Net.media.newCall(Net.request(r.url, if (from > 0) mapOf("Range" to "bytes=$from-") else emptyMap())).execute().use { x -> if (!x.isSuccessful) throw HttpError(x.code, r.url); val on = x.code == 206
+                            if (on && x.header("Content-Range")?.startsWith("bytes $from-") != true) throw java.io.IOException("Unexpected update range")
+                            var n = if (on) from else 0L; val b = ByteArray(1 shl 16); var told = 0L; var mark = n; var at = System.nanoTime(); var pace = 0.0
+                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) { if (n < r.size) throw java.io.EOFException("Incomplete update"); break }; ensureActive(); if (n + k > r.size) throw java.io.IOException("Unexpected update size"); o.write(b, 0, k); n += k; if (n > furthest) { furthest = n; misses = 0 }; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "1-wave ${r.version}", progress ?: 0f, s, false, update = true)) } } } } }
                         if (part.length() < r.size) throw java.io.IOException("The network stopped") } catch (e: CancellationException) { throw e } catch (e: java.io.IOException) { ensureActive(); if (++misses > 5) throw e; delay(1500L * misses) }
-                    if (sum(part) != r.sha) { part.delete(); throw java.io.IOException("The file arrived damaged") }
+                    ensureActive(); if (sum(part) != r.sha) { part.delete(); withContext(Dispatchers.Main) { got = 0 }; throw java.io.IOException("The file arrived damaged") }
                     f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
                 }
                 ready = f; if (hand && app.platform.front) install() else offer()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { if (hand) note = "The update didn't arrive: ${plain(e)}" }
-            progress = null; speed = 0; if (hand && app.downloads.jobs.isEmpty()) app.platform.loading(null)
+            progress = null; speed = 0; if (app.downloads.jobs.isEmpty()) app.platform.loading(null)
         }
     }
     private fun plain(e: Exception) = if (e is java.net.UnknownHostException) "no connection" else e.message ?: "try again"
