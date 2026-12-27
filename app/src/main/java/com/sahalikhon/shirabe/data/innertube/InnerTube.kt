@@ -9,7 +9,12 @@ import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.StreamInfo
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -37,6 +42,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * results instead of crashes. Works signed-out; when the user signs in,
  * their cookies (kept only on-device) are attached so likes can sync.
  */
+/** Why stream resolution failed, so the UI can say something useful. */
+enum class StreamError { NETWORK, UNPLAYABLE, CIPHERED_ONLY, NO_FORMAT }
+
+/** Typed stream-resolution result (success carries the playable stream). */
+sealed interface StreamResult {
+    data class Success(val info: StreamInfo) : StreamResult
+    data class Failure(val error: StreamError) : StreamResult
+}
+
 class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
 
     private val http = OkHttpClient.Builder().build()
@@ -203,49 +217,201 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
     }
 
     /**
-     * Resolve a playable stream. Tries the Android Music client first
-     * (usually returns direct URLs), then the web client. Ciphered formats
-     * are skipped — Shirabe does not descramble signatures.
+     * Resolve a playable stream with cache, single-flight and failure
+     * memory. Tries Android Music, Android, then WEB_REMIX (with a real,
+     * cached signatureTimestamp — a stale/hardcoded sts makes WEB_REMIX
+     * return UNPLAYABLE with no formats; approach adapted from Hibiki's
+     * OnlineSts, GPL-3.0, credited in README). Ciphered formats are
+     * skipped — Shirabe does not descramble signatures.
      */
-    suspend fun stream(videoId: String, video: Boolean = false): StreamInfo? {
-        for (client in listOf(CLIENT_ANDROID_MUSIC, CLIENT_WEB_REMIX, CLIENT_ANDROID)) {
-            val info = runCatching { streamWithClient(videoId, video, client) }.getOrNull()
-            if (info != null) return info
+    suspend fun streamResult(videoId: String, video: Boolean = false): StreamResult {
+        val key = "$videoId|${if (video) "v" else "a"}"
+        val now = System.currentTimeMillis()
+        streamCache[key]?.let { cached ->
+            if (cached.expiresAtMs > now) return StreamResult.Success(cached.info)
+            streamCache.remove(key)
         }
-        return null
+        failureCache[key]?.let { (error, until) ->
+            if (until > now) return StreamResult.Failure(error)
+            failureCache.remove(key)
+        }
+        // Single-flight: concurrent callers for the same song share one job.
+        val deferred = synchronized(inFlight) {
+            inFlight[key] ?: scope.async { resolveStream(videoId, video) }
+                .also { inFlight[key] = it }
+        }
+        return try {
+            val result = deferred.await()
+            when (result) {
+                is StreamResult.Success -> {
+                    if (streamCache.size >= MAX_CACHE_ENTRIES) {
+                        streamCache.keys.firstOrNull()?.let { streamCache.remove(it) }
+                    }
+                    streamCache[key] = CachedStream(
+                        result.info,
+                        now + expiryMs(result.info.url),
+                    )
+                    failureCache.remove(key)
+                }
+                is StreamResult.Failure -> {
+                    // Don't hammer YouTube for a song that just failed.
+                    val backoff = if (result.error == StreamError.NETWORK) 15_000L else 60_000L
+                    failureCache[key] = result.error to (System.currentTimeMillis() + backoff)
+                }
+            }
+            result
+        } finally {
+            synchronized(inFlight) { if (inFlight[key] === deferred) inFlight.remove(key) }
+        }
+    }
+
+    /** Back-compat wrapper: playable stream or null. */
+    suspend fun stream(videoId: String, video: Boolean = false): StreamInfo? =
+        (streamResult(videoId, video) as? StreamResult.Success)?.info
+
+    /** Forget a cached stream (e.g. player got 403 on an expired URL). */
+    fun invalidateStream(videoId: String) {
+        streamCache.remove("$videoId|a")
+        streamCache.remove("$videoId|v")
+        failureCache.remove("$videoId|a")
+        failureCache.remove("$videoId|v")
+    }
+
+    private suspend fun resolveStream(videoId: String, video: Boolean): StreamResult {
+        var sawNetwork = false
+        var sawUnplayable = false
+        var sawCiphered = false
+        for (client in listOf(CLIENT_ANDROID_MUSIC, CLIENT_ANDROID, CLIENT_WEB_REMIX)) {
+            // One retry per client on transport failure.
+            var attempt = 0
+            while (attempt < 2) {
+                attempt++
+                when (val outcome = streamWithClient(videoId, video, client)) {
+                    is ClientOutcome.Ok -> return StreamResult.Success(outcome.info)
+                    ClientOutcome.Network -> {
+                        sawNetwork = true
+                        if (attempt < 2) kotlinx.coroutines.delay(400) else break
+                    }
+                    ClientOutcome.Unplayable -> { sawUnplayable = true; break }
+                    ClientOutcome.CipheredOnly -> { sawCiphered = true; break }
+                    ClientOutcome.NoFormat -> break
+                }
+            }
+        }
+        return StreamResult.Failure(
+            when {
+                sawCiphered -> StreamError.CIPHERED_ONLY
+                sawUnplayable -> StreamError.UNPLAYABLE
+                sawNetwork -> StreamError.NETWORK
+                else -> StreamError.NO_FORMAT
+            },
+        )
+    }
+
+    private sealed interface ClientOutcome {
+        data class Ok(val info: StreamInfo) : ClientOutcome
+        data object Network : ClientOutcome
+        data object Unplayable : ClientOutcome
+        data object CipheredOnly : ClientOutcome
+        data object NoFormat : ClientOutcome
+    }
+
+    private data class CachedStream(val info: StreamInfo, val expiresAtMs: Long)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val streamCache = ConcurrentHashMap<String, CachedStream>()
+    private val failureCache = ConcurrentHashMap<String, Pair<StreamError, Long>>()
+    private val inFlight = mutableMapOf<String, Deferred<StreamResult>>()
+
+    /** Stream URLs carry an `expire` epoch; refresh a bit before it. */
+    private fun expiryMs(url: String): Long {
+        val expireSec = Regex("[?&]expire=(\d+)").find(url)
+            ?.groupValues?.get(1)?.toLongOrNull()
+        if (expireSec != null) {
+            val until = expireSec * 1000 - System.currentTimeMillis() - 60_000
+            if (until > 0) return until.coerceAtMost(6 * 60 * 60 * 1000L)
+        }
+        return 4 * 60 * 60 * 1000L
+    }
+
+    @Volatile private var cachedSts: Int = 0
+    @Volatile private var cachedStsAtMs: Long = 0
+
+    /**
+     * Current player signatureTimestamp, fetched from the music.youtube.com
+     * home page's base.js and cached 24 h (adapted from Hibiki OnlineSts).
+     */
+    private suspend fun signatureTimestamp(): Int {
+        val now = System.currentTimeMillis()
+        if (cachedSts > 0 && now - cachedStsAtMs < 24 * 60 * 60 * 1000L) return cachedSts
+        val fetched = withContext(Dispatchers.IO) {
+            runCatching {
+                val home = http.newCall(
+                    Request.Builder().url("https://music.youtube.com/")
+                        .header("User-Agent", CLIENT_WEB_REMIX.userAgent).build(),
+                ).execute().use { it.body?.string() } ?: return@runCatching 0
+                val jsPath = Regex("""/s/player/[A-Za-z0-9_-]+/[^"']*base\.js""")
+                    .find(home)?.value ?: return@runCatching 0
+                val js = http.newCall(
+                    Request.Builder().url("https://music.youtube.com$jsPath")
+                        .header("User-Agent", CLIENT_WEB_REMIX.userAgent).build(),
+                ).execute().use { it.body?.string() } ?: return@runCatching 0
+                Regex("""signatureTimestamp:(\d+)""").find(js)
+                    ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            }.getOrDefault(0)
+        }
+        if (fetched > 0) {
+            cachedSts = fetched
+            cachedStsAtMs = now
+            return fetched
+        }
+        return if (cachedSts > 0) cachedSts else FALLBACK_STS
     }
 
     private suspend fun streamWithClient(
         videoId: String,
         video: Boolean,
         client: Client,
-    ): StreamInfo? {
-        val root = post(
+    ): ClientOutcome {
+        val sts = if (client == CLIENT_WEB_REMIX) signatureTimestamp() else FALLBACK_STS
+        val (root, httpCode) = postDetailed(
             "player",
             buildJsonObject {
                 put("videoId", videoId)
                 put("playbackContext", buildJsonObject {
                     putJsonObject("contentPlaybackContext") {
-                        put("signatureTimestamp", 20000)
+                        put("signatureTimestamp", sts)
                     }
                 })
             },
             client = client,
-        ) ?: return null
+        )
+        if (root == null) {
+            return if (httpCode == 0 || httpCode >= 500 || httpCode == 429) {
+                ClientOutcome.Network
+            } else {
+                ClientOutcome.NoFormat
+            }
+        }
         val status = root["playabilityStatus"]?.jsonObject
             ?.get("status")?.jsonPrimitive?.contentOrNull
-        if (status != null && status != "OK") return null
-        val streaming = root["streamingData"]?.jsonObject ?: return null
+        if (status != null && status != "OK") return ClientOutcome.Unplayable
+        val streaming = root["streamingData"]?.jsonObject ?: return ClientOutcome.NoFormat
 
         data class Format(
             val url: String, val mime: String, val bitrate: Int,
             val height: Int, val hasAudio: Boolean, val hasVideo: Boolean,
         )
 
+        var sawCiphered = false
         fun formats(key: String): List<Format> =
             (streaming[key] as? JsonArray).orEmpty().mapNotNull { el ->
                 val f = el.jsonObject
-                val url = f["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val url = f["url"]?.jsonPrimitive?.contentOrNull
+                if (url == null) {
+                    if (f["signatureCipher"] != null || f["cipher"] != null) sawCiphered = true
+                    return@mapNotNull null
+                }
                 val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: ""
                 Format(
                     url = url,
@@ -260,15 +426,19 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         val adaptive = formats("adaptiveFormats")
         val progressive = formats("formats")
         val chosen = if (video) {
-            // Prefer a progressive format (audio+video in one file).
             progressive.filter { it.hasVideo && it.hasAudio }
                 .maxByOrNull { it.height }
                 ?: adaptive.filter { it.hasVideo }.maxByOrNull { it.height }
         } else {
             adaptive.filter { it.hasAudio && !it.hasVideo }.maxByOrNull { it.bitrate }
                 ?: progressive.firstOrNull()
-        } ?: return null
-        return StreamInfo(chosen.url, chosen.mime, chosen.bitrate, video && chosen.hasVideo)
+        }
+        if (chosen == null) {
+            return if (sawCiphered) ClientOutcome.CipheredOnly else ClientOutcome.NoFormat
+        }
+        return ClientOutcome.Ok(
+            StreamInfo(chosen.url, chosen.mime, chosen.bitrate, video && chosen.hasVideo),
+        )
     }
 
     /** Sync a like to the signed-in account. No-op when signed out. */
@@ -297,7 +467,14 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         endpoint: String,
         body: JsonObject,
         client: Client = CLIENT_WEB_REMIX,
-    ): JsonObject? = withContext(Dispatchers.IO) {
+    ): JsonObject? = postDetailed(endpoint, body, client).first
+
+    /** Like [post] but also returns the HTTP status (0 = transport failure). */
+    private suspend fun postDetailed(
+        endpoint: String,
+        body: JsonObject,
+        client: Client = CLIENT_WEB_REMIX,
+    ): Pair<JsonObject?, Int> = withContext(Dispatchers.IO) {
         runCatching {
             val cookie = runCatching { cookieProvider() }.getOrDefault("")
             val payload = buildJsonObject {
@@ -331,11 +508,12 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
                 .build()
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@runCatching null
-                val text = response.body?.string() ?: return@runCatching null
-                json.parseToJsonElement(text).jsonObject
+                if (!response.isSuccessful) return@runCatching null to response.code
+                val text = response.body?.string()
+                    ?: return@runCatching null to response.code
+                json.parseToJsonElement(text).jsonObject to response.code
             }
-        }.getOrNull()
+        }.getOrElse { null to 0 }
     }
 
     private fun sapisidHash(cookie: String): String? {
@@ -535,6 +713,10 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             userAgent = "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 14) gzip",
             androidSdk = 34,
         )
+        const val MAX_CACHE_ENTRIES = 64
+        // Last-known-good signatureTimestamp fallback (see signatureTimestamp()).
+        const val FALLBACK_STS = 20802
+
         val CLIENT_ANDROID = Client(
             name = "ANDROID",
             version = "19.47.53",
