@@ -209,11 +209,14 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
         else if (tv) { // The hands stay where they are; words and queue take the place of the record, and the remote always has something under it.
             val spot = remember { mutableStateOf<FocusRequester?>(null, neverEqualPolicy()) }; val first = remember { FocusRequester() }; val panel = nav.side.takeIf { it == "lyrics" || it == "queue" }; var held by remember { mutableStateOf(false) }
             fun hands() = spot.value?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true || runCatching { f.requestFocus() }.getOrDefault(false)
+            var previousPanel by remember { mutableStateOf(panel) }
             LaunchedEffect(nav.menu, panel) {
                 if (nav.menu) return@LaunchedEffect
                 // The old queue row survives briefly during its exit animation.
                 // Put focus back on a transport control before the row disappears.
-                if (panel == null && nav.open) {
+                val returningToCover = previousPanel != null && panel == null
+                previousPanel = panel
+                if (returningToCover && nav.open) {
                     withFrameMillis { }
                     if (nav.open && runCatching { f.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
                 }
@@ -223,7 +226,7 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
                 AnimatedContent(panel, Modifier.weight(1.08f).fillMaxHeight().focusGroup(), transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(130)) }, label = "side") { v -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { when (v) { "queue" -> QueueView(Modifier.padding(top = 30.dp), pad = 12.dp, focus = first); "lyrics" -> LyricsView(t, size = 34f, pad = 12.dp); else -> StageView(t, min(h.value - 48, w.value * 0.44f).dp) } } }
                 Spacer(Modifier.width(44.dp))
                 CompositionLocalProvider(LocalSpot provides spot) { Column(Modifier.weight(1f).focusGroup(), horizontalAlignment = Alignment.CenterHorizontally) { Row(verticalAlignment = Alignment.CenterVertically) { if (panel != null) { Art(t.art, Modifier.size(78.dp), RoundedCornerShape(16.dp), 300); Spacer(Modifier.width(16.dp)) }; TitleBlock(t, panel == null, Modifier.weight(1f)) }
-                    Spacer(Modifier.height(10.dp)); line(); Spacer(Modifier.height(10.dp)); WaveBar(); Spacer(Modifier.height(10.dp)); Transport(66.dp, f); Spacer(Modifier.height(18.dp)); Tools(t); Spacer(Modifier.height(12.dp)); Row(verticalAlignment = Alignment.CenterVertically) { SoundLine(t); SleepLine(); Spacer(Modifier.width(12.dp)); Hint("Back", if (panel == null) "mini player" else "player") } } } } }
+                    Spacer(Modifier.height(10.dp)); line(); Spacer(Modifier.height(10.dp)); WaveBar(); Spacer(Modifier.height(10.dp)); Transport(66.dp, f); Spacer(Modifier.height(18.dp)); Tools(t); Spacer(Modifier.height(12.dp)); Row(verticalAlignment = Alignment.CenterVertically) { SoundLine(t); SleepLine(); Spacer(Modifier.width(12.dp)); Hint("Back", if (panel == null || nav.leads) "mini player" else "player") } } } } }
         else if (beside) { val tiny = h < 330.dp; val pad = if (tv) 48.dp else if (w > 900.dp) 40.dp else 20.dp; val wantSide = nav.side; val panel = if (wantSide == "cover") null else wantSide; val gapW = if (bend != null && !bend.level) with(den) { (bend.to - bend.from).toDp() } + 24.dp else if (w > 900.dp) 52.dp else 24.dp
             Column { if (!tiny && !tv) top(Modifier) else if (tv) Spacer(Modifier.height(26.dp)) else Spacer(Modifier.height(8.dp)); Row(Modifier.weight(1f).padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) { val room = h - (if (tiny || tv) 40.dp else 64.dp)
                 val hands = @Composable { big: Boolean -> Column(Modifier.fillMaxWidth().widthIn(max = 560.dp), horizontalAlignment = Alignment.CenterHorizontally) { Row(verticalAlignment = Alignment.CenterVertically) { TitleBlock(t, big, Modifier.weight(1f)); if (tiny) Heart(t, 48.dp); if (tiny && panel != null) RoundB(Icons.Rounded.Close, "Back to the player", 42.dp, 21.dp, fill = Color.White.copy(0.13f)) { nav.side = "cover" } }; if (big && !tiny) { Spacer(Modifier.height(10.dp)); line() }; Spacer(Modifier.height(if (low) 6.dp else 12.dp)); WaveBar(tall = if (low) 34.dp else 44.dp); Spacer(Modifier.height(if (low) 4.dp else 10.dp)); Transport(if (tiny) 50.dp else if (low && !tv) 58.dp else 68.dp, f); if (!tiny) { Spacer(Modifier.height(if (tv) 20.dp else if (low) 8.dp else 14.dp)); tools() }; if (h > 460.dp) { Spacer(Modifier.height(10.dp)); Row(verticalAlignment = Alignment.CenterVertically) { SoundLine(t); SleepLine() } } } }
