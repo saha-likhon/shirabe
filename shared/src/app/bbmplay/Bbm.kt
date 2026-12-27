@@ -187,10 +187,10 @@ class Nav {
     /** On a television: the way to the rail, the page's own focus, and which of the two the remote is in. */
     var rail: (() -> Boolean)? = null; var page: (() -> Boolean)? = null; var railed by mutableStateOf(false)
     /** The page that has just opened takes the remote as soon as it has something to show, unless the user has moved on already. */
-    var waits = true; var inPage by mutableStateOf(false)
+    var waits = true
     /** On a television: the way to the song at the foot, whether the remote is there, and whether the user is on the way out, so that Back doesn't stop at the song on every page. */
     var controls: (() -> Boolean)? = null; var inBar by mutableStateOf(false); var leaving by mutableStateOf(false)
-    /** The player was opened from there, and gives the remote back to it. */ var barred = false
+    /** What lay over the page gives the remote to the song at the foot: always the player, and a sheet that was opened from there. */ var barred = false
     /** A step back inside the search; false when it can close. */
     var spotBack: (() -> Boolean)? = null
     val stack get() = stacks.getValue(tab)
@@ -200,22 +200,23 @@ class Nav {
     /** The Back gesture under way: how far the finger is, and what gives way to it. */
     var peel by mutableFloatStateOf(0f); var peels by mutableStateOf("")
     fun peeled() = when { menu -> ""; spot -> "spot"; open -> if (side == "lyrics" || side == "queue") "" else "player"; inner.isNotEmpty() -> ""; else -> "page" }
-    fun go(p: Page) { val found = spot && ask.isNotEmpty(); val here = !open && !spot; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); if (p == Page.Home) before.clear() else before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
+    fun go(p: Page) { val found = spot && ask.isNotEmpty(); val here = !open && !spot; barred = false; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); if (p == Page.Home) before.clear() else before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
     /** From the rail of a television: one place at a time, so that Back never walks through all that was looked at. */
-    fun place(p: Page) { if (p in Tabs) go(p) else { open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
+    fun place(p: Page) { if (p in Tabs) go(p) else { barred = false; open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
     /** The tabs on the way here, so that Back retraces the steps one by one. */
     private val before = ArrayDeque<Page>()
     /** The player shows words or queue beside the picture; on a small screen it opens with the picture. */
     var roomy = false; private var stepped = false
-    fun show(with: String? = null) { barred = inBar; side = with; began = with; open = true; spot = false }
+    fun show(with: String? = null) { side = with; began = with; open = true; spot = false }
     /** What the player opened with: from there Back leads out of it. */ private var began: String? = null; val leads get() = side == began
-    fun close() { open = false; began = null; if (stepped) { side = null; stepped = false } }
+    fun close() { open = false; barred = true; waits = false; leaving = false; began = null; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
     /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
-    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() -> inner.last()(); inPage && !inBar && !leaving && controls?.invoke() == true -> {}; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; before.isNotEmpty() -> tab = before.removeLast(); tab != Page.Home -> tab = Page.Home; else -> return false }; return true }
+    /** From the song at the foot, or on the way out, Back leads to the page before; from Home to the rail. */ val deeper get() = stack.size > 1 || tab != Page.Home
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
 }
 
 /** A place where songs can be kept. */
