@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import okhttp3.Cache
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -63,7 +64,7 @@ object Net {
     private suspend fun once(url: String, headers: Map<String, String>, body: String?) = runInterruptible(Dispatchers.IO) {
         client.newCall(request(url, headers, body)).execute().use { r -> if (!r.isSuccessful) throw HttpError(r.code, url); r.body.string() }
     }
-    suspend fun json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, tries: Int = 3) = json.parseToJsonElement(text(url, headers, body, tries))
+    suspend fun json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, tries: Int = 3) = /* Never on the screen's thread: the answers are large. */ withContext(Dispatchers.Default) { json.parseToJsonElement(text(url, headers, body, tries)) }
     /** The address that a short link leads to. */
     suspend fun where(url: String): String = runInterruptible(Dispatchers.IO) { client.newCall(request(url, mapOf("User-Agent" to BROWSER))).execute().use { it.request.url.toString() } }
     fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")

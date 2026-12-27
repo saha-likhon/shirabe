@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.*
 /** Shows the app's player to Android: notification, lock screen, headsets, watches and cars. */
 @OptIn(UnstableApi::class)
 class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLooper()) {
-    init { app.scope.launch { combine(app.player.queue, app.player.state, app.verse.line) { q, s, l -> Triple(q, s, l) }.collect { invalidateState() } } }
+    private val ears = app.scope.launch { combine(app.player.queue, app.player.state, app.verse.line) { q, s, l -> Triple(q, s, l) }.collect { invalidateState() } }
     override fun getState(): State {
         val q = app.player.queue.value; val s = app.player.state.value; val from = (q.index - 20).coerceAtLeast(0); val near = q.tracks.drop(from).take(80)
         val cmd = Player.Commands.Builder().addAll(COMMAND_PLAY_PAUSE, COMMAND_PREPARE, COMMAND_STOP, COMMAND_SEEK_TO_DEFAULT_POSITION, COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_MEDIA_ITEM, COMMAND_SEEK_BACK, COMMAND_SEEK_FORWARD, COMMAND_SET_REPEAT_MODE, COMMAND_SET_SHUFFLE_MODE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_TIMELINE, COMMAND_GET_METADATA, COMMAND_SET_MEDIA_ITEM, COMMAND_CHANGE_MEDIA_ITEMS, COMMAND_RELEASE).build()
@@ -42,7 +42,7 @@ class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLoope
     override fun handleSetPlayWhenReady(on: Boolean) = done { if (on) app.player.resume() else app.player.pause() }
     override fun handlePrepare() = done { }
     override fun handleStop() = done { app.player.pause() }
-    override fun handleRelease() = done { }
+    override fun handleRelease() = done { ears.cancel() }
     override fun handleSetRepeatMode(m: Int) = done { val w = when (m) { REPEAT_MODE_ALL -> Repeat.All; REPEAT_MODE_ONE -> Repeat.One; else -> Repeat.Off }; repeat(3) { if (app.player.queue.value.repeat != w) app.player.cycleRepeat() } }
     override fun handleSetShuffleModeEnabled(on: Boolean) = done { if (on != app.player.queue.value.shuffled) app.player.toggleShuffle() }
     override fun handleSeek(i: Int, ms: Long, cmd: Int) = done { when (cmd) {
@@ -67,17 +67,23 @@ class PlayService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val app get() = (application as BbmApplication).bbm
     override fun onCreate() {
-        super.onCreate(); setMediaNotificationProvider(DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_note) })
+        super.onCreate(); (application as BbmApplication).service = this; setMediaNotificationProvider(DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_note) }); begin() }
+    private var buttons: Job? = null
+    private fun begin() { if (session != null) return
         session = MediaLibrarySession.Builder(this, SessionPlayer(app), Tree()).setBitmapLoader(CacheBitmapLoader(Covers(this, app))).setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
         // Beside play and skip: like, shuffle, repeat, the sound, and more music like this. Android puts as many of them in the bar as fit, the rest behind the dots.
-        app.scope.launch { combine(app.player.queue, app.library.data) { q, d -> listOf(q.current?.let { t -> d.liked.any { it.id == t.id } }, q.shuffled, q.repeat, app.soundNow(), q.current?.live) }.distinctUntilChanged().collect { (on, mix, again, sound, live) ->
+        buttons = app.scope.launch { combine(app.player.queue, app.library.data) { q, d -> listOf(q.current?.let { t -> d.liked.any { it.id == t.id } }, q.shuffled, q.repeat, app.soundNow(), q.current?.live) }.distinctUntilChanged().collect { (on, mix, again, sound, live) ->
             fun b(icon: Int, name: String, cmd: SessionCommand, pic: Int = 0) = CommandButton.Builder(icon).setDisplayName(name).setSessionCommand(cmd).apply { if (pic != 0) setCustomIconResId(pic) }.build()
             session?.setMediaButtonPreferences(ImmutableList.copyOf(listOfNotNull(b(if (on == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED, if (on == true) "Remove from liked songs" else "Like", LIKE), if (live == true) null else b(CommandButton.ICON_RADIO, "More like this", STATION),
                 b(if (mix == true) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, if (mix == true) "Shuffle is on" else "Shuffle", MIX), b(when (again) { Repeat.One -> CommandButton.ICON_REPEAT_ONE; Repeat.All -> CommandButton.ICON_REPEAT_ALL; else -> CommandButton.ICON_REPEAT_OFF }, "Repeat", AGAIN), b(CommandButton.ICON_UNDEFINED, "Sound: ${sound ?: "own"}", SOUND, R.drawable.car_sound)))) } }
     }
     override fun onGetSession(c: MediaSession.ControllerInfo) = session
-    override fun onTaskRemoved(i: Intent?) { app.library.save(); if (!app.player.state.value.playing) stopSelf() }
-    override fun onDestroy() { session?.let { it.player.release(); it.release() }; session = null; super.onDestroy() }
+    /** A television doesn't call the service back by itself. */
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { begin(); val r = super.onStartCommand(i, f, id); return if (BuildConfig.TV) START_NOT_STICKY else r }
+    /** Taken out first, the session's notification goes with it and can't come back. */
+    fun end() { buttons?.cancel(); session?.let { session = null; if (isSessionAdded(it)) removeSession(it); it.player.release(); it.release() } }
+    override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else if (!app.player.state.value.playing) a.hush(); app.library.save() }
+    override fun onDestroy() { end(); (application as BbmApplication).let { if (it.service === this) it.service = null }; super.onDestroy() }
 
     /** What a car's screen can browse, and what a voice can ask for. */
     private inner class Tree : MediaLibrarySession.Callback {
@@ -130,3 +136,5 @@ class Widget : AppWidgetProvider() {
             v.setTextViewText(R.id.w_title, t?.title ?: "1-wave"); v.setTextViewText(R.id.w_artist, t?.artist ?: "Press play"); v.setImageViewResource(R.id.w_play, if (app.player.state.value.playing) R.drawable.ic_pause else R.drawable.ic_play); v.setOnClickPendingIntent(R.id.w_play, act("play")); v.setOnClickPendingIntent(R.id.w_next, act("next")); v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             val pic = last?.takeIf { it.first == t?.art }?.second ?: t?.art?.let { a -> (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(resolveArt(app, a, 200)).size(160).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap() }.also { last = t?.art to it }; if (pic != null) v.setImageViewBitmap(R.id.w_art, pic) else v.setImageViewResource(R.id.w_art, R.drawable.ic_badge); m.updateAppWidget(ids, v) } }
 }
+/** Play on a headset wakes the app only when there is a song: a service called to the front that stays silent takes the app down. */
+@OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() { override fun shouldStartForegroundService(c: Context, i: Intent) = (c.applicationContext as BbmApplication).bbm.player.queue.value.current != null }

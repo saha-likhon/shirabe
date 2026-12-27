@@ -52,40 +52,50 @@ fun Modifier.deep(shape: Shape): Modifier = composed { val press = remember { mu
 
 /** Something that can be pressed: by finger, mouse, keyboard or a TV's remote. It gives way, and shows where the remote is; [out] stands the ring off a light button, where it would not be seen. */
 fun Modifier.tap(shape: Shape = RoundedCornerShape(14.dp), sink: Float = 0.96f, grow: Float = 1f, ring: Boolean = true, out: Boolean = false, hold: (() -> Unit)? = null, label: String? = null, role: Role? = Role.Button, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
-    val i = remember { MutableInteractionSource() }; val down by i.collectIsPressedAsState(); val focused by i.collectIsFocusedAsState(); val over by i.collectIsHoveredAsState()
+    val i = remember { MutableInteractionSource() }; val down by i.collectIsPressedAsState(); val focused by i.collectIsFocusedAsState(); val over = i.collectIsHoveredAsState()
     val keys = LocalKeys.current.value || LocalForm.current == Form.Tv
     val lit = focused && keys; val p = paint
     val deep = LocalDeep.current; val tv = LocalForm.current == Form.Tv; val tick = if (deep && !tv) LocalApp.current.platform else null
     // Held down, it sinks further until its options open.
     var further by remember { mutableStateOf(false) }; if (hold != null && deep) LaunchedEffect(down) { further = false; if (down) { delay(130); further = true } }
     val z = animateFloatAsState(if (down) sink - (if (further) 0.035f else 0f) else if (lit) grow else 1f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "tap")
-    val glow = animateFloatAsState(if (lit) 1f else if (over) 0.35f else 0f, tween(if (tv && deep) 320 else 140), label = "over")
-    val spot = LocalSpot.current; val me = if (spot != null) remember { FocusRequester() } else null
-    this.then(if (spot != null) Modifier.focusRequester(me!!).onFocusChanged { if (it.isFocused) spot.value = me } else Modifier).graphicsLayer { val lift = if (tv && deep) 1f + glow.value * (10.dp.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(0.06f) else 1f; scaleX = z.value * lift; scaleY = z.value * lift }.then(if (deep && !tv) Modifier.deep(shape) else Modifier)
+    // The mouse is watched beside the composition: rows that run past below it are not built anew.
+    val glow = remember { Animatable(if (lit) 1f else 0f) }; LaunchedEffect(lit) { snapshotFlow { over.value }.collectLatest { o -> val to = if (lit) 1f else if (o) 0.35f else 0f; if (glow.value != to) glow.animateTo(to, tween(if (tv && deep) 320 else 140)) } }
+    val spot = LocalSpot.current; val me = if (spot != null) remember { FocusRequester() } else null; val kept = LocalKept.current; val id = if (kept != null) currentCompositeKeyHashCode.hashCode() else 0; if (kept != null && spot != null) DisposableEffect(Unit) { if (spot.value == null && kept.intValue == id) spot.value = me; onDispose { } }
+    this.then(if (spot != null) Modifier.focusRequester(me!!).onFocusChanged { if (it.isFocused) { spot.value = me; kept?.intValue = id } } else Modifier).graphicsLayer { val lift = if (tv && deep) 1f + glow.value * (10.dp.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(0.06f) else 1f; scaleX = z.value * lift; scaleY = z.value * lift }.then(if (deep && !tv) Modifier.deep(shape) else Modifier)
         .drawWithContent { drawContent(); val g = glow.value; if (g > 0f) { val o = shape.createOutline(size, layoutDirection, this)
-            if (!lit || !ring) drawOutline(o, p.text.copy(alpha = 0.10f * g)); if (lit && ring) { if (out) { val e = 4.5.dp.toPx(); translate(-e, -e) { drawOutline(shape.createOutline(Size(size.width + 2 * e, size.height + 2 * e), layoutDirection, this), p.text.copy(alpha = g), style = Stroke(2.5.dp.toPx())) } } else drawOutline(o, p.text.copy(alpha = g), style = Stroke(2.5.dp.toPx())) }
+            if (!lit || !ring) drawOutline(o, p.text.copy(alpha = 0.10f * g)); if (lit && ring) { if (out) { val e = 4.5.dp.toPx(); translate(-e, -e) { drawOutline(shape.createOutline(Size(size.width + 2 * e, size.height + 2 * e), layoutDirection, this), p.text.copy(alpha = g), style = Stroke(2.5.dp.toPx())) } } else { if (tv) drawOutline(o, p.ground.copy(alpha = 0.6f * g), style = Stroke(7.dp.toPx())); drawOutline(o, p.text.copy(alpha = g), style = Stroke((if (tv) 3.5f else 2.5f).dp.toPx())) } }
             // On a television the light runs once across what the remote has reached.
             if (tv && deep && lit && g < 1f) { val x = size.width * (g * 1.6f - 0.3f); val w = size.height.coerceAtLeast(size.width * 0.3f); drawOutline(o, Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(0.30f), Color.Transparent), Offset(x - w / 2, 0f), Offset(x + w / 2, size.height))) } } }
+        // The Menu key of a remote is the short way to what a long OK opens.
+        .then(if (tv && hold != null) Modifier.onKeyEvent { e -> if (e.key == Key.Menu && e.type == KeyEventType.KeyDown) { hold(); true } else false } else Modifier)
         .combinedClickable(i, null, enabled, label, role, onLongClick = hold, onClick = if (tick != null) ({ tick.tick(); onClick() }) else onClick)
         .let { m -> if (hold != null) m.pointerInput(hold) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; hold() } } } } else m }
 }
 
 /** On a television: a place where the page notes what the remote was on last. */
 val LocalSpot = staticCompositionLocalOf<MutableState<FocusRequester?>?> { null }
+/** The same, kept with the page while others lie over it: Back returns to the very tile one opened. */
+val LocalKept = staticCompositionLocalOf<MutableIntState?> { null }
+/** Whether the window can be seen at all. */
+val LocalAwake = compositionLocalOf { true }
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
-/** Frosted glass: what lies behind melts into soft colour, and the upper rim catches the light. On a TV, and when glass is off, it is a plain pane. */
-fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier = composed {
+/** Haze on skiko does not shrink the blur along with the picture: what is asked for there comes out wider by one over the scale. */
+private val skiko = System.getProperty("java.vm.name") != "Dalvik"
+/** Frosted glass in two weights: bars, and [strong] for sheets. What lies behind melts, its colours grow a little richer, and its brightness is held where words stay readable. [lift] is the height it floats at. On a TV, and when glass is off, it is a plain pane. */
+fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
-    // On a computer the glass is worked out from a smaller picture: behind so wide a blur nobody can tell, and a plain graphics chip keeps up while the page moves.
-    val desk = LocalForm.current == Form.Desk
-    val tint = if (p.pure) Color(0xFF101013) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.11f), p.glow, 0.05f) else lerp(Color.White, p.glow, 0.02f)
-    // Thin tint over a wide blur, the colours behind made a little richer, and the finest grain: the depth of real frosted glass.
-    val a = if (strong) (if (p.dark) 0.50f else 0.58f) else if (p.dark) 0.42f else 0.46f
-    val m = if (on) clip(shape).hazeEffect(h) { blurRadius = if (strong) 64.dp else 52.dp; noiseFactor = 0.045f; inputScale = if (desk) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; tints = listOf(HazeTint(p.glow.copy(if (p.dark) 0.09f else 0.05f)), HazeTint(tint.copy(alpha = a))) } else clip(shape).background(if (strong) tint else tint.copy(alpha = 0.98f))
-    m.drawWithCache { val d = density; val b = Brush.verticalGradient(0f to Color.White.copy(if (p.dark) 0.11f else 0.55f), 0.30f to Color.White.copy(if (p.dark) 0.025f else 0.14f), 0.70f to Color.Transparent, 1f to (if (p.dark) Color.Black.copy(0.10f) else p.glow.copy(0.05f))); val g = Offset(size.width * 0.12f, 0f); val z = maxOf(size.width * 0.75f, 120f * d); val s = Brush.radialGradient(listOf(Color.White.copy(if (p.dark) 0.09f else 0.40f), Color.Transparent), g, z)
-        onDrawWithContent { drawRect(b); drawRect(s); drawContent() } }
+    val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
+    val a = if (p.pure) (if (strong) 0.62f else 0.45f) else if (p.dark) (if (strong) 0.70f else 0.60f) else if (strong) 0.68f else 0.48f
+    // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
+    val tints = remember(tint, a, p.dark) { listOf(if (p.dark) HazeTint(Color(0xFF333333), BlendMode.ColorDodge) else HazeTint(Color(0xFFCCCCCC), BlendMode.ColorBurn), if (p.dark) HazeTint(Color(0xFF757575), BlendMode.Darken) else HazeTint(Color(0xFFB3B3B3), BlendMode.Lighten), HazeTint(tint.copy(alpha = a))) }
+    // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
+    val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
+    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 60.dp else 48.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.025f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(tint)
+    // One soft sheen of the same depth on every pane, small or large.
+    m.drawWithCache { val b = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.07f else 0.40f), Color.Transparent), 0f, minOf(size.height, 72.dp.toPx())); onDrawBehind { drawRect(b) } }
         // Light on the rim: bright above on the left, a second gleam below on the right.
-        .border(1.dp, Brush.linearGradient(0f to Color.White.copy(if (p.dark) 0.46f else 1f), 0.32f to Color.White.copy(if (p.dark) 0.12f else 0.55f), 0.68f to Color.White.copy(if (p.dark) 0.05f else 0.35f), 1f to Color.White.copy(if (p.dark) 0.28f else 0.95f)), shape)
+        .border(1.dp, Brush.linearGradient(0f to Color.White.copy(if (p.dark) 0.42f else 0.95f), 0.32f to Color.White.copy(if (p.dark) 0.12f else 0.50f), 0.68f to Color.White.copy(if (p.dark) 0.06f else 0.30f), 1f to Color.White.copy(if (p.dark) 0.22f else 0.65f)), shape)
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
@@ -113,7 +123,7 @@ fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: 
 fun Chips(items: List<String>, chosen: Int, modifier: Modifier = Modifier, pad: Dp = side(), onPick: (Int) -> Unit) { val st = androidx.compose.foundation.lazy.rememberLazyListState()
     // The chosen one is always seen whole.
     LaunchedEffect(chosen) { if (chosen < 0) return@LaunchedEffect; val l = st.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == chosen }; val over = v?.let { it.offset + it.size - (l.viewportEndOffset - l.afterContentPadding) }; if (v == null) st.scrollToItem(chosen) else if (v.offset < 0) st.animateScrollBy(v.offset.toFloat()) else if (over!! > 0) st.animateScrollBy(over.toFloat()) }
-    LazyRow(modifier.focusGroup().grab(st, true), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(modifier.then(if (LocalForm.current == Form.Tv) Modifier.focusRestorer() else Modifier.focusGroup()).grab(st, true), st, contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(items.size) { i -> val on = i == chosen; val p = paint; val c by animateColorAsState(if (on) p.text else p.high.part(0.8f), label = "chip")
         Box(Modifier.height(36.dp).tap(CircleShape, role = Role.Tab) { onPick(i) }.semantics { selected = on }.clip(CircleShape).background(c).border(1.dp, if (on) Color.Transparent else p.line, CircleShape).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(items[i], Type.item.copy(fontSize = 13.5.sp), color = if (on) p.ground else p.text) } }
 } }
@@ -136,7 +146,7 @@ fun sharp(px: Int, density: Float): Int = (px * (if (density <= 2.4f) 1f else if
 
 /** Three bars that dance on the song that plays. */
 @Composable fun Dancing(size: Dp = 18.dp, color: Color = Color.White) { val still = LocalStill.current; val st by LocalApp.current.player.state.collectAsState()
-    val t = if (still || !st.playing) remember { mutableFloatStateOf(0.6f) } else rememberInfiniteTransition(label = "dance").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "dance")
+    val t = if (still || !st.playing || !LocalAwake.current) remember { mutableFloatStateOf(0.6f) } else rememberInfiniteTransition(label = "dance").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "dance")
     Canvas(Modifier.size(size)) { val w = this.size.width / 5; for (i in 0..2) { val h = this.size.height * (0.3f + 0.65f * abs(sin(t.value * (1.6f + i * 0.45f) + i * 1.7f))); drawRoundRect(color, Offset(i * 2 * w, this.size.height - h), Size(w, h), CornerRadius(w / 2)) } } }
 
 @Composable fun Tag(text: String, color: Color = paint.accent) = Box(Modifier.clip(RoundedCornerShape(5.dp)).background(color.copy(0.16f)).padding(horizontal = 5.dp, vertical = 1.5.dp)) { T(text, Type.tag, color = color) }
@@ -183,7 +193,7 @@ fun Heading(text: String, strap: String? = null, modifier: Modifier = Modifier, 
 /** A shelf: songs stand in stacks of four, everything else in one row. */
 @Composable
 fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app = LocalApp.current; val form = LocalForm.current
-    val songs = s.entries.filterIsInstance<Song>().map { it.track }
+    val songs = remember(s.entries) { s.entries.filterIsInstance<Song>().map { it.track } }
     Column(Modifier.fillMaxWidth()) {
         Heading(s.title, s.strap, more = more ?: s.more?.let { m -> { app.nav.go(if (m.browse.startsWith("UC")) Page.ArtistPage(m.browse, s.title) else if (m.browse.startsWith("VL")) Page.Opened(Card(Kind.Playlist, m.browse, s.title, params = m.params)) else Page.Listing(s.title, m)) } }.takeIf { form != Form.Tv || s.more != null })
         Spacer(Modifier.height(12.dp))
@@ -191,7 +201,7 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
             val st = rememberLazyListState(); val rows = 4
             BoxWithConstraints { val cw = if (maxWidth > 700.dp) 380.dp else maxWidth * 0.88f
                 val snap = rememberSnapFlingBehavior(st); LazyRow(Modifier.focusGroup().grab(st, true, fling = snap), st, PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = snap) { items(songs.chunked(rows).size) { c -> Grouped(Modifier.width(cw), inset = 14.dp, radius = 24.dp) { songs.chunked(rows)[c].forEachIndexed { r, t -> val i = c * rows + r; SongRow(t, pad = 8.dp, number = (s.entries.getOrNull(i) as? Song)?.rank) { app.player.play(songs, i, s.title) } } } } } }
-        } else { val st = rememberLazyListState(); LazyRow(Modifier.focusGroup().grab(st, true), st, contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
+        } else { val st = rememberLazyListState(); LazyRow((if (form == Form.Tv) Modifier.focusRestorer() else Modifier.focusGroup()).grab(st, true), st, contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(if (form == Form.Tv) 20.dp else 15.dp)) {
             items(s.entries.size) { i -> when (val e = s.entries[i]) { is Tile -> TileView(e.card, tile); is Song -> VideoTile(e.track, tile * 1.35f) { app.player.playRadio(e.track, s.title) } } } } }
     }
 }
@@ -211,12 +221,12 @@ fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: Imag
 /** A slider that answers fingers, the mouse and the arrow keys. */
 @Composable
 fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, modifier: Modifier = Modifier, step: Float = (range.endInclusive - range.start) / 20, middle: Float? = null, thick: Dp = 6.dp, onDone: () -> Unit = {}, onChange: (Float) -> Unit) { val p = paint; val now by rememberUpdatedState(value); val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone); var focus by remember { mutableStateOf(false) }; var hold by remember { mutableStateOf(false) }
-    val fat = animateFloatAsState(if (hold || focus) 1.7f else 1f, spring(stiffness = 600f), label = "fat")
+    val tv = LocalForm.current == Form.Tv; val fat = animateFloatAsState(if (hold || focus) 1.7f else 1f, spring(stiffness = 600f), label = "fat")
     Canvas(modifier.fillMaxWidth().height(36.dp).onFocusChanged { focus = it.isFocused }.onPreviewKeyEvent { e -> val d = when (e.key) { Key.DirectionLeft -> -step; Key.DirectionRight -> step; else -> 0f }; if (d != 0f) { if (e.type == KeyEventType.KeyDown) change((now + d).coerceIn(range)) else done(); true } else false }.focusable()
         .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(value, range); setProgress { change(it.coerceIn(range)); true } }
         .pointerInput(range) { detectTapGestures { o -> change((range.start + (o.x / size.width) * (range.endInclusive - range.start)).coerceIn(range)); done() } }
         .pointerInput(range) { detectHorizontalDragGestures({ hold = true }, { hold = false; done() }, { hold = false }) { c, _ -> c.consume(); change((range.start + (c.position.x / size.width).coerceIn(0f, 1f) * (range.endInclusive - range.start))) } }) {
-        val h = thick.toPx() * fat.value; val y = size.height / 2; fun x(v: Float) = size.width * ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+        if (focus && tv) { val e = 8.dp.toPx(); drawRoundRect(p.text, Offset(-e, 0f), Size(size.width + 2 * e, size.height), CornerRadius(size.height), style = Stroke(3.dp.toPx())) }; val h = thick.toPx() * fat.value; val y = size.height / 2; fun x(v: Float) = size.width * ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, size.width - k), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
@@ -232,12 +242,16 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
 /** The colours of the song behind the page, drifting slowly. */
 /** A slow clock for backgrounds. It stands still with the music, and a few steps a second are enough for what moves this slowly. */
 @Composable fun drift(ms: Int, to: Float, steps: Int): State<Float> { val s by LocalApp.current.player.state.collectAsState(); val v = remember { mutableFloatStateOf(0f) }
-    if (s.playing) LaunchedEffect(Unit) { var last = withFrameMillis { it }; while (true) { kotlinx.coroutines.delay(1000L / steps); withFrameMillis { now -> v.floatValue = (v.floatValue + to * (now - last).coerceAtMost(200) / ms) % to; last = now } } }
+    if (s.playing && LocalAwake.current) LaunchedEffect(Unit) { var last = withFrameMillis { it }; while (true) { kotlinx.coroutines.delay(1000L / steps); withFrameMillis { now -> v.floatValue = (v.floatValue + to * (now - last).coerceAtMost(200) / ms) % to; last = now } } }
     return v }
 
 /** Soft light has no edges: a sixteenth of the points is painted and laid over the whole place by the graphics chip, and what moves above it leaves it alone. */
 @Composable fun Modifier.thrift(by: Int = 4): Modifier = if (LocalForm.current == Form.Desk) this else this.layout { m, c -> if (!c.hasBoundedWidth || !c.hasBoundedHeight) { val x = m.measure(c); return@layout layout(x.width, x.height) { x.place(0, 0) } }
     val x = m.measure(androidx.compose.ui.unit.Constraints.fixed((c.maxWidth + by - 1) / by, (c.maxHeight + by - 1) / by)); layout(c.maxWidth, c.maxHeight) { x.placeWithLayer(0, 0) { scaleX = by.toFloat(); scaleY = by.toFloat(); transformOrigin = TransformOrigin(0f, 0f) } } }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
+/** The same for a window: the light is painted once, in small, and kept on the graphics chip. Until one of its colours changes, a frame only lays it down, however large the window is. */
+fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { val home = LocalApp.current.platform; drawWithCache { val w = (size.width / by).toInt().coerceAtLeast(1); val h = (size.height / by).toInt().coerceAtLeast(1); val b = ImageBitmap(w, h)
+    CanvasDrawScope().draw(Density(density / by, fontScale), layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) { light() }; val pic = home.settled(b); val to = IntSize(size.width.roundToInt(), size.height.roundToInt()); onDrawBehind { drawImage(pic, dstSize = to, filterQuality = FilterQuality.Low) } } }
 
 /** A calm ground with one large soft disc of the song's colour. It stands still: what never moves costs nothing, and the glass above stays quick. */
 @Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; if (p.pure) { Box(modifier.fillMaxSize().background(Color.Black)); return }; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
@@ -246,6 +260,4 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawCircle(Brush.radialGradient(0f to p.glow.copy(a), 0.45f to p.glow.copy(a * 0.72f), 0.75f to lerp(p.glow, p.second, 0.5f).copy(a * 0.25f), 1f to p.second.copy(0f), center = c, radius = r), r, c)
         // Two softer lights further back give the glass something to work with.
         val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
-    // In a window the light is worked out once for each song and size, and then only laid down: a page that moves above it costs far less.
-    if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().drawWithCache { val w = (size.width / 2).toInt().coerceAtLeast(1); val h = (size.height / 2).toInt().coerceAtLeast(1); val b = ImageBitmap(w, h); CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) { light() }; val to = IntSize(size.width.roundToInt(), size.height.roundToInt()); onDrawBehind { drawImage(b, dstSize = to, filterQuality = FilterQuality.Low) } })
-    else Canvas(modifier.fillMaxSize().thrift()) { light() } }
+    if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().once(3, light)) else Canvas(modifier.fillMaxSize().thrift()) { light() } }

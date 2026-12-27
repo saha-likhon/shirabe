@@ -28,7 +28,9 @@ class Streams(private val library: Library, private val cache: SongCache, privat
     private val found = object : LinkedHashMap<String, Pair<Long, List<Stream>>>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, List<Stream>>>?) = size > 60 }
     @Volatile private var ready = false
 
-    suspend fun of(t: Track, again: Boolean = false): Stream {
+    /** Looks at the disk, so never on the screen's thread. */
+    suspend fun of(t: Track, again: Boolean = false): Stream = withContext(Dispatchers.IO) { find(t, again) }
+    private suspend fun find(t: Track, again: Boolean): Stream {
         // A file that would not play may have been deleted by another app: then the song comes from its source again.
         library.data.value.downloads[t.id]?.takeIf { !again || t.source == Source.File }?.let { d -> if (File(d.file).exists() || d.file.startsWith("content:")) return Stream(d.file, d.codec, d.kbps, size = d.size) }
         when (t.source) {

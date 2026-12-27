@@ -45,6 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.*
 import java.time.*
 
+/** The listening of the last [days], worked out beside the screen; until then the last answer stays. */
+private val looks = HashMap<Int, Library.Look>(); private val rooted = HashMap<String, List<String>>()
+@Composable private fun look(days: Int, n: Int): Library.Look { val app = LocalApp.current; val v by produceState(looks[days] ?: Library.Look(0, 0, emptyList(), emptyList(), List(24) { 0 }, emptyMap(), 0, 0), days, n) { value = withContext(Dispatchers.Default) { app.library.lookBack(System.currentTimeMillis() - days * 86_400_000L) }.also { looks[days] = it } }; return v }
+
 @Composable
 fun PageView(page: Page, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize()) {
     when (page) {
@@ -88,10 +92,10 @@ fun HomePage() {
     val home = load("home:${mood?.params}:${YtMusic.region}") { YtMusic.home(mood?.params) }; val chips = remember { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember { mutableStateOf(false) }
     (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
-    val repeat = remember(hist.size) { app.library.lookBack(System.currentTimeMillis() - 45L * 86_400_000).songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
+    val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
     val seed = remember(hist.size / 5) { hist.takeLast(40).filter { it.i.length == 11 }.groupBy { it.a }.maxByOrNull { it.value.size }?.value?.last() }
     // A page of songs one has not heard yet, near to all that one loves; made anew each morning, afternoon and evening.
-    val roots = remember(hist.size / 12, d.liked.size / 6, LocalDate.now(), LocalTime.now().hour / 6) { if (d.settings.learns && hist.size + d.liked.size >= 6) app.library.taste().seeds(3) else emptyList() }
+    val rk = "${hist.size / 12} ${d.liked.size / 6} ${LocalDate.now()} ${LocalTime.now().hour / 6} ${d.settings.learns}"; val roots by produceState(rooted[rk] ?: emptyList(), rk) { value = rooted[rk] ?: (if (d.settings.learns && hist.size + d.liked.size >= 6) withContext(Dispatchers.Default) { app.library.taste().seeds(3) } else emptyList()).also { rooted[rk] = it } }
     Rows(Modifier.fillMaxSize(), st, pads(), verticalArrangement = Arrangement.spacedBy(if (LocalLow.current) 18.dp else 26.dp)) {
         item { val day = daytime()
             val tall = form != Form.Tv && !LocalWide.current && !LocalLow.current; val hello = @Composable { m: Modifier -> Row(m, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(day, Modifier.weight(1f, false), transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(200)) }, label = "day") { T(it.words, if (LocalLow.current) Type.title.copy(fontSize = 24.sp) else Type.title) }; Spacer(Modifier.width(12.dp)); Smiley(if (LocalLow.current) 40.dp else 50.dp, sleepy = day == Daytime.Night) } }
@@ -111,14 +115,14 @@ fun HomePage() {
             is Load.Done -> { val l = s.v.shelves + later; items(l.size) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
         }
     }
-    NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; sc.launch { try { val f = YtMusic.feedMore(n); later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
+    NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; sc.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
 }
 
 /** One press, and music that fits this listener never ends. A quiet pane; the only strong thing on it is the button. */
 @Composable
 private fun StationCard() {
     val app = LocalApp.current; val menu = LocalMenu.current; val p = paint; val d by app.library.data.collectAsState(); val hist by app.library.history.collectAsState(); val low = LocalLow.current; val roomy = LocalWide.current && !low || LocalForm.current == Form.Tv; val sh = RoundedCornerShape(28.dp)
-    val week = remember(hist.size) { app.library.lookBack(System.currentTimeMillis() - 7L * 86_400_000) }; val covers = remember(d.recent, d.liked) { (d.recent + d.liked).mapNotNull { it.art }.distinct().take(3) }
+    val week = look(7, hist.size); val covers = remember(d.recent, d.liked) { (d.recent + d.liked).mapNotNull { it.art }.distinct().take(3) }
     val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val mine = q.from == "My station" && s.playing
     Column(Modifier.fillMaxWidth().padding(horizontal = side()).tap(sh, sink = 0.985f, grow = 1.01f, hold = { menu(Menu.Quick("My station", acts = listOfNotNull(QuickAct(Icons.Rounded.Sensors, "A new mix") { app.scope.launch { myStation(app) } }, if (d.liked.isEmpty()) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle liked songs") { app.player.play(d.liked, 0, "Liked songs", shuffle = true) }, QuickAct(Icons.Rounded.Insights, "My music in numbers") { app.nav.go(Page.Rotation) }))) }) { if (mine) app.player.pause() else if (q.from == "My station" && q.current != null) app.player.resume() else app.scope.launch { myStation(app) } }.semantics(true) { contentDescription = "My station" }.clip(sh).background(p.panel.part(if (p.dark) 0.72f else 0.92f)).border(1.dp, p.line, sh)) {
         Row(Modifier.fillMaxWidth().padding(if (low) 14.dp else if (roomy) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -231,7 +235,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
 @Composable
 fun OpenedPage(card: Card) { val app = LocalApp.current; val sc = rememberCoroutineScope(); val l = load("open:${card.id}") { openCard(app, card) }; val s = l.state.value; val c = (s as? Load.Done)?.v; val later = remember(c) { mutableStateListOf<Track>() }; var next by remember(c) { mutableStateOf(c?.next) }; var busy by remember { mutableStateOf(false) }; val st = rememberLazyListState()
     CollectionPage(c?.card?.let { x -> x.copy(art = x.art ?: card.art) } ?: card, c?.tracks.orEmpty() + later, c?.facts.orEmpty(), c?.about, c?.by, shelves = c?.shelves.orEmpty(), numbers = card.kind == Kind.Album || card.kind == Kind.Concert, state = s, again = l.again, st = st, more = next != null)
-    LaunchedEffect(c, next) { val n = next; if (n != null && !busy) { busy = true; try { val (t, m) = YtMusic.collectionMore(n); later += t; next = m.takeIf { t.isNotEmpty() && later.size < 5000 } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
+    LaunchedEffect(c, next) { val n = next; if (n != null && !busy) { busy = true; try { val (t, m) = withContext(Dispatchers.Default) { YtMusic.collectionMore(n) }; later += t; next = m.takeIf { t.isNotEmpty() && later.size < 5000 } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
 @Composable
 fun OwnListPage(id: String) { val app = LocalApp.current; val d by app.library.data.collectAsState(); val pl = d.playlists.firstOrNull { it.id == id } ?: return Column(Modifier.padding(pads())) { PageTop("Playlist"); Sorry("This playlist is gone", Icons.Rounded.MusicOff, null) }
     CollectionPage(Card(Kind.Playlist, id, pl.name, "Your playlist", pl.tracks.firstOrNull()?.art), pl.tracks, "", pl.about, own = id, numbers = false, state = Load.Done(Unit), again = {}, picture = { Cover(pl, it, RoundedCornerShape(26.dp)) }) }

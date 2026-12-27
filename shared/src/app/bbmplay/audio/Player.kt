@@ -69,7 +69,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
 
     init {
         engine.listener = this
-        engine.sound(library.data.value.sound)
+        engine.sound(library.data.value.sound); engine.volume(library.data.value.settings.volume)
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
         library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat); order = d.queue; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
@@ -82,7 +82,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         this.station = station; stationSeed = null; growing?.cancel()
         order = tracks
         val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
-        leave(); _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
+        leave(); retried = null; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
         start(0)
     }
     /** One song, and a station of songs like it behind. */
@@ -122,6 +122,10 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun jump(i: Int) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
     fun stop() { leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
+
+    /** The app was closed on a television: the sound and its decoder go, the song and its place stay. Nothing on its way may still begin to play. */
+    fun close() { val t = _queue.value.current ?: return pause(); val at = if (t.live) 0L else positionMs; sleep(null); growing?.cancel(); preparing?.cancel(); preparing = null; prepared = null; pause(); finish()
+        rest = true; resting = at; engine.load(null, 0, false); _state.value = PlayState(); remember() }
 
     // ---- the queue
     fun cycleRepeat() { _queue.update { it.copy(repeat = Repeat.entries[(it.repeat.ordinal + 1) % 3]) }; again(); remember() }
@@ -171,10 +175,10 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
     /** Lets the station play on: more songs like these. */
     private fun grow(then: () -> Unit = {}) {
-        if (growing?.isActive == true) return
+        growing?.takeIf { it.isActive }?.let { g -> scope.launch { g.join(); if (!g.isCancelled) then() }; return }
         val seed = _queue.value.tracks.lastOrNull { it.source == Source.YouTube } ?: return
         growing = scope.launch {
-            val got = runCatching { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
+            val got = runCatching { withContext(Dispatchers.Default) { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
             station = got.next
             val have = _queue.value.tracks.mapTo(HashSet()) { it.id }
             val fresh = withContext(Dispatchers.Default) { library.taste().order(got.tracks.filter { it.id !in have }) }
@@ -192,7 +196,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             pause(); engine.volume(v); _state.update { it.copy(sleepAt = null) }
         }
     }
-    fun sleepAfterSong() { sleep(null); _state.update { it.copy(sleepAfterSong = true) }; engine.next(null) }
+    fun sleepAfterSong() { sleep(null); preparing?.cancel(); preparing = null; prepared = null; _state.update { it.copy(sleepAfterSong = true) }; engine.next(null) }
 
     // ---- what the engine says
     override fun advanced() { scope.launch {
@@ -205,14 +209,14 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         finish()
         if (_state.value.sleepAfterSong) { _state.update { it.copy(sleepAfterSong = false, playing = false, waiting = false) }; rest = true; resting = 0; next(false); pause(); return@launch }
         val q = _queue.value
-        if (following() != null) next(false) else if (library.data.value.settings.autoplay && q.current?.source == Source.YouTube) grow { next(false) } else { rest = true; resting = 0; _state.update { it.copy(playing = false, waiting = false) } }
+        if (following() != null) next(false) else { rest = true; resting = 0; _state.update { it.copy(playing = false, waiting = false) }; /* Without a station the song can still be played again. */ if (library.data.value.settings.autoplay && q.current?.source == Source.YouTube) grow { if (rest && _queue.value.index == q.index) next(false) } }
     } }
     override fun failed(track: Track, message: String) { scope.launch {
         if (track.id != _queue.value.current?.id) { prepared = null; return@launch }
         if (retried != track.id) { retried = track.id; start(positionMs.takeIf { !track.live } ?: 0); return@launch }
         failures++
         // One bad song is stepped over; if none plays, the reason stays on the screen.
-        if (failures < 3 && following() != null && _queue.value.repeat != Repeat.One) { _state.update { it.copy(error = message) }; delay(1200); next(false) }
+        if (failures < 3 && following() != null && _queue.value.repeat != Repeat.One) { _state.update { it.copy(error = message) }; delay(1200); if (_state.value.error == message && _queue.value.current?.id == track.id) next(false) }
         else _state.update { it.copy(error = message, playing = false, waiting = false) }
     } }
     override fun changed() { sync() }

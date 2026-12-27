@@ -20,7 +20,8 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
     /** The finished song under [key], if it is here. */
     fun finished(key: String): File? = File(dir, name(key)).takeIf { it.length() > 0 }?.also { it.setLastModified(System.currentTimeMillis()) }
     val size: Long get() = dir.listFiles()?.sumOf { it.length() } ?: 0
-    fun clear() { synchronized(open) { open.values.forEach { it.close() }; open.clear() }; dir.listFiles()?.forEach { it.delete() } }
+    /** What is being heard or downloaded right now stays. */
+    fun clear() { val kept = synchronized(open) { open.values.filter { !it.held }.forEach { it.close(); open.remove(it.key) }; open.keys.mapTo(HashSet()) { name(it) } }; dir.listFiles()?.forEach { if (it.name.removeSuffix(".part") !in kept) it.delete() } }
     private fun trim() { val l = dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedBy { it.lastModified() } ?: return; var over = l.sumOf { it.length() } - limit(); for (f in l.dropLast(3)) { if (over <= 0) break; over -= f.length(); f.delete() } }
 
     fun get(key: String, url: String, headers: Map<String, String> = emptyMap()): Entry = synchronized(open) {
@@ -39,6 +40,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
         val got: Long get() = synchronized(lock) { if (length <= 0) 0 else minOf(length, have.cardinality().toLong() * PIECE) }
         /** While this is set nothing more is fetched; what is here stays. */
         @Volatile var halted = false
+        val held: Boolean get() = synchronized(lock) { readers > 0 }
         val idle: Boolean get() = synchronized(lock) { readers == 0 && (complete || System.currentTimeMillis() - touched > 30_000) }
         val complete: Boolean get() = synchronized(lock) { pieces >= 0 && have.cardinality() == pieces }
         /** How far it can play on from [from] without the network, in bytes. */
@@ -91,7 +93,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
             }
         }
         /** Waits until the song's size is known. */
-        fun size(): Long { synchronized(lock) { val until = System.currentTimeMillis() + 25_000; while (length < 0 && error == null && !closed) { val w = until - System.currentTimeMillis(); if (w <= 0) throw IOException("No answer"); lock.wait(w) }; error?.let { throw it }; return length } }
+        fun size(): Long { synchronized(lock) { val until = System.currentTimeMillis() + 25_000; while (length < 0 && error == null && !closed) { val w = until - System.currentTimeMillis(); if (w <= 0) throw IOException("No answer"); lock.wait(w) }; if (length < 0) error?.let { throw it }; return length } }
         /** Reads up to [n] bytes at [at], waiting for them; -1 at the end. */
         fun read(at: Long, b: ByteArray, off: Int, n: Int): Int {
             if (size() <= at) return -1

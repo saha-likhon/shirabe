@@ -31,6 +31,8 @@ interface Platform {
     /** Whether this device can blur what lies behind a pane. */
     val blurs: Boolean get() = true
     /** A device with little memory, such as a television with one gigabyte. */ val weak: Boolean get() = false
+    /** A picture that will not change any more: the graphics chip may keep it, instead of being handed a new copy for every frame. */
+    fun settled(b: androidx.compose.ui.graphics.ImageBitmap) = b
     fun font(weight: FontWeight): Font
     fun engine(cache: SongCache, key: (Track) -> String): Engine
     fun metered(): Boolean = false
@@ -98,7 +100,7 @@ class Bbm(val platform: Platform) {
     val downloads = Downloads(this)
     /** The window has come in once; and it is on its way out. */
     /** Where the cover of the player stands on the screen: the floating window grows out of it. */
-    var coverAt: IntArray? = null
+    var coverAt by mutableStateOf<IntArray?>(null)
     var opened = false; var leaving by mutableStateOf(false)
     val updates = Updates(this)
     /** How often the little face has thrown a kiss, and from where. */
@@ -183,7 +185,7 @@ class Nav {
     /** The search that floats over the page in a large window, and what was asked for there. */
     var spot by mutableStateOf(false); var ask by mutableStateOf("")
     /** On a television: the way to the rail, the page's own focus, and which of the two the remote is in. */
-    var rail: (() -> Boolean)? = null; var page: (() -> Boolean)? = null; var railed = false
+    var rail: (() -> Boolean)? = null; var page: (() -> Boolean)? = null; var railed by mutableStateOf(false)
     /** The page that has just opened takes the remote as soon as it has something to show, unless the user has moved on already. */
     var waits = true; var inPage by mutableStateOf(false)
     /** On a television: the way to the song at the foot, whether the remote is there, and whether the user is on the way out, so that Back doesn't stop at the song on every page. */
@@ -212,8 +214,8 @@ class Nav {
     /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
-    val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && inPage || stack.size > 1 || tab != Page.Home
-    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() -> inner.last()(); inPage && !inBar && !leaving && controls?.invoke() == true -> {}; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; inPage && rail?.invoke() == true -> {}; before.isNotEmpty() -> tab = before.removeLast(); tab != Page.Home -> tab = Page.Home; else -> return false }; return true }
+    val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() -> inner.last()(); inPage && !inBar && !leaving && controls?.invoke() == true -> {}; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; before.isNotEmpty() -> tab = before.removeLast(); tab != Page.Home -> tab = Page.Home; else -> return false }; return true }
 }
 
 /** A place where songs can be kept. */
@@ -278,7 +280,7 @@ class Downloads(private val app: Bbm) {
         told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) } }
     private fun start(t: Track) { work[t.id] = app.scope.launch { try {
         val s = if (t.source == Source.YouTube) Streams.choose(app.streams.options(t.id), app.library.data.value.settings.downloads) else app.streams.of(t)
-        val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
+        val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
         // The speed is what came in over the last few seconds, so that the number stands still enough to be read.
         val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
         val f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)

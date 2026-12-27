@@ -10,10 +10,11 @@ native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1
 mkdir "$work/input/parts"; cp "$ffmpeg" "$work/input/parts/"; cp "$top/licences/LICENCES.txt" "$work/input/parts/"
 case "$system" in windows*) icon="$top/desktop/icons/1-wave.ico";; *) icon="$top/desktop/icons/512.png"; chmod 755 "$work/input/parts/ffmpeg";; esac
 mkdir -p "$out"
+# This way of tidying the memory never holds a picture up. The interval matters: only its full rounds let go of old pictures outside the Java heap.
 "$JAVA_HOME/bin/jpackage" --type app-image --name 1-wave --app-version "$version" --vendor xskysharma --description 1-wave --copyright "GPL-3.0" \
   --icon "$(native "$icon")" --input "$(native "$work/input")" --main-jar 1-wave.jar --main-class app.bbmplay.MainKt --dest "$(native "$out")" \
   --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.xml,java.scripting,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.security.auth,jdk.accessibility,jdk.localedata,jdk.zipfs,jdk.httpserver,jdk.dynalink,java.datatransfer \
-  --jlink-options "--strip-debug --no-man-pages --no-header-files --compress zip-0 --include-locales=en,hi,de,fr,es,pt,it,ru,ja,ko,zh,ar,tr,id,pl,nl" \
-  --java-options '-Dbbmplay.parts=$APPDIR/parts' --java-options "-Dbbmplay.version=$version" --java-options -Xmx900m --java-options -XX:+UseG1GC --java-options -XX:G1PeriodicGCInterval=30000 --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=30 \
+  --jlink-options "--generate-cds-archive --strip-debug --no-man-pages --no-header-files --compress zip-0 --include-locales=en,hi,de,fr,es,pt,it,ru,ja,ko,zh,ar,tr,id,pl,nl" \
+  --java-options '-Dbbmplay.parts=$APPDIR/parts' --java-options "-Dbbmplay.version=$version" --java-options -Xms192m --java-options -Xmx900m --java-options -XX:SoftMaxHeapSize=600m --java-options -XX:+UseZGC --java-options -XX:+ZGenerational --java-options -XX:ZCollectionInterval=10 \
   --java-options --enable-native-access=ALL-UNNAMED --java-options --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED
 rm -rf "$work"; du -sh "$out/1-wave"

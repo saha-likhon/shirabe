@@ -52,10 +52,12 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     private val _history = MutableStateFlow<List<Play>>(emptyList()); val history: StateFlow<List<Play>> = _history
     private val levels = java.util.concurrent.ConcurrentHashMap<String, Double>()
     private val dirty = Channel<Unit>(Channel.CONFLATED)
+    /** Where the song is. It changes all the time and concerns no page, so it only joins the rest in the file. */
+    @Volatile private var spot = 0L
 
     init {
         dir.mkdirs()
-        _data = MutableStateFlow(read(file) ?: read(File(dir, "library.old")) ?: LibraryData())
+        _data = MutableStateFlow(read(file) ?: read(File(dir, "library.old")) ?: LibraryData()); spot = _data.value.queuePosition
         scope.launch(Dispatchers.IO) {
             _history.value = runCatching { plays.useLines { l -> l.mapNotNull { runCatching { json.decodeFromString<Play>(it) }.getOrNull() }.toList() } }.getOrDefault(emptyList()).takeLast(60_000)
             runCatching { levels.putAll(json.decodeFromString<Map<String, Double>>(loud.readText())) }
@@ -65,7 +67,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     private fun read(f: File) = runCatching { json.decodeFromString<LibraryData>(f.readText()) }.getOrNull()
     /** Written beside the old file and then swapped: a power cut never leaves half a library. */
     @Synchronized fun save() { runCatching {
-        val tmp = File(dir, "library.new"); tmp.writeText(json.encodeToString(_data.value))
+        val tmp = File(dir, "library.new"); tmp.writeText(json.encodeToString(_data.value.copy(queuePosition = spot)))
         if (file.exists()) { val old = File(dir, "library.old"); old.delete(); file.renameTo(old) }
         tmp.renameTo(file); loud.writeText(json.encodeToString(levels.toMap()))
     } }
@@ -92,7 +94,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun keepSound(name: String, s: SoundSettings) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name } + OwnSound(name, s)) }
     fun dropSound(name: String) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name }) }
     fun keepCurve(c: EqCurve) = change { d -> d.copy(curves = listOf(c) + d.curves.filter { it.name != c.name }) }
-    fun keepQueue(q: QueueState, ms: Long) = change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, queuePosition = ms, repeat = q.repeat) }
+    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat) } }
 
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }
     fun listened(t: Track, seconds: Int) {
@@ -128,7 +130,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         change { d -> d.copy(
             liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
             playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders), hidden = d.hidden + o.hidden) }
+            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound), hidden = d.hidden + o.hidden) }
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
         return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before

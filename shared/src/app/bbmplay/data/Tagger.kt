@@ -13,7 +13,7 @@ object Tagger {
         work.mkdirs(); val meta = File(work, "tags.txt"); val pic = File(work, "cover.jpg"); val ext = extension(codec)
         val m = StringBuilder(";FFMETADATA1\n"); fun put(k: String, v: String?) { if (!v.isNullOrBlank()) m.append(k).append('=').append(esc(v)).append('\n') }
         put("title", t.title); put("artist", t.artist); put("album", t.album?.name); put("date", t.year)
-        lyrics?.let { l -> put("lyrics", if (l.synced) l.lines.joinToString("\n") { "[%02d:%02d.%02d]%s".format(it.start / 60_000, it.start / 1000 % 60, it.start / 10 % 100, it.text) } else l.lines.joinToString("\n") { it.text }) }
+        lyrics?.let { l -> put("lyrics", if (l.synced) l.lines.joinToString("\n") { "[%02d:%02d.%02d]%s".format(java.util.Locale.ROOT, it.start / 60_000, it.start / 1000 % 60, it.start / 10 % 100, it.text) } else l.lines.joinToString("\n") { it.text }) }
         // Ogg keeps its picture as a text tag.
         if (ext == "opus" && cover != null) put("METADATA_BLOCK_PICTURE", java.util.Base64.getEncoder().encodeToString(block(cover)))
         meta.writeText(m.toString()); val attach = cover != null && ext in listOf("m4a", "flac", "mp3"); if (attach) pic.writeBytes(cover!!)

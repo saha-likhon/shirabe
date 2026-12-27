@@ -50,6 +50,10 @@ Filename: "{app}\1-wave.exe"; Description: "Open 1-wave"; Flags: nowait postinst
 ; an update from inside the app opens it again
 Filename: "{app}\1-wave.exe"; Flags: nowait; Check: Relaunch
 
+[UninstallRun]
+; the app may still be playing in the tray
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im 1-wave.exe"; Flags: runhidden; RunOnceId: "CloseApp"
+
 [Code]
 function Relaunch: Boolean;
 begin
