@@ -36,6 +36,19 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
+### On Windows and Linux
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/desktop-home.png" width="100%" alt="1-wave desktop Home with My station and Play it again"></td>
+<td width="50%" valign="top" align="center"><strong>Discover</strong><br><br><img src="docs/images/desktop-discover.png" width="100%" alt="1-wave desktop recommendations, Because you played Akhil"></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><strong>Lyrics</strong><br><br><img src="docs/images/desktop-lyrics.png" width="100%" alt="1-wave desktop vinyl player with Hinglish lyrics"></td>
+<td width="50%" valign="top" align="center"><strong>Up next</strong><br><br><img src="docs/images/desktop-up-next.png" width="100%" alt="1-wave desktop player with Up next queue"></td>
+</tr>
+</table>
+
 ## What's new in 1.0.6, the first release
 
 All your music in one app, without ads and without an account.
