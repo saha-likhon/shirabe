@@ -103,7 +103,8 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     val b = FloatArray(n / 4); java.nio.ByteBuffer.wrap(raw, 0, n).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(b)
                     any = true; pipe.put(b); if (pipe.size >= 6) ready = true
                 }
-                if (!any && !stop) error = entry?.error?.let { if (it is HttpError) "YouTube stopped sending this song" else it.message } ?: "This sound can't be read"
+                // Pulled to the very end there is nothing left to read, and nothing wrong.
+                if (!any && !stop && (startMs == 0L || lengthMs - startMs > 1500 || entry?.error != null)) error = entry?.error?.let { if (it is HttpError) "YouTube stopped sending this song" else it.message } ?: "This sound can't be read"
             } catch (_: InterruptedException) {} catch (e: Throwable) { if (!stop) error = e.message ?: "This song can't be played" }
             if (!stop) runCatching { pipe.put(end) }; ready = true
         }
@@ -160,7 +161,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     var got = v.take(b, 0, n, 1f, 1f)
                     if (v.over) {
                         val measuredEnd = v
-                        if (v.cut) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.entry?.error?.message ?: "The connection broke off") } }
+                        if (v.cut || v.p.track.live) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.entry?.error?.message ?: "The connection broke off") } }
                         else if (a != null && a.error == null) { got += a.take(b, got, n - got, 1f, 1f); now = a; after = null; measuredEnd.close(); tell = { listener?.advanced() } }
                         else { now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
                     } else if (got == 0) { v.ready = false; if (!v.over) { lock.wait(5); v.ready = v.hasMore() }; return@synchronized }
@@ -170,13 +171,14 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                 o = out; if (o == null) ask = Triple(v, rate, if (sound.pure && v.p.track.lossless) 24 else 16)
             }
             ask?.let { (v, r, bits) -> o = opened(v, r, bits) }
-            o?.let { it.hold(false); Meter.feed(b, n, rate); it.write(b, n) }
+            // Unplugged: the next round opens whatever the computer plays through now.
+            o?.let { x -> try { x.hold(false); Meter.feed(b, n, rate); x.write(b, n) } catch (_: Exception) { synchronized(lock) { if (out === x) out = null }; runCatching { x.close() }; Thread.sleep(200) } }
             tell?.invoke()
         }
     }
     /** Opening the speakers can take a moment: outside the lock, so that the window never waits for it. */
     private fun opened(v: Voice, r: Int, bits: Int): Output? { val x = runCatching { open(r, bits) }; val n = x.getOrNull()
-        val fits = synchronized(lock) { if (n == null) { if (now === v) { now = null; on = false; v.close() }; false } else if (rate == r && out == null) { out = n; true } else false }
+        val fits = synchronized(lock) { if (n == null) { if (now === v) { broke = v.positionMs; now = null; on = false; v.close() }; false } else if (rate == r && out == null) { out = n; true } else false }
         if (n == null) listener?.failed(v.p.track, "No sound device: ${x.exceptionOrNull()?.message}") else if (!fits) n.close(); return n.takeIf { fits } }
     private var fadeAt = 0f; /** Whether the player was told that the song is still on its way. */ @Volatile private var said = false; private var dry = 0L
     private fun voice(p: Playable, ms: Long) = Voice(p, ms, sound)
@@ -193,7 +195,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     private fun probe(p: Playable): Int? = if (!p.stream.local) null else runCatching { val pr = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", p.stream.url).redirectErrorStream(true).start(); Regex("Audio:.*?(\\d+) Hz").find(pr.inputStream.bufferedReader().readText())?.groupValues?.get(1)?.toInt() }.getOrNull()
     override fun next(p: Playable?) = synchronized(lock) { after?.close(); after = p?.let { voice(it, 0) }; wanted = p }
     override fun play() { synchronized(lock) { if (now != null) on = true; lock.notifyAll() }; listener?.changed() }
-    override fun pause() { synchronized(lock) { on = false; lock.notifyAll() }; listener?.changed() }
+    override fun pause() { synchronized(lock) { on = false; if (now?.ready == false) gainNow = 0f; lock.notifyAll() }; listener?.changed() }
     override fun seek(ms: Long) = synchronized(lock) { val v = now ?: return@synchronized; fading?.close(); fading = null; if (v.p.track.live) return@synchronized; v.close(); gainNow = 0f; out?.flush(); now = voice(v.p, ms); said = true; lock.notifyAll() }
     override fun volume(v: Float) { gain = v.coerceIn(0f, 1f).let { it * it } }
     override fun sound(s: SoundSettings) = synchronized(lock) {
@@ -224,8 +226,9 @@ class Speakers(private val rate: Int, bits: Int) : FfmpegEngine.Output {
             if (w == 3) { val x = (b[i] * 8388608.0).roundToInt().coerceIn(-8388608, 8388607); buf[i * 3] = x.toByte(); buf[i * 3 + 1] = (x shr 8).toByte(); buf[i * 3 + 2] = (x shr 16).toByte() }
             else { val f = b[i] * 32768.0; val r = Math.rint(f); val x = (if (f == r) r else Math.rint(f + rnd.nextDouble() - rnd.nextDouble())).toInt().coerceIn(-32768, 32767); buf[i * 2] = x.toByte(); buf[i * 2 + 1] = (x shr 8).toByte() }
         }
-        line.write(buf, 0, buf.size)
+        if (line.write(buf, 0, buf.size) > 0) dead = 0 else if (++dead > 5) throw IOException("The sound device has gone")
     }
+    private var dead = 0
     override fun hold(on: Boolean) { if (on == line.isRunning) if (on) line.stop() else line.start() }
     override fun flush() { line.flush() }
     override fun close() { line.stop(); line.flush(); line.close() }

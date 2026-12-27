@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import app.bbmplay.*
@@ -55,16 +56,35 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
 @Composable fun Modifier.grab(st: ScrollableState, sideways: Boolean = false, turned: Boolean = false, fling: FlingBehavior = ScrollableDefaults.flingBehavior()): Modifier { if (LocalForm.current != Form.Desk) return this; val w = if (turned) 1f else -1f
     return draggable(rememberDraggableState { st.dispatchRawDelta(it * w) }, if (sideways) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { st.stopScroll() }, onDragStopped = { v -> st.scroll { with(fling) { performFling(v * w) } } }) }
 
+/** How many lines one notch of the wheel is worth on Windows; elsewhere nobody sets it, and the wheel stays as it is there. */
+var lines: ((PointerEvent) -> Float)? = null
+/** What a page still has to go, and how fast it goes. */
+private class Glide(val st: ScrollableState) { private var left = 0f; private var speed = 0f; private var quick = false; private var job: Job? = null
+    fun add(px: Float, fine: Boolean, scope: CoroutineScope) { if (left * px < 0f) { left = 0f; speed = 0f }; left += px; quick = fine
+        if (job?.isActive != true) job = scope.launch { try { st.scroll(MutatePriority.UserInput) { var last = 0L; var on = true
+            // A pull that never overshoots, worked out exactly for the time that has passed: a late picture is a longer step and not a slower one.
+            while (on) withFrameNanos { t -> val dt = if (last == 0L) 1 / 60f else ((t - last) / 1e9f).coerceIn(0f, 0.05f); last = t; val w = if (quick) 48f else 24f; val c = speed - w * left; val e = exp(-w * dt); val x = (c * dt - left) * e; val step = x + left; speed = (speed - w * c * dt) * e; left = -x
+                if (abs(left) < 0.5f && abs(speed) < 30f) { scrollBy(step + left); on = false } else if (abs(scrollBy(step) - step) > 0.5f) on = false } } } finally { left = 0f; speed = 0f } } } }
+/** The wheel in a window. Compose runs each notch at one fixed speed and then stands still until the next, so that a page jerks along under a calm hand. Here every notch only moves the goal, and the page follows it without a stop. [first]: before anything on the page is asked. */
+@Composable fun Modifier.wheel(st: ScrollableState, turned: Boolean = false, first: Boolean = false, view: () -> Int = { 0 }): Modifier { val much = lines; if (much == null || LocalForm.current != Form.Desk) return this; val scope = rememberCoroutineScope(); val g = remember(st) { Glide(st) }
+    return pointerInput(st, turned) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(if (first) PointerEventPass.Initial else PointerEventPass.Main); if (e.type != PointerEventType.Scroll || e.keyboardModifiers.isCtrlPressed || e.changes.any { it.isConsumed }) continue
+        val y = e.changes.fold(0f) { a, c -> a + c.scrollDelta.y } * if (turned) -1 else 1; if (y == 0f || !(if (y > 0) st.canScrollForward else st.canScrollBackward)) continue
+        e.changes.forEach { it.consume() }; g.add(y * much(e) * view().let { if (it > 0) it else size.height } / 20f, abs(y - y.roundToInt()) > 0.001f, scope) } } } }
+
 /** A column that scrolls, with the scroller. */
-@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).grab(s).verticalScroll(s) }
+@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).grab(s).verticalScroll(s).wheel(s) { s.viewportSize } }
 
 /** Whether this is drawn inside a page, and not in a window above it. */
 val LocalPage = staticCompositionLocalOf { false }
 /** Tells the shell when a page has gone up under the clock, which then gets a ground of its own. At rest the page's colours reach the edge of the glass. */
 @Composable private fun Under(top: Dp, away: () -> Boolean) { if (!LocalPage.current || top <= 0.dp) return; val nav = LocalApp.current.nav; LaunchedEffect(Unit) { snapshotFlow(away).collect { nav.under = it } } }
 
+/** How wide the list is that this stands in. */
+private val LocalRoom = compositionLocalOf<State<Dp>?> { null }
+/** Hands the width to what is inside. In a list it is known before a row is built: asked for with BoxWithConstraints it would only come while the row is measured, and a whole shelf would then be built in one go within one picture. */
+@Composable fun Room(content: @Composable (Dp) -> Unit) { val r = LocalRoom.current; if (r != null) content(r.value) else BoxWithConstraints { content(maxWidth) } }
 /** A list, with the scroller. */
 @Composable fun Rows(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), contentPadding: PaddingValues = PaddingValues(), reverseLayout: Boolean = false, verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: LazyListScope.() -> Unit) { val r = remember(state, reverseLayout) { Rowed(state, reverseLayout) }
     Under(contentPadding.calculateTopPadding()) { state.canScrollBackward }
     val rise = LocalApp.current.nav.rise; val was = remember { rise }; LaunchedEffect(rise) { if (rise != was && !reverseLayout) { if (state.firstVisibleItemIndex > 6) state.scrollToItem(6); state.animateScrollToItem(0) } }
-    LazyColumn(modifier.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()).grab(state, turned = reverseLayout), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) }
+    val room = remember { mutableStateOf(0.dp) }; CompositionLocalProvider(LocalRoom provides room) { LazyColumn(modifier.layout { m, c -> room.value = c.maxWidth.toDp(); val x = m.measure(c); layout(x.width, x.height) { x.place(0, 0) } }.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()).grab(state, turned = reverseLayout).wheel(state, reverseLayout, true), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) } }

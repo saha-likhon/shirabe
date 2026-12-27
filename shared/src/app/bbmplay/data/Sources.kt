@@ -66,8 +66,7 @@ object Radio {
 
 /** The user's own music server: Navidrome, Jellyfin with its plugin, Gonic, Ampache. It sends files as they are. */
 class Server(private val host: String, private val user: String, private val password: String) {
-    private fun url(method: String, extra: String = ""): String {
-        val salt = java.util.UUID.randomUUID().toString().take(10)
+    private fun url(method: String, extra: String = "", salt: String = java.util.UUID.randomUUID().toString().take(10)): String {
         val token = java.security.MessageDigest.getInstance("MD5").digest((password + salt).toByteArray()).joinToString("") { "%02x".format(it) }
         return "${host.trimEnd('/')}/rest/$method.view?u=${Net.enc(user)}&t=$token&s=$salt&v=1.16.1&c=1-wave&f=json$extra"
     }
@@ -79,7 +78,8 @@ class Server(private val host: String, private val user: String, private val pas
     suspend fun ping() { ask("ping") }
     /** Plays from a fresh address each time, so that no password stands in the library. */
     fun stream(id: String) = url("stream", "&id=${Net.enc(id)}&format=raw")
-    fun art(id: String) = url("getCoverArt", "&id=${Net.enc(id)}&size=600")
+    /** A cover keeps its address, or it would be fetched anew each time it is seen. */
+    fun art(id: String) = url("getCoverArt", "&id=${Net.enc(id)}&size=600", "c0ver" + Integer.toHexString("$host $user".hashCode()))
     private fun track(s: kotlinx.serialization.json.JsonElement) = Track(s["id"].str.orEmpty(), s["title"].str.orEmpty(), listOf(Ref(s["artist"].str.orEmpty())), s["album"].str?.let { Ref(it, s["albumId"].str) },
         s["coverArt"].str?.let { "server:$it" }, s["duration"].long?.toInt() ?: 0, source = Source.Server,
         quality = listOfNotNull(s["suffix"].str?.uppercase(), s["bitDepth"].long?.takeIf { it > 0 }?.let { "$it-bit" }, s["samplingRate"].long?.takeIf { it > 0 }?.let { "${it / 1000.0} kHz".replace(".0 ", " ") }, s["bitRate"].long?.takeIf { s["bitDepth"].long == null }?.let { "$it kbps" }).joinToString(" "))

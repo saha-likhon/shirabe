@@ -61,7 +61,7 @@ import java.time.format.*
 
 /** The picture from edge to edge at its full sharpness, and beyond its edges a soft copy of itself that fills the screen. */
 @Composable private fun Wall(art: String?, side: Boolean, breath: () -> Float) { val app = LocalApp.current; if (art == null) return
-    Box(Modifier.fillMaxSize()) { if (app.platform.blurs) Art(art, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.85f }.blur(70.dp), RectangleShape, 300)
+    Box(Modifier.fillMaxSize()) { if (app.platform.blurs) Art(art, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.85f }.blur(70.dp), RectangleShape, 300, soft = true)
         BoxWithConstraints(Modifier.fillMaxSize()) { val big = if (side) maxHeight else maxWidth; val m = if (side) Modifier.align(Alignment.CenterStart).fillMaxHeight().width(big) else Modifier.align(BiasAlignment(0f, -0.16f)).fillMaxWidth().height(big)
             Box(m.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; val z = 1f + 0.045f * breath(); scaleX = z; scaleY = z }.drawWithContent { drawContent(); drawRect(if (side) Brush.horizontalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent) else Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black, 0.80f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }) { Art(art, Modifier.fillMaxSize(), RectangleShape, 1440) } } } }
 

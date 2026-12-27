@@ -21,6 +21,8 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 $out = Join-Path $env:RUNNER_TEMP 'try.log'
+# A new Windows welcomes its user with a page over everything: it would be looked at in place of the app.
+Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker, WebExperienceHostApp -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
 $app = Start-Process $exe -PassThru
 $count = 0
 foreach ($i in 1..60) {

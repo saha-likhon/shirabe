@@ -51,12 +51,15 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 1.0.7
 
-- **Smooth on Windows:** the pauses and jumps during playback are fixed. The app no longer redraws the whole window every few seconds, moving light costs far less to draw, and memory is tidied without stopping the picture. This covers Intel, AMD Ryzen and Snapdragon PCs
-- **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
+- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is about three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. The mouse wheel carries the page along without a stop. Made for Intel, AMD Ryzen and Snapdragon PCs
+- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on. If a graphics driver crashes, the next start chooses a safer way. What went wrong is written down on your PC only
+- **Press the song at the bottom to open the player:** it grows out of the bar, the cover flies to its place, and closing brings it back
+- **Sharp covers everywhere:** every cover is fetched in the size it is shown at, up to 2880 x 2880. Videos show their wide picture without black bars, and a cover that could not be loaded is tried again
+- **Better small players:** the strip, the card, the square and the tall one are all tidied up on Windows, Linux and Android
+- **Simple with the TV remote:** Back closes the player and lands on Pause in the song bar, Up returns to the exact place in the list, and a line above the bar says where each key leads
 - **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
-- **Better with the remote:** the selected item stands out more, Back returns to the same tile, holding OK opens the menu only once, and the equaliser can be left with one press
-- **Small floating player:** change the volume with the mouse wheel, use the keyboard, resize it by the corner, and read the line being sung
-- **More reliable playback:** if the connection breaks in the middle of a song, it continues from the same place instead of falling silent. Play also works again after the last song of a queue
+- **Playback you can rely on:** the loading circle ends with the first sound. A broken connection or a song that cannot be played no longer loses your place, and nothing starts by itself after you press pause
+- **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
 
 ## What's new in 1.0.6, the first release
 
