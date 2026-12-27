@@ -2,4 +2,9 @@
 <resources>
     <!-- Lavender from the icon artwork, used behind the adaptive icon. -->
     <color name="ic_launcher_background">#D3C4E5</color>
+    <color name="ic_launcher_mint">#B9E7D2</color>
+    <color name="ic_launcher_lavender">#D3C4E5</color>
+    <color name="ic_launcher_starlight">#F7E3B0</color>
+    <color name="ic_launcher_rose">#F9DCE4</color>
+    <color name="window_background">#0F1115</color>
 </resources>
