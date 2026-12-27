@@ -15,12 +15,12 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 
 | Feature | Shirabe | Evidence | Hibiki does better |
 |---|---|---|---|
-| InnerTube search | basic | `InnerTube.search/searchFiltered`: 3 sequential filtered calls + fallback; no continuation, playlists/videos, error diagnosis | `InnertubeClient.searchDetailed` (3,020L): merged ranking, problem/visitorData diagnosis |
-| InnerTube home | basic | `InnerTube.home`: one `FEmusic_home` browse; no continuation, mix tiles, charts fallback | `homeDetailed`: continuation, playlist/album/artist/mix tiles, charts fallback, visitorData refresh |
+| InnerTube search | basic (albums/artists phone-empty, fixed, untested) | 3 filtered calls now parallel; album/artist list rows (no videoId) parsed via parseListItemCard — dropping them emptied those tabs; unfiltered fill if a tab empty. Still no continuation/playlists/videos | `searchDetailed`: merged ranking, diagnosis |
+| InnerTube home | basic | FEmusic_home + continuation + charts fallback; shelves cached on disk (HomeCache) for instant render + background refresh, skeleton first load | `homeDetailed`: continuation, tiles, visitorData refresh |
 | Album page | basic | `InnerTube.album`: header + items; no continuation/description/related | `browseTracks/getPlaylist`: params-aware, continuation paging, unavailable-track flags |
 | Artist page | basic | `InnerTube.artist`: undifferentiated walk; no singles split, subscribers, related | Subscribed-artist library with subscriber counts; no dedicated artist model either |
 | Stream resolution | basic+ (phone-failed, reworked, untested) | Phone test: no song played with ANDROID_MUSIC/ANDROID/WEB_REMIX chain. Now Hibiki chain: VISIONOS 1.02/1.04/Safari (guest, fresh visitorData, LOGIN_REQUIRED refresh+retry) -> ANDROID 20.10.38 -> WEB_REMIX+sts; per-client UA on player AND stream (UaDataSource fragment / download header); per-client failure reasons in UI+log; cache/single-flight/failure memory kept; sequential (no parallel race), ciphered skipped | Parallel client race, failed-client exclusion |
-| Related/autoplay | basic | `InnerTube.related` next+RDAMVM, 15 taken; IDs dropped | No public related API in Hibiki data layer either |
+| Related/autoplay | basic (lazy, untested) | Tapped song resolves+plays alone; related/list tracks resolve lazily in background and append (preceding inserted in front); new tap cancels old jobs; row spinner while resolving. Was >60s tap-to-play | No public related API in Hibiki either |
 | Sign-in | basic | Cookie in plain DataStore, SAPISID-presence only, hardcoded account-name fallback | `OnlineAuth`: visitorData/dataSyncId/session index, verified vs rejected states, account name/email |
 | Likes sync | basic | `Repo.toggleLike`→`setLiked` only; no dislike, no account library fetch, failures swallowed | Like/dislike/none + account playlists/liked albums/library fetch |
 | Subscribe sync | missing | `followArtist` writes Room only; no subscribe endpoint | `subscribe` endpoint + persisted subscriptions + feed |
@@ -85,15 +85,15 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 |---|---|---|---|
 | Skeleton/CI/APK artifact | basic | Debug APK workflow only; CI/phone test pending per PLAN | Shipped maturity: v0.5.59, fastlane changelogs (no CI in snapshot either) |
 | Search tabs/suggestions | basic | Tabs+suggestions; no recents, hardcoded labels | Debounce, cached results restored, subscriber counts |
-| Home recommendations | basic (phone-empty, fixed, untested) | Signed-out home was empty: parser dropped playlist/mix cards + two-row songs. Now keeps all card kinds, one continuation, FEmusic_charts fallback when no songs, visitorData bootstrap | Hero card, greeting, shelf de-duplication |
+| Home recommendations | basic (untested) | Signed-out cards kept + charts fallback; disk cache renders instantly, skeleton while first load, empty-state never during loading | Hero card, greeting, shelf de-duplication |
 | Album/artist screens | basic | Art/play-all/save/follow; no singles/description/subscribers/related | Generic browse tiles + persisted subscribe state |
 | Artwork/shimmer/error | basic | Coil defaults; no placeholder/shimmer | Gradient placeholder, companion fallback, anti-flash (also no shimmer) |
 | Bottom nav | complete | 4-item bar + mini player | 3 tabs + drawer, more destinations |
 | Material You | complete | Dynamic color toggle, instant | Dynamic + character recolor + Liquid Glass |
 | Light/dark/AMOLED | complete | SYSTEM/LIGHT/DARK/AMOLED | No SYSTEM; deeper AMOLED blackening |
 | Player styles/blur | missing | Fixed square artwork, no blur | 3 art modes, lyrics blur, visualizer styles |
-| bn+en language | basic | 25 strings each, instant switch; most UI hardcoded English | English-only — Shirabe ahead |
-| Companion themes | basic | 4 palettes + same static icon; no characters/expressions | 11 characters × expressions/poses, greetings, per-character icons |
+| bn+en language | basic+ | 58 strings each; ALL Settings strings in resources en+bn incl. theme/companion chips, About+credits; other screens still partly hardcoded English | English-only — Shirabe ahead |
+| Companion themes | basic | 4 palettes + same static icon; system nav/status bar colours + light/dark appearance flags follow theme (AMOLED black bar); no characters/expressions | 11 characters × expressions/poses, greetings, per-character icons |
 | App shortcuts | basic | 3 static, same icon; liked opens Library only | None — Shirabe ahead |
 | Modules/extensions | missing | No manager/loader/sandbox despite PLAN step 11 | Hibiki also has none |
 | Update check | basic | Manual, tag+URL, no version compare | Version compare, auto-check, notification+snooze |
