@@ -24,6 +24,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Install audio test dependency
+        run: sudo apt-get update -q && sudo apt-get install -y ffmpeg
       - name: Install Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Compile and run unit tests
