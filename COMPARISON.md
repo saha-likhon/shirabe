@@ -19,7 +19,7 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 | InnerTube home | basic | `InnerTube.home`: one `FEmusic_home` browse; no continuation, mix tiles, charts fallback | `homeDetailed`: continuation, playlist/album/artist/mix tiles, charts fallback, visitorData refresh |
 | Album page | basic | `InnerTube.album`: header + items; no continuation/description/related | `browseTracks/getPlaylist`: params-aware, continuation paging, unavailable-track flags |
 | Artist page | basic | `InnerTube.artist`: undifferentiated walk; no singles split, subscribers, related | Subscribed-artist library with subscriber counts; no dedicated artist model either |
-| Stream resolution | basic | `InnerTube.stream`: 3 clients sequential, hardcoded `signatureTimestamp=20000`, ciphered skipped, no cache/single-flight | Parallel client race, real cached sts (`OnlineSts`), 64-entry cache, single-flight, failed-client exclusion, typed problems |
+| Stream resolution | basic+ (Group 2, CI pending) | `InnerTube.streamResult`: 64-entry cache w/ URL-expiry, single-flight, failure memory/backoff, typed `StreamError`, real cached sts, 3 clients sequential w/ network retry; no parallel race, ciphered skipped | Parallel client race, failed-client exclusion |
 | Related/autoplay | basic | `InnerTube.related` next+RDAMVM, 15 taken; IDs dropped | No public related API in Hibiki data layer either |
 | Sign-in | basic | Cookie in plain DataStore, SAPISID-presence only, hardcoded account-name fallback | `OnlineAuth`: visitorData/dataSyncId/session index, verified vs rejected states, account name/email |
 | Likes sync | basic | `Repo.toggleLike`→`setLiked` only; no dislike, no account library fetch, failures swallowed | Like/dislike/none + account playlists/liked albums/library fetch |
@@ -48,36 +48,36 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 
 | Feature | Shirabe | Evidence | Hibiki does better |
 |---|---|---|---|
-| Background playback | complete | Foreground `MediaLibraryService`, wake mode, START_STICKY | Persisted queue+position, error skip/stream re-resolve |
-| Notification | complete | DefaultMediaNotification + metadata artwork | Session alive while paused; play restores queue after process death |
+| Background playback | complete | Foreground `MediaLibraryService`, wake mode, START_STICKY, persisted queue+position restore (Group 2, CI pending), expired-URL re-resolve once | Error skip to next track |
+| Notification | complete | DefaultMediaNotification + metadata artwork; play restores persisted queue after process death (Group 2, CI pending) | Session alive while paused |
 | Lock-screen controls/artwork | basic | System media-session only | Full `LockScreenActivity`: art, transport, lyrics, visualizer, theme |
 | Queue play-next / add | complete | `playNext()`/`addToQueue()` | Pending-action queue before controller connects; expired-URL re-resolve |
 | Queue reorder | basic | Up/down buttons, no drag | Hibiki has none — Shirabe ahead |
 | Queue clear | missing | No function/UI | Hibiki also lacks it |
-| Shuffle / repeat | complete | Controller flags synced | Persisted/restored with queue |
+| Shuffle / repeat | complete | Controller flags synced + persisted/restored with queue (Group 2, CI pending) | Parity |
 | Gapless | basic | One playlist; streams pre-resolved sequentially, no refresh | Ranged fetching, tuned LoadControl, retry instead of stall |
 | Crossfade | missing | No code (PLAN: later) | Hibiki also has none |
 | Mini player | basic | Art/title/play/next; no progress/prev/close | Progress bar + glass card, survives restore |
 | Now Playing | complete | Art, scrub, shuffle/repeat, like, download, queue, lyrics/EQ/speed/sleep/video | 1,446-line screen: art modes, dislike, pitch, reverse, sleep countdown |
 | Video mode | basic | Audio↔video swap keeping position; fixed 16:9, no quality/fullscreen/PiP, next track reverts | Merged video+audio streams, quality picker, fullscreen, gestures, audio fallback |
-| Visualizer in-app | basic | 32 bars but needs RECORD_AUDIO and taps session 0 (MediaController cast fails) | FFT on player's own PCM post-EQ, no mic permission, styles/settings |
+| Visualizer in-app | basic+ (Group 2, CI pending) | Own PCM FFT processor (`FftVisualizer`), 32 bars, no RECORD_AUDIO (permission removed), surface-gated analysis; no styles/settings, pre-EQ tap | FFT post-EQ, styles/settings |
 | Visualizer floating | missing | No overlay code/permission | `FloatingVisualizer` overlay over other apps |
 | Visualizer lock-screen | missing | Despite PLAN step 4 | Full-screen-intent lock visualizer + FFT wave |
 | Audio focus | complete | `handleAudioFocus=true` | Parity |
 | Headphone unplug | basic | Pauses on noisy; no resume-on-reconnect | Parity (also no reconnect-resume) |
 | Speed | basic | 0.5–2x presets persisted | 0.25–4x + pitch ±12 + reverse playback |
 | Sleep timer | basic | Preset minutes, dies with ViewModel, no end-of-song | Service-owned persisted timer, custom up to 24h, end-of-song, countdown |
-| EQ presets | basic | Device audiofx presets; saved bands can override preset after restart | Own 10-band DSP, built-in+user presets, import/export, quick bar |
+| EQ presets | basic | Device audiofx presets, live-apply + sliders follow, preset/custom mutually exclusive (Group 2, CI pending) | Own 10-band DSP, built-in+user presets, import/export, quick bar |
 | EQ custom bands | basic | Sliders persisted; no named preset | Named user presets, pre-amp, limiter |
-| Bass boost / virtualizer | basic | Sliders write Settings only — not live-applied until re-attach | Live DSP application + stereo widening |
+| Bass boost / virtualizer | basic+ (Group 2, CI pending) | Sliders live-apply to attached effects + persist | Live DSP application + stereo widening |
 | Loudness | missing | No effect | DSP loudness gain in presets |
 | Per-output EQ memory | missing | Single global prefs | Hibiki also has none |
 | Android Auto | basic | Browse tree exists but items unresolved — Auto playback won't start; no search | No browse tree — Shirabe ahead on browsing |
-| Bluetooth/media buttons | basic | Receiver+session; no playback resumption | Resumption rebuilds persisted queue for BT/system play |
+| Bluetooth/media buttons | basic+ (Group 2, CI pending) | Receiver+session; service restores persisted queue on start/toggle (BT resumption untested on device) | Resumption rebuilds persisted queue for BT/system play |
 | Share/open links | basic | Opens YTM/YT links, plays as "Shared song" no metadata; no share-out | Handles more link hosts; also no share-out |
 | Scrobbling | missing | No code | Hibiki also has none |
-| QS tile | basic | Title/artist toggle, optimistic flip, dead after process death | Live controller tile, queue restore, long-press |
-| Widgets | basic | 1 widget, in-memory state lost on death, no progress/favorite | 4 widgets, progress/favorite/up-next/opacity, persisted render+resume |
+| QS tile | basic+ (Group 2, CI pending) | Toggle restores persisted queue after process death; still optimistic flip, no long-press | Live controller tile, long-press |
+| Widgets | basic | 1 widget; play restores persisted queue (Group 2), render state still in-memory, no progress/favorite | 4 widgets, progress/favorite/up-next/opacity, persisted render |
 
 ## UI / look / release
 
