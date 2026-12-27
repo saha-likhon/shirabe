@@ -48,7 +48,8 @@ class FloatingVisualizerService : Service() {
 
     private val invalidateLoop = object : Runnable {
         override fun run() {
-            overlayView?.invalidate()
+            if (destroyed) return
+            runCatching { overlayView?.invalidate() }
             handler.postDelayed(this, FRAME_MS)
         }
     }
@@ -174,6 +175,10 @@ class FloatingVisualizerService : Service() {
         private val rect = RectF()
 
         override fun onDraw(canvas: Canvas) {
+            runCatching { drawBars(canvas) }
+        }
+
+        private fun drawBars(canvas: Canvas) {
             super.onDraw(canvas)
             val levels = VisualizerBus.levels.value
             if (levels.isEmpty() || width == 0 || height == 0) return
