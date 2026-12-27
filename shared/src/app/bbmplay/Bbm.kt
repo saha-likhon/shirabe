@@ -144,7 +144,7 @@ class Bbm(val platform: Platform) {
 }
 
 /** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
-suspend fun Bbm.words(t: Track): Lyrics? { if (t.seconds !in 1..3600) repeat(50) { if (player.queue.value.current?.id != t.id) return LyricsFinder.find(t); val ms = player.durationMs; if (ms > 0) return LyricsFinder.find(t.copy(seconds = (ms / 1000).toInt())); delay(200) }; return LyricsFinder.find(t) }
+suspend fun Bbm.words(t: Track): Lyrics? { if (t.seconds !in 1..3600) repeat(6) { if (player.queue.value.current?.id != t.id) return LyricsFinder.find(t); val ms = player.durationMs; if (ms > 0) return LyricsFinder.find(t.copy(seconds = (ms / 1000).toInt())); delay(200) }; return LyricsFinder.find(t) }
 
 /** The line being sung, for places outside the app: lock screen, notification, taskbar. Null when the song has no timed words. */
 class Verse(app: Bbm) { private val _line = MutableStateFlow<String?>(null); val line: StateFlow<String?> = _line
