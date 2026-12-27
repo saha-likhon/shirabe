@@ -2,18 +2,20 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 1.0.7 · Developed by Aakash Sharma</p>
+Windows and Linux 1.0.8 · Android and Android TV 1.0.7 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 1.0.7
+## Download 1-wave
+
+Choose the file for your device. The signed Android phone and TV downloads remain at 1.0.7. Keep your current Android installation to retain your library.
 
 | Device | File |
 | --- | --- |
 | Android phone or tablet (Android 8 or newer) | [1-wave-1.0.7-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android.apk) |
 | Android TV, Google TV, Fire TV | [1-wave-1.0.7-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.7-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-1.0.7-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.7-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-1.0.7-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Linux-x86_64.AppImage) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.8-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-1.0.8-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.8-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.deb) |
+| Other x86-64 Linux distributions | [1-wave-1.0.8-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -51,25 +53,14 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 1.0.7
+## What's new in 1.0.8 for Windows and Linux
 
-All your music in one app, without ads and without an account. Already have 1.0.6? Install this over it. Your library, playlists and settings stay.
-
-- **Smooth on Windows 10 and 11:** scrolling two to three times as fluid, mouse wheel without a stop, for Intel, AMD Ryzen and Snapdragon PCs.
-- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on.
-- **Press the song at the bottom to open the player:** it grows out of the bar and the cover flies to its place.
-- **Sharp covers everywhere:** every cover fetched in the size it is shown at, up to 2880 x 2880.
-- **Better small players:** the strip, the card, the square and the tall one tidied up on Windows, Linux and Android.
-
-## What's new in 1.0.7
-
-All your music in one app, without ads and without an account. Already have 1.0.6? Install this over it. Your library, playlists and settings stay.
-
-- **Smooth on Windows 10 and 11:** scrolling two to three times as fluid, mouse wheel without a stop, for Intel, AMD Ryzen and Snapdragon PCs.
-- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on.
-- **Press the song at the bottom to open the player:** it grows out of the bar and the cover flies to its place.
-- **Sharp covers everywhere:** every cover fetched in the size it is shown at, up to 2880 x 2880.
-- **Better small players:** the strip, the card, the square and the tall one tidied up on Windows, Linux and Android.
+- Click the song in the bottom bar to open the player. Scroll through Settings with the wheel or drag with the mouse.
+- The player schedules less work while hidden and limits artwork memory on lower-memory systems. Some long frames remain possible on Windows.
+- The equaliser handles incomplete or out-of-range saved settings.
+- The playback indicator checks whether audio has already started. Artwork can fall back to a cached cover.
+- Lyrics are hidden by default. You can retry empty results. Mixed Hindi and Punjabi transliteration uses per-word pronunciation rules.
+- Update downloads verify resumed byte ranges and limit repeated retries.
 
 ## Music from everywhere
 
@@ -100,7 +91,7 @@ All your music in one app, without ads and without an account. Already have 1.0.
 
 - YouTube Music itself is not lossless, up to about 160 kbps. True lossless comes from your own files, your own server, the FLAC concerts and FLAC radio stations.
 - The app talks directly to the services it plays from. It has no server of its own, no advertising and no tracking.
-- This is the app that was called BBM-play. It installs over the old version, and your library stays.
+- 1-wave is the music app. [1-play](https://github.com/xskysharma/1-play) is a separate video app.
 
 ## Build it yourself
 
