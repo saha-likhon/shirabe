@@ -393,6 +393,9 @@ class InnerTube(
                 is StreamResult.Failure -> {
                     // Don't hammer YouTube for a song that just failed.
                     val backoff = if (result.error == StreamError.NETWORK) 15_000L else 60_000L
+                    if (failureCache.size >= MAX_CACHE_ENTRIES) {
+                        failureCache.keys.firstOrNull()?.let { failureCache.remove(it) }
+                    }
                     failureCache[key] = result to (System.currentTimeMillis() + backoff)
                 }
             }

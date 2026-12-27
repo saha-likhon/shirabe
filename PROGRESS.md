@@ -329,3 +329,23 @@ theme incl. AMOLED black.
   UNPLAYABLE, probe past 1.2 MB, IOS_PRODUCER 0.10 itag-18 last
   resort. Sandbox: VISIONOS 0.1 OK plain audio, probes 206 at
   0 and 1.2 MB; IOS_PRODUCER 0.10 OK itag 18 direct.
+
+## Crash-loop fix (2026-12-27 night, run #115 phone evidence)
+- Owner: ~10 min playback OK, then app crashes on every entry.
+- Root cause: queue restore read `player.mediaItemCount` on the IO
+  dispatcher; ExoPlayer throws IllegalStateException off its
+  application thread. Only triggers once a queue is persisted (after
+  playing), so every later launch crash-looped. Same wrong-thread
+  reads in floating-visualizer sync and delayed-stop checks.
+- Fixes: all player reads on Main; restore fully guarded; service
+  scope has CoroutineExceptionHandler; DataStore corruption handlers
+  (settings/queue/home) reset to defaults; Settings flow + all
+  cold-start collectors fail-safe to defaults (onboarding gate can
+  no longer hang); Settings writes best-effort; queue load validates
+  and caps; Application class installs CrashLog before any screen;
+  Settings > About shows last crash log with copy/share/clear.
+- Long-playback hardening: bounded songCache (2000), capped lazy
+  queue fill (150+50), capped failure/solver caches, persisted
+  queue capped at 500, position save every 10 s. FFT processor was
+  already bounded/guarded; stream cache already capped at 64.
+- versionCode 7, versionName 1.0.0. Phone-untested until owner test.

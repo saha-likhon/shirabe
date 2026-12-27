@@ -304,11 +304,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.onboardingFolderUri.isNotBlank()
             if (!folderMode && !DeviceMusic.hasPermission(app)) return@launch
             _deviceLoading.value = true
-            val songs = DeviceMusic.scan(app, prefs)
-            cache(songs)
-            _deviceSongs.value = songs
-            deviceScanned = true
-            _deviceLoading.value = false
+            try {
+                val songs = DeviceMusic.scan(app, prefs)
+                cache(songs)
+                _deviceSongs.value = songs
+                deviceScanned = true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // MediaStore/SAF failure: keep the previous list, never crash.
+            } finally {
+                _deviceLoading.value = false
+            }
         }
     }
 
@@ -443,8 +450,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val updateResult: StateFlow<String?> = _updateResult.asStateFlow()
 
     /** Every song we have seen, so queue sync from the player can rebuild rows. */
-    private val songCache = mutableMapOf<String, Song>()
-    private fun cache(songs: List<Song>) { songs.forEach { songCache[it.id] = it } }
+    // Bounded: a device scan / long session must not grow this forever.
+    private val songCache = LinkedHashMap<String, Song>()
+    private fun cache(songs: List<Song>) {
+        songs.forEach { songCache[it.id] = it }
+        while (songCache.size > 2000) {
+            songCache.remove(songCache.keys.firstOrNull() ?: break)
+        }
+    }
 
     // Player source-error recovery: per song, which InnerTube clients
     // already produced a URL the player rejected, so each retry
@@ -547,22 +560,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    init {
+    /**
+     * Cold-start collectors must never crash the app: a corrupt
+     * DataStore/Room file surfaces as a flow exception, which in a bare
+     * viewModelScope.launch is an uncaught crash on every launch.
+     * On failure the in-memory defaults stay and the app still opens.
+     */
+    private fun <T> collectSafely(flow: Flow<T>, onValue: (T) -> Unit) {
         viewModelScope.launch {
-            settings.prefs.collect {
-                _prefs.value = it
-                _prefsLoaded.value = true
+            try {
+                flow.collect { onValue(it) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep defaults; storage layer self-heals on next write.
             }
         }
-        viewModelScope.launch { dao.liked().collect { list ->
+    }
+
+    init {
+        collectSafely(settings.prefs) {
+            _prefs.value = it
+            _prefsLoaded.value = true
+        }
+        // Even if prefs storage fails entirely, never hang on the
+        // blank onboarding gate: open with defaults.
+        viewModelScope.launch {
+            delay(3_000)
+            _prefsLoaded.value = true
+        }
+        collectSafely(dao.liked()) { list ->
             _liked.value = list
             _likedIds.value = list.map { it.id }.toSet()
-        } }
-        viewModelScope.launch { dao.history().collect { _history.value = it } }
-        viewModelScope.launch { dao.downloads().collect { _downloaded.value = it } }
-        viewModelScope.launch { dao.playlists().collect { _playlists.value = it } }
-        viewModelScope.launch { dao.savedAlbums().collect { _savedAlbums.value = it } }
-        viewModelScope.launch { dao.followedArtists().collect { _followedArtists.value = it } }
+        }
+        collectSafely(dao.history()) { _history.value = it }
+        collectSafely(dao.downloads()) { _downloaded.value = it }
+        collectSafely(dao.playlists()) { _playlists.value = it }
+        collectSafely(dao.savedAlbums()) { _savedAlbums.value = it }
+        collectSafely(dao.followedArtists()) { _followedArtists.value = it }
 
         connectController()
         loadHome()
@@ -808,8 +843,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     following = related
                     preceding = emptyList()
                 } else {
-                    following = if (songs.size == 1) emptyList() else songs.drop(start + 1)
-                    preceding = if (songs.size == 1) emptyList() else songs.take(start)
+                    // Cap lazy fill: resolving a multi-thousand-song
+                    // device list one by one would churn network,
+                    // memory and the persisted queue for hours.
+                    following = if (songs.size == 1) {
+                        emptyList()
+                    } else {
+                        songs.drop(start + 1).take(150)
+                    }
+                    preceding = if (songs.size == 1) {
+                        emptyList()
+                    } else {
+                        songs.take(start).takeLast(50)
+                    }
                 }
                 for (song in following) {
                     if (!isActive) return@launch
