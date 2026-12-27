@@ -7,6 +7,7 @@ import com.sahalikhon.shirabe.data.ArtistPage
 import com.sahalikhon.shirabe.data.SearchResults
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
+import android.util.Log
 import com.sahalikhon.shirabe.data.StreamInfo
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -41,6 +42,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * walking over JsonElement, so unexpected renderer shapes degrade to empty
  * results instead of crashes. Works signed-out; when the user signs in,
  * their cookies (kept only on-device) are attached so likes can sync.
+ *
+ * Player chain ported from Hibiki (github.com/paradox1905006/Hibiki,
+ * GPL-3.0, credited in README; protocol/client values adapted, not copied
+ * wholesale): VISIONOS first (guest, fresh visitorData from
+ * music.youtube.com, no signatureTimestamp, no login), then ANDROID,
+ * then WEB_REMIX with a real signatureTimestamp as last resort. Each
+ * client sends its own User-Agent on the player request AND on the
+ * stream request (see StreamInfo.userAgent). Every attempt's failure
+ * reason is kept and surfaced, never a bare "could not resolve".
  */
 /** Why stream resolution failed, so the UI can say something useful. */
 enum class StreamError { NETWORK, UNPLAYABLE, CIPHERED_ONLY, NO_FORMAT }
@@ -48,7 +58,8 @@ enum class StreamError { NETWORK, UNPLAYABLE, CIPHERED_ONLY, NO_FORMAT }
 /** Typed stream-resolution result (success carries the playable stream). */
 sealed interface StreamResult {
     data class Success(val info: StreamInfo) : StreamResult
-    data class Failure(val error: StreamError) : StreamResult
+    /** [detail] = per-client reasons, e.g. "VISIONOS: LOGIN_REQUIRED; ANDROID: HTTP 400". */
+    data class Failure(val error: StreamError, val detail: String = "") : StreamResult
 }
 
 class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
@@ -58,23 +69,76 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
 
     // ------------------------------------------------------------------ API
 
+    /**
+     * Home shelves. Signed-out root cause (Hibiki, live-probed): the
+     * first FEmusic_home page is mostly playlist/album/mix CARDS
+     * (musicTwoRowItemRenderer with a browseEndpoint, no watchEndpoint)
+     * plus two-row songs — a parser that only keeps list-item songs and
+     * album/artist cards parses a healthy HTTP 200 to zero shelves.
+     * So: keep every card kind, follow one section continuation when
+     * empty, and if still no songs, append the Top songs feed
+     * (FEmusic_charts returns tracks signed-out). visitorData is
+     * bootstrapped from responseContext / homepage (see postDetailed).
+     */
     suspend fun home(): List<Shelf> {
-        val root = post("browse", buildJsonObject { put("browseId", "FEmusic_home") })
+        if (cachedVisitorData.isBlank()) refreshVisitorData()
+        val shelves = browseShelves("FEmusic_home").toMutableList()
+        if (shelves.sumOf { it.songs.size } == 0) {
+            val charts = browseShelves("FEmusic_charts")
+            val known = shelves.map { it.title }.toSet()
+            shelves.addAll(charts.filter { it.title !in known })
+        }
+        Log.i(
+            TAG,
+            "home: ${shelves.size} shelves, " +
+                "${shelves.sumOf { it.songs.size }} songs, " +
+                "${shelves.sumOf { it.albums.size }} cards",
+        )
+        return shelves
+    }
+
+    private suspend fun browseShelves(browseId: String): List<Shelf> {
+        val root = post("browse", buildJsonObject { put("browseId", browseId) })
             ?: return emptyList()
+        var shelves = parseShelves(root)
+        if (shelves.isEmpty()) {
+            // One continuation page, bounded (signed-out continuation is
+            // often a dead end; never loop).
+            val token = findFirst(root, "sectionListRenderer")
+                ?.let { section ->
+                    ((section["continuations"] as? JsonArray)
+                        ?.firstOrNull() as? JsonObject)
+                        ?.get("nextContinuationData")?.jsonObject
+                        ?.get("continuation")?.jsonPrimitive?.contentOrNull
+                }
+            if (!token.isNullOrBlank()) {
+                post("browse", buildJsonObject { put("continuation", token) })
+                    ?.let { shelves = parseShelves(it) }
+            }
+        }
+        return shelves
+    }
+
+    private fun parseShelves(root: JsonObject): List<Shelf> {
         val shelves = mutableListOf<Shelf>()
         walk(root) { obj ->
             val shelf = obj["musicCarouselShelfRenderer"]?.jsonObject
-                ?: obj["musicShelfRenderer"]?.jsonObject ?: return@walk
+                ?: obj["musicImmersiveCarouselShelfRenderer"]?.jsonObject
+                ?: obj["musicShelfRenderer"]?.jsonObject
+                ?: obj["musicCardShelfRenderer"]?.jsonObject
+                ?: return@walk
             val title = shelf["header"]?.let { runsText(findFirst(it, "title")) }
-                ?: runsText(shelf["title"]) ?: return@walk
+                ?: runsText(shelf["title"])
+                ?: "For you"
             val songs = mutableListOf<Song>()
             val albums = mutableListOf<AlbumItem>()
             val artists = mutableListOf<ArtistItem>()
             walk(shelf) { item ->
                 parseListItem(item)?.let { songs.add(it) }
-                parseTwoRow(item)?.let { (album, artist) ->
+                parseTwoRow(item)?.let { (album, artist, song) ->
                     album?.let { albums.add(it) }
                     artist?.let { artists.add(it) }
+                    song?.let { songs.add(it) }
                 }
             }
             if (songs.isNotEmpty() || albums.isNotEmpty() || artists.isNotEmpty()) {
@@ -119,9 +183,10 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         val artists = mutableListOf<ArtistItem>()
         walk(root) { item ->
             parseListItem(item)?.let { songs.add(it) }
-            parseTwoRow(item)?.let { (album, artist) ->
+            parseTwoRow(item)?.let { (album, artist, song) ->
                 album?.let { albums.add(it) }
                 artist?.let { artists.add(it) }
+                song?.let { songs.add(it) }
             }
         }
         return Triple(
@@ -218,7 +283,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
 
     /**
      * Resolve a playable stream with cache, single-flight and failure
-     * memory. Tries Android Music, Android, then WEB_REMIX (with a real,
+     * memory. Tries VISIONOS, ANDROID, then WEB_REMIX (with a real,
      * cached signatureTimestamp — a stale/hardcoded sts makes WEB_REMIX
      * return UNPLAYABLE with no formats; approach adapted from Hibiki's
      * OnlineSts, GPL-3.0, credited in README). Ciphered formats are
@@ -231,8 +296,8 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             if (cached.expiresAtMs > now) return StreamResult.Success(cached.info)
             streamCache.remove(key)
         }
-        failureCache[key]?.let { (error, until) ->
-            if (until > now) return StreamResult.Failure(error)
+        failureCache[key]?.let { (failure, until) ->
+            if (until > now) return failure
             failureCache.remove(key)
         }
         // Single-flight: concurrent callers for the same song share one job.
@@ -256,7 +321,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 is StreamResult.Failure -> {
                     // Don't hammer YouTube for a song that just failed.
                     val backoff = if (result.error == StreamError.NETWORK) 15_000L else 60_000L
-                    failureCache[key] = result.error to (System.currentTimeMillis() + backoff)
+                    failureCache[key] = result to (System.currentTimeMillis() + backoff)
                 }
             }
             result
@@ -277,27 +342,65 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         failureCache.remove("$videoId|v")
     }
 
+    /**
+     * Hibiki player chain, sequential: VISIONOS 1.02 -> 1.04 -> Safari UA
+     * -> ANDROID -> WEB_REMIX (+sts, signed-in cookie). VISIONOS/ANDROID
+     * ask as guest (those clients reject a signed-in cookie); a VISIONOS
+     * LOGIN_REQUIRED means stale/missing visitorData, so refresh it from
+     * the homepage and retry 1.02 once. Reasons accumulate for the UI.
+     */
     private suspend fun resolveStream(videoId: String, video: Boolean): StreamResult {
+        val reasons = mutableListOf<String>()
         var sawNetwork = false
         var sawUnplayable = false
         var sawCiphered = false
-        for (client in listOf(CLIENT_ANDROID_MUSIC, CLIENT_ANDROID, CLIENT_WEB_REMIX)) {
-            // One retry per client on transport failure.
-            var attempt = 0
-            while (attempt < 2) {
-                attempt++
+
+        suspend fun attempt(client: Client, label: String = client.label): StreamInfo? {
+            var tries = 0
+            while (tries < 2) {
+                tries++
                 when (val outcome = streamWithClient(videoId, video, client)) {
-                    is ClientOutcome.Ok -> return StreamResult.Success(outcome.info)
-                    ClientOutcome.Network -> {
-                        sawNetwork = true
-                        if (attempt < 2) kotlinx.coroutines.delay(400) else break
+                    is ClientOutcome.Ok -> {
+                        Log.i(TAG, "stream $videoId via $label")
+                        return outcome.info
                     }
-                    ClientOutcome.Unplayable -> { sawUnplayable = true; break }
-                    ClientOutcome.CipheredOnly -> { sawCiphered = true; break }
-                    ClientOutcome.NoFormat -> break
+                    is ClientOutcome.Failed -> {
+                        reasons.add("$label: ${outcome.reason}")
+                        Log.w(TAG, "stream $videoId $label failed: ${outcome.reason}")
+                        when (outcome.error) {
+                            StreamError.NETWORK -> sawNetwork = true
+                            StreamError.UNPLAYABLE -> sawUnplayable = true
+                            StreamError.CIPHERED_ONLY -> sawCiphered = true
+                            StreamError.NO_FORMAT -> Unit
+                        }
+                        // One retry only on transport failure.
+                        if (outcome.error == StreamError.NETWORK && tries < 2) {
+                            kotlinx.coroutines.delay(400)
+                        } else {
+                            return null
+                        }
+                    }
+                }
+            }
+            return null
+        }
+
+        // VISIONOS needs a real visitorData or it answers LOGIN_REQUIRED.
+        if (cachedVisitorData.isBlank()) refreshVisitorData()
+        attempt(CLIENT_VISIONOS)?.let { return StreamResult.Success(it) }
+        if (reasons.any { it.contains("LOGIN_REQUIRED") }) {
+            val fresh = refreshVisitorData(force = true)
+            if (fresh.isNotBlank()) {
+                attempt(CLIENT_VISIONOS, "VISIONOS(retry)")?.let {
+                    return StreamResult.Success(it)
                 }
             }
         }
+        attempt(CLIENT_VISIONOS_104)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_VISIONOS_SAFARI)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_ANDROID)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_WEB_REMIX)?.let { return StreamResult.Success(it) }
+
         return StreamResult.Failure(
             when {
                 sawCiphered -> StreamError.CIPHERED_ONLY
@@ -305,33 +408,61 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 sawNetwork -> StreamError.NETWORK
                 else -> StreamError.NO_FORMAT
             },
+            reasons.joinToString("; "),
         )
     }
 
     private sealed interface ClientOutcome {
         data class Ok(val info: StreamInfo) : ClientOutcome
-        data object Network : ClientOutcome
-        data object Unplayable : ClientOutcome
-        data object CipheredOnly : ClientOutcome
-        data object NoFormat : ClientOutcome
+        data class Failed(val error: StreamError, val reason: String) : ClientOutcome
     }
 
     private data class CachedStream(val info: StreamInfo, val expiresAtMs: Long)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamCache = ConcurrentHashMap<String, CachedStream>()
-    private val failureCache = ConcurrentHashMap<String, Pair<StreamError, Long>>()
+    private val failureCache = ConcurrentHashMap<String, Pair<StreamResult.Failure, Long>>()
     private val inFlight = mutableMapOf<String, Deferred<StreamResult>>()
 
     /** Stream URLs carry an `expire` epoch; refresh a bit before it. */
     private fun expiryMs(url: String): Long {
-        val expireSec = Regex("[?&]expire=(\d+)").find(url)
+        val expireSec = Regex("[?&]expire=(\\d+)").find(url)
             ?.groupValues?.get(1)?.toLongOrNull()
         if (expireSec != null) {
             val until = expireSec * 1000 - System.currentTimeMillis() - 60_000
             if (until > 0) return until.coerceAtMost(6 * 60 * 60 * 1000L)
         }
         return 4 * 60 * 60 * 1000L
+    }
+
+    @Volatile private var cachedVisitorData: String = ""
+
+    /**
+     * Fresh visitorData from the music.youtube.com homepage (Hibiki:
+     * VISIONOS answers LOGIN_REQUIRED "confirm you're not a bot" without
+     * a real one). Cached in memory; also refreshed from every
+     * responseContext. Never throws; "" on failure.
+     */
+    private suspend fun refreshVisitorData(force: Boolean = false): String {
+        if (!force && cachedVisitorData.isNotBlank()) return cachedVisitorData
+        val fresh = withContext(Dispatchers.IO) {
+            runCatching {
+                val html = http.newBuilder()
+                    .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                    .newCall(
+                        Request.Builder().url("https://music.youtube.com/")
+                            .header("User-Agent", CLIENT_WEB_REMIX.userAgent).build(),
+                    ).execute().use { response ->
+                        if (!response.isSuccessful) null else response.body?.string()
+                    } ?: return@runCatching ""
+                Regex(""""visitorData":"([^"]+)"""").find(html)
+                    ?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: ""
+            }.getOrDefault("")
+        }
+        if (fresh.isNotBlank()) cachedVisitorData = fresh
+        return cachedVisitorData
     }
 
     @Volatile private var cachedSts: Int = 0
@@ -373,34 +504,52 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         video: Boolean,
         client: Client,
     ): ClientOutcome {
-        val sts = if (client == CLIENT_WEB_REMIX) signatureTimestamp() else FALLBACK_STS
+        val body = buildJsonObject {
+            put("videoId", videoId)
+            putJsonObject("playbackContext") {
+                putJsonObject("contentPlaybackContext") {
+                    put("vis", 0)
+                    put("splay", false)
+                    // VISIONOS uses no signatureTimestamp (Hibiki);
+                    // ANDROID and WEB_REMIX get the real one from base.js.
+                    if (client.useSts) put("signatureTimestamp", signatureTimestamp())
+                }
+            }
+        }
         val (root, httpCode) = postDetailed(
             "player",
-            buildJsonObject {
-                put("videoId", videoId)
-                put("playbackContext", buildJsonObject {
-                    putJsonObject("contentPlaybackContext") {
-                        put("signatureTimestamp", sts)
-                    }
-                })
-            },
+            body,
             client = client,
+            // Guest for VISIONOS/ANDROID; account only for WEB_REMIX.
+            useCookie = client.loginSupported,
+            playerHeaders = true,
         )
         if (root == null) {
             return if (httpCode == 0 || httpCode >= 500 || httpCode == 429) {
-                ClientOutcome.Network
+                ClientOutcome.Failed(
+                    StreamError.NETWORK,
+                    if (httpCode == 0) "network error" else "HTTP $httpCode",
+                )
             } else {
-                ClientOutcome.NoFormat
+                ClientOutcome.Failed(StreamError.NO_FORMAT, "HTTP $httpCode")
             }
         }
-        val status = root["playabilityStatus"]?.jsonObject
-            ?.get("status")?.jsonPrimitive?.contentOrNull
-        if (status != null && status != "OK") return ClientOutcome.Unplayable
-        val streaming = root["streamingData"]?.jsonObject ?: return ClientOutcome.NoFormat
+        val playability = root["playabilityStatus"]?.jsonObject
+        val status = playability?.get("status")?.jsonPrimitive?.contentOrNull
+        if (status != null && status != "OK") {
+            val reason = playability?.get("reason")?.jsonPrimitive?.contentOrNull
+            return ClientOutcome.Failed(
+                StreamError.UNPLAYABLE,
+                if (reason.isNullOrBlank()) status else "$status ($reason)",
+            )
+        }
+        val streaming = root["streamingData"]?.jsonObject
+            ?: return ClientOutcome.Failed(StreamError.NO_FORMAT, "no streamingData")
 
         data class Format(
             val url: String, val mime: String, val bitrate: Int,
             val height: Int, val hasAudio: Boolean, val hasVideo: Boolean,
+            val itag: Int,
         )
 
         var sawCiphered = false
@@ -420,6 +569,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                     height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
                     hasAudio = mime.startsWith("audio") || f["audioQuality"] != null,
                     hasVideo = mime.startsWith("video"),
+                    itag = f["itag"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
                 )
             }
 
@@ -430,14 +580,29 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 .maxByOrNull { it.height }
                 ?: adaptive.filter { it.hasVideo }.maxByOrNull { it.height }
         } else {
-            adaptive.filter { it.hasAudio && !it.hasVideo }.maxByOrNull { it.bitrate }
+            // Hibiki preference: Opus 251, then AAC 140, then bitrate.
+            val audio = adaptive.filter { it.hasAudio && !it.hasVideo }
+            audio.firstOrNull { it.itag == 251 }
+                ?: audio.firstOrNull { it.itag == 140 }
+                ?: audio.maxByOrNull { it.bitrate }
                 ?: progressive.firstOrNull()
         }
         if (chosen == null) {
-            return if (sawCiphered) ClientOutcome.CipheredOnly else ClientOutcome.NoFormat
+            return if (sawCiphered) {
+                ClientOutcome.Failed(StreamError.CIPHERED_ONLY, "ciphered formats only")
+            } else {
+                ClientOutcome.Failed(StreamError.NO_FORMAT, "no direct audio format")
+            }
         }
         return ClientOutcome.Ok(
-            StreamInfo(chosen.url, chosen.mime, chosen.bitrate, video && chosen.hasVideo),
+            StreamInfo(
+                url = chosen.url,
+                mimeType = chosen.mime,
+                bitrate = chosen.bitrate,
+                isVideo = video && chosen.hasVideo,
+                userAgent = client.userAgent,
+                clientName = client.label,
+            ),
         )
     }
 
@@ -456,11 +621,19 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
     // ------------------------------------------------------------- transport
 
     private data class Client(
+        val label: String,
         val name: String,
         val version: String,
         val id: String,
         val userAgent: String,
         val androidSdk: Int? = null,
+        val osName: String? = null,
+        val osVersion: String? = null,
+        val deviceMake: String? = null,
+        val deviceModel: String? = null,
+        /** False = guest only, no cookie/user block (VISIONOS). */
+        val loginSupported: Boolean = true,
+        val useSts: Boolean = true,
     )
 
     private suspend fun post(
@@ -469,14 +642,25 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         client: Client = CLIENT_WEB_REMIX,
     ): JsonObject? = postDetailed(endpoint, body, client).first
 
-    /** Like [post] but also returns the HTTP status (0 = transport failure). */
+    /**
+     * Like [post] but also returns the HTTP status (0 = transport failure).
+     * Player calls pass [playerHeaders] (Hibiki header set + short
+     * timeouts so a hung client fails fast) and guest cookie handling.
+     */
     private suspend fun postDetailed(
         endpoint: String,
         body: JsonObject,
         client: Client = CLIENT_WEB_REMIX,
+        useCookie: Boolean = true,
+        playerHeaders: Boolean = false,
     ): Pair<JsonObject?, Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val cookie = runCatching { cookieProvider() }.getOrDefault("")
+            val cookie = if (useCookie) {
+                runCatching { cookieProvider() }.getOrDefault("")
+            } else {
+                ""
+            }
+            val visitorData = cachedVisitorData
             val payload = buildJsonObject {
                 putJsonObject("context") {
                     putJsonObject("client") {
@@ -485,8 +669,13 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                         put("hl", "en")
                         put("gl", "US")
                         client.androidSdk?.let { put("androidSdkVersion", it) }
+                        client.osName?.let { put("osName", it) }
+                        client.osVersion?.let { put("osVersion", it) }
+                        client.deviceMake?.let { put("deviceMake", it) }
+                        client.deviceModel?.let { put("deviceModel", it) }
+                        if (visitorData.isNotBlank()) put("visitorData", visitorData)
                     }
-                    putJsonObject("user") { }
+                    if (client.loginSupported) putJsonObject("user") { }
                 }
                 body.forEach { (k, v) -> put(k, v) }
             }
@@ -494,12 +683,21 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 .url("https://music.youtube.com/youtubei/v1/$endpoint?key=$API_KEY&prettyPrint=false")
                 .header("Content-Type", "application/json")
                 .header("X-Goog-Api-Format-Version", "2")
-                .header("X-YouTube-Client-Name", client.id)
+                // Hibiki sends the client NAME on player calls; browse/
+                // search keep the numeric id that already works on phone.
+                .header(
+                    "X-YouTube-Client-Name",
+                    if (playerHeaders) client.name else client.id,
+                )
                 .header("X-YouTube-Client-Version", client.version)
                 .header("Origin", "https://music.youtube.com")
+                .header("X-Origin", "https://music.youtube.com")
                 .header("Referer", "https://music.youtube.com/")
                 .header("User-Agent", client.userAgent)
                 .apply {
+                    if (visitorData.isNotBlank()) {
+                        header("X-Goog-Visitor-Id", visitorData)
+                    }
                     if (cookie.isNotBlank()) {
                         header("Cookie", cookie)
                         sapisidHash(cookie)?.let { header("Authorization", it) }
@@ -507,11 +705,25 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 }
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
                 .build()
-            http.newCall(request).execute().use { response ->
+            val callClient = if (playerHeaders) {
+                http.newBuilder()
+                    .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+            } else {
+                http
+            }
+            callClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching null to response.code
                 val text = response.body?.string()
                     ?: return@runCatching null to response.code
-                json.parseToJsonElement(text).jsonObject to response.code
+                val parsed = json.parseToJsonElement(text).jsonObject
+                // Bootstrap/refresh the guest session from any response.
+                (parsed["responseContext"] as? JsonObject)
+                    ?.get("visitorData")?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { cachedVisitorData = it }
+                parsed to response.code
             }
         }.getOrElse { null to 0 }
     }
@@ -664,29 +876,55 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         return found
     }
 
-    /** musicTwoRowItemRenderer -> (album, artist), one of them non-null. */
-    private fun parseTwoRow(obj: JsonObject): Pair<AlbumItem?, ArtistItem?>? {
+    /**
+     * musicTwoRowItemRenderer -> (album/playlist card, artist, song).
+     * Signed-out home is mostly these cards: playlist/mix browseIds
+     * (VL/PL/RD…) become tappable cards (opened via album browse, which
+     * parses their tracks), watchEndpoint cards become songs. Dropping
+     * them was the empty-home bug.
+     */
+    private fun parseTwoRow(
+        obj: JsonObject,
+    ): Triple<AlbumItem?, ArtistItem?, Song?>? {
         val renderer = obj["musicTwoRowItemRenderer"] as? JsonObject ?: return null
         val title = runsText(renderer["title"]) ?: return null
         val subtitle = runsText(renderer["subtitle"]) ?: ""
-        val endpoint = (renderer["navigationEndpoint"] as? JsonObject)
-            ?.get("browseEndpoint") as? JsonObject ?: return null
+        val artwork = thumbnailUrl(renderer)
+        val navigation = renderer["navigationEndpoint"] as? JsonObject
+        val watchId = (navigation?.get("watchEndpoint") as? JsonObject)
+            ?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?: (renderer["playlistItemData"] as? JsonObject)
+                ?.get("videoId")?.jsonPrimitive?.contentOrNull
+        if (!watchId.isNullOrBlank()) {
+            val artist = subtitle.split("•").map { it.trim() }
+                .firstOrNull { it != "Song" && it != "Video" } ?: ""
+            return Triple(
+                null,
+                null,
+                Song(id = watchId, title = title, artist = artist, artworkUrl = artwork),
+            )
+        }
+        val endpoint = navigation?.get("browseEndpoint") as? JsonObject ?: return null
         val browseId = endpoint["browseId"]?.jsonPrimitive?.contentOrNull ?: return null
         val pageType = ((endpoint["browseEndpointContextSupportedConfigs"] as? JsonObject)
             ?.get("browseEndpointContextMusicConfig") as? JsonObject)
             ?.get("pageType")?.jsonPrimitive?.contentOrNull
-        val artwork = thumbnailUrl(renderer)
         return when {
             pageType == "MUSIC_PAGE_TYPE_ARTIST" || browseId.startsWith("UC") ->
-                null to ArtistItem(browseId, title, artwork)
+                Triple(null, ArtistItem(browseId, title, artwork), null)
             pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPRE") -> {
                 val parts = subtitle.split("•").map { it.trim() }
                 val year = parts.firstOrNull { it.matches(Regex("\\d{4}")) }
                 val artist = parts.firstOrNull {
-                    it != "Album" && it != "Single" && it != "EP" && !it.matches(Regex("\\d{4}"))
+                    it != "Album" && it != "Single" && it != "EP" &&
+                        !it.matches(Regex("\\d{4}"))
                 } ?: ""
-                AlbumItem(browseId, title, artist, year, artwork) to null
+                Triple(AlbumItem(browseId, title, artist, year, artwork), null, null)
             }
+            // Playlist / mix / chart card.
+            browseId.startsWith("VL") || browseId.startsWith("PL") ||
+                browseId.startsWith("RD") || browseId.startsWith("OLAK") ->
+                Triple(AlbumItem(browseId, title, subtitle, null, artwork), null, null)
             else -> null
         }
     }
@@ -699,30 +937,56 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         const val PARAM_ALBUMS = "EgWKAQIYAWoKEAkQBRAKEAMQBA=="
         const val PARAM_ARTISTS = "EgWKAQIgAWoKEAkQBRAKEAMQBA=="
 
+        // Client values live-probed by Hibiki (GPL-3.0, see class doc).
         val CLIENT_WEB_REMIX = Client(
+            label = "WEB_REMIX",
             name = "WEB_REMIX",
-            version = "1.20241202.01.00",
+            version = "1.20260120.01.00",
             id = "67",
-            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            userAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
         )
-        val CLIENT_ANDROID_MUSIC = Client(
-            name = "ANDROID_MUSIC",
-            version = "7.27.52",
-            id = "21",
-            userAgent = "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 14) gzip",
+        val CLIENT_VISIONOS = Client(
+            label = "VISIONOS",
+            name = "VISIONOS",
+            version = "1.02",
+            id = "101",
+            userAgent = "com.google.ios.youtube/1.02 (RealityDevice17,1; U; visionOS 2_3)",
+            osName = "visionOS",
+            osVersion = "2.3.21O5565d",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice17,1",
+            loginSupported = false,
+            useSts = false,
+        )
+        val CLIENT_VISIONOS_104 = CLIENT_VISIONOS.copy(
+            label = "VISIONOS2",
+            version = "1.04",
+            userAgent = "com.google.visionos.youtube/1.04(RealityDevice17,1; U; " +
+                "CPU visionOS 26_6_0 like Mac OS X; US)",
+            osVersion = "26.6.0.23O770",
+        )
+        val CLIENT_VISIONOS_SAFARI = CLIENT_VISIONOS.copy(
+            label = "VISIONOS-Safari",
+            osVersion = "26.5.23O471",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        )
+        val CLIENT_ANDROID = Client(
+            label = "ANDROID",
+            name = "ANDROID",
+            version = "20.10.38",
+            id = "3",
+            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8)",
             androidSdk = 34,
+            osName = "Android",
+            osVersion = "14",
+            deviceMake = "Google",
+            deviceModel = "Pixel 8",
         )
         const val MAX_CACHE_ENTRIES = 64
         // Last-known-good signatureTimestamp fallback (see signatureTimestamp()).
         const val FALLBACK_STS = 20802
-
-        val CLIENT_ANDROID = Client(
-            name = "ANDROID",
-            version = "19.47.53",
-            id = "3",
-            userAgent = "com.google.android.youtube/19.47.53 (Linux; U; Android 14) gzip",
-            androidSdk = 34,
-        )
+        const val TAG = "ShirabeInnerTube"
     }
 }
