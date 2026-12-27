@@ -34,7 +34,9 @@ fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boo
     LaunchedEffect(over, drag != null) { if (over >= 0 && drag == null) { val to = over.toFloat(); if (glow.value < 0.05f) { a.snapTo(to); b.snapTo(to) } else { val up = to > b.value; launch { a.animateTo(to, if (up) Springs.trail else Springs.lead) }; launch { b.animateTo(to, if (up) Springs.lead else Springs.trail) } }; launch { glow.animateTo(1f, tween(140)) } } else glow.animateTo(0f, tween(220)) }
     fun DrawScopeLike.place(v: Float): Float = if (vertical) v * row.toPx() + seam.toPx() * (v - (seamAt - 1)).coerceIn(0f, 1f) else v * size.width / count
     fun DrawScopeLike.pane(from: Float, to: Float): Rect { val u = if (vertical) row.toPx() else size.width / count; val x = place(from); val y = place(to) + u; return if (vertical) Rect(0f, x, size.width, y) else Rect(x, 0f, y, size.height) }
-    val dark = Color(0xFF131418); val path = remember { Path() }
+    val selection = if (p.dark) Color(0xFFDCE8FF) else Color(0xFFE5EFFF)
+    val ink = Color(0xFF144B9B)
+    val path = remember { Path() }
     val cells = @Composable { c: Color, live: Boolean -> val one = @Composable { i: Int, m: Modifier -> val spotted = LocalSpot.current; val me = remember { FocusRequester() }
             Box(if (!live) m else m.focusRequester(me).onFocusChanged { if (it.isFocused) { over = i; if (spotted != null) spotted.value = me } else if (over == i && !touch) over = -1 }.combinedClickable(remember { MutableInteractionSource() }, null, role = Role.Tab, onLongClick = onHold?.let { h -> { h(i) } }) { if (!tv) app.platform.tick(); pick(i) }.semantics { selected = i == chosen; contentDescription = name(i) }, contentAlignment = Alignment.Center) { item(i, c) } }
         if (vertical) Column(Modifier.fillMaxWidth()) { for (i in 0 until count) { if (i == seamAt && seam > 0.dp) Spacer(Modifier.height(seam)); one(i, Modifier.fillMaxWidth().height(row)) } } else Row(Modifier.fillMaxSize()) { for (i in 0 until count) one(i, Modifier.weight(1f).fillMaxHeight()) } }
@@ -51,12 +53,12 @@ fun Glider(count: Int, chosen: Int, modifier: Modifier = Modifier, vertical: Boo
             if (g > 0.01f) { val q = d.pane(min(a.value, b.value), max(a.value, b.value)); path.reset(); path.addRoundRect(RoundRect(q, r)); drawPath(path, p.text.copy((if (tv) 0.20f else 0.085f) * g))
                 if (!tv && (spot != Offset.Zero)) clipPath(path) { val z = 84.dp.toPx(); drawCircle(Brush.radialGradient(listOf(Color.White.copy((if (p.dark) 0.26f else 0.75f) * g), Color.Transparent), spot, z), z, spot) }
                 drawPath(path, Brush.verticalGradient(listOf(Color.White.copy((if (tv) 0.9f else 0.30f) * g), Color.White.copy((if (tv) 0.7f else 0.06f) * g)), q.top, q.bottom), style = Stroke((if (tv) 2 else 1).dp.toPx())) }
-            if (lit.value > 0.01f) { val e = 2.5.dp.toPx() * lift.value; val q = d.pane(s.from, s.to).inflate(e); val k = CornerRadius(r.x + e); val x = lit.value; for (i in 6 downTo 1) { val o = i * 0.6.dp.toPx(); drawRoundRect(Color.Black.copy(0.026f * x), Offset(q.left - o, q.top - o + 1.4.dp.toPx()), Size(q.width + 2 * o, q.height + 2 * o), CornerRadius(k.x + o)) }
-                drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA)), q.top, q.bottom), q.topLeft, q.size, k, alpha = x) } }
+            if (lit.value > 0.01f) { val e = 2.5.dp.toPx() * lift.value; val q = d.pane(s.from, s.to).inflate(e); val k = CornerRadius(r.x + e); val x = lit.value; for (i in 3 downTo 1) { val o = i * 0.6.dp.toPx(); drawRoundRect(Color.Black.copy(0.035f * x), Offset(q.left - o, q.top - o + 1.4.dp.toPx()), Size(q.width + 2 * o, q.height + 2 * o), CornerRadius(k.x + o)) }
+                drawRoundRect(Brush.verticalGradient(listOf(Color.White, selection), q.top, q.bottom), q.topLeft, q.size, k, alpha = x) } }
         cells(p.text.copy(if (p.dark) 0.82f else 0.74f), true)
-        // The same words once more, dark, and only where the bright pane is. While it is carried it also magnifies a little.
+        // Repeat the labels in blue, and only where the bright pane is. While it is carried it also magnifies a little.
         Box(Modifier.matchParentSize().clearAndSetSemantics { }.focusProperties { canFocus = false }.drawWithContent { if (lit.value < 0.02f) return@drawWithContent; val e = 2.5.dp.toPx() * lift.value; val q = DrawScopeLike(size, this).pane(s.from, s.to).inflate(e); path.reset(); path.addRoundRect(RoundRect(q, CornerRadius((radius.toPx().coerceAtMost(size.minDimension / 2)) + e)))
-            clipPath(path) { drawRoundRect(Color.White, q.topLeft, q.size, alpha = lit.value); scale(1f + 0.10f * lift.value, q.center) { this@drawWithContent.drawContent() } } }) { cells(dark, false) }
+            clipPath(path) { drawRoundRect(selection, q.topLeft, q.size, alpha = lit.value * 0.72f); scale(1f + 0.10f * lift.value, q.center) { this@drawWithContent.drawContent() } } }) { cells(ink, false) }
     }
 }
 private class DrawScopeLike(val size: Size, d: Density) : Density by d

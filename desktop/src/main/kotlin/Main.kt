@@ -63,30 +63,60 @@ internal object Ahead : androidx.compose.ui.platform.PlatformPrefetchScheduler, 
         }
     }
 }
-/** How the pictures reach the screen on Windows. A crash inside the graphics driver leaves a note beside the app; the next start then takes another road, and a new version begins with the best one again. */
+/** Keep a working renderer across upgrades. Native faults may bypass JVM handlers. */
 private val Roads = listOf("ANGLE", "DIRECT3D", "SOFTWARE_FAST")
-private fun road(dir: File) { if (System.getenv("SKIKO_RENDER_API") != null) return; runCatching { dir.mkdirs(); val f = File(dir, "road.txt"); val me = System.getProperty("bbmplay.version").orEmpty(); var n = runCatching { f.readText().split(' ') }.getOrNull()?.takeIf { it.size == 2 && it[0] == me }?.get(1)?.toIntOrNull() ?: 0
-    val left = System.getProperty("bbmplay.parts")?.let { File(it).parentFile?.parentFile }?.listFiles { x -> x.name.startsWith("crash-") }.orEmpty()
-    for (c in left) { val head = c.useLines { l -> l.take(40).joinToString("\n") }; c.copyTo(File(dir, "crash.txt"), true); c.delete(); if (Regex("skiko|libEGL|libGLES|d3d|dxgi|nvwgf|nvoglv|nvgpu|igd|igc|igxe|amdx|atidx|atiu|qcdx", RegexOption.IGNORE_CASE).containsMatchIn(head.substringAfter("Problematic frame", ""))) n = (n + 1).coerceAtMost(Roads.lastIndex) }
-    f.writeText("$me $n"); System.setProperty("skiko.rendering.angle.enabled", "${n == 0}"); System.setProperty("skiko.renderApi", Roads[n]) } }
+private val driverFrame = Regex("skiko|libEGL|libGLES|d3d|dxgi|nvwgf|nvoglv|nvgpu|igd|igc|igxe|amdx|atidx|atiu|qcdx", RegexOption.IGNORE_CASE)
+private fun road(desk: Desk): File? {
+    if (!System.getenv("SKIKO_RENDER_API").isNullOrBlank() || !System.getProperty("skiko.renderApi").isNullOrBlank()) return null
+    val saved = File(desk.dir, "road.txt")
+    val pending = File(desk.dir, "renderer-starting")
+    val index = runCatching { saved.readText().trim().substringAfterLast(' ').toInt() }.getOrDefault(0).coerceIn(Roads.indices)
+    var failed = runCatching { pending.readText() == Roads[index] }.getOrDefault(false)
+    val crashes = System.getProperty("bbmplay.parts")?.let { File(it).parentFile?.parentFile }
+        ?.listFiles { f -> f.isFile && f.name.startsWith("crash-") && f.extension == "txt" }.orEmpty()
+    for (report in crashes.sortedBy { it.lastModified() }) runCatching {
+        val frame = report.useLines { lines -> lines.take(40).joinToString("\n") }.substringAfter("Problematic frame", "").take(300)
+        if (driverFrame.containsMatchIn(frame)) failed = true
+        report.copyTo(File(desk.dir, "crash.txt"), overwrite = true)
+        report.delete()
+    }
+    val next = if (failed) (index + 1).coerceAtMost(Roads.lastIndex) else index
+    System.setProperty("skiko.rendering.angle.enabled", (next == 0).toString())
+    System.setProperty("skiko.renderApi", Roads[next])
+    runCatching { saved.writeText(desk.version + " " + next) }
+    return pending
+}
+
+// Keep single-instance ownership reachable until process exit.
+private var instanceLock: java.nio.channels.FileLock? = null
 /** The app that runs. */
 internal var main: Desk? = null
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 fun main(args: Array<String>) {
     System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ /* A chip without memory of its own takes it from the computer: half on a small one. */ val ram = if (Desk.windows) runCatching { com.sun.jna.platform.win32.WinBase.MEMORYSTATUSEX().also { com.sun.jna.platform.win32.Kernel32.INSTANCE.GlobalMemoryStatusEx(it) }.ullTotalPhys.toLong() }.getOrDefault(0L) else 0L; System.setProperty("skiko.gpu.resourceCacheLimit", "${(if (ram in 1..(10L shl 30)) 256L else 512L) shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
-    if (Desk.windows) road(Desk().dir)
     runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "1-wave") }
     val desk = Desk(); desk.dir.mkdirs(); val word = File(desk.dir, "open.txt")
     // A second start hands its link over and leaves.
-    val lock = runCatching { RandomAccessFile(File(desk.dir, "running"), "rw").channel.tryLock() }.getOrNull()
-    if (lock == null) { word.writeText(args.joinToString(" ").ifEmpty { "show" }); return }
+    Thread.setDefaultUncaughtExceptionHandler { _, e -> fault(desk, e) }
+    val channel = RandomAccessFile(File(desk.dir, "running"), "rw").channel
+    instanceLock = channel.tryLock()
+    if (instanceLock == null) {
+        channel.close()
+        word.writeText(args.joinToString(" ").ifEmpty { "show" })
+        return
+    }
+    val starting = if (Desk.windows) road(desk) else null
     word.delete(); if (args.isNotEmpty()) word.writeText(args.joinToString(" "))
     main = desk; val app = runBlocking(Dispatchers.Main) { Bbm(desk) }; desk.said = { app.say(it) }
     Runtime.getRuntime().addShutdownHook(Thread { app.library.save() })
     if (Desk.windows) runCatching { com.sun.jna.NativeLibrary.getInstance("shell32").getFunction("SetCurrentProcessExplicitAppUserModelID").invokeInt(arrayOf(com.sun.jna.WString("xskysharma.1wave"))) }
-    if (ram in 1..(10L shl 30)) app.light = true
+    if (ram in 1..(10L shl 30) || System.getProperty("skiko.renderApi") == "SOFTWARE_FAST") app.light = true
     pictures(desk, (if (app.light) 96L else 160L) shl 20); MediaKeys.start(app); if (Desk.windows) lines = { (it.awtEventOrNull as? java.awt.event.MouseWheelEvent)?.let { e -> if (e.scrollType == java.awt.event.MouseWheelEvent.WHEEL_BLOCK_SCROLL) 20f else e.scrollAmount.toFloat() } ?: 3f }
-    Thread.setDefaultUncaughtExceptionHandler { _, e -> fault(desk, e) }
+    // Arm only after data and audio initialization. A second launch cannot reset this marker.
+    starting?.let { marker ->
+        runCatching { marker.writeText(System.getProperty("skiko.renderApi")) }
+        Runtime.getRuntime().addShutdownHook(Thread { marker.delete() })
+    }
     // The guard below sees only what goes wrong inside a window. Anything beside it would end the pictures and leave the rest running unseen, so that a click on the icon does nothing: then the windows are opened anew.
     var ends = 0; while (true) try { application(exitProcessOnExit = false) {
         val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val playing by remember(app) {
@@ -107,6 +137,12 @@ fun main(args: Array<String>) {
             Window({ leave { if ((playing || small) && (isTraySupported || small)) shown = false else quit() } }, st, shown, title, Mark, onKeyEvent = { app.nav.keys?.invoke(it) == true }) {
                 val look by remember { app.library.data.map { it.settings.look }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings.look); val night = when (look) { Look.System -> androidx.compose.foundation.isSystemInDarkTheme(); Look.Light -> false; else -> true }
                 LaunchedEffect(night) { bar(window, night) }
+                LaunchedEffect(Unit) {
+                    if (starting != null) {
+                        repeat(3) { withFrameNanos { } }
+                        withContext(Dispatchers.IO) { starting.delete() }
+                    }
+                }
                 LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0 && ends == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
                 LaunchedEffect(Unit) { snapshotFlow { shown && app.nav.open && playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
@@ -119,7 +155,7 @@ fun main(args: Array<String>) {
     app.library.save(); kotlin.system.exitProcess(if (ends > 3) 1 else 0)
 }
 /** Whatever goes wrong is written down beside the library. */
-private fun fault(desk: Desk, e: Throwable) { runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version}\n${e.stackTraceToString()}\n") } }; e.printStackTrace() }
+@Synchronized private fun fault(desk: Desk, e: Throwable) { runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version} ${Thread.currentThread().name} ${System.getProperty("skiko.renderApi", "auto")}\n${e.stackTraceToString()}\n") } }; e.printStackTrace() }
 
 /** Only while the app is tried out: writes down how evenly the pictures come and how long the memory's housekeeping held things up. */
 private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow, app: Bbm) { delay(9000); val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans(); val g0 = gc.sumOf { it.collectionTime }; val l = ArrayList<Float>(); var last = withFrameNanos { it }; val end = last + 8_000_000_000L; val hand = runCatching { java.awt.Robot().also { r -> val c = w.locationOnScreen; r.mouseMove(c.x + w.width / 2, c.y + w.height / 2) } }.getOrNull(); while (last < end) { val n = withFrameNanos { it }; l += (n - last) / 1e6f; last = n; if (l.size % 8 == 0) runCatching { hand?.mouseWheel(if (l.size / 160 % 2 == 0) 1 else -1) } }; val s = l.sorted()

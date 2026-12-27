@@ -127,12 +127,27 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     } }
     @Composable fun Detail(x: Subject, modifier: Modifier) = key(x.id) { Rows(modifier, contentPadding = pads()) { item { PageTop(x.name, !both) }; item { Column { Body(x.id) } } } }
     // Not named: the seams between the rows leave out the signs.
-    @Composable fun Row1(x: Subject, last: Boolean) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, label = x.name) { open = x.id }.height(60.dp).padding(start = 13.dp, end = 13.dp), verticalAlignment = Alignment.CenterVertically) { Lens(x.icon); Spacer(Modifier.width(14.dp))
+    @Composable fun CategoryIcon(x: Subject) {
+        val tint = when (x.id) {
+            "Look" -> Color(0xFF6753BE)
+            "Player" -> Color(0xFFC63262)
+            "Sound" -> Color(0xFF1466CE)
+            "Car" -> Color(0xFF475566)
+            "Music" -> Color(0xFFB3411B)
+            "Downloads" -> Color(0xFF087761)
+            "Backup" -> Color(0xFF4055AD)
+            else -> Color(0xFF526272)
+        }
+        Box(Modifier.size(36.dp).background(tint, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+            Ic(x.icon, 22.dp, Color.White)
+        }
+    }
+    @Composable fun Row1(x: Subject, last: Boolean) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, label = x.name) { open = x.id }.heightIn(min = 64.dp).padding(horizontal = 13.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(14.dp))
         Row(Modifier.weight(1f).fillMaxHeight().drawBehind { if (!last) drawRect(p.line, Offset(0f, size.height - 1f), Size(size.width + 13.dp.toPx(), 1f)) }, verticalAlignment = Alignment.CenterVertically) { T(x.name, Type.item, Modifier.weight(1f)); if (x.now.isNotEmpty()) T(x.now, Type.body, Modifier.widthIn(max = 130.dp), p.soft); Spacer(Modifier.width(4.dp)); Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, p.faint) } }
     val jump = remember { mutableStateOf<Pair<Int, Long>?>(null) }; val going = remember { mutableStateOf(false) }
     if (both) Row(Modifier.fillMaxSize()) { val edge = side(); val sh = CircleShape
         Column(Modifier.width(if (form == Form.Tv) 304.dp else 300.dp).fillMaxHeight().roll().padding(pads()).padding(start = edge)) { T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() }); if (app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true); if (form != Form.Tv) AboutRow(Modifier.padding(bottom = 12.dp), slim = true) else Row(Modifier.fillMaxWidth().tap(sh, label = "About 1-wave") { app.nav.go(Page.About) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Logo(30.dp); Spacer(Modifier.width(13.dp)); T("About 1-wave", Type.item) }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { subjects.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { open = x.id; jump.value = subjects.indexOf(x) to System.nanoTime() }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 5.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { Lens(x.icon, 34.dp, on); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { subjects.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { open = x.id; jump.value = subjects.indexOf(x) to System.nanoTime() }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 5.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
         // With a mouse or a finger all of it is one page: whoever goes on moving comes to the next section, and the list at the side keeps up. A remote has one section at a time.
         if (form != Form.Tv) { val st = rememberLazyListState(subjects.indexOf(here).coerceAtLeast(0))
             // The section that has reached the upper third is the one that is read; at the very end it is the last.
