@@ -1,0 +1,225 @@
+package com.sahalikhon.shirabe.player
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings as AndroidSettings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.VisualizerColorMode
+import com.sahalikhon.shirabe.data.VisualizerStyle
+import kotlin.math.pow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Floating visualizer: the bottom FFT wave as a touch-through overlay
+ * locked to the bottom of the screen over other apps.
+ *
+ * Basic by design: prefs (style/colour/size/speed) are read once when the
+ * service starts, so changing them in Settings takes effect on the next
+ * start, not live. Levels come from [VisualizerBus] (player PCM, no mic).
+ * Needs SYSTEM_ALERT_WINDOW in the manifest plus the user's overlay
+ * permission; without the permission the service stops itself.
+ */
+class FloatingVisualizerService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var windowManager: WindowManager? = null
+    private var overlayView: FloatingVisualizerView? = null
+    private var surfaceAcquired = false
+    private var destroyed = false
+
+    private val invalidateLoop = object : Runnable {
+        override fun run() {
+            overlayView?.invalidate()
+            handler.postDelayed(this, FRAME_MS)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!AndroidSettings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (overlayView != null) return START_STICKY
+
+        // Read prefs once, then attach the overlay on the main thread.
+        scope.launch {
+            val prefs = runCatching { Settings(applicationContext).current() }
+                .getOrDefault(Settings.Prefs())
+            if (destroyed) return@launch
+            if (!prefs.floatingVisualizer || !prefs.visualizerEnabled) {
+                stopSelf()
+                return@launch
+            }
+            if (!AndroidSettings.canDrawOverlays(this@FloatingVisualizerService)) {
+                stopSelf()
+                return@launch
+            }
+            attachOverlay(prefs)
+        }
+        return START_STICKY
+    }
+
+    private fun attachOverlay(prefs: Settings.Prefs) {
+        if (overlayView != null) return
+        val wm = getSystemService(WindowManager::class.java) ?: run {
+            stopSelf()
+            return
+        }
+        windowManager = wm
+
+        val heightDp = (BASE_HEIGHT_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
+        val heightPx = (heightDp * resources.displayMetrics.density).toInt()
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            heightPx,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = 0
+        }
+
+        val view = FloatingVisualizerView(this, prefs)
+        val added = runCatching { wm.addView(view, params) }.isSuccess
+        if (!added) {
+            stopSelf()
+            return
+        }
+        overlayView = view
+        VisualizerBus.acquireSurface()
+        surfaceAcquired = true
+        handler.removeCallbacks(invalidateLoop)
+        handler.post(invalidateLoop)
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        handler.removeCallbacks(invalidateLoop)
+        overlayView?.let { view ->
+            runCatching { windowManager?.removeView(view) }
+        }
+        overlayView = null
+        if (surfaceAcquired) {
+            VisualizerBus.releaseSurface()
+            surfaceAcquired = false
+        }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val FRAME_MS = 33L
+
+        /** Wave height (dp) at 100% size; mirrors VISUALIZER_BASE_DP. */
+        private const val BASE_HEIGHT_DP = 88
+
+        /** Stitch accent teal (ui/theme Accent), static colour mode. */
+        private const val STATIC_COLOR = 0xFF2D9D8F.toInt()
+
+        fun start(context: Context) {
+            if (!AndroidSettings.canDrawOverlays(context)) return
+            runCatching {
+                context.startService(Intent(context, FloatingVisualizerService::class.java))
+            }
+        }
+
+        fun stop(context: Context) {
+            runCatching {
+                context.stopService(Intent(context, FloatingVisualizerService::class.java))
+            }
+        }
+    }
+
+    /**
+     * Canvas twin of the Compose VisualizerCanvas: Beam = one rounded bar
+     * per band, Box = LED-stacked cubes. Colour is static mint or a
+     * time-rotated rainbow (Auto RGB); speed shapes peak response + hue.
+     */
+    private class FloatingVisualizerView(
+        context: Context,
+        private val prefs: Settings.Prefs,
+    ) : View(context) {
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val rect = RectF()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val levels = VisualizerBus.levels.value
+            if (levels.isEmpty() || width == 0 || height == 0) return
+
+            val speedPct = prefs.visualizerSpeedPct.coerceIn(50, 200)
+            val exponent = 1.4f - (speedPct - 50) / 150f * 0.8f
+            val slot = width.toFloat() / levels.size
+            val hueShift = (System.currentTimeMillis() / (12000f / speedPct * 100f) * 360f) % 360f
+
+            levels.forEachIndexed { index, raw ->
+                val level = raw.coerceIn(0f, 1f).pow(exponent).coerceAtLeast(0.03f)
+                paint.color = if (prefs.visualizerColorMode == VisualizerColorMode.AUTO_RGB) {
+                    Color.HSVToColor(
+                        floatArrayOf(
+                            (hueShift + index * 360f / levels.size) % 360f,
+                            0.65f,
+                            0.9f,
+                        ),
+                    )
+                } else {
+                    STATIC_COLOR
+                }
+                when (prefs.visualizerStyle) {
+                    VisualizerStyle.BEAM -> {
+                        val barWidth = slot * 0.55f
+                        val barHeight = (level * height).coerceAtLeast(3f)
+                        val left = index * slot + (slot - barWidth) / 2
+                        rect.set(left, height - barHeight, left + barWidth, height.toFloat())
+                        val radius = barWidth / 2
+                        canvas.drawRoundRect(rect, radius, radius, paint)
+                    }
+                    VisualizerStyle.BOX -> {
+                        val cell = slot * 0.62f
+                        val gap = cell * 0.35f
+                        val rows = ((level * height) / (cell + gap)).toInt().coerceAtLeast(1)
+                        val left = index * slot + (slot - cell) / 2
+                        for (row in 0 until rows) {
+                            val top = height - (row + 1) * (cell + gap) + gap
+                            if (top < -cell) break
+                            rect.set(left, top, left + cell, top + cell)
+                            val radius = cell * 0.25f
+                            canvas.drawRoundRect(rect, radius, radius, paint)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
