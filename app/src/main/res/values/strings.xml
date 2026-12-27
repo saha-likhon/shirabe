@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shirabe</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_liked">Liked songs</string>
+    <string name="shortcut_downloads">Downloads</string>
+
+    <!-- Main labels -->
+    <string name="search_hint">Search songs, albums, artists</string>
+    <string name="recently_played">Recently played</string>
+    <string name="liked_songs">Liked songs</string>
+    <string name="history">History</string>
+    <string name="playlists">Playlists</string>
+    <string name="downloads">Downloads</string>
+    <string name="appearance">Appearance</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="play_all">Play all</string>
+    <string name="queue">Queue</string>
+    <string name="songs">Songs</string>
+    <string name="albums">Albums</string>
+    <string name="artists">Artists</string>
+</resources>
