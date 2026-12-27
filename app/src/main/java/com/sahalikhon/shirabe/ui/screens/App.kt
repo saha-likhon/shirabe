@@ -32,27 +32,33 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -72,7 +78,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -85,11 +90,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -99,14 +107,14 @@ import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.ArtistItem
-import com.sahalikhon.shirabe.data.CompanionTheme
+import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
-import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
+import java.util.Calendar
 
 fun formatDuration(sec: Int): String {
     if (sec <= 0) return ""
@@ -118,7 +126,7 @@ fun formatDuration(sec: Int): String {
 fun formatMs(ms: Long): String = formatDuration((ms / 1000).toInt()).ifEmpty { "0:00" }
 
 /**
- * Root composable: bottom navigation (Home/Search/Library/Settings), mini
+ * Root composable: bottom navigation (Online/Library/Equalizer), mini
  * player above it, and routing for every [Screen]. The host activity should
  * forward launcher-shortcut extras to [AppViewModel.navigate].
  */
@@ -127,6 +135,7 @@ fun formatMs(ms: Long): String = formatDuration((ms / 1000).toInt()).ifEmpty { "
 fun ShirabeRoot(vm: AppViewModel) {
     val screen by vm.screen.collectAsState()
     val currentSong by vm.currentSong.collectAsState()
+    val prefs by vm.prefs.collectAsState()
     val message by vm.message.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
@@ -138,64 +147,71 @@ fun ShirabeRoot(vm: AppViewModel) {
     BackHandler(enabled = screen !is Screen.Home) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (showChrome) {
-                Column {
-                    if (currentSong != null) MiniPlayer(vm)
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = screen is Screen.Home,
-                            onClick = { vm.goRoot(Screen.Home) },
-                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_home)) },
-                        )
-                        NavigationBarItem(
-                            selected = screen is Screen.Search,
-                            onClick = { vm.goRoot(Screen.Search) },
-                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_search)) },
-                        )
-                        NavigationBarItem(
-                            selected = screen is Screen.Library ||
-                                screen is Screen.Playlists ||
-                                screen is Screen.PlaylistDetail ||
-                                screen is Screen.Downloads,
-                            onClick = { vm.goRoot(Screen.Library) },
-                            icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_library)) },
-                        )
-                        NavigationBarItem(
-                            selected = screen is Screen.Settings || screen is Screen.Equalizer,
-                            onClick = { vm.goRoot(Screen.Settings) },
-                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_settings)) },
-                        )
+    CompanionBackground(prefs) {
+        Scaffold(
+            containerColor = if (prefs.companionThemeUi) Color.Transparent
+            else MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (showChrome) {
+                    Column {
+                        if (currentSong != null) {
+                            BottomVisualizer(prefs)
+                            MiniPlayer(vm)
+                        }
+                        NavigationBar(
+                            containerColor = if (prefs.liquidGlass) {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                        ) {
+                            NavigationBarItem(
+                                selected = screen is Screen.Home || screen is Screen.Search,
+                                onClick = { vm.goRoot(Screen.Home) },
+                                icon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_online)) },
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Library ||
+                                    screen is Screen.Playlists ||
+                                    screen is Screen.PlaylistDetail ||
+                                    screen is Screen.Downloads,
+                                onClick = { vm.goRoot(Screen.Library) },
+                                icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_library)) },
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Equalizer,
+                                onClick = { vm.goRoot(Screen.Equalizer) },
+                                icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_equalizer)) },
+                            )
+                        }
                     }
                 }
-            }
-        },
-    ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            when (val s = screen) {
-                Screen.Home -> HomeScreen(vm)
-                Screen.Search -> SearchScreen(vm)
-                Screen.Library -> LibraryScreen(vm)
-                Screen.Playlists -> PlaylistsScreen(vm)
-                is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
-                is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
-                is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
-                Screen.NowPlaying -> NowPlayingScreen(vm)
-                Screen.Lyrics -> LyricsScreen(vm)
-                Screen.Equalizer -> EqualizerScreen(vm)
-                Screen.Settings -> SettingsScreen(vm)
-                Screen.SignIn -> SignInScreen(vm)
-                Screen.Downloads -> DownloadsScreen(vm)
+            },
+        ) { padding ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            ) {
+                when (val s = screen) {
+                    Screen.Home -> HomeScreen(vm)
+                    Screen.Search -> SearchScreen(vm)
+                    Screen.Library -> LibraryScreen(vm)
+                    Screen.Playlists -> PlaylistsScreen(vm)
+                    is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
+                    is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
+                    is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
+                    Screen.NowPlaying -> NowPlayingScreen(vm)
+                    Screen.Lyrics -> LyricsScreen(vm)
+                    Screen.Equalizer -> EqualizerScreen(vm)
+                    Screen.Settings -> SettingsScreen(vm)
+                    Screen.SignIn -> SignInScreen(vm)
+                    Screen.Downloads -> DownloadsScreen(vm)
+                }
             }
         }
     }
@@ -205,50 +221,75 @@ fun ShirabeRoot(vm: AppViewModel) {
 private fun MiniPlayer(vm: AppViewModel) {
     val song by vm.currentSong.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
+    val prefs by vm.prefs.collectAsState()
+    val positionMs by vm.positionMs.collectAsState()
+    val durationMs by vm.durationMs.collectAsState()
     val current = song ?: return
     Surface(
-        tonalElevation = 3.dp,
+        color = if (prefs.liquidGlass) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        tonalElevation = if (prefs.liquidGlass) 0.dp else 3.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = current.artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+        Column {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AsyncImage(
+                    model = current.artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        current.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        current.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = { vm.prev() }) {
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous")
+                }
+                IconButton(onClick = { vm.togglePlay() }) {
+                    Icon(
+                        if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                    )
+                }
+                IconButton(onClick = { vm.next() }) {
+                    Icon(Icons.Filled.SkipNext, contentDescription = "Next")
+                }
+            }
+            LinearProgressIndicator(
+                progress = {
+                    if (durationMs > 0L) {
+                        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                },
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .fillMaxWidth()
+                    .height(2.dp),
             )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    current.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    current.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = { vm.togglePlay() }) {
-                Icon(
-                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                )
-            }
-            IconButton(onClick = { vm.next() }) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Next")
-            }
         }
     }
 }
@@ -366,7 +407,7 @@ fun SongRow(
                             },
                             onClick = { menuOpen = false; playlistDialog = true },
                         )
-                        DropdownMenuItem(
+                        if (!song.isLocal) DropdownMenuItem(
                             text = { Text("Download") },
                             leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
                             onClick = { menuOpen = false; vm.download(song) },
@@ -583,34 +624,183 @@ fun HomeSkeleton() {
     }
 }
 
+/**
+ * Online tab: header (app icon + name + tagline + settings gear), Online card,
+ * Your Library / Downloads chips + refresh, search bar (opens [Screen.Search]),
+ * sign-in warning card, then Recent rows and the home shelves.
+ */
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val shelves by vm.homeShelves.collectAsState()
     val history by vm.history.collectAsState()
     val homeLoading by vm.homeLoading.collectAsState()
+    val prefs by vm.prefs.collectAsState()
+    var guestDismissed by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
                 painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.mascot_desc),
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp)),
             )
             Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.about_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = { vm.go(Screen.Settings) }) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.nav_settings),
+                )
+            }
         }
         LoadingOrError(vm)
         LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Cloud,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                stringResource(R.string.nav_online),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                stringResource(R.string.online_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AssistChip(
+                        onClick = { vm.go(Screen.Library) },
+                        label = { Text(stringResource(R.string.your_library)) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.LibraryMusic, contentDescription = null)
+                        },
+                    )
+                    AssistChip(
+                        onClick = { vm.go(Screen.Downloads) },
+                        label = { Text(stringResource(R.string.downloads)) },
+                        leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { vm.loadHome() }) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.refresh),
+                        )
+                    }
+                }
+            }
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                        .clickable { vm.go(Screen.Search) },
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.search_online_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (prefs.cookie.isBlank() && !guestDismissed) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Warning, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    stringResource(R.string.sign_in_warning_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.sign_in_warning_body),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { vm.go(Screen.SignIn) }) {
+                                    Text(stringResource(R.string.sign_in))
+                                }
+                                TextButton(onClick = { guestDismissed = true }) {
+                                    Text(stringResource(R.string.browse_as_guest))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (history.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.recently_played)) }
+                item { SectionTitle(stringResource(R.string.recent)) }
                 val recent = history.take(10).map { it.toSong() }
                 itemsIndexed(recent, key = { _, s -> "recent-" + s.id }) { index, song ->
                     SongRow(vm, song, onClick = { vm.playSongs(recent, index) })
@@ -758,6 +948,11 @@ fun SearchScreen(vm: AppViewModel) {
     }
 }
 
+/**
+ * Library tab: greeting card (+ now playing), Device / Downloads cards,
+ * in-library search, All songs / Favorites / Recent filter chips over one
+ * song list, then playlists chips, saved albums and followed artists.
+ */
 @Composable
 fun LibraryScreen(vm: AppViewModel) {
     val liked by vm.liked.collectAsState()
@@ -765,15 +960,312 @@ fun LibraryScreen(vm: AppViewModel) {
     val downloaded by vm.downloaded.collectAsState()
     val savedAlbums by vm.savedAlbums.collectAsState()
     val followed by vm.followedArtists.collectAsState()
+    val currentSong by vm.currentSong.collectAsState()
+    val deviceSongs by vm.deviceSongs.collectAsState()
+    val deviceLoading by vm.deviceLoading.collectAsState()
+    val likedIds by vm.likedIds.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableIntStateOf(0) } // 0 All, 1 Favorites, 2 Recent
+    var source by rememberSaveable { mutableIntStateOf(0) } // 0 Library, 1 Device
+
+    // Offline device music: runtime audio permission, owned by this tab.
+    val context = LocalContext.current
+    var permissionGranted by remember {
+        mutableStateOf(DeviceMusic.hasPermission(context))
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionGranted = granted
+        if (granted) vm.scanDeviceSongs(force = true)
+    }
+    LaunchedEffect(Unit) {
+        permissionGranted = DeviceMusic.hasPermission(context)
+        if (permissionGranted) vm.scanDeviceSongs()
+    }
+
+    val allSongs = (liked + history + downloaded).map { it.toSong() }.distinctBy { it.id }
+    val baseSongs = if (source == 1) {
+        when (filter) {
+            1 -> deviceSongs.filter { it.id in likedIds }
+            2 -> {
+                val byId = deviceSongs.associateBy { it.id }
+                history.mapNotNull { byId[it.id] }
+            }
+            else -> deviceSongs
+        }
+    } else {
+        when (filter) {
+            1 -> liked.map { it.toSong() }
+            2 -> history.map { it.toSong() }
+            else -> allSongs
+        }
+    }
+    val songs = if (query.isBlank()) {
+        baseSongs
+    } else {
+        baseSongs.filter {
+            it.title.contains(query, ignoreCase = true) ||
+                it.artist.contains(query, ignoreCase = true) ||
+                it.album?.contains(query, ignoreCase = true) == true
+        }
+    }
+    val greetingRes = when (remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }) {
+        in 5..11 -> R.string.greeting_morning
+        in 12..16 -> R.string.greeting_afternoon
+        in 17..20 -> R.string.greeting_evening
+        else -> R.string.greeting_night
+    }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(stringResource(R.string.nav_library), vm, showBack = false)
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.nav_library),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { vm.go(Screen.Settings) }) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.nav_settings),
+                )
+            }
+        }
         LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(greetingRes),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                stringResource(R.string.library_greeting_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                stringResource(R.string.songs_count, allSongs.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            currentSong?.let { playing ->
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    stringResource(R.string.now_playing_label) + ": " + playing.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                source = 1
+                                if (permissionGranted) {
+                                    vm.scanDeviceSongs()
+                                } else {
+                                    permissionLauncher.launch(DeviceMusic.permission)
+                                }
+                            },
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Icon(
+                                Icons.Filled.PhoneAndroid,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.device),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                stringResource(R.string.songs_count, deviceSongs.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { vm.go(Screen.Downloads) },
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.downloads),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                stringResource(R.string.songs_count, downloaded.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.library_search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+            }
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = source == 0,
+                        onClick = { source = 0 },
+                        label = { Text(stringResource(R.string.nav_library)) },
+                    )
+                    FilterChip(
+                        selected = source == 1,
+                        onClick = {
+                            source = 1
+                            if (permissionGranted) vm.scanDeviceSongs()
+                        },
+                        label = { Text(stringResource(R.string.device)) },
+                    )
+                    if (source == 1 && permissionGranted) {
+                        TextButton(onClick = { vm.scanDeviceSongs(force = true) }) {
+                            Text(stringResource(R.string.device_rescan))
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = filter == 0,
+                        onClick = { filter = 0 },
+                        label = { Text(stringResource(R.string.all_songs)) },
+                    )
+                    FilterChip(
+                        selected = filter == 1,
+                        onClick = { filter = 1 },
+                        label = { Text(stringResource(R.string.favorites)) },
+                    )
+                    FilterChip(
+                        selected = filter == 2,
+                        onClick = { filter = 2 },
+                        label = { Text(stringResource(R.string.recent)) },
+                    )
+                }
+            }
+            if (source == 1 && !permissionGranted) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                stringResource(R.string.device_permission_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                stringResource(R.string.device_permission_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    permissionLauncher.launch(DeviceMusic.permission)
+                                },
+                            ) {
+                                Text(stringResource(R.string.device_permission_grant))
+                            }
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(songs, key = { _, s -> "lib-" + s.id }) { index, song ->
+                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+                }
+                if (songs.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(
+                                when {
+                                    source == 1 && deviceLoading -> R.string.device_scanning
+                                    source == 1 -> R.string.device_empty
+                                    else -> R.string.home_empty
+                                },
+                            ),
+                            modifier = Modifier.padding(32.dp),
+                        )
+                    }
+                }
+            }
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AssistChip(
@@ -790,22 +1282,8 @@ fun LibraryScreen(vm: AppViewModel) {
                     )
                 }
             }
-            if (liked.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.liked_songs)) }
-                val songs = liked.map { it.toSong() }
-                itemsIndexed(songs, key = { _, s -> "liked-" + s.id }) { index, song ->
-                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
-                }
-            }
-            if (downloaded.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.downloads)) }
-                val songs = downloaded.map { it.toSong() }
-                itemsIndexed(songs, key = { _, s -> "dl-" + s.id }) { index, song ->
-                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
-                }
-            }
             if (savedAlbums.isNotEmpty()) {
-                item { SectionTitle("Saved albums") }
+                item { SectionTitle(stringResource(R.string.saved_albums)) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -821,7 +1299,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             if (followed.isNotEmpty()) {
-                item { SectionTitle("Followed artists") }
+                item { SectionTitle(stringResource(R.string.followed_artists)) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -831,23 +1309,6 @@ fun LibraryScreen(vm: AppViewModel) {
                             ArtistCard(vm, ArtistItem(artist.id, artist.name, artist.artworkUrl))
                         }
                     }
-                }
-            }
-            if (history.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.history)) }
-                val songs = history.map { it.toSong() }
-                itemsIndexed(songs, key = { _, s -> "hist-" + s.id }) { index, song ->
-                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
-                }
-            }
-            if (liked.isEmpty() && history.isEmpty() && downloaded.isEmpty() &&
-                savedAlbums.isEmpty() && followed.isEmpty()
-            ) {
-                item {
-                    Text(
-                        "Your library is empty. Like a song or play something and it will show up here.",
-                        modifier = Modifier.padding(32.dp),
-                    )
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
@@ -1294,265 +1755,8 @@ fun DownloadsScreen(vm: AppViewModel) {
     }
 }
 
-@Composable
-private fun companionLabel(companion: CompanionTheme): String = stringResource(
-    when (companion) {
-        CompanionTheme.MINT -> R.string.companion_mint
-        CompanionTheme.LAVENDER -> R.string.companion_lavender
-        CompanionTheme.STARLIGHT -> R.string.companion_starlight
-        CompanionTheme.ROSE -> R.string.companion_rose
-    },
-)
-
+/** Settings home; sections live in SettingsSections.kt (same package). */
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
-    val prefs by vm.prefs.collectAsState()
-    val updateResult by vm.updateResult.collectAsState()
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri -> if (uri != null) vm.exportTo(uri) }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) vm.importFrom(uri) }
-
-    Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(stringResource(R.string.nav_settings), vm, showBack = false)
-        LazyColumn(Modifier.fillMaxSize()) {
-            item { SectionTitle(stringResource(R.string.appearance)) }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = prefs.themeMode == mode,
-                                onClick = { vm.updateSettings { it.setThemeMode(mode) } },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            when (mode) {
-                                                ThemeMode.SYSTEM -> R.string.theme_system
-                                                ThemeMode.LIGHT -> R.string.theme_light
-                                                ThemeMode.DARK -> R.string.theme_dark
-                                                ThemeMode.AMOLED -> R.string.theme_amoled
-                                            },
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.dynamic_color), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                stringResource(R.string.dynamic_color_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = prefs.dynamicColor,
-                            onCheckedChange = { v -> vm.updateSettings { it.setDynamicColor(v) } },
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.companion_theme), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.shirabe_icon),
-                            contentDescription = stringResource(R.string.mascot_desc),
-                            modifier = Modifier
-                                .size(72.dp)
-                                .clip(RoundedCornerShape(18.dp)),
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CompanionTheme.entries.take(2).forEach { companion ->
-                                    FilterChip(
-                                        selected = prefs.companion == companion,
-                                        onClick = {
-                                            vm.updateSettings { it.setCompanion(companion) }
-                                        },
-                                        label = { Text(companionLabel(companion)) },
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CompanionTheme.entries.drop(2).forEach { companion ->
-                                    FilterChip(
-                                        selected = prefs.companion == companion,
-                                        onClick = {
-                                            vm.updateSettings { it.setCompanion(companion) }
-                                        },
-                                        label = { Text(companionLabel(companion)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.language)) }
-            item {
-                Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = prefs.language == "en",
-                        onClick = { vm.updateSettings { it.setLanguage("en") } },
-                        label = { Text("English") },
-                    )
-                    FilterChip(
-                        selected = prefs.language == "bn",
-                        onClick = { vm.updateSettings { it.setLanguage("bn") } },
-                        label = { Text("বাংলা") },
-                    )
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.playback_downloads)) }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.wifi_only), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                stringResource(R.string.wifi_only_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = prefs.wifiOnlyDownloads,
-                            onCheckedChange = { v -> vm.updateSettings { it.setWifiOnly(v) } },
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.visualizer), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                stringResource(R.string.visualizer_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = prefs.visualizerEnabled,
-                            onCheckedChange = { v -> vm.updateSettings { it.setVisualizer(v) } },
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { vm.go(Screen.Equalizer) }) {
-                        Text(stringResource(R.string.equalizer))
-                    }
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.account)) }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    if (prefs.cookie.isBlank()) {
-                        Text(
-                            stringResource(R.string.not_signed_in),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = { vm.go(Screen.SignIn) }) { Text(stringResource(R.string.sign_in)) }
-                    } else {
-                        Text(
-                            stringResource(R.string.signed_in_as, prefs.accountName.ifBlank { "YouTube Music" }),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { vm.signOut() }) { Text(stringResource(R.string.sign_out)) }
-                    }
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.backup)) }
-            item {
-                Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(onClick = { exportLauncher.launch("shirabe-backup.json") }) {
-                        Text(stringResource(R.string.export_json))
-                    }
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                        Text(stringResource(R.string.import_json))
-                    }
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.updates)) }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    OutlinedButton(onClick = { vm.checkUpdate() }) { Text(stringResource(R.string.check_updates)) }
-                    updateResult?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-
-            item { SectionTitle(stringResource(R.string.about)) }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.shirabe_icon),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(14.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(R.string.about_tagline),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(R.string.about_license),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.about_credits),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            item { Spacer(Modifier.height(32.dp)) }
-        }
-    }
+    SettingsHome(vm)
 }
