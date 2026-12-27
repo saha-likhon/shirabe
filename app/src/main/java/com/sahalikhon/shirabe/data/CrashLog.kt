@@ -33,7 +33,23 @@ object CrashLog {
     fun file(context: Context): File = File(context.filesDir, "crash.log")
 
     fun read(context: Context): String? =
-        runCatching { file(context).takeIf { it.exists() }?.readText() }.getOrNull()
+        runCatching {
+            file(context).takeIf { it.exists() && it.length() in 1..(512 * 1024) }
+                ?.readText()
+        }.getOrNull()
+
+    /** Most recent crash entry only (what About shows / shares). */
+    fun lastEntry(context: Context): String? {
+        val text = read(context)?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        val marker = text.lastIndexOf("\n===")
+        val entry = if (marker >= 0) text.substring(marker + 1) else text
+        return entry.take(12_000)
+    }
+
+    fun clear(context: Context) {
+        runCatching { file(context).delete() }
+    }
 
     private fun write(context: Context, thread: Thread, error: Throwable) {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
@@ -44,7 +60,11 @@ object CrashLog {
             append(trace.toString())
         }
         val f = file(context)
-        val existing = if (f.exists()) f.readText() else ""
+        val existing = if (f.exists() && f.length() <= 512 * 1024) {
+            runCatching { f.readText() }.getOrDefault("")
+        } else {
+            ""
+        }
         // Keep only the newest ~64 KB so the log never grows unbounded.
         f.writeText((existing + entry).takeLast(64 * 1024))
     }

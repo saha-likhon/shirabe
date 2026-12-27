@@ -3,7 +3,10 @@ package com.sahalikhon.shirabe.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -15,7 +18,12 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-private val Context.homeDataStore by preferencesDataStore(name = "shirabe_home")
+// Corruption handler: a damaged home cache resets to empty instead of
+// failing every cold start.
+private val Context.homeDataStore by preferencesDataStore(
+    name = "shirabe_home",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /**
  * Last home shelves on disk (DataStore JSON). Home used to take ~14s of
@@ -38,7 +46,10 @@ class HomeCache(private val context: Context) {
                 artists = (obj["artists"] as? JsonArray).orEmpty().mapNotNull { parseArtist(it) },
             )
         }.filter { it.songs.isNotEmpty() || it.albums.isNotEmpty() || it.artists.isNotEmpty() }
-    }.getOrDefault(emptyList())
+    }.getOrElse { error ->
+        if (error is CancellationException) throw error
+        emptyList()
+    }
 
     suspend fun save(shelves: List<Shelf>) {
         if (shelves.isEmpty()) return

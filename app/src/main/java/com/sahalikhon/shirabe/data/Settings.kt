@@ -7,12 +7,22 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore by preferencesDataStore(name = "shirabe_settings")
+// Corruption handler: a damaged settings file must reset to defaults,
+// never crash-loop every launch (DataStore throws CorruptionException
+// on read otherwise, and prefs are read on the cold-start path).
+private val Context.dataStore by preferencesDataStore(
+    name = "shirabe_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 enum class VisualizerStyle { BEAM, BOX }
@@ -119,11 +129,12 @@ class Settings(private val context: Context) {
             loudness = (p[Keys.loudness] ?: 0).coerceIn(0, 1000),
             eqCustomPresets = p[Keys.eqCustomPresets] ?: "",
             eqEnabled = p[Keys.eqEnabled] ?: false,
-            eqPreset = p[Keys.eqPreset] ?: 0,
+            eqPreset = (p[Keys.eqPreset] ?: 0).coerceAtLeast(0),
             eqBands = p[Keys.eqBands] ?: "",
-            bassBoost = p[Keys.bassBoost] ?: 0,
-            virtualizer = p[Keys.virtualizer] ?: 0,
-            playbackSpeed = p[Keys.speed] ?: 1f,
+            bassBoost = (p[Keys.bassBoost] ?: 0).coerceIn(0, 1000),
+            virtualizer = (p[Keys.virtualizer] ?: 0).coerceIn(0, 1000),
+            playbackSpeed = (p[Keys.speed] ?: 1f).takeIf { it.isFinite() }
+                ?.coerceIn(0.25f, 2f) ?: 1f,
             cookie = p[Keys.cookie] ?: "",
             accountName = p[Keys.accountName] ?: "",
             onboardingAccepted = p[Keys.onboardingAccepted] ?: false,
@@ -133,6 +144,11 @@ class Settings(private val context: Context) {
             onboardingFolderUri = p[Keys.onboardingFolderUri] ?: "",
             visitorData = p[Keys.visitorData] ?: "",
         )
+    }.catch { error ->
+        // Any storage failure (corruption, IO) falls back to defaults
+        // instead of crashing startup; the next edit rewrites the file.
+        if (error is CancellationException) throw error
+        emit(Prefs())
     }
 
     suspend fun current(): Prefs = prefs.first()
@@ -178,6 +194,14 @@ class Settings(private val context: Context) {
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
-        context.dataStore.edit(block)
+        // Settings writes are best-effort: a storage failure must never
+        // crash the caller (many setters run in bare viewModelScope jobs).
+        try {
+            context.dataStore.edit(block)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Ignored: defaults remain in effect.
+        }
     }
 }

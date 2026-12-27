@@ -43,6 +43,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -68,7 +70,15 @@ class PlaybackService : MediaLibraryService() {
     private var mediaSession: MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Supervisor + handler: no background job (restore, floating sync,
+    // Auto browse) may ever crash the process with an uncaught error.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
+            if (error !is CancellationException) {
+                android.util.Log.w("ShirabeService", "background job failed", error)
+            }
+        },
+    )
 
     /** Shared resolver for queue restore + Android Auto items. */
     private val innerTube: InnerTube by lazy {
@@ -196,7 +206,7 @@ class PlaybackService : MediaLibraryService() {
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
             while (isActive) {
-                delay(5_000)
+                delay(10_000)
                 runCatching { periodicTick() }
             }
         }
@@ -237,9 +247,15 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             try {
                 val saved = runCatching { queueStore.load() }.getOrNull()
-                if (saved != null && saved.songs.isNotEmpty() &&
-                    player.mediaItemCount == 0
-                ) {
+                // ExoPlayer may only be touched on its application
+                // (main) thread. Reading mediaItemCount here on IO
+                // threw IllegalStateException ("accessed on the wrong
+                // thread") and crashed app entry whenever a queue had
+                // been persisted — i.e. after the user had played songs.
+                val playerEmpty = withContext(Dispatchers.Main) {
+                    !::player.isInitialized || player.mediaItemCount == 0
+                }
+                if (saved != null && saved.songs.isNotEmpty() && playerEmpty) {
                     val dao = ShirabeDb.get(this@PlaybackService).dao()
                     suspend fun resolve(song: Song): String? {
                         val path = runCatching { dao.song(song.id)?.downloadPath }
@@ -312,6 +328,13 @@ class PlaybackService : MediaLibraryService() {
                         pendingPlay = false
                     }
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                // Restore is best-effort: a bad saved queue, dead
+                // stream or DB error must never crash app entry.
+                android.util.Log.w("ShirabeService", "queue restore failed", error)
+                pendingPlay = false
             } finally {
                 suppressPersist = false
                 restoring = false
@@ -356,7 +379,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun persistQueueLocked() {
         if (!::player.isInitialized || player.mediaItemCount == 0) return
-        val songs = (0 until player.mediaItemCount).mapNotNull { i ->
+        val songs = (0 until minOf(player.mediaItemCount, 500)).mapNotNull { i ->
             val item = player.getMediaItemAt(i)
             if (item.mediaId.isBlank()) return@mapNotNull null
             val md = item.mediaMetadata
@@ -430,11 +453,11 @@ class PlaybackService : MediaLibraryService() {
                     restoreQueueIfNeeded()
                     scope.launch {
                         delay(15_000)
-                        if (!restoring && player.mediaItemCount == 0 &&
-                            !player.isPlaying
-                        ) {
-                            stopSelf()
+                        val idle = withContext(Dispatchers.Main) {
+                            !::player.isInitialized ||
+                                (player.mediaItemCount == 0 && !player.isPlaying)
                         }
+                        if (!restoring && idle) stopSelf()
                     }
                 } else if (player.isPlaying) {
                     player.pause()
@@ -451,11 +474,11 @@ class PlaybackService : MediaLibraryService() {
                     restoreQueueIfNeeded()
                     scope.launch {
                         delay(20_000)
-                        if (!restoring && player.mediaItemCount == 0 &&
-                            !player.isPlaying
-                        ) {
-                            stopSelf()
+                        val idle = withContext(Dispatchers.Main) {
+                            !::player.isInitialized ||
+                                (player.mediaItemCount == 0 && !player.isPlaying)
                         }
+                        if (!restoring && idle) stopSelf()
                     }
                 } else {
                     player.seekToNext()
@@ -469,11 +492,11 @@ class PlaybackService : MediaLibraryService() {
                     restoreQueueIfNeeded()
                     scope.launch {
                         delay(20_000)
-                        if (!restoring && player.mediaItemCount == 0 &&
-                            !player.isPlaying
-                        ) {
-                            stopSelf()
+                        val idle = withContext(Dispatchers.Main) {
+                            !::player.isInitialized ||
+                                (player.mediaItemCount == 0 && !player.isPlaying)
                         }
+                        if (!restoring && idle) stopSelf()
                     }
                 } else {
                     player.seekToPrevious()
@@ -501,7 +524,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!player.isPlaying) {
+        if (!::player.isInitialized || !player.isPlaying) {
             stopSelf()
         }
     }
@@ -521,10 +544,10 @@ class PlaybackService : MediaLibraryService() {
         }
         runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
         scope.cancel()
-        AudioEffects.release()
+        runCatching { AudioEffects.release() }
         mediaSession?.run {
-            player.release()
-            release()
+            runCatching { player.release() }
+            runCatching { release() }
         }
         mediaSession = null
         PlayerState.clear()
@@ -590,8 +613,12 @@ class PlaybackService : MediaLibraryService() {
     private fun syncFloatingVisualizer() {
         scope.launch {
             val prefs = runCatching { Settings(this@PlaybackService).current() }.getOrNull()
+            // Player state read on the main thread only (see restore).
+            val playing = withContext(Dispatchers.Main) {
+                ::player.isInitialized && player.isPlaying
+            }
             val want = prefs != null && prefs.visualizerEnabled &&
-                prefs.floatingVisualizer && ::player.isInitialized && player.isPlaying &&
+                prefs.floatingVisualizer && playing &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             if (want == floatingRunning) return@launch

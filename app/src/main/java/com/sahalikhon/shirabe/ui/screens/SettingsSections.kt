@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -68,13 +69,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
@@ -691,7 +696,11 @@ private fun UpdatesSection(vm: AppViewModel, prefs: Settings.Prefs) {
 @Composable
 private fun AboutSection() {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var showTerms by remember { mutableStateOf(false) }
+    var crashEntry by remember { mutableStateOf(CrashLog.lastEntry(context)) }
+    var showCrash by remember { mutableStateOf(false) }
+    var crashCopied by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxWidth(),
@@ -774,6 +783,19 @@ private fun AboutSection() {
             }
         },
     )
+    crashEntry?.let {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.crash_log)) },
+            supportingContent = { Text(stringResource(R.string.crash_log_sub)) },
+            trailingContent = {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                )
+            },
+            modifier = Modifier.clickable { showCrash = true },
+        )
+    }
     ListItem(
         headlineContent = { Text(stringResource(R.string.about_email)) },
         supportingContent = { Text("sahalikhon.official@gmail.com") },
@@ -792,6 +814,64 @@ private fun AboutSection() {
         },
     )
 
+    if (showCrash) {
+        val entry = crashEntry.orEmpty()
+        val shareLabel = stringResource(R.string.crash_log_share)
+        AlertDialog(
+            onDismissRequest = { showCrash = false },
+            title = { Text(stringResource(R.string.crash_log)) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            entry,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                    if (crashCopied) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.crash_log_copied),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(entry))
+                    crashCopied = true
+                }) { Text(stringResource(R.string.crash_log_copy)) }
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Shirabe crash log")
+                                    putExtra(Intent.EXTRA_TEXT, entry)
+                                },
+                                shareLabel,
+                            ),
+                        )
+                    }
+                }) { Text(stringResource(R.string.crash_log_share)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    CrashLog.clear(context)
+                    crashEntry = null
+                    showCrash = false
+                }) { Text(stringResource(R.string.crash_log_clear)) }
+                TextButton(onClick = { showCrash = false }) { Text("OK") }
+            },
+        )
+    }
     if (showTerms) {
         AlertDialog(
             onDismissRequest = { showTerms = false },

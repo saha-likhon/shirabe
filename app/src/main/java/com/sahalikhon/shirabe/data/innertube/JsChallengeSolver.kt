@@ -120,6 +120,7 @@ class JsChallengeSolver(
                     }
                 }
             }
+            if (solved.size > 512) solved.clear()
             Solutions(
                 n = n.associateWith { solved["n:$it"] ?: return@runCatching null },
                 signatures = signatures.associateWith {

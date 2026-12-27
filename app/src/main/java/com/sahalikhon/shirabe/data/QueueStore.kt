@@ -6,7 +6,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -19,7 +22,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-private val Context.queueDataStore by preferencesDataStore(name = "shirabe_queue")
+// Corruption handler: a damaged queue file resets to empty instead of
+// crashing queue restore (and therefore app entry) on every launch.
+private val Context.queueDataStore by preferencesDataStore(
+    name = "shirabe_queue",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /** Persisted playback queue, restored after process death. */
 data class SavedQueue(
@@ -64,34 +72,46 @@ class QueueStore(private val context: Context) {
                 )
             }
         }.toString()
-        context.queueDataStore.edit { prefs ->
-            prefs[Keys.queueJson] = json
-            prefs[Keys.index] = queue.index
-            prefs[Keys.positionMs] = queue.positionMs
-            prefs[Keys.shuffle] = queue.shuffle
-            prefs[Keys.repeatMode] = queue.repeatMode
+        runCatching {
+            context.queueDataStore.edit { prefs ->
+                prefs[Keys.queueJson] = json
+                prefs[Keys.index] = queue.index
+                prefs[Keys.positionMs] = queue.positionMs
+                prefs[Keys.shuffle] = queue.shuffle
+                prefs[Keys.repeatMode] = queue.repeatMode
+            }
         }
     }
 
     /** Position-only update (cheap, called on pause / periodically). */
     suspend fun savePosition(index: Int, positionMs: Long) {
-        context.queueDataStore.edit { prefs ->
-            prefs[Keys.index] = index
-            prefs[Keys.positionMs] = positionMs
+        runCatching {
+            context.queueDataStore.edit { prefs ->
+                prefs[Keys.index] = index
+                prefs[Keys.positionMs] = positionMs
+            }
         }
     }
 
     suspend fun clear() {
-        context.queueDataStore.edit { it.clear() }
+        runCatching { context.queueDataStore.edit { it.clear() } }
     }
 
     suspend fun load(): SavedQueue? {
-        val prefs = context.queueDataStore.data.first()
+        val prefs = try {
+            context.queueDataStore.data.first()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return null
+        }
         val text = prefs[Keys.queueJson] ?: return null
         val songs = runCatching {
             (Json.parseToJsonElement(text) as? JsonArray).orEmpty().mapNotNull { el ->
                 val obj = el as? JsonObject ?: return@mapNotNull null
-                val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val id = obj["id"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() && it.length <= 200 }
+                    ?: return@mapNotNull null
                 Song(
                     id = id,
                     title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown",
@@ -106,12 +126,13 @@ class QueueStore(private val context: Context) {
             }
         }.getOrDefault(emptyList())
         if (songs.isEmpty()) return null
+        val capped = songs.take(500)
         return SavedQueue(
-            songs = songs,
-            index = (prefs[Keys.index] ?: 0).coerceIn(0, songs.lastIndex),
+            songs = capped,
+            index = (prefs[Keys.index] ?: 0).coerceIn(0, capped.lastIndex),
             positionMs = (prefs[Keys.positionMs] ?: 0L).coerceAtLeast(0),
             shuffle = prefs[Keys.shuffle] ?: false,
-            repeatMode = prefs[Keys.repeatMode] ?: 0,
+            repeatMode = (prefs[Keys.repeatMode] ?: 0).coerceIn(0, 2),
         )
     }
 }

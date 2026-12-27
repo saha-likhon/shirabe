@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
             combine(viewModelRef.prefsLoaded, viewModelRef.prefs) { loaded, prefs ->
                 loaded && prefs.onboardingAccepted
             }.collect { ready ->
+                // (flow errors are contained in Settings/ViewModel)
                 if (ready && !notificationAsked) {
                     notificationAsked = true
                     requestNotificationPermission()
@@ -56,13 +57,13 @@ class MainActivity : ComponentActivity() {
         }
         // Only on a fresh start: on rotation/process recreation the
         // same intent would replay a shared song / shortcut route.
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) runCatching { handleIntent(intent) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
+        runCatching { handleIntent(intent) }
     }
 
     /**
