@@ -63,7 +63,9 @@ fun main(args: Array<String>) {
     Runtime.getRuntime().addShutdownHook(Thread { app.library.save() })
     if (Desk.windows) runCatching { com.sun.jna.NativeLibrary.getInstance("shell32").getFunction("SetCurrentProcessExplicitAppUserModelID").invokeInt(arrayOf(com.sun.jna.WString("xskysharma.1wave"))) }
     pictures(desk, 160L shl 20); MediaKeys.start(app); if (Desk.windows) lines = { (it.awtEventOrNull as? java.awt.event.MouseWheelEvent)?.let { e -> if (e.scrollType == java.awt.event.MouseWheelEvent.WHEEL_BLOCK_SCROLL) 20f else e.scrollAmount.toFloat() } ?: 3f }
-    application(exitProcessOnExit = true) {
+    Thread.setDefaultUncaughtExceptionHandler { _, e -> fault(desk, e) }
+    // The guard below sees only what goes wrong inside a window. Anything beside it would end the pictures and leave the rest running unseen, so that a click on the icon does nothing: then the windows are opened anew.
+    var ends = 0; while (true) try { application(exitProcessOnExit = false) {
         val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val tray = rememberTrayState()
         val title = q.current?.takeIf { s.playing }?.let { "${it.title} • ${it.artist}" } ?: "1-wave"; var life by remember { mutableIntStateOf(0) }; val falls = remember { ArrayDeque<Long>() }
         fun quit() { app.library.save(); exitApplication() }; fun front() { shown = true; small = false; st.isMinimized = false; desk.window?.toFront() }
@@ -74,12 +76,12 @@ fun main(args: Array<String>) {
         LaunchedEffect(shown) { if (shown) app.leaving = false else { delay(20_000); forgetPictures(coil3.PlatformContext.INSTANCE); withContext(Dispatchers.IO) { System.gc() } } }
         LaunchedEffect(small) { if (small && shown) st.isMinimized = true }
         // A fault in one picture must never end the music: it is written down, and the window is drawn anew from the start page.
-        val guard = remember { WindowExceptionHandlerFactory { w -> WindowExceptionHandler { e -> runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version}\n${e.stackTraceToString()}\n") } }; e.printStackTrace(); val now = System.currentTimeMillis(); falls.addLast(now); while (falls.isNotEmpty() && now - falls.first() > 20_000) falls.removeFirst(); if (falls.size > 4) { app.library.save(); w.dispose(); throw e }; app.nav.fresh(); life++ } } }
+        val guard = remember { WindowExceptionHandlerFactory { w -> WindowExceptionHandler { e -> fault(desk, e); val now = System.currentTimeMillis(); falls.addLast(now); while (falls.isNotEmpty() && now - falls.first() > 20_000) falls.removeFirst(); if (falls.size > 4) { app.library.save(); kotlin.system.exitProcess(1) }; app.nav.fresh(); life++ } } }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides guard) { key(life) {
             Window({ leave { if ((s.playing || small) && (isTraySupported || small)) shown = false else quit() } }, st, shown, title, Mark) {
                 val look by remember { app.library.data.map { it.settings.look }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings.look); val night = when (look) { Look.System -> androidx.compose.foundation.isSystemInDarkTheme(); Look.Light -> false; else -> true }
                 LaunchedEffect(night) { bar(window, night) }
-                LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
+                LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0 && ends == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
                 LaunchedEffect(Unit) { snapshotFlow { app.nav.open && s.playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides !st.isMinimized) { BbmApp(app) }
@@ -87,8 +89,11 @@ fun main(args: Array<String>) {
             }
             if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
         if (isTraySupported) Tray(Mark, tray, title, onAction = { front() }) { Item("Open") { front() }; Item("Small window") { small = true }; Separator(); Item(if (s.playing) "Pause" else "Play") { app.player.toggle() }; Item("Next") { app.player.next() }; Item("Previous") { app.player.previous() }; Separator(); Item("Quit") { quit() } }
-    }
+    }; break } catch (e: Throwable) { fault(desk, e); if (++ends > 3) break; runCatching { java.awt.EventQueue.invokeAndWait { java.awt.Window.getWindows().forEach { w -> runCatching { w.dispose() } }; runCatching { java.awt.SystemTray.getSystemTray().let { t -> t.trayIcons.forEach(t::remove) } }; desk.small = false; app.nav.fresh() } } }
+    app.library.save(); kotlin.system.exitProcess(if (ends > 3) 1 else 0)
 }
+/** Whatever goes wrong is written down beside the library. */
+private fun fault(desk: Desk, e: Throwable) { runCatching { File(desk.dir, "faults.txt").let { f -> if (f.length() > 200_000) f.delete(); f.appendText("${java.time.Instant.now()} ${desk.version}\n${e.stackTraceToString()}\n") } }; e.printStackTrace() }
 
 /** Only while the app is tried out: writes down how evenly the pictures come and how long the memory's housekeeping held things up. */
 private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow, app: Bbm) { delay(9000); val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans(); val g0 = gc.sumOf { it.collectionTime }; val l = ArrayList<Float>(); var last = withFrameNanos { it }; val end = last + 8_000_000_000L; val hand = runCatching { java.awt.Robot().also { r -> val c = w.locationOnScreen; r.mouseMove(c.x + w.width / 2, c.y + w.height / 2) } }.getOrNull(); while (last < end) { val n = withFrameNanos { it }; l += (n - last) / 1e6f; last = n; if (l.size % 8 == 0) runCatching { hand?.mouseWheel(if (l.size / 160 % 2 == 0) 1 else -1) } }; val s = l.sorted()
