@@ -679,13 +679,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             StreamError.CIPHERED_ONLY -> "This song's stream is protected and cannot play yet"
             StreamError.NO_FORMAT, null -> "Could not resolve a stream for this song"
         }
-        return if (lastStreamDetail.isBlank()) base else "$base\n$lastStreamDetail"
+        // Keep it readable: one short line + sign-in hint when YouTube
+        // bot-checked the guest clients. Full per-client detail stays
+        // in Logcat (ShirabeInnerTube), not covering the song list.
+        val hint = if (lastStreamDetail.contains("LOGIN_REQUIRED")) {
+            "YouTube is blocking guest playback on this network — " +
+                "sign in (Settings > Account) or try another network."
+        } else {
+            ""
+        }
+        return if (hint.isBlank()) base else "$base\n$hint"
     }
 
     private fun mediaItem(song: Song, uri: String): MediaItem =
         MediaItem.Builder()
             .setMediaId(song.id)
             .setUri(uri)
+            .apply {
+                if (uri.contains("manifest/hls") || uri.contains(".m3u8")) {
+                    setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                }
+            }
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(song.title)

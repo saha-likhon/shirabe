@@ -250,3 +250,32 @@ theme incl. AMOLED black.
   cookie in backups (needs backup rules); widget/tile stale after
   process death; queue-save ordering races; Now Playing small-
   height clipping; notification permission asked before onboarding.
+
+## Playback round 2 (2026-12-27 night, local, CI pending)
+- Phone evidence run #114: all guest clients LOGIN_REQUIRED (bot
+  check), WEB_REMIX ciphered only.
+- Fixes: persisted visitorData (visitor_id endpoint bootstrap, sent
+  in context + X-Goog-Visitor-Id, reused across launches); player
+  calls for guest clients go to www.youtube.com with numeric
+  X-YouTube-Client-Name; VISIONOS Safari UA (yt-dlp current);
+  IOS_PRODUCER fallback; WEB_SAFARI HLS manifest fallback
+  (media3-exoplayer-hls); TVHTML5/WEB_REMIX ciphered formats
+  deciphered with yt-dlp EJS solver in locked-down WebView
+  (assets/ytsolver: yt.solver.core.js Unlicense, meriyah ISC,
+  astring MIT), probe-verified before play; signed-in cookie
+  clients (WEB_REMIX, TVHTML5) tried first when signed in.
+- Sandbox client tests (datacenter IP, not owner's): VISIONOS,
+  ANDROID_VR, IOS, ANDROID, IOS_PRODUCER returned plain formats,
+  probe 206; WEB_REMIX/TVHTML5 ciphered, deciphered URLs still
+  403 (PO token); WEB_SAFARI HLS manifest 200.
+- Error UI shortened (max 3 lines, sign-in hint); full detail in
+  Logcat tag ShirabeInnerTube.
+- Untested on owner's phone: everything above, esp. whether
+  persisted visitorData clears the bot check on his network.
+  Fallback if IP-level block persists: sign in (Settings > Account).
+- Round 2b (Metrolist/InnerTubeX research): VISIONOS 0.1 primary
+  profile (music host), Connection: close on guest attempts,
+  visitor rotation via sw.js_data (up to 3) on LOGIN_REQUIRED/
+  UNPLAYABLE, probe past 1.2 MB, IOS_PRODUCER 0.10 itag-18 last
+  resort. Sandbox: VISIONOS 0.1 OK plain audio, probes 206 at
+  0 and 1.2 MB; IOS_PRODUCER 0.10 OK itag 18 direct.

@@ -7,6 +7,7 @@ import com.sahalikhon.shirabe.data.ArtistPage
 import com.sahalikhon.shirabe.data.SearchResults
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
+import android.content.Context
 import android.util.Log
 import com.sahalikhon.shirabe.data.StreamInfo
 import java.security.MessageDigest
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -63,9 +65,17 @@ sealed interface StreamResult {
     data class Failure(val error: StreamError, val detail: String = "") : StreamResult
 }
 
-class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
+class InnerTube(
+    private val cookieProvider: suspend () -> String = { "" },
+    private val context: Context? = null,
+    private val visitorDataLoad: suspend () -> String = { "" },
+    private val visitorDataSave: suspend (String) -> Unit = {},
+) {
 
     private val http = OkHttpClient.Builder().build()
+    private val solver: JsChallengeSolver? by lazy {
+        context?.let { JsChallengeSolver(it.applicationContext, http) }
+    }
     private val json = Json { ignoreUnknownKeys = true }
 
     // ------------------------------------------------------------------ API
@@ -414,7 +424,11 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         var sawUnplayable = false
         var sawCiphered = false
 
-        suspend fun attempt(client: Client, label: String = client.label): StreamInfo? {
+        suspend fun attempt(
+            client: Client,
+            label: String = client.label,
+            visitorOverride: String? = null,
+        ): StreamInfo? {
             if (client.label in excludeClients) {
                 reasons.add("$label: skipped (already failed in player)")
                 return null
@@ -422,7 +436,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             var tries = 0
             while (tries < 2) {
                 tries++
-                when (val outcome = streamWithClient(videoId, video, client)) {
+                when (val outcome = streamWithClient(videoId, video, client, visitorOverride)) {
                     is ClientOutcome.Ok -> {
                         Log.i(TAG, "stream $videoId via $label")
                         return outcome.info
@@ -448,10 +462,41 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             return null
         }
 
-        // VISIONOS needs a real visitorData or it answers LOGIN_REQUIRED.
+        // A real, persisted visitorData is mandatory: without it the
+        // guest clients answer LOGIN_REQUIRED ("confirm you're not a
+        // bot") after a few requests. Bootstrap from storage, else the
+        // visitor_id endpoint (see refreshVisitorData).
         if (cachedVisitorData.isBlank()) refreshVisitorData()
+        // Signed in: cookie clients first — they are exempt from the
+        // guest bot check that blocks VISIONOS etc. on some networks.
+        val signedIn = runCatching { cookieProvider() }.getOrDefault("")
+            .contains("SAPISID")
+        if (signedIn) {
+            attempt(CLIENT_WEB_REMIX)?.let { return StreamResult.Success(it) }
+            attempt(CLIENT_TV_SAMSUNG)?.let { return StreamResult.Success(it) }
+        }
+        // Metrolist/InnerTubeX's primary signed-out profile.
+        attempt(CLIENT_VISIONOS_01)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_VISIONOS)?.let { return StreamResult.Success(it) }
-        if (reasons.any { it.contains("LOGIN_REQUIRED") }) {
+        if (reasons.any {
+                it.contains("LOGIN_REQUIRED") || it.contains("UNPLAYABLE")
+            }
+        ) {
+            // Visitor-cohort refusal: about one visitor in four is
+            // refused by a tokenless client. Rotate through fresh
+            // sw.js_data visitors (up to 3); keep an accepted one.
+            for (candidate in freshVisitorCandidates()) {
+                val info = attempt(
+                    CLIENT_VISIONOS_01,
+                    "VISIONOS_0_1(new visitor)",
+                    visitorOverride = candidate,
+                )
+                if (info != null) {
+                    cachedVisitorData = candidate
+                    runCatching { visitorDataSave(candidate) }
+                    return StreamResult.Success(info)
+                }
+            }
             val fresh = refreshVisitorData(force = true)
             if (fresh.isNotBlank()) {
                 attempt(CLIENT_VISIONOS, "VISIONOS(retry)")?.let {
@@ -459,12 +504,24 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 }
             }
         }
+        attempt(CLIENT_IOS_PRODUCER)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_VISIONOS_104)?.let { return StreamResult.Success(it) }
-        attempt(CLIENT_VISIONOS_SAFARI)?.let { return StreamResult.Success(it) }
+        attempt(CLIENT_VISIONOS_OLD_UA)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_ANDROID_VR)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_IOS)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_ANDROID)?.let { return StreamResult.Success(it) }
-        attempt(CLIENT_WEB_REMIX)?.let { return StreamResult.Success(it) }
+        // WEB (Safari UA) returns an HLS manifest ExoPlayer can play
+        // even when adaptive formats are SABR-only.
+        attempt(CLIENT_WEB_SAFARI)?.let { return StreamResult.Success(it) }
+        // Ciphered-format clients last: decipher via the EJS solver,
+        // then probe (a deciphered URL can still 403 without PO token).
+        if (!signedIn) {
+            attempt(CLIENT_TV_SAMSUNG)?.let { return StreamResult.Success(it) }
+            attempt(CLIENT_WEB_REMIX)?.let { return StreamResult.Success(it) }
+        }
+        // Last resort: progressive itag 18 muxed (low quality, but
+        // tokenless and direct when everything else is refused).
+        attempt(CLIENT_IOS_PRODUCER_010)?.let { return StreamResult.Success(it) }
 
         return StreamResult.Failure(
             when {
@@ -508,28 +565,113 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
      * a real one). Cached in memory; also refreshed from every
      * responseContext. Never throws; "" on failure.
      */
+    /**
+     * Fresh anonymous visitor candidates from sw.js_data (the
+     * InnerTubeX tokenless-visitor source). Each call mints a new
+     * visitor; collect up to 3 distinct ones.
+     */
+    private suspend fun freshVisitorCandidates(): List<String> =
+        withContext(Dispatchers.IO) {
+            val out = mutableListOf<String>()
+            repeat(3) {
+                runCatching {
+                    val client = http.newBuilder()
+                        .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                    val text = client.newCall(
+                        Request.Builder()
+                            .url("https://www.youtube.com/sw.js_data")
+                            .header(
+                                "User-Agent",
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) " +
+                                    "Gecko/20100101 Firefox/140.0",
+                            )
+                            .header("Accept", "application/json,text/plain,*/*")
+                            .header("Connection", "close")
+                            .build(),
+                    ).execute().use { response ->
+                        if (!response.isSuccessful) null else response.body?.string()
+                    } ?: return@runCatching
+                    val jsonText = text.substringAfter("\n", text)
+                    val root = json.parseToJsonElement(jsonText) as? JsonArray
+                    val vd = (((((root?.getOrNull(0) as? JsonArray)
+                        ?.getOrNull(2) as? JsonArray)
+                        ?.getOrNull(0) as? JsonArray)
+                        ?.getOrNull(0) as? JsonArray)
+                        ?.getOrNull(13) as? JsonPrimitive)?.contentOrNull
+                    if (!vd.isNullOrBlank() && vd !in out && vd != cachedVisitorData) {
+                        out.add(java.net.URLDecoder.decode(vd, "UTF-8"))
+                    }
+                }
+            }
+            out
+        }
+
     private suspend fun refreshVisitorData(force: Boolean = false): String {
         if (!force && cachedVisitorData.isNotBlank()) return cachedVisitorData
+        if (!force) {
+            // Reuse one persisted visitorData across launches; rotating
+            // fresh IDs is counterproductive (bot check / 403s).
+            val stored = runCatching { visitorDataLoad() }.getOrDefault("")
+            if (stored.isNotBlank()) {
+                cachedVisitorData = stored
+                return stored
+            }
+        }
         val fresh = withContext(Dispatchers.IO) {
             runCatching {
-                val html = http.newBuilder()
+                val client = http.newBuilder()
                     .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
                     .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
                     .build()
-                    .newCall(
+                // Preferred: the visitor_id endpoint (server-issued ID,
+                // no HTML scraping). Fall back to the homepage scrape.
+                val body = buildJsonObject {
+                    putJsonObject("context") {
+                        putJsonObject("client") {
+                            put("clientName", "WEB")
+                            put("clientVersion", CLIENT_WEB_SAFARI.version)
+                            put("hl", "en")
+                            put("gl", "US")
+                        }
+                    }
+                }
+                val fromEndpoint = client.newCall(
+                    Request.Builder()
+                        .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
+                        .header("Content-Type", "application/json")
+                        .header("User-Agent", CLIENT_WEB_SAFARI.userAgent)
+                        .post(body.toString().toRequestBody(JSON_MEDIA))
+                        .build(),
+                ).execute().use { response ->
+                    if (!response.isSuccessful) null else response.body?.string()
+                }?.let { text ->
+                    (json.parseToJsonElement(text).jsonObject["responseContext"]
+                        as? JsonObject)?.get("visitorData")
+                        ?.jsonPrimitive?.contentOrNull
+                }
+                val vd = fromEndpoint?.takeIf { it.isNotBlank() } ?: run {
+                    val html = client.newCall(
                         Request.Builder().url("https://music.youtube.com/")
                             .header("User-Agent", CLIENT_WEB_REMIX.userAgent).build(),
                     ).execute().use { response ->
                         if (!response.isSuccessful) null else response.body?.string()
                     } ?: return@runCatching ""
-                Regex(""""visitorData":"([^"]+)"""").find(html)
-                    ?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: ""
+                    Regex(""""visitorData":"([^"]+)"""").find(html)
+                        ?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: ""
+                }
+                java.net.URLDecoder.decode(vd, "UTF-8")
             }.getOrDefault("")
         }
-        if (fresh.isNotBlank()) cachedVisitorData = fresh
+        if (fresh.isNotBlank()) {
+            cachedVisitorData = fresh
+            runCatching { visitorDataSave(fresh) }
+        }
         return cachedVisitorData
     }
 
+    @Volatile private var cachedPlayerJsUrl: String = ""
     @Volatile private var cachedSts: Int = 0
     @Volatile private var cachedStsAtMs: Long = 0
 
@@ -548,6 +690,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 ).execute().use { it.body?.string() } ?: return@runCatching 0
                 val jsPath = Regex("""/s/player/[A-Za-z0-9_-]+/[^"']*base\.js""")
                     .find(home)?.value ?: return@runCatching 0
+                cachedPlayerJsUrl = "https://music.youtube.com$jsPath"
                 val js = http.newCall(
                     Request.Builder().url("https://music.youtube.com$jsPath")
                         .header("User-Agent", CLIENT_WEB_REMIX.userAgent).build(),
@@ -568,10 +711,13 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         videoId: String,
         video: Boolean,
         client: Client,
+        visitorOverride: String? = null,
     ): ClientOutcome {
         val sts = if (client.useSts) signatureTimestamp() else null
         val body = buildJsonObject {
             put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
             putJsonObject("playbackContext") {
                 putJsonObject("contentPlaybackContext") {
                     put("vis", 0)
@@ -589,6 +735,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             // Guest for VISIONOS/ANDROID; account only for WEB_REMIX.
             useCookie = client.loginSupported,
             playerHeaders = true,
+            visitorOverride = visitorOverride,
         )
         if (root == null) {
             return if (httpCode == 0 || httpCode >= 500 || httpCode == 429) {
@@ -615,21 +762,22 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         data class Format(
             val url: String, val mime: String, val bitrate: Int,
             val height: Int, val hasAudio: Boolean, val hasVideo: Boolean,
-            val itag: Int,
+            val itag: Int, val cipher: String? = null,
         )
 
         var sawCiphered = false
         fun formats(key: String): List<Format> =
             (streaming[key] as? JsonArray).orEmpty().mapNotNull { el ->
                 val f = el.jsonObject
+                val cipher = f["signatureCipher"]?.jsonPrimitive?.contentOrNull
+                    ?: f["cipher"]?.jsonPrimitive?.contentOrNull
                 val url = f["url"]?.jsonPrimitive?.contentOrNull
-                if (url == null) {
-                    if (f["signatureCipher"] != null || f["cipher"] != null) sawCiphered = true
-                    return@mapNotNull null
-                }
+                if (url == null && cipher == null) return@mapNotNull null
+                if (cipher != null) sawCiphered = true
                 val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: ""
                 Format(
-                    url = url,
+                    url = url ?: "",
+                    cipher = cipher,
                     mime = mime,
                     bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
                     height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
@@ -664,6 +812,21 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 .distinctBy { it.itag }
         }
         if (candidates.isEmpty()) {
+            // SABR-only adaptive formats can still come with an HLS
+            // manifest (WEB Safari) that ExoPlayer plays directly.
+            val hls = streaming["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
+            if (!hls.isNullOrBlank() && probeStream(hls, client.userAgent) == null) {
+                return ClientOutcome.Ok(
+                    StreamInfo(
+                        url = hls,
+                        mimeType = "application/x-mpegURL",
+                        bitrate = 0,
+                        isVideo = video,
+                        userAgent = client.userAgent,
+                        clientName = client.label,
+                    ),
+                )
+            }
             return if (sawCiphered) {
                 ClientOutcome.Failed(StreamError.CIPHERED_ONLY, "ciphered formats only")
             } else {
@@ -672,11 +835,19 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         }
         var lastProbe = ""
         for (chosen in candidates.take(3)) {
-            val probe = probeStream(chosen.url, client.userAgent)
+            val playableUrl = if (chosen.cipher != null) {
+                decipher(chosen.cipher) ?: run {
+                    lastProbe = "itag ${chosen.itag} decipher failed"
+                    continue
+                }
+            } else {
+                chosen.url
+            }
+            val probe = probeStream(playableUrl, client.userAgent)
             if (probe == null) {
                 return ClientOutcome.Ok(
                     StreamInfo(
-                        url = chosen.url,
+                        url = playableUrl,
                         mimeType = chosen.mime,
                         bitrate = chosen.bitrate,
                         isVideo = video && chosen.hasVideo,
@@ -692,6 +863,45 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             StreamError.NO_FORMAT,
             "stream rejected ($lastProbe)",
         )
+    }
+
+    /**
+     * Turn a signatureCipher format into a playable URL: solve the
+     * "n" and "sig" challenges with the EJS solver (WebView), then
+     * splice them into the URL. Null when solving is unavailable or
+     * fails; the caller still probes the result (PO-token 403s are
+     * possible even after a correct decipher).
+     */
+    private suspend fun decipher(cipher: String): String? {
+        val solver = solver ?: return null
+        val params = cipher.split("&").mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) null else {
+                part.substring(0, i) to java.net.URLDecoder.decode(
+                    part.substring(i + 1), "UTF-8",
+                )
+            }
+        }.toMap()
+        val baseUrl = params["url"] ?: return null
+        val sigChallenge = params["s"] ?: return null
+        val sigParam = params["sp"] ?: "sig"
+        val nChallenge = Regex("[?&]n=([^&]+)").find(baseUrl)?.groupValues?.get(1)
+        if (cachedPlayerJsUrl.isBlank()) signatureTimestamp()
+        val playerUrl = cachedPlayerJsUrl.ifBlank { return null }
+        val solutions = solver.solve(
+            playerUrl,
+            n = setOfNotNull(nChallenge),
+            signatures = setOf(sigChallenge),
+        ) ?: return null
+        var url = baseUrl
+        if (nChallenge != null) {
+            val solvedN = solutions.n[nChallenge] ?: return null
+            url = url.replace("n=$nChallenge", "n=$solvedN")
+        }
+        val solvedSig = solutions.signatures[sigChallenge] ?: return null
+        val sep = if (url.contains("?")) "&" else "?"
+        return url + sep + sigParam + "=" +
+            java.net.URLEncoder.encode(solvedSig, "UTF-8")
     }
 
     /**
@@ -712,11 +922,29 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                     .header("User-Agent", userAgent)
                     .header("Range", "bytes=0-1023")
                     .build()
-                probeClient.newCall(request).execute().use { response ->
+                val first = probeClient.newCall(request).execute().use { response ->
                     if (response.code == 200 || response.code == 206) {
                         null
                     } else {
                         "HTTP ${response.code}"
+                    }
+                }
+                if (first != null) return@runCatching first
+                // Some tokenless URLs serve the first chunk then 403
+                // later (ANDROID_VR pattern). Probe past ~1.2 MB;
+                // 416 just means the file is shorter than that.
+                val deep = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", userAgent)
+                    .header("Range", "bytes=1200000-1201023")
+                    .build()
+                probeClient.newCall(deep).execute().use { response ->
+                    if (response.code == 200 || response.code == 206 ||
+                        response.code == 416
+                    ) {
+                        null
+                    } else {
+                        "HTTP ${response.code} at 1.2MB"
                     }
                 }
             }.getOrElse { "network error" }
@@ -750,6 +978,10 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         /** False = guest only, no cookie/user block (VISIONOS). */
         val loginSupported: Boolean = true,
         val useSts: Boolean = true,
+        /** Player/browse host; guest clients work better on www. */
+        val host: String = "www.youtube.com",
+        val embed: Boolean = false,
+        val platform: String? = null,
     )
 
     private suspend fun post(
@@ -769,6 +1001,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         client: Client = CLIENT_WEB_REMIX,
         useCookie: Boolean = true,
         playerHeaders: Boolean = false,
+        visitorOverride: String? = null,
     ): Pair<JsonObject?, Int> = withContext(Dispatchers.IO) {
         runCatching {
             val cookie = if (useCookie) {
@@ -776,7 +1009,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             } else {
                 ""
             }
-            val visitorData = cachedVisitorData
+            val visitorData = visitorOverride ?: cachedVisitorData
             val payload = buildJsonObject {
                 putJsonObject("context") {
                     putJsonObject("client") {
@@ -789,34 +1022,44 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                         client.osVersion?.let { put("osVersion", it) }
                         client.deviceMake?.let { put("deviceMake", it) }
                         client.deviceModel?.let { put("deviceModel", it) }
+                        client.platform?.let { put("platform", it) }
                         if (visitorData.isNotBlank()) put("visitorData", visitorData)
                     }
                     if (client.loginSupported) putJsonObject("user") { }
+                    if (client.embed) {
+                        putJsonObject("thirdParty") {
+                            put("embedUrl", "https://www.youtube.com/")
+                        }
+                    }
                 }
                 body.forEach { (k, v) -> put(k, v) }
             }
             val request = Request.Builder()
-                .url("https://music.youtube.com/youtubei/v1/$endpoint?key=$API_KEY&prettyPrint=false")
+                .url("https://${client.host}/youtubei/v1/$endpoint?key=$API_KEY&prettyPrint=false")
                 .header("Content-Type", "application/json")
                 .header("X-Goog-Api-Format-Version", "2")
-                // Hibiki sends the client NAME on player calls; browse/
-                // search keep the numeric id that already works on phone.
-                .header(
-                    "X-YouTube-Client-Name",
-                    if (playerHeaders) client.name else client.id,
-                )
+                // Numeric client id, as yt-dlp/Metrolist send it.
+                .header("X-YouTube-Client-Name", client.id)
                 .header("X-YouTube-Client-Version", client.version)
-                .header("Origin", "https://music.youtube.com")
-                .header("X-Origin", "https://music.youtube.com")
-                .header("Referer", "https://music.youtube.com/")
+                .header("Origin", "https://${client.host}")
+                .header("X-Origin", "https://${client.host}")
+                .header("Referer", "https://${client.host}/")
                 .header("User-Agent", client.userAgent)
                 .apply {
+                    // Anonymous tokenless attempts must not reuse a
+                    // connection YouTube has decided to refuse
+                    // (InnerTubeX connection-refusal handling).
+                    if (playerHeaders && !client.loginSupported) {
+                        header("Connection", "close")
+                    }
                     if (visitorData.isNotBlank()) {
                         header("X-Goog-Visitor-Id", visitorData)
                     }
                     if (cookie.isNotBlank()) {
                         header("Cookie", cookie)
-                        sapisidHash(cookie)?.let { header("Authorization", it) }
+                        sapisidHash(cookie, client.host)?.let {
+                            header("Authorization", it)
+                        }
                     }
                 }
                 .post(payload.toString().toRequestBody(JSON_MEDIA))
@@ -838,18 +1081,24 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 (parsed["responseContext"] as? JsonObject)
                     ?.get("visitorData")?.jsonPrimitive?.contentOrNull
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { cachedVisitorData = it }
+                    ?.let {
+                        val decoded = java.net.URLDecoder.decode(it, "UTF-8")
+                        if (decoded != cachedVisitorData) {
+                            cachedVisitorData = decoded
+                            scope.launch { runCatching { visitorDataSave(decoded) } }
+                        }
+                    }
                 parsed to response.code
             }
         }.getOrElse { null to 0 }
     }
 
-    private fun sapisidHash(cookie: String): String? {
+    private fun sapisidHash(cookie: String, host: String): String? {
         val sapisid = cookie.split(";").map { it.trim() }
             .firstOrNull { it.startsWith("SAPISID=") }?.substringAfter("=") ?: return null
         val timestamp = System.currentTimeMillis() / 1000
         val digest = MessageDigest.getInstance("SHA-1")
-            .digest("$timestamp $sapisid https://music.youtube.com".toByteArray())
+            .digest("$timestamp $sapisid https://$host".toByteArray())
         val hex = digest.joinToString("") { "%02x".format(it) }
         return "SAPISIDHASH ${timestamp}_$hex"
     }
@@ -1105,19 +1354,40 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             id = "67",
             userAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+            host = "music.youtube.com",
         )
         val CLIENT_VISIONOS = Client(
             label = "VISIONOS",
             name = "VISIONOS",
             version = "1.02",
             id = "101",
-            userAgent = "com.google.ios.youtube/1.02 (RealityDevice17,1; U; visionOS 2_3)",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
             osName = "visionOS",
-            osVersion = "2.3.21O5565d",
+            osVersion = "26.5.23O471",
             deviceMake = "Apple",
             deviceModel = "RealityDevice17,1",
             loginSupported = false,
             useSts = false,
+            host = "music.youtube.com",
+        )
+        // VISIONOS 0.1: Metrolist/InnerTubeX primary signed-out
+        // tokenless profile (music endpoint, visitor-backed).
+        val CLIENT_VISIONOS_01 = Client(
+            label = "VISIONOS_0_1",
+            name = "VISIONOS",
+            version = "0.1",
+            id = "101",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+            osName = "VISION_OS",
+            osVersion = "1.3",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice14,1",
+            loginSupported = false,
+            useSts = false,
+            host = "music.youtube.com",
+            platform = "MOBILE",
         )
         val CLIENT_VISIONOS_104 = CLIENT_VISIONOS.copy(
             label = "VISIONOS2",
@@ -1126,11 +1396,64 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                 "CPU visionOS 26_6_0 like Mac OS X; US)",
             osVersion = "26.6.0.23O770",
         )
-        val CLIENT_VISIONOS_SAFARI = CLIENT_VISIONOS.copy(
-            label = "VISIONOS-Safari",
-            osVersion = "26.5.23O471",
-            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) " +
-                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        val CLIENT_VISIONOS_OLD_UA = CLIENT_VISIONOS.copy(
+            label = "VISIONOS-appUA",
+            osVersion = "2.3.21O5565d",
+            userAgent = "com.google.ios.youtube/1.02 (RealityDevice17,1; U; visionOS 2_3)",
+        )
+        // IOS_PRODUCER: plain AAC URLs, no PO token (yt-dlp, Nov 2026).
+        val CLIENT_IOS_PRODUCER = Client(
+            label = "IOS_PRODUCER",
+            name = "IOS_PRODUCER",
+            version = "0.147.945",
+            id = "92",
+            userAgent = "com.google.ios.youtubeproducer/0.147.945 " +
+                "(iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            osName = "iPhone",
+            osVersion = "18.3.2.22D82",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            loginSupported = false,
+            useSts = false,
+        )
+        // IOS_PRODUCER 0.10: progressive itag 18 only, last resort.
+        val CLIENT_IOS_PRODUCER_010 = Client(
+            label = "IOS_PRODUCER_0_10",
+            name = "IOS_PRODUCER",
+            version = "0.10",
+            id = "92",
+            userAgent = "com.google.ios.youtubeproducer/0.10 " +
+                "(iPhone16,2; U; CPU iOS 18_6_2 like Mac OS X;)",
+            osName = "iPhone",
+            osVersion = "18.6.2.22G100",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            loginSupported = false,
+            useSts = false,
+        )
+        // TVHTML5 (Samsung): ciphered formats, deciphered via EJS
+        // solver; supports signed-in cookies.
+        val CLIENT_TV_SAMSUNG = Client(
+            label = "TVHTML5",
+            name = "TVHTML5",
+            version = "5.20260707",
+            id = "7",
+            userAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) " +
+                "AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1",
+            osName = "Tizen",
+            osVersion = "2.4.0",
+            deviceMake = "Samsung",
+            deviceModel = "UKS9800",
+        )
+        // WEB with Safari UA: HLS manifest fallback.
+        val CLIENT_WEB_SAFARI = Client(
+            label = "WEB_SAFARI",
+            name = "WEB",
+            version = "2.20260708.00.00",
+            id = "1",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 " +
+                "Safari/605.1.15,gzip(gfe)",
         )
         val CLIENT_ANDROID = Client(
             label = "ANDROID",
@@ -1161,6 +1484,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             deviceModel = "Quest 3",
             loginSupported = false,
             useSts = false,
+            host = "music.youtube.com",
         )
         val CLIENT_IOS = Client(
             label = "IOS",

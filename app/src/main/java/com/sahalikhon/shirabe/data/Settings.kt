@@ -57,6 +57,7 @@ class Settings(private val context: Context) {
         val onboardingAccepted: Boolean = false,
         val musicSourceChoice: MusicSourceChoice = MusicSourceChoice.UNDECIDED,
         val onboardingFolderUri: String = "",
+        val visitorData: String = "",
     )
 
     private object Keys {
@@ -91,6 +92,7 @@ class Settings(private val context: Context) {
         val onboardingAccepted = booleanPreferencesKey("onboarding_accepted")
         val musicSourceChoice = stringPreferencesKey("music_source_choice")
         val onboardingFolderUri = stringPreferencesKey("onboarding_folder_uri")
+        val visitorData = stringPreferencesKey("yt_visitor_data")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -129,6 +131,7 @@ class Settings(private val context: Context) {
                 MusicSourceChoice.valueOf(p[Keys.musicSourceChoice] ?: "UNDECIDED")
             }.getOrDefault(MusicSourceChoice.UNDECIDED),
             onboardingFolderUri = p[Keys.onboardingFolderUri] ?: "",
+            visitorData = p[Keys.visitorData] ?: "",
         )
     }
 
@@ -168,6 +171,7 @@ class Settings(private val context: Context) {
     suspend fun setMusicSourceChoice(v: MusicSourceChoice) =
         edit { it[Keys.musicSourceChoice] = v.name }
     suspend fun setOnboardingFolderUri(v: String) = edit { it[Keys.onboardingFolderUri] = v }
+    suspend fun setVisitorData(v: String) = edit { it[Keys.visitorData] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""
