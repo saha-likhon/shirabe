@@ -253,5 +253,8 @@ object YtMusic {
     suspend fun radioMore(token: String): Station = station(more("next", token).first("playlistPanelContinuation"), null)
     private fun station(p: JsonElement?, related: String?) = Station(entries(p["contents"]).filterIsInstance<Song>().map { it.track }, token(p), related)
     suspend fun related(id: String): Feed = feed(browse(id))
+    /** The words of a song as plain text, where YouTube Music shows any. */
+    suspend fun lyrics(videoId: String): String? { val d = ask("next") { put("videoId", videoId); put("isAudioOnly", true) }; val at = d.all("tabRenderer").map { it.at("endpoint", "browseEndpoint") }.firstOrNull { it.first("pageType").str == "MUSIC_PAGE_TYPE_TRACK_LYRICS" }["browseId"].str ?: return null
+        return browse(at).first("musicDescriptionShelfRenderer")["description"].text?.replace("\r", "")?.takeIf { it.isNotBlank() } }
     suspend fun track(id: String): Track? = radio(id).tracks.firstOrNull { it.id == id }
 }
