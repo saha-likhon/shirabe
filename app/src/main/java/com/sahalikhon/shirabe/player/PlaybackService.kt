@@ -29,6 +29,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.QueueStore
 import com.sahalikhon.shirabe.data.SavedQueue
 import com.sahalikhon.shirabe.data.Settings
@@ -73,6 +74,9 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var restoring = false
     @Volatile private var pendingPlay = false
     @Volatile private var restoredOnce = false
+    @Volatile private var screenReceiverRegistered = false
+    @Volatile private var lastLockLaunchMs = 0L
+    @Volatile private var floatingRunning = false
 
     /**
      * Lock-screen player: when the screen turns off while music plays and
@@ -87,7 +91,14 @@ class PlaybackService : MediaLibraryService() {
             scope.launch {
                 val prefs = runCatching { Settings(context).current() }.getOrNull()
                     ?: return@launch
-                if (prefs.lockScreenPlayer && prefs.visualizerEnabled) {
+                val now = System.currentTimeMillis()
+                // Throttle: LockScreenActivity turns the screen on, so a
+                // screen-off -> launch -> timeout -> screen-off cycle must
+                // never relaunch in a tight loop.
+                if (prefs.lockScreenPlayer && prefs.visualizerEnabled &&
+                    now - lastLockLaunchMs > 30_000
+                ) {
+                    lastLockLaunchMs = now
                     runCatching {
                         context.startActivity(
                             Intent(context, LockScreenActivity::class.java)
@@ -104,6 +115,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
 
         val fftProcessor = FftAudioProcessor()
         val renderersFactory = object : DefaultRenderersFactory(this) {
@@ -148,16 +160,20 @@ class PlaybackService : MediaLibraryService() {
         )
 
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-            AudioEffects.attach(this, player.audioSessionId)
+            runCatching { AudioEffects.attach(this, player.audioSessionId) }
         }
-        runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        }
+        registerScreenReceiverOnce()
         restoreQueueIfNeeded()
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
             while (isActive) {
                 delay(5_000)
+                runCatching { periodicTick() }
+            }
+        }
+    }
+
+    private suspend fun periodicTick() {
                 val snapshot = withContext(Dispatchers.Main) {
                     if (::player.isInitialized && player.isPlaying &&
                         player.mediaItemCount > 0
@@ -179,8 +195,6 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 syncFloatingVisualizer()
-            }
-        }
     }
 
     /**
@@ -258,6 +272,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Snapshot the live queue into [QueueStore] (main-thread player read). */
     private fun persistQueue() {
+        runCatching { persistQueueLocked() }
+    }
+
+    private fun persistQueueLocked() {
         if (!::player.isInitialized || player.mediaItemCount == 0) return
         val songs = (0 until player.mediaItemCount).mapNotNull { i ->
             val item = player.getMediaItemAt(i)
@@ -294,10 +312,7 @@ class PlaybackService : MediaLibraryService() {
                     // Process was dead: restore persisted queue, then play.
                     pendingPlay = true
                     restoredOnce = false
-                    runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        }
-        restoreQueueIfNeeded()
+                    restoreQueueIfNeeded()
                     scope.launch {
                         delay(15_000)
                         if (player.mediaItemCount == 0 && !player.isPlaying) stopSelf()
@@ -313,10 +328,7 @@ class PlaybackService : MediaLibraryService() {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
                     restoredOnce = false
-                    runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        }
-        restoreQueueIfNeeded()
+                    restoreQueueIfNeeded()
                 } else {
                     player.seekToNext()
                 }
@@ -325,10 +337,7 @@ class PlaybackService : MediaLibraryService() {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
                     restoredOnce = false
-                    runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        }
-        restoreQueueIfNeeded()
+                    restoreQueueIfNeeded()
                 } else {
                     player.seekToPrevious()
                 }
@@ -360,8 +369,19 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun registerScreenReceiverOnce() {
+        if (screenReceiverRegistered) return
+        runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            screenReceiverRegistered = true
+        }
+    }
+
     override fun onDestroy() {
-        runCatching { unregisterReceiver(screenOffReceiver) }
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenOffReceiver) }
+            screenReceiverRegistered = false
+        }
         runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
         scope.cancel()
         AudioEffects.release()
@@ -420,7 +440,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-                AudioEffects.attach(this@PlaybackService, audioSessionId)
+                runCatching { AudioEffects.attach(this@PlaybackService, audioSessionId) }
             }
         }
     }
@@ -437,13 +457,15 @@ class PlaybackService : MediaLibraryService() {
                 prefs.floatingVisualizer && ::player.isInitialized && player.isPlaying &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
+            if (want == floatingRunning) return@launch
+            floatingRunning = want
             runCatching {
                 if (want) {
                     startService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
                 } else {
                     stopService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
                 }
-            }
+            }.onFailure { floatingRunning = false }
         }
     }
 
