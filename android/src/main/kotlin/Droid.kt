@@ -46,7 +46,7 @@ class BbmApplication : Application() {
         app.bbmplay.ui.pictures(bbm.platform, null); car.start(bbm); runCatching { Lookout.plan(this) }; if (!BuildConfig.TV) runCatching { LockActivity.watch(this) }; if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
         bbm.scope.launch { combine(bbm.player.queue, bbm.player.state) { q, s -> q.current?.id to s.playing }.distinctUntilChanged().collect { runCatching { Widget.draw(this@BbmApplication, bbm) } } }
     }
-    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.bbmplay.ui.forgetPages(12) }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.bbmplay.ui.forgetPages(12) else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level < android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) app.bbmplay.ui.forgetPages(20) }
     /** What the app's own icon offers when it is held. */
     private fun shortcuts() { val m = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
         fun one(id: String, name: String, icon: Int, put: Intent.() -> Unit) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(name).setIcon(android.graphics.drawable.Icon.createWithResource(this, icon)).setIntent(Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java).apply(put)).build()
@@ -79,6 +79,11 @@ class MainActivity : ComponentActivity() {
         if (!on && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.player.queue.value.current != null) { app.nav.shut?.takeIf { app.nav.menu }?.invoke(); app.nav.spot = false; app.nav.open = true }; small = on }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float() }
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /** Not every television is as quick as its memory promises. When a quarter of the pictures takes twice its time, what lies behind the player is painted more simply. The start itself doesn't count. */
+    private fun watch() { val from = android.os.SystemClock.uptimeMillis() + 10_000; var n = 0; var late = 0; val each = 1_000_000_000L / ((if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)?.refreshRate ?: 60f).coerceAtLeast(24f).toLong()
+        runCatching { window.addOnFrameMetricsAvailableListener(object : android.view.Window.OnFrameMetricsAvailableListener { override fun onFrameMetricsAvailable(w: android.view.Window, m: android.view.FrameMetrics, lost: Int) {
+            if (android.os.SystemClock.uptimeMillis() < from || m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return; n++; if (m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) > each * 2) late++
+            if (n >= 180) { if (late >= 45) { app.light = true; val me = this; runCatching { w.removeOnFrameMetricsAvailableListener(me) } }; n = 0; late = 0 } } }, android.os.Handler(mainLooper)) } }
 
     override fun onCreate(b: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -89,11 +94,12 @@ class MainActivity : ComponentActivity() {
             val d = app.library.data.collectAsStateIn(); val light = !app.nav.bare && d.settings.look == Look.Light && !app.nav.open || d.settings.look == Look.System && !androidx.compose.foundation.isSystemInDarkTheme() && !app.nav.open && !app.nav.bare
             androidx.compose.runtime.SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let { it.isAppearanceLightStatusBars = light; it.isAppearanceLightNavigationBars = light } }
             // The page or the player follows the finger; let go early, it springs back.
-            androidx.activity.compose.PredictiveBackHandler(app.nav.canBack) { way -> val nav = app.nav; nav.peels = nav.peeled(); try { way.collect { nav.peel = it.progress }; nav.back() } finally { app.scope.launch { val from = nav.peel; androidx.compose.animation.core.animate(from, 0f, animationSpec = androidx.compose.animation.core.tween(200)) { v, _ -> nav.peel = v } } } }
+            val clock = androidx.compose.runtime.rememberCoroutineScope()
+            androidx.activity.compose.PredictiveBackHandler(app.nav.canBack) { way -> val nav = app.nav; nav.peels = nav.peeled(); try { way.collect { nav.peel = it.progress }; nav.back() } finally { clock.launch { val from = nav.peel; androidx.compose.animation.core.animate(from, 0f, animationSpec = androidx.compose.animation.core.tween(200)) { v, _ -> nav.peel = v } } } }
             val keep = androidx.compose.runtime.saveable.rememberSaveableStateHolder(); if (small) FloatingPicture(app) else keep.SaveableStateProvider("app") { BbmApp(app) }
         }
         if (b == null) read(intent)
-        swift()
+        swift(); if (BuildConfig.TV && !app.light) watch()
         if (droid.floats) app.scope.launch { kotlinx.coroutines.flow.combine(app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.autoFloat to it.settings.floatShape }.distinctUntilChanged(), androidx.compose.runtime.snapshotFlow { app.nav.open to app.nav.side }) { a, f, o -> Triple(a, f, o) }.takeWhile { !isDestroyed }.collect { runCatching { setPictureInPictureParams(shape()) } } }
         if (!BuildConfig.TV) app.scope.launch { runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).takeWhile { !isDestroyed }.collect { i -> val f = i.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull { it.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED || it.isSeparating }
             app.fold = f?.let { val level = it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL; if (level) Fold(true, it.bounds.top, it.bounds.bottom) else Fold(false, it.bounds.left, it.bounds.right) } } } }
@@ -127,6 +133,7 @@ class Droid(private val c: Context) : Platform {
     override val country: String get() = (c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.ifEmpty { null } ?: java.util.Locale.getDefault().country).ifEmpty { "US" }
     override val language: String get() = java.util.Locale.getDefault().language
     override val blurs = Build.VERSION.SDK_INT >= 31
+    override val weak by lazy { BuildConfig.TV && c.getSystemService(android.app.ActivityManager::class.java)?.let { m -> m.isLowRamDevice || android.app.ActivityManager.MemoryInfo().also { m.getMemoryInfo(it) }.totalMem < 1_700_000_000L } == true }
     override val hasVoice get() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(c.packageManager) != null
     override fun font(weight: FontWeight) = Font(when (weight.weight) { 400 -> R.font.figtree_400; 500 -> R.font.figtree_500; 600 -> R.font.figtree_600; 700 -> R.font.figtree_700; else -> R.font.figtree_800 }, weight)
     override val exact get() = android.os.Build.VERSION.SDK_INT >= 34
