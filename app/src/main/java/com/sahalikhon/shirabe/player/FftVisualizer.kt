@@ -69,8 +69,8 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private val smoothed = FloatArray(VisualizerBus.BAR_COUNT)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        sampleRate = inputAudioFormat.sampleRate
-        channelCount = max(1, inputAudioFormat.channelCount)
+        sampleRate = inputAudioFormat.sampleRate.coerceIn(8000, 192000)
+        channelCount = inputAudioFormat.channelCount.coerceIn(1, 8)
         encoding = inputAudioFormat.encoding
         return if (encoding == C.ENCODING_PCM_16BIT || encoding == C.ENCODING_PCM_FLOAT) {
             inputAudioFormat
@@ -83,7 +83,10 @@ class FftAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         if (VisualizerBus.hasSurface()) {
-            analyse(inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN))
+            // Visualizer analysis must never break the audio path.
+            runCatching {
+                analyse(inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN))
+            }
         }
         val output = replaceOutputBuffer(remaining)
         output.put(inputBuffer)
@@ -158,7 +161,8 @@ class FftAudioProcessor : BaseAudioProcessor() {
             // Treble is naturally quieter; tilt compensation lifts it.
             magnitude *= min(6.0, Math.pow(freq / 120.0, 0.45))
             val logged = ln(1.0 + magnitude * 900.0) / ln(901.0)
-            val level = Math.pow(logged.coerceIn(0.0, 1.0), 0.62).toFloat()
+            val level = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
+                .toFloat().takeIf { it.isFinite() } ?: 0f
             // Fast attack, slower release.
             smoothed[band] = if (level > smoothed[band]) {
                 smoothed[band] + (level - smoothed[band]) * 0.85f
