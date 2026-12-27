@@ -51,7 +51,8 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 1.0.7
 
-- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is about three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. If a graphics driver crashes, the app writes it down and chooses a safer way at the next start. Made for Intel, AMD Ryzen and Snapdragon PCs
+- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is about three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. The mouse wheel carries the page along without a stop. Made for Intel, AMD Ryzen and Snapdragon PCs
+- **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on. If a graphics driver crashes, the next start chooses a safer way. What went wrong is written down on your PC only
 - **Press the song at the bottom to open the player:** it grows out of the bar, the cover flies to its place, and closing brings it back
 - **Sharp covers everywhere:** every cover is fetched in the size it is shown at, up to 2880 x 2880. Videos show their wide picture without black bars, and a cover that could not be loaded is tried again
 - **Better small players:** the strip, the card, the square and the tall one are all tidied up on Windows, Linux and Android
