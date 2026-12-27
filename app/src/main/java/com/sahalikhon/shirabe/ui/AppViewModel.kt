@@ -29,6 +29,8 @@ import com.sahalikhon.shirabe.data.db.FollowedArtistEntity
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
 import com.sahalikhon.shirabe.data.db.SavedAlbumEntity
 import com.sahalikhon.shirabe.data.db.SongEntity
+import com.sahalikhon.shirabe.data.innertube.StreamError
+import com.sahalikhon.shirabe.data.innertube.StreamResult
 import com.sahalikhon.shirabe.player.PlaybackService
 import java.io.File
 import kotlinx.coroutines.Job
@@ -262,6 +264,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val songCache = mutableMapOf<String, Song>()
     private fun cache(songs: List<Song>) { songs.forEach { songCache[it.id] = it } }
 
+    @Volatile private var retriedSongId: String? = null
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
@@ -289,7 +293,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            showMessage("Playback error: ${error.message}")
+            // Expired stream URLs surface as source errors: drop the cached
+            // URL and re-resolve the current song once before giving up.
+            val song = _currentSong.value
+            val c = controller
+            if (song != null && c != null && retriedSongId != song.id) {
+                retriedSongId = song.id
+                innerTube.invalidateStream(song.id)
+                viewModelScope.launch {
+                    val uri = resolveUri(song, video = _videoMode.value)
+                    if (uri != null) {
+                        val index = c.currentMediaItemIndex
+                        val position = c.currentPosition
+                        runCatching {
+                            c.replaceMediaItem(index, mediaItem(song, uri))
+                            c.seekTo(index, position)
+                            c.prepare()
+                            c.play()
+                        }
+                        return@launch
+                    }
+                    showMessage(streamErrorMessage())
+                }
+            } else {
+                showMessage("Playback error: ${error.message}")
+            }
         }
     }
 
@@ -387,7 +415,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return Uri.fromFile(File(path)).toString()
             }
         }
-        return runCatching { innerTube.stream(song.id, video)?.url }.getOrNull()
+        return when (val result = runCatching { innerTube.streamResult(song.id, video) }
+            .getOrNull()) {
+            is StreamResult.Success -> result.info.url
+            is StreamResult.Failure -> {
+                lastStreamError = result.error
+                null
+            }
+            null -> null
+        }
+    }
+
+    @Volatile private var lastStreamError: StreamError? = null
+
+    private fun streamErrorMessage(): String = when (lastStreamError) {
+        StreamError.NETWORK -> "Network problem — check your connection and retry"
+        StreamError.UNPLAYABLE -> "This song is not playable right now"
+        StreamError.CIPHERED_ONLY -> "This song's stream is protected and cannot play yet"
+        StreamError.NO_FORMAT, null -> "Could not resolve a stream for this song"
     }
 
     private fun mediaItem(song: Song, uri: String): MediaItem =
@@ -421,7 +466,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (playable.isEmpty()) {
                 _loading.value = false
-                showMessage("Could not resolve a stream for this song")
+                showMessage(streamErrorMessage())
                 return@launch
             }
             val startSong = songs.getOrNull(startIndex)
@@ -527,7 +572,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val uri = resolveUri(song)
             if (uri == null) {
-                showMessage("Could not resolve a stream for this song")
+                showMessage(streamErrorMessage())
                 return@launch
             }
             val at = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
@@ -547,7 +592,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val uri = resolveUri(song)
             if (uri == null) {
-                showMessage("Could not resolve a stream for this song")
+                showMessage(streamErrorMessage())
                 return@launch
             }
             runCatching { c.addMediaItem(mediaItem(song, uri)) }
