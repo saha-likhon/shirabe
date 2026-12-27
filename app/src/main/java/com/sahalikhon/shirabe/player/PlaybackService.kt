@@ -10,7 +10,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.DefaultMediaNotification
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
@@ -70,9 +71,10 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         setMediaNotificationProvider(
-            DefaultMediaNotification.Provider(this)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setNotificationId(NOTIFICATION_ID),
+            DefaultMediaNotificationProvider.Builder(this)
+                .setNotificationId(NOTIFICATION_ID)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification) },
         )
 
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
