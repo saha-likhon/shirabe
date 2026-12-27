@@ -75,7 +75,11 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
         library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat); order = d.queue; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
-        scope.launch { var n = 0; while (isActive) { delay(1000); if (engine.playing && !engine.waiting) { heard += 1000; if (heard >= 10_000) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+        scope.launch { var n = 0; while (isActive) { delay(1000)
+            // A short underrun may end between engine notifications. Reconcile the
+            // spinner without interfering with a pending source change or a retry.
+            if (_state.value.waiting && coming == null && !engine.waiting) sync()
+            if (engine.playing && !engine.waiting) { heard += 1000; if (heard >= 10_000) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -100,6 +104,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         loading = scope.launch {
             try {
                 val s = prepared?.takeIf { it.first == t.id }?.second ?: streams(t, retried == t.id)
+                currentCoroutineContext().ensureActive()
                 prepared = null
                 engine.level(t, library.loudness(t.id))
                 engine.load(Playable(t, s), coming ?: ms, play); coming = null
@@ -230,7 +235,13 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     } }
     override fun changed() { sync() }
     override fun measured(track: Track, lufs: Double) { library.measured(track.id, lufs) }
-    fun sync() { /* While a song is being fetched the engine only knows that it is silent. */ _state.update { if (coming != null) it else it.copy(playing = engine.playing || (it.waiting && engine.waiting && it.playing), waiting = engine.waiting && engine.playing) }; if (engine.playing && !engine.waiting) failures = 0 }
+    fun sync() {
+        if (coming != null) return
+        val playing = engine.playing
+        val waiting = playing && engine.waiting
+        _state.update { if (coming != null) it else it.copy(playing = playing, waiting = waiting) }
+        if (playing && !waiting) failures = 0
+    }
 
     private fun count() { val t = _queue.value.current ?: return; if (!counted && !t.live && heard >= minOf(30_000L, (t.seconds * 500L).coerceAtLeast(10_000L))) { counted = true; library.played(t) } }
     private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) }; counted = false; heard = 0 }
