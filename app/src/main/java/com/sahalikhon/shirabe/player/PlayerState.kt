@@ -30,6 +30,15 @@ object PlayerState {
     private val _songId = MutableStateFlow<String?>(null)
     val songId: StateFlow<String?> = _songId.asStateFlow()
 
+    private val _positionMs = MutableStateFlow(0L)
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+    private val _durationMs = MutableStateFlow(0L)
+    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+    fun setPosition(positionMs: Long, durationMs: Long) {
+        _positionMs.value = positionMs.coerceAtLeast(0)
+        _durationMs.value = durationMs.coerceAtLeast(0)
+    }
+
     /** Replace the whole snapshot (track change, stop, ...). */
     fun update(
         title: String?,
