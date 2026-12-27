@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 1.0.6, the first release · Developed by Aakash Sharma</p>
+Version 1.0.7 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 1.0.6
+## Download 1-wave 1.0.7
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.6-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-1.0.6-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.6-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-1.0.6-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.6-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-1.0.6-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.6/1-wave-1.0.6-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.7-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-1.0.7-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.7-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-1.0.7-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.7-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-1.0.7-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -48,6 +48,15 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 <td width="50%" valign="top" align="center"><strong>Up next</strong><br><br><img src="docs/images/desktop-up-next.png" width="100%" alt="1-wave desktop player with Up next queue"></td>
 </tr>
 </table>
+
+## What's new in 1.0.7
+
+- **Smooth on Windows:** the pauses and jumps during playback are fixed. The app no longer redraws the whole window every few seconds, moving light costs far less to draw, and memory is tidied without stopping the picture. This covers Intel, AMD Ryzen and Snapdragon PCs
+- **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
+- **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
+- **Better with the remote:** the selected item stands out more, Back returns to the same tile, holding OK opens the menu only once, and the equaliser can be left with one press
+- **Small floating player:** change the volume with the mouse wheel, use the keyboard, resize it by the corner, and read the line being sung
+- **More reliable playback:** if the connection breaks in the middle of a song, it continues from the same place instead of falling silent. Play also works again after the last song of a queue
 
 ## What's new in 1.0.6, the first release
 
