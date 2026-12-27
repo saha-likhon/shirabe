@@ -51,7 +51,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 1.0.7
 
-- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is about three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. The mouse wheel carries the page along without a stop. Made for Intel, AMD Ryzen and Snapdragon PCs
+- **Smooth on Windows 10 and 11:** the app now draws through the same graphics layer as Chrome. Scrolling is two to three times as fluid in our tests, and the part that could leave the player half drawn on some PCs is replaced. The mouse wheel carries the page along without a stop. Made for Intel, AMD Ryzen and Snapdragon PCs
 - **It gets up again by itself:** a fault that used to close every window now opens the window anew while the music plays on. If a graphics driver crashes, the next start chooses a safer way. What went wrong is written down on your PC only
 - **Press the song at the bottom to open the player:** it grows out of the bar, the cover flies to its place, and closing brings it back
 - **Sharp covers everywhere:** every cover is fetched in the size it is shown at, up to 2880 x 2880. Videos show their wide picture without black bars, and a cover that could not be loaded is tried again
@@ -59,6 +59,11 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 - **Simple with the TV remote:** Back closes the player and lands on Pause in the song bar, Up returns to the exact place in the list, and a line above the bar says where each key leads
 - **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
 - **Playback you can rely on:** the loading circle ends with the first sound. A broken connection or a song that cannot be played no longer loses your place, and nothing starts by itself after you press pause
+- **Like from Android's floating window:** a heart beside pause and next. Where Android has room for three buttons only, it stands in the place of previous
+- **The sleep timer on the player:** a small moon says how long the music still plays. Touch it to change that
+- **Clear what is up next** with one press, and bring it back with the arrow if it was a mistake
+- **Channel keys on the TV remote** change the song
+- **More keys on a computer:** Ctrl with 1 to 6 opens the pages, Ctrl+S shuffles, Ctrl+R repeats, Ctrl+F searches. They work from the moment the window opens
 - **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
 
 ## What's new in 1.0.6, the first release
