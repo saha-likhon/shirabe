@@ -20,12 +20,13 @@ class LockActivity : ComponentActivity() {
         if (app.player.queue.value.current == null) return leave(); here = true; WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.navigationBars())
         val f = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }; if (Build.VERSION.SDK_INT >= 33) registerReceiver(woken, f, RECEIVER_NOT_EXPORTED) else registerReceiver(woken, f); listening = true
         setContent { LockView(app, android.text.format.DateFormat.is24HourFormat(this), ::unlock) }
-        app.scope.launch { app.player.queue.takeWhile { !isDestroyed }.collect { if (it.current == null) leave() } } }
+        observe = app.scope.launch { app.player.queue.takeWhile { !isDestroyed }.collect { if (it.current == null) leave() } } }
+    private var observe: Job? = null
     private var listening = false
     private fun leave() { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }
     /** The phone asks for its own code or finger; only when that was right does this picture go. */
     private fun unlock() { val k = getSystemService(KeyguardManager::class.java); if (k == null || !k.isKeyguardLocked) leave() else k.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = leave(); override fun onDismissError() = leave() }) }
-    override fun onDestroy() { here = false; if (listening) runCatching { unregisterReceiver(woken) }; super.onDestroy() }
+    override fun onDestroy() { observe?.cancel(); here = false; if (listening) runCatching { unregisterReceiver(woken) }; super.onDestroy() }
     companion object { @Volatile var here = false; private set
         /** Waits for the screen to go dark while music plays. */
         fun watch(a: BbmApplication) { val f = IntentFilter(Intent.ACTION_SCREEN_OFF); val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { val app = a.bbm; val s = app.library.data.value.settings
