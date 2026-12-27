@@ -9,7 +9,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -19,7 +23,17 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.QueueStore
+import com.sahalikhon.shirabe.data.SavedQueue
+import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.ShirabeDb
+import com.sahalikhon.shirabe.data.innertube.InnerTube
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import kotlinx.coroutines.CoroutineScope
@@ -43,17 +57,34 @@ import kotlinx.coroutines.launch
  * unchanged, so Auto-initiated playback of an unresolved id will not start
  * until the UI layer adds stream resolution there.
  */
+@UnstableApi
 class PlaybackService : MediaLibraryService() {
 
     private var mediaSession: MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val queueStore by lazy { QueueStore(this) }
+    @Volatile private var restoring = false
+    @Volatile private var pendingPlay = false
+    @Volatile private var restoredOnce = false
 
     override fun onCreate() {
         super.onCreate()
 
-        player = ExoPlayer.Builder(this)
+        val fftProcessor = FftAudioProcessor()
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(fftProcessor))
+                .build()
+        }
+        player = ExoPlayer.Builder(this, renderersFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -80,7 +111,125 @@ class PlaybackService : MediaLibraryService() {
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             AudioEffects.attach(this, player.audioSessionId)
         }
+        restoreQueueIfNeeded()
+        // Periodic position persistence while playing (process-death resume).
+        scope.launch {
+            while (isActive) {
+                delay(5_000)
+                val snapshot = withContext(Dispatchers.Main) {
+                    if (::player.isInitialized && player.isPlaying &&
+                        player.mediaItemCount > 0
+                    ) {
+                        player.currentMediaItemIndex to player.currentPosition
+                    } else {
+                        null
+                    }
+                }
+                if (snapshot != null) {
+                    runCatching { queueStore.savePosition(snapshot.first, snapshot.second) }
+                }
+            }
+        }
     }
+
+    /**
+     * After process death the player starts empty; rebuild the persisted
+     * queue (downloaded file first, else fresh stream) paused at the saved
+     * index/position so notification/widget/tile/BT play resumes.
+     */
+    private fun restoreQueueIfNeeded() {
+        if (restoredOnce || restoring || player.mediaItemCount > 0) return
+        restoring = true
+        scope.launch {
+            try {
+                val saved = runCatching { queueStore.load() }.getOrNull()
+                if (saved != null && player.mediaItemCount == 0) {
+                    val settings = Settings(this@PlaybackService)
+                    val innerTube = InnerTube(cookieProvider = {
+                        runCatching { settings.current().cookie }.getOrDefault("")
+                    })
+                    val dao = ShirabeDb.get(this@PlaybackService).dao()
+                    val items = mutableListOf<MediaItem>()
+                    val kept = mutableListOf<Song>()
+                    for (song in saved.songs) {
+                        val path = runCatching { dao.song(song.id)?.downloadPath }
+                            .getOrNull()
+                        val uri = if (!path.isNullOrBlank() && File(path).exists()) {
+                            Uri.fromFile(File(path)).toString()
+                        } else {
+                            runCatching { innerTube.stream(song.id)?.url }.getOrNull()
+                        } ?: continue
+                        kept.add(song)
+                        items.add(song.toPlayableMediaItem(uri))
+                    }
+                    if (items.isNotEmpty()) {
+                        val startId = saved.songs.getOrNull(saved.index)?.id
+                        var start = kept.indexOfFirst { it.id == startId }
+                        if (start < 0) start = 0
+                        withContext(Dispatchers.Main) {
+                            if (player.mediaItemCount == 0) {
+                                player.shuffleModeEnabled = saved.shuffle
+                                player.repeatMode = saved.repeatMode
+                                player.setMediaItems(items, start, saved.positionMs)
+                                player.prepare()
+                                if (pendingPlay) {
+                                    pendingPlay = false
+                                    player.play()
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                restoring = false
+                restoredOnce = true
+            }
+        }
+    }
+
+    private fun Song.toPlayableMediaItem(uri: String): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setArtworkUri(artworkUrl?.let { Uri.parse(it) })
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .apply { if (durationSec > 0) setDurationMs(durationSec * 1000L) }
+                    .build(),
+            )
+            .build()
+
+    /** Snapshot the live queue into [QueueStore] (main-thread player read). */
+    private fun persistQueue() {
+        if (!::player.isInitialized || player.mediaItemCount == 0) return
+        val songs = (0 until player.mediaItemCount).mapNotNull { i ->
+            val item = player.getMediaItemAt(i)
+            if (item.mediaId.isBlank()) return@mapNotNull null
+            val md = item.mediaMetadata
+            Song(
+                id = item.mediaId,
+                title = md.title?.toString() ?: "Unknown",
+                artist = md.artist?.toString() ?: "",
+                album = md.albumTitle?.toString(),
+                artworkUrl = md.artworkUri?.toString(),
+            )
+        }
+        if (songs.isEmpty()) return
+        val snapshot = SavedQueue(
+            songs = songs,
+            index = player.currentMediaItemIndex.coerceIn(0, songs.lastIndex),
+            positionMs = player.currentPosition.coerceAtLeast(0),
+            shuffle = player.shuffleModeEnabled,
+            repeatMode = player.repeatMode,
+        )
+        scope.launch { runCatching { queueStore.save(snapshot) } }
+    }
+
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
@@ -90,22 +239,41 @@ class PlaybackService : MediaLibraryService() {
         when (intent?.action) {
             ACTION_TOGGLE -> {
                 if (player.mediaItemCount == 0) {
-                    // Nothing loaded (e.g. tile tapped before any playback):
-                    // stop again instead of lingering as a foreground service.
-                    stopSelf()
+                    // Process was dead: restore persisted queue, then play.
+                    pendingPlay = true
+                    restoredOnce = false
+                    restoreQueueIfNeeded()
+                    scope.launch {
+                        delay(15_000)
+                        if (player.mediaItemCount == 0 && !player.isPlaying) stopSelf()
+                    }
                 } else if (player.isPlaying) {
                     player.pause()
+                    persistQueue()
                 } else {
                     player.play()
                 }
             }
             ACTION_NEXT -> {
-                if (player.mediaItemCount == 0) stopSelf() else player.seekToNext()
+                if (player.mediaItemCount == 0) {
+                    pendingPlay = true
+                    restoredOnce = false
+                    restoreQueueIfNeeded()
+                } else {
+                    player.seekToNext()
+                }
             }
             ACTION_PREV -> {
-                if (player.mediaItemCount == 0) stopSelf() else player.seekToPrevious()
+                if (player.mediaItemCount == 0) {
+                    pendingPlay = true
+                    restoredOnce = false
+                    restoreQueueIfNeeded()
+                } else {
+                    player.seekToPrevious()
+                }
             }
             ACTION_STOP -> {
+                persistQueue()
                 player.stop()
                 PlayerState.clear()
                 refreshWidget()
@@ -140,6 +308,27 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
+            if (!isPlaying) persistQueue()
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            persistQueue()
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            persistQueue()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            persistQueue()
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            persistQueue()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -152,6 +341,7 @@ class PlaybackService : MediaLibraryService() {
                 songId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() },
             )
             refreshWidget()
+            persistQueue()
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
