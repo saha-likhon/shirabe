@@ -19,6 +19,9 @@ enum class VisualizerStyle { BEAM, BOX }
 enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 
+/** Where offline songs come from, chosen in onboarding / Settings. */
+enum class MusicSourceChoice { UNDECIDED, ALL_AUDIO, FOLDER, SKIPPED }
+
 /** All user settings + sign-in cookies, on-device only (DataStore). */
 class Settings(private val context: Context) {
 
@@ -51,6 +54,9 @@ class Settings(private val context: Context) {
         val playbackSpeed: Float = 1f,
         val cookie: String = "",
         val accountName: String = "",
+        val onboardingAccepted: Boolean = false,
+        val musicSourceChoice: MusicSourceChoice = MusicSourceChoice.UNDECIDED,
+        val onboardingFolderUri: String = "",
     )
 
     private object Keys {
@@ -82,6 +88,9 @@ class Settings(private val context: Context) {
         val speed = floatPreferencesKey("playback_speed")
         val cookie = stringPreferencesKey("yt_cookie")
         val accountName = stringPreferencesKey("account_name")
+        val onboardingAccepted = booleanPreferencesKey("onboarding_accepted")
+        val musicSourceChoice = stringPreferencesKey("music_source_choice")
+        val onboardingFolderUri = stringPreferencesKey("onboarding_folder_uri")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -115,6 +124,11 @@ class Settings(private val context: Context) {
             playbackSpeed = p[Keys.speed] ?: 1f,
             cookie = p[Keys.cookie] ?: "",
             accountName = p[Keys.accountName] ?: "",
+            onboardingAccepted = p[Keys.onboardingAccepted] ?: false,
+            musicSourceChoice = runCatching {
+                MusicSourceChoice.valueOf(p[Keys.musicSourceChoice] ?: "UNDECIDED")
+            }.getOrDefault(MusicSourceChoice.UNDECIDED),
+            onboardingFolderUri = p[Keys.onboardingFolderUri] ?: "",
         )
     }
 
@@ -150,6 +164,10 @@ class Settings(private val context: Context) {
         it[Keys.cookie] = cookie
         it[Keys.accountName] = accountName
     }
+    suspend fun setOnboardingAccepted(v: Boolean) = edit { it[Keys.onboardingAccepted] = v }
+    suspend fun setMusicSourceChoice(v: MusicSourceChoice) =
+        edit { it[Keys.musicSourceChoice] = v.name }
+    suspend fun setOnboardingFolderUri(v: String) = edit { it[Keys.onboardingFolderUri] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

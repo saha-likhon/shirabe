@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
@@ -107,6 +108,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import coil.compose.AsyncImage
@@ -115,6 +117,7 @@ import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
+import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
@@ -150,6 +153,47 @@ fun ShirabeRoot(vm: AppViewModel) {
         snackbar.showSnackbar(text)
         vm.clearMessage()
     }
+
+    // First launch: welcome/terms + music-source choice, once.
+    val prefsLoaded by vm.prefsLoaded.collectAsState()
+    if (!prefsLoaded) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        )
+        return
+    }
+    if (!prefs.onboardingAccepted) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            OnboardingScreen(vm)
+        }
+        return
+    }
+
+    // Ask for music access on app launch too (not only in Library),
+    // once per launch, when the chosen source needs it and it is not
+    // granted yet. Folder choice and Skip are respected.
+    val rootContext = LocalContext.current
+    var askedThisLaunch by rememberSaveable { mutableStateOf(false) }
+    val launchPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) vm.scanDeviceSongs(force = true)
+    }
+    LaunchedEffect(prefs.musicSourceChoice) {
+        if (!askedThisLaunch &&
+            prefs.musicSourceChoice == MusicSourceChoice.ALL_AUDIO &&
+            !DeviceMusic.hasPermission(rootContext)
+        ) {
+            askedThisLaunch = true
+            launchPermissionLauncher.launch(DeviceMusic.permission)
+        }
+    }
     BackHandler(enabled = screen !is Screen.Home) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
@@ -164,16 +208,14 @@ fun ShirabeRoot(vm: AppViewModel) {
                             MiniPlayer(vm)
                         }
                         NavigationBar(
-                            containerColor = if (prefs.liquidGlass) {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
+                            // Figma glass navigation bar (#161814 / #F6F8EF at 93%).
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                .copy(alpha = 0.93f),
                         ) {
                             NavigationBarItem(
                                 selected = screen is Screen.Home || screen is Screen.Search,
                                 onClick = { vm.goRoot(Screen.Home) },
-                                icon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
+                                icon = { Icon(Icons.Filled.Language, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_online)) },
                             )
                             NavigationBarItem(
@@ -229,14 +271,14 @@ private fun MiniPlayer(vm: AppViewModel) {
     val durationMs by vm.durationMs.collectAsState()
     val current = song ?: return
     Surface(
-        color = if (prefs.liquidGlass) {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        tonalElevation = if (prefs.liquidGlass) 0.dp else 3.dp,
+        // Figma glass mini-player: floating rounded card, 12dp radius.
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
+        shape = RoundedCornerShape(12.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
         Column {
@@ -249,8 +291,8 @@ private fun MiniPlayer(vm: AppViewModel) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(6.dp)),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -966,6 +1008,9 @@ fun LibraryScreen(vm: AppViewModel) {
     val currentSong by vm.currentSong.collectAsState()
     val deviceSongs by vm.deviceSongs.collectAsState()
     val deviceLoading by vm.deviceLoading.collectAsState()
+    val prefs by vm.prefs.collectAsState()
+    val folderMode = prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
+        prefs.onboardingFolderUri.isNotBlank()
     val likedIds by vm.likedIds.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) } // 0 All, 1 Favorites, 2 Recent
@@ -976,7 +1021,10 @@ fun LibraryScreen(vm: AppViewModel) {
     var permissionGranted by remember {
         mutableStateOf(DeviceMusic.hasPermission(context))
     }
-    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    // Per-visit only: a denial must not suppress asking again on the
+    // next Library visit (that hid phone songs for good).
+    var permissionDenied by remember { mutableStateOf(false) }
+    var askedThisVisit by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -987,14 +1035,21 @@ fun LibraryScreen(vm: AppViewModel) {
             vm.scanDeviceSongs(force = true)
         }
     }
-    // Auto-request on first opening Library (once per visit), so offline
-    // songs appear without hunting for a button. If already granted, scan.
-    LaunchedEffect(Unit) {
+    // Auto-request on opening Library, once per visit, every visit
+    // until granted — so offline songs appear without hunting for a
+    // button. Folder choice needs no permission; just scan it.
+    LaunchedEffect(folderMode) {
         permissionGranted = DeviceMusic.hasPermission(context)
-        if (permissionGranted) {
-            vm.scanDeviceSongs()
-        } else if (!permissionDenied) {
-            permissionLauncher.launch(DeviceMusic.permission)
+        when {
+            folderMode -> {
+                source = 1
+                vm.scanDeviceSongs()
+            }
+            permissionGranted -> vm.scanDeviceSongs()
+            !askedThisVisit -> {
+                askedThisVisit = true
+                permissionLauncher.launch(DeviceMusic.permission)
+            }
         }
     }
     // Re-check when returning (e.g. after granting in system Settings).
@@ -1082,8 +1137,9 @@ fun LibraryScreen(vm: AppViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 stringResource(greetingRes),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                // Figma greeting: Jakarta 800, -0.045em tracking.
+                                style = MaterialTheme.typography.headlineSmall
+                                    .copy(letterSpacing = (-0.99).sp),
                             )
                             Text(
                                 stringResource(R.string.library_greeting_sub),
@@ -1121,7 +1177,7 @@ fun LibraryScreen(vm: AppViewModel) {
                             .weight(1f)
                             .clickable {
                                 source = 1
-                                if (permissionGranted) {
+                                if (permissionGranted || folderMode) {
                                     vm.scanDeviceSongs()
                                 } else {
                                     permissionLauncher.launch(DeviceMusic.permission)
@@ -1210,7 +1266,7 @@ fun LibraryScreen(vm: AppViewModel) {
                         selected = source == 1,
                         onClick = {
                             source = 1
-                            if (permissionGranted) {
+                            if (permissionGranted || folderMode) {
                                 vm.scanDeviceSongs()
                             } else {
                                 permissionLauncher.launch(DeviceMusic.permission)
@@ -1218,7 +1274,7 @@ fun LibraryScreen(vm: AppViewModel) {
                         },
                         label = { Text(stringResource(R.string.device)) },
                     )
-                    if (source == 1 && permissionGranted) {
+                    if (source == 1 && (permissionGranted || folderMode)) {
                         TextButton(onClick = { vm.scanDeviceSongs(force = true) }) {
                             Text(stringResource(R.string.device_rescan))
                         }
@@ -1249,7 +1305,7 @@ fun LibraryScreen(vm: AppViewModel) {
                     )
                 }
             }
-            if (!permissionGranted) {
+            if (!permissionGranted && !folderMode) {
                 item {
                     Card(
                         modifier = Modifier
@@ -1304,12 +1360,16 @@ fun LibraryScreen(vm: AppViewModel) {
                         }
                     }
                 }
-            } else {
-                itemsIndexed(songs, key = { _, s -> "lib-" + s.id }) { index, song ->
-                    SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
-                }
-                if (songs.isEmpty()) {
-                    item {
+            }
+            itemsIndexed(songs, key = { _, s -> "lib-" + s.id }) { index, song ->
+                SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
+            }
+            if (songs.isEmpty()) {
+                item {
+                    Column(
+                        Modifier.padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
                             stringResource(
                                 when {
@@ -1318,8 +1378,17 @@ fun LibraryScreen(vm: AppViewModel) {
                                     else -> R.string.home_empty
                                 },
                             ),
-                            modifier = Modifier.padding(32.dp),
                         )
+                        if (source == 1 && !deviceLoading &&
+                            (permissionGranted || folderMode)
+                        ) {
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = { vm.scanDeviceSongs(force = true) },
+                            ) {
+                                Text(stringResource(R.string.device_rescan))
+                            }
+                        }
                     }
                 }
             }

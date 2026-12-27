@@ -76,7 +76,7 @@
     <string name="device_permission_title">Songs on your phone</string>
     <string name="device_permission_body">Allow access to your music so Shirabe can show and play songs stored on this device, offline. Nothing is uploaded.</string>
     <string name="device_permission_grant">Allow access</string>
-    <string name="device_empty">No songs found on this device.</string>
+    <string name="device_empty">No songs found here yet. If your music is on this phone, tap Rescan — or choose a folder in Settings &gt; Library.</string>
     <string name="device_scanning">Scanning your music…</string>
     <string name="device_rescan">Rescan</string>
     <string name="device_permission_denied">Permission denied, so songs on this phone cannot be shown. Tap Allow access to try again, or turn on Music and audio permission in app settings.</string>
