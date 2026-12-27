@@ -169,9 +169,9 @@ fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: B
     // A row listens only to what concerns it, so that a list stays light while songs change.
     val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(app.player.queue.value.current?.id == t.id); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(t.id in app.library.data.value.downloads)
     // On an open page a fine line parts the songs; inside a pane the pane draws its own.
-    val phone = LocalForm.current == Form.Phone; val pic = if (phone) 66.dp else 54.dp
+    val phone = LocalForm.current == Form.Phone; val pic = if (phone) 68.dp else 56.dp
     val line = p.line; val from = (if (art) pic + 13.dp else 13.dp) + if (number != null) 34.dp else 0.dp
-    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.text.copy(0.07f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(horizontal = (pad - 8.dp).coerceAtLeast(0.dp)).then(if (pad > 8.dp) Modifier.drawBehind { drawRect(line, Offset((from + 8.dp).toPx(), size.height - 0.5f), Size(size.width - (from + 16.dp).toPx(), 1.dp.toPx())) } else Modifier).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(Menu.ForSong(t)) }, onClick = onClick).clip(RoundedCornerShape(16.dp)).background(if (now) p.accent.copy(0.12f) else Color.Transparent).padding(start = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { if (now && !art) Dancing(16.dp, p.accent) else T("$number", Type.item, color = p.faint) }
         if (art) Box { Art(t.art, Modifier.size(pic), RoundedCornerShape(13.dp), 200, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote); if (now) Box(Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(0.5f)), contentAlignment = Alignment.Center) { Dancing() } }
         Spacer(Modifier.width(if (art || number == null) 13.dp else 6.dp))
@@ -194,9 +194,9 @@ fun icon(k: Kind) = when (k) { Kind.Album -> Icons.Rounded.Album; Kind.Artist ->
 
 @Composable
 fun Heading(text: String, strap: String? = null, modifier: Modifier = Modifier, pad: Dp = side(), more: (() -> Unit)? = null) { val p = paint; val sh = RoundedCornerShape(if (strap != null) 26.dp else 24.dp)
-    // Every part of a page begins with a bar of glass, shaped like the one at the foot of the app: it says what comes, and where one part ends.
-    Row(modifier.fillMaxWidth().padding(horizontal = pad).then(if (more != null) Modifier.tap(sh, sink = 0.985f, grow = 1.01f, onClick = more) else Modifier).pane(sh).heightIn(min = 48.dp).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { if (strap != null) T(strap.uppercase(), Type.tag, color = p.accent, modifier = Modifier.padding(bottom = 1.dp)); T(text, Type.head.copy(fontSize = 19.sp, lineHeight = 24.sp), modifier = Modifier.semantics { heading() }) }
+    
+    Row(modifier.fillMaxWidth().padding(horizontal = pad).then(if (more != null) Modifier.tap(sh, sink = 0.985f, grow = 1.01f, onClick = more) else Modifier).heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { if (strap != null) T(strap.uppercase(), Type.tag, color = p.accent, modifier = Modifier.padding(bottom = 1.dp)); T(text, Type.head.copy(fontSize = 22.sp, lineHeight = 28.sp), modifier = Modifier.semantics { heading() }) }
         if (more != null) Lens(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 32.dp) }
 }
 
