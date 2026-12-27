@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">শিরাবে</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_search">খুঁজুন</string>
+    <string name="nav_library">লাইব্রেরি</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_search">খুঁজুন</string>
+    <string name="shortcut_liked">পছন্দের গান</string>
+    <string name="shortcut_downloads">ডাউনলোড</string>
+
+    <!-- Main labels -->
+    <string name="search_hint">গান, অ্যালবাম, শিল্পী খুঁজুন</string>
+    <string name="recently_played">সম্প্রতি শোনা</string>
+    <string name="liked_songs">পছন্দের গান</string>
+    <string name="history">ইতিহাস</string>
+    <string name="playlists">প্লেলিস্ট</string>
+    <string name="downloads">ডাউনলোড</string>
+    <string name="appearance">চেহারা</string>
+    <string name="now_playing">এখন বাজছে</string>
+    <string name="lyrics">গানের কথা</string>
+    <string name="equalizer">ইকুয়ালাইজার</string>
+    <string name="sign_in">সাইন ইন</string>
+    <string name="sign_out">সাইন আউট</string>
+    <string name="play_all">সব বাজান</string>
+    <string name="queue">সারি</string>
+    <string name="songs">গান</string>
+    <string name="albums">অ্যালবাম</string>
+    <string name="artists">শিল্পী</string>
+</resources>
