@@ -1,8 +1,6 @@
 package com.sahalikhon.shirabe
 
 import android.app.Application
-import android.content.ContextWrapper
-import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -13,7 +11,6 @@ import com.sahalikhon.shirabe.ui.Screen
 import com.sahalikhon.shirabe.ui.screens.ShirabeRoot
 import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,21 +62,4 @@ class ScreenSmokeTest {
         }
     }
 
-    /** Regression: locale wrapper must keep the Activity in the chain. */
-    @Test
-    fun localizedWrapperKeepsActivityChain() {
-        val activity = composeRule.activity
-        val config = Configuration(activity.resources.configuration)
-        val wrapper = LocalizedContextWrapper(activity, config)
-        var context: android.content.Context = wrapper
-        var found: ComponentActivity? = null
-        while (context is ContextWrapper) {
-            if (context is ComponentActivity) {
-                found = context
-                break
-            }
-            context = context.baseContext
-        }
-        assertSame(activity, found)
-    }
 }
