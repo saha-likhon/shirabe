@@ -64,7 +64,7 @@ class Repo(context: Context) {
                 likedAt = if (likedNow) System.currentTimeMillis() else 0,
             ),
         )
-        runCatching { innerTube.setLiked(song.id, likedNow) }
+        if (!song.isLocal) runCatching { innerTube.setLiked(song.id, likedNow) }
         return likedNow
     }
 
