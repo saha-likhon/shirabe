@@ -1,6 +1,6 @@
 # Shirabe progress
 
-Updated: 2026-12-27 14:43 Dhaka
+Updated: 2026-12-27 15:45 Dhaka
 
 ## Done (verified)
 - Full app implemented locally: 60 project files + assets-b64, own InnerTube
@@ -13,8 +13,7 @@ Updated: 2026-12-27 14:43 Dhaka
   .github/ and gradle/ were still missing at last check 14:36.
 
 ## Not done
-- Full 60-file upload verified on GitHub.
-- GitHub Actions "Build debug APK" green run + shirabe-debug-apk artifact.
+- ~~Full upload / green build~~ DONE: run #9 success 2026-12-27, artifact shirabe-debug-apk 23.6 MB, https://github.com/saha-likhon/shirabe/actions/runs/52089639440
 - Updated README/PLAN (credits) upload.
 - Pre-release APK / release.
 - Phone test (Saha).
