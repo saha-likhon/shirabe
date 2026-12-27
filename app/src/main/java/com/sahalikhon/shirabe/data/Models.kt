@@ -50,13 +50,28 @@ data class ArtistPage(
     val albums: List<AlbumItem>,
 )
 
-/** Resolved playable stream. */
+/**
+ * Resolved playable stream. [userAgent] is the resolving InnerTube
+ * client's UA: YouTube binds stream URLs to the client that asked, so
+ * the player/download must send the same UA (Hibiki player-chain lesson).
+ */
 data class StreamInfo(
     val url: String,
     val mimeType: String? = null,
     val bitrate: Int = 0,
     val isVideo: Boolean = false,
-)
+    val userAgent: String = "",
+    val clientName: String = "",
+) {
+    /**
+     * URI for ExoPlayer: the UA rides in a fragment (never sent to the
+     * server); PlaybackService's UA data source strips it and sends it
+     * as the User-Agent header for this item only.
+     */
+    fun playbackUri(): String =
+        if (userAgent.isBlank()) url
+        else url + "#shirabeua=" + java.net.URLEncoder.encode(userAgent, "UTF-8")
+}
 
 data class LyricLine(val timeMs: Long, val text: String)
 
