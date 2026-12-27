@@ -16,6 +16,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -155,16 +156,34 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         return shelves.distinctBy { it.title }
     }
 
+    /**
+     * Filtered search per tab, in parallel. Root cause of empty
+     * Albums/Artists tabs: filtered album/artist results come back as
+     * musicResponsiveListItemRenderer rows WITHOUT a videoId (browse
+     * endpoint on the renderer), and the old parser only kept list
+     * items that were songs — every album/artist row was dropped.
+     * [parseListItemCard] now reads those rows. Params match Hibiki's
+     * live-verified song filter; album/artist filters are the same
+     * family. If a filtered tab still comes back empty, the unfiltered
+     * search fills it.
+     */
     suspend fun search(query: String): SearchResults {
         if (query.isBlank()) return SearchResults()
-        val songs = searchFiltered(query, PARAM_SONGS).first
-        val albums = searchFiltered(query, PARAM_ALBUMS).second
-        val artists = searchFiltered(query, PARAM_ARTISTS).third
-        if (songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
-            val all = searchFiltered(query, null)
-            return SearchResults(all.first, all.second, all.third)
+        val (songs, albums, artists) = coroutineScope {
+            val s = async { searchFiltered(query, PARAM_SONGS).first }
+            val a = async { searchFiltered(query, PARAM_ALBUMS).second }
+            val r = async { searchFiltered(query, PARAM_ARTISTS).third }
+            Triple(s.await(), a.await(), r.await())
         }
-        return SearchResults(songs, albums, artists)
+        if (songs.isNotEmpty() && albums.isNotEmpty() && artists.isNotEmpty()) {
+            return SearchResults(songs, albums, artists)
+        }
+        val all = searchFiltered(query, null)
+        return SearchResults(
+            songs = songs.ifEmpty { all.first },
+            albums = albums.ifEmpty { all.second },
+            artists = artists.ifEmpty { all.third },
+        )
     }
 
     private suspend fun searchFiltered(
@@ -183,12 +202,21 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         val artists = mutableListOf<ArtistItem>()
         walk(root) { item ->
             parseListItem(item)?.let { songs.add(it) }
+            parseListItemCard(item)?.let { (album, artist) ->
+                album?.let { albums.add(it) }
+                artist?.let { artists.add(it) }
+            }
             parseTwoRow(item)?.let { (album, artist, song) ->
                 album?.let { albums.add(it) }
                 artist?.let { artists.add(it) }
                 song?.let { songs.add(it) }
             }
         }
+        Log.i(
+            TAG,
+            "search params=${params?.take(12)}: ${songs.size} songs, " +
+                "${albums.size} albums, ${artists.size} artists",
+        )
         return Triple(
             songs.distinctBy { it.id },
             albums.distinctBy { it.id },
@@ -875,6 +903,50 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
             }
         }
         return found
+    }
+
+    /**
+     * musicResponsiveListItemRenderer WITHOUT a videoId -> album/artist.
+     * Filtered album/artist search (and unfiltered shelves) use list
+     * rows whose navigationEndpoint is a browseEndpoint; title is the
+     * first flex column, subtitle runs carry type/artist/year.
+     */
+    private fun parseListItemCard(obj: JsonObject): Pair<AlbumItem?, ArtistItem?>? {
+        val renderer = obj["musicResponsiveListItemRenderer"] as? JsonObject ?: return null
+        // Song rows are parseListItem's job.
+        val hasVideo = ((renderer["playlistItemData"] as? JsonObject)
+            ?.get("videoId")?.jsonPrimitive?.contentOrNull) != null ||
+            findVideoId(renderer) != null
+        if (hasVideo) return null
+        val endpoint = (renderer["navigationEndpoint"] as? JsonObject)
+            ?.get("browseEndpoint") as? JsonObject ?: return null
+        val browseId = endpoint["browseId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val pageType = ((endpoint["browseEndpointContextSupportedConfigs"] as? JsonObject)
+            ?.get("browseEndpointContextMusicConfig") as? JsonObject)
+            ?.get("pageType")?.jsonPrimitive?.contentOrNull
+        val columns = (renderer["flexColumns"] as? JsonArray).orEmpty()
+            .mapNotNull { col ->
+                ((col as? JsonObject)?.get("musicResponsiveListItemFlexColumnRenderer")
+                    as? JsonObject)?.get("text")
+            }
+        val title = columns.firstOrNull()?.let { runsText(it) } ?: return null
+        val subtitle = columns.drop(1).mapNotNull { runsText(it) }.joinToString(" • ")
+        val parts = subtitle.split("•").map { it.trim() }.filter { it.isNotEmpty() }
+        val artwork = thumbnailUrl(renderer)
+        return when {
+            pageType == "MUSIC_PAGE_TYPE_ARTIST" || browseId.startsWith("UC") ->
+                null to ArtistItem(browseId, title, artwork)
+            pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPRE") ||
+                browseId.startsWith("OLAK") -> {
+                val year = parts.firstOrNull { it.matches(Regex("\\d{4}")) }
+                val artist = parts.firstOrNull {
+                    it != "Album" && it != "Single" && it != "EP" &&
+                        !it.matches(Regex("\\d{4}"))
+                } ?: ""
+                AlbumItem(browseId, title, artist, year, artwork) to null
+            }
+            else -> null
+        }
     }
 
     /**
