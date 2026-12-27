@@ -1,0 +1,800 @@
+package com.sahalikhon.shirabe.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.sahalikhon.shirabe.data.AlbumItem
+import com.sahalikhon.shirabe.data.AlbumPage
+import com.sahalikhon.shirabe.data.ArtistItem
+import com.sahalikhon.shirabe.data.ArtistPage
+import com.sahalikhon.shirabe.data.DownloadManager
+import com.sahalikhon.shirabe.data.Lyrics
+import com.sahalikhon.shirabe.data.Repo
+import com.sahalikhon.shirabe.data.SearchResults
+import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.Shelf
+import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.data.UpdateCheck
+import com.sahalikhon.shirabe.data.db.FollowedArtistEntity
+import com.sahalikhon.shirabe.data.db.PlaylistEntity
+import com.sahalikhon.shirabe.data.db.SavedAlbumEntity
+import com.sahalikhon.shirabe.data.db.SongEntity
+import com.sahalikhon.shirabe.player.PlaybackService
+import java.io.File
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Top-level screens. Detail screens carry their id. */
+sealed interface Screen {
+    data object Home : Screen
+    data object Search : Screen
+    data object Library : Screen
+    data object Playlists : Screen
+    data class PlaylistDetail(val id: Long) : Screen
+    data class AlbumDetail(val id: String) : Screen
+    data class ArtistDetail(val id: String) : Screen
+    data object NowPlaying : Screen
+    data object Lyrics : Screen
+    data object Equalizer : Screen
+    data object Settings : Screen
+    data object SignIn : Screen
+    data object Downloads : Screen
+}
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+
+    val repo: Repo = Repo(app)
+    private val dao get() = repo.dao
+    private val settings get() = repo.settings
+    private val innerTube get() = repo.innerTube
+
+    // ---- settings / navigation ----
+    private val _prefs = MutableStateFlow(Settings.Prefs())
+    val prefs: StateFlow<Settings.Prefs> = _prefs.asStateFlow()
+
+    private val _screen = MutableStateFlow<Screen>(Screen.Home)
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+    private val backStack = ArrayDeque<Screen>()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+    fun clearMessage() { _message.value = null }
+    private fun showMessage(text: String) { _message.value = text }
+
+    fun go(to: Screen) {
+        if (_screen.value != to) {
+            backStack.addLast(_screen.value)
+            _screen.value = to
+        }
+    }
+
+    /** Bottom-nav / shortcut navigation: resets the back stack. */
+    fun goRoot(to: Screen) {
+        backStack.clear()
+        _screen.value = to
+    }
+
+    fun back(): Boolean {
+        val prev = backStack.removeLastOrNull() ?: return false
+        _screen.value = prev
+        return true
+    }
+
+    /** Launcher-shortcut extra routing ("search" / "liked" / "downloads" / ...). */
+    fun navigate(name: String?) {
+        when (name?.lowercase()) {
+            "search" -> goRoot(Screen.Search)
+            "liked", "library" -> goRoot(Screen.Library)
+            "downloads" -> goRoot(Screen.Downloads)
+            "playlists" -> goRoot(Screen.Playlists)
+            "settings" -> goRoot(Screen.Settings)
+            "home" -> goRoot(Screen.Home)
+        }
+    }
+
+    // ---- home / search ----
+    private val _homeShelves = MutableStateFlow<List<Shelf>>(emptyList())
+    val homeShelves: StateFlow<List<Shelf>> = _homeShelves.asStateFlow()
+
+    private val _searchResults = MutableStateFlow(SearchResults())
+    val searchResults: StateFlow<SearchResults> = _searchResults.asStateFlow()
+
+    private val _suggestions = MutableStateFlow<List<String>>(emptyList())
+    val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _albumPage = MutableStateFlow<AlbumPage?>(null)
+    val albumPage: StateFlow<AlbumPage?> = _albumPage.asStateFlow()
+
+    private val _artistPage = MutableStateFlow<ArtistPage?>(null)
+    val artistPage: StateFlow<ArtistPage?> = _artistPage.asStateFlow()
+
+    fun loadHome() {
+        viewModelScope.launch {
+            _loading.value = true
+            _error.value = null
+            runCatching { innerTube.home() }
+                .onSuccess { _homeShelves.value = it }
+                .onFailure { _error.value = "Could not load home: ${it.message}" }
+            _loading.value = false
+        }
+    }
+
+    fun search(query: String) {
+        if (query.isBlank()) return
+        viewModelScope.launch {
+            _loading.value = true
+            _error.value = null
+            _suggestions.value = emptyList()
+            runCatching { innerTube.search(query.trim()) }
+                .onSuccess { _searchResults.value = it }
+                .onFailure { _error.value = "Search failed: ${it.message}" }
+            _loading.value = false
+        }
+    }
+
+    fun suggest(query: String) {
+        if (query.isBlank()) {
+            _suggestions.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            runCatching { innerTube.suggestions(query) }
+                .onSuccess { _suggestions.value = it }
+        }
+    }
+
+    fun openAlbum(id: String) {
+        _albumPage.value = null
+        go(Screen.AlbumDetail(id))
+        viewModelScope.launch {
+            _loading.value = true
+            runCatching { innerTube.album(id) }
+                .onSuccess { _albumPage.value = it }
+                .onFailure { _error.value = "Could not load album: ${it.message}" }
+            _loading.value = false
+        }
+    }
+
+    fun openArtist(id: String) {
+        _artistPage.value = null
+        go(Screen.ArtistDetail(id))
+        viewModelScope.launch {
+            _loading.value = true
+            runCatching { innerTube.artist(id) }
+                .onSuccess { _artistPage.value = it }
+                .onFailure { _error.value = "Could not load artist: ${it.message}" }
+            _loading.value = false
+        }
+    }
+
+    // ---- library flows (mirrored from Room) ----
+    private val _liked = MutableStateFlow<List<SongEntity>>(emptyList())
+    val liked: StateFlow<List<SongEntity>> = _liked.asStateFlow()
+    val likedIds: StateFlow<Set<String>> get() = _likedIds
+    private val _likedIds = MutableStateFlow<Set<String>>(emptySet())
+
+    private val _history = MutableStateFlow<List<SongEntity>>(emptyList())
+    val history: StateFlow<List<SongEntity>> = _history.asStateFlow()
+
+    private val _downloaded = MutableStateFlow<List<SongEntity>>(emptyList())
+    val downloaded: StateFlow<List<SongEntity>> = _downloaded.asStateFlow()
+
+    private val _playlists = MutableStateFlow<List<PlaylistEntity>>(emptyList())
+    val playlists: StateFlow<List<PlaylistEntity>> = _playlists.asStateFlow()
+
+    private val _savedAlbums = MutableStateFlow<List<SavedAlbumEntity>>(emptyList())
+    val savedAlbums: StateFlow<List<SavedAlbumEntity>> = _savedAlbums.asStateFlow()
+
+    private val _followedArtists = MutableStateFlow<List<FollowedArtistEntity>>(emptyList())
+    val followedArtists: StateFlow<List<FollowedArtistEntity>> = _followedArtists.asStateFlow()
+
+    fun playlistSongs(id: Long): Flow<List<SongEntity>> = dao.playlistSongs(id)
+
+    // ---- player ----
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    var controller: MediaController? = null
+        private set
+
+    private val _currentSong = MutableStateFlow<Song?>(null)
+    val currentSong: StateFlow<Song?> = _currentSong.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0L)
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
+    private val _durationMs = MutableStateFlow(0L)
+    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+
+    private val _shuffle = MutableStateFlow(false)
+    val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
+    private val _queue = MutableStateFlow<List<Song>>(emptyList())
+    val queue: StateFlow<List<Song>> = _queue.asStateFlow()
+
+    private val _queueIndex = MutableStateFlow(-1)
+    val queueIndex: StateFlow<Int> = _queueIndex.asStateFlow()
+
+    private val _videoMode = MutableStateFlow(false)
+    val videoMode: StateFlow<Boolean> = _videoMode.asStateFlow()
+
+    private val _speed = MutableStateFlow(1f)
+    val speed: StateFlow<Float> = _speed.asStateFlow()
+
+    private val _sleepMinutes = MutableStateFlow(0)
+    val sleepMinutes: StateFlow<Int> = _sleepMinutes.asStateFlow()
+    private var sleepJob: Job? = null
+
+    private val _lyrics = MutableStateFlow<Lyrics?>(null)
+    val lyrics: StateFlow<Lyrics?> = _lyrics.asStateFlow()
+    private val _lyricsLoading = MutableStateFlow(false)
+    val lyricsLoading: StateFlow<Boolean> = _lyricsLoading.asStateFlow()
+
+    private val _updateResult = MutableStateFlow<String?>(null)
+    val updateResult: StateFlow<String?> = _updateResult.asStateFlow()
+
+    /** Every song we have seen, so queue sync from the player can rebuild rows. */
+    private val songCache = mutableMapOf<String, Song>()
+    private fun cache(songs: List<Song>) { songs.forEach { songCache[it.id] = it } }
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _isPlaying.value = isPlaying
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            syncFromPlayer()
+            val song = _currentSong.value
+            if (song != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                viewModelScope.launch { runCatching { repo.recordPlay(song) } }
+            }
+            _lyrics.value = null
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            syncFromPlayer()
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _shuffle.value = shuffleModeEnabled
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _repeatMode.value = repeatMode
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            showMessage("Playback error: ${error.message}")
+        }
+    }
+
+    init {
+        viewModelScope.launch { settings.prefs.collect { _prefs.value = it } }
+        viewModelScope.launch { dao.liked().collect { list ->
+            _liked.value = list
+            _likedIds.value = list.map { it.id }.toSet()
+        } }
+        viewModelScope.launch { dao.history().collect { _history.value = it } }
+        viewModelScope.launch { dao.downloads().collect { _downloaded.value = it } }
+        viewModelScope.launch { dao.playlists().collect { _playlists.value = it } }
+        viewModelScope.launch { dao.savedAlbums().collect { _savedAlbums.value = it } }
+        viewModelScope.launch { dao.followedArtists().collect { _followedArtists.value = it } }
+
+        connectController()
+        loadHome()
+
+        // Position polling for seek bar / synced lyrics.
+        viewModelScope.launch {
+            while (true) {
+                delay(500)
+                val c = controller ?: continue
+                runCatching {
+                    _positionMs.value = c.currentPosition.coerceAtLeast(0)
+                    val d = c.duration
+                    _durationMs.value = if (d > 0) d else 0L
+                    _isPlaying.value = c.isPlaying
+                }
+            }
+        }
+    }
+
+    private fun connectController() {
+        runCatching {
+            val context = getApplication<Application>()
+            val token = SessionToken(
+                context,
+                ComponentName(context, PlaybackService::class.java),
+            )
+            val future = MediaController.Builder(context, token).buildAsync()
+            controllerFuture = future
+            future.addListener(
+                {
+                    runCatching {
+                        val c = future.get()
+                        controller = c
+                        c.addListener(playerListener)
+                        _speed.value = _prefs.value.playbackSpeed
+                        runCatching { c.setPlaybackSpeed(_speed.value) }
+                        syncFromPlayer()
+                    }.onFailure { showMessage("Player connect failed: ${it.message}") }
+                },
+                ContextCompat.getMainExecutor(context),
+            )
+        }.onFailure { showMessage("Player connect failed: ${it.message}") }
+    }
+
+    private fun syncFromPlayer() {
+        val c = controller ?: return
+        runCatching {
+            _isPlaying.value = c.isPlaying
+            _shuffle.value = c.shuffleModeEnabled
+            _repeatMode.value = c.repeatMode
+            _queueIndex.value = c.currentMediaItemIndex
+            val items = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
+            _queue.value = items.mapNotNull { item ->
+                songCache[item.mediaId] ?: item.toSongOrNull()
+            }
+            val current = c.currentMediaItem
+            _currentSong.value = current?.let { songCache[it.mediaId] ?: it.toSongOrNull() }
+            val d = c.duration
+            _durationMs.value = if (d > 0) d else 0L
+            _positionMs.value = c.currentPosition.coerceAtLeast(0)
+        }
+    }
+
+    private fun MediaItem.toSongOrNull(): Song? {
+        if (mediaId.isBlank()) return null
+        val md = mediaMetadata
+        return Song(
+            id = mediaId,
+            title = md.title?.toString() ?: "Unknown",
+            artist = md.artist?.toString() ?: "",
+            album = md.albumTitle?.toString(),
+            artworkUrl = md.artworkUri?.toString(),
+        ).also { songCache[it.id] = it }
+    }
+
+    /** Local download file if present, else a resolved stream URL. */
+    private suspend fun resolveUri(song: Song, video: Boolean = false): String? {
+        if (!video) {
+            val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
+            if (!path.isNullOrBlank() && File(path).exists()) {
+                return Uri.fromFile(File(path)).toString()
+            }
+        }
+        return runCatching { innerTube.stream(song.id, video)?.url }.getOrNull()
+    }
+
+    private fun mediaItem(song: Song, uri: String): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(song.id)
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artist)
+                    .setAlbumTitle(song.album)
+                    .setArtworkUri(song.artworkUrl?.let { Uri.parse(it) })
+                    .build(),
+            )
+            .build()
+
+    /**
+     * Play [songs] starting at [startIndex]. Streams are resolved up front
+     * (downloaded file first); a single song also appends related tracks so
+     * autoplay continues.
+     */
+    fun playSongs(songs: List<Song>, startIndex: Int = 0) {
+        if (songs.isEmpty()) return
+        cache(songs)
+        viewModelScope.launch {
+            _loading.value = true
+            val playable = mutableListOf<Pair<Song, MediaItem>>()
+            for (song in songs) {
+                val uri = resolveUri(song) ?: continue
+                playable.add(song to mediaItem(song, uri))
+            }
+            if (playable.isEmpty()) {
+                _loading.value = false
+                showMessage("Could not resolve a stream for this song")
+                return@launch
+            }
+            val startSong = songs.getOrNull(startIndex)
+            var start = playable.indexOfFirst { it.first.id == startSong?.id }
+            if (start < 0) start = 0
+
+            // Autoplay: one tapped song pulls in related tracks behind it.
+            if (songs.size == 1) {
+                val related = runCatching { innerTube.related(songs[0].id) }
+                    .getOrDefault(emptyList())
+                    .filter { it.id != songs[0].id }
+                    .take(15)
+                cache(related)
+                for (song in related) {
+                    val uri = resolveUri(song) ?: continue
+                    playable.add(song to mediaItem(song, uri))
+                }
+            }
+
+            val c = controller
+            if (c == null) {
+                _loading.value = false
+                showMessage("Player is not ready yet")
+                return@launch
+            }
+            _videoMode.value = false
+            _queue.value = playable.map { it.first }
+            runCatching {
+                c.setMediaItems(playable.map { it.second }, start, 0L)
+                c.prepare()
+                c.play()
+            }.onFailure { showMessage("Playback failed: ${it.message}") }
+            _currentSong.value = playable[start].first
+            _queueIndex.value = start
+            runCatching { repo.recordPlay(playable[start].first) }
+            _loading.value = false
+        }
+    }
+
+    fun playSong(song: Song) = playSongs(listOf(song), 0)
+
+    fun togglePlay() {
+        val c = controller ?: return
+        runCatching { if (c.isPlaying) c.pause() else c.play() }
+    }
+
+    fun next() { runCatching { controller?.seekToNextMediaItem() } }
+    fun prev() { runCatching { controller?.seekToPreviousMediaItem() } }
+
+    fun seekTo(positionMs: Long) {
+        runCatching { controller?.seekTo(positionMs) }
+        _positionMs.value = positionMs
+    }
+
+    fun jumpToQueue(index: Int) {
+        val c = controller ?: return
+        runCatching {
+            c.seekTo(index, 0L)
+            c.play()
+        }
+    }
+
+    fun setShuffle(enabled: Boolean) {
+        _shuffle.value = enabled
+        runCatching { controller?.shuffleModeEnabled = enabled }
+    }
+
+    fun cycleRepeat() {
+        val nextMode = when (_repeatMode.value) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        _repeatMode.value = nextMode
+        runCatching { controller?.repeatMode = nextMode }
+    }
+
+    fun setSpeed(speed: Float) {
+        _speed.value = speed
+        runCatching { controller?.setPlaybackSpeed(speed) }
+        viewModelScope.launch { runCatching { settings.setSpeed(speed) } }
+    }
+
+    /** Pause playback after [minutes]; 0 cancels. */
+    fun sleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        _sleepMinutes.value = minutes
+        if (minutes <= 0) return
+        sleepJob = viewModelScope.launch {
+            delay(minutes * 60_000L)
+            runCatching { controller?.pause() }
+            _sleepMinutes.value = 0
+        }
+    }
+
+    fun playNext(song: Song) {
+        cache(listOf(song))
+        val c = controller
+        if (c == null || c.mediaItemCount == 0) {
+            playSong(song)
+            return
+        }
+        viewModelScope.launch {
+            val uri = resolveUri(song)
+            if (uri == null) {
+                showMessage("Could not resolve a stream for this song")
+                return@launch
+            }
+            val at = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
+            runCatching { c.addMediaItem(at, mediaItem(song, uri)) }
+            syncFromPlayer()
+            showMessage("Playing next: ${song.title}")
+        }
+    }
+
+    fun addToQueue(song: Song) {
+        cache(listOf(song))
+        val c = controller
+        if (c == null || c.mediaItemCount == 0) {
+            playSong(song)
+            return
+        }
+        viewModelScope.launch {
+            val uri = resolveUri(song)
+            if (uri == null) {
+                showMessage("Could not resolve a stream for this song")
+                return@launch
+            }
+            runCatching { c.addMediaItem(mediaItem(song, uri)) }
+            syncFromPlayer()
+            showMessage("Added to queue: ${song.title}")
+        }
+    }
+
+    fun removeFromQueue(index: Int) {
+        runCatching { controller?.removeMediaItem(index) }
+        syncFromPlayer()
+    }
+
+    fun moveQueue(from: Int, to: Int) {
+        val c = controller ?: return
+        if (from == to || from !in 0 until c.mediaItemCount || to !in 0 until c.mediaItemCount) return
+        runCatching { c.moveMediaItem(from, to) }
+        syncFromPlayer()
+    }
+
+    /** Switch current item between audio and video stream, keeping position. */
+    fun toggleVideoMode() {
+        val song = _currentSong.value ?: return
+        val c = controller ?: return
+        val target = !_videoMode.value
+        viewModelScope.launch {
+            _loading.value = true
+            val uri = resolveUri(song, video = target)
+            if (uri == null) {
+                _loading.value = false
+                showMessage(if (target) "No video stream for this song" else "No audio stream")
+                return@launch
+            }
+            val index = c.currentMediaItemIndex
+            val position = c.currentPosition
+            val wasPlaying = c.isPlaying
+            runCatching {
+                c.replaceMediaItem(index, mediaItem(song, uri))
+                c.seekTo(index, position)
+                c.prepare()
+                if (wasPlaying) c.play()
+            }.onFailure { showMessage("Video switch failed: ${it.message}") }
+            _videoMode.value = target
+            _loading.value = false
+        }
+    }
+
+    // ---- likes / library actions ----
+    fun toggleLike(song: Song) {
+        cache(listOf(song))
+        viewModelScope.launch {
+            runCatching { repo.toggleLike(song) }
+                .onSuccess { likedNow ->
+                    showMessage(if (likedNow) "Added to liked songs" else "Removed from liked songs")
+                }
+                .onFailure { showMessage("Like failed: ${it.message}") }
+        }
+    }
+
+    fun toggleLikeCurrent() {
+        _currentSong.value?.let { toggleLike(it) }
+    }
+
+    fun download(song: Song) {
+        cache(listOf(song))
+        viewModelScope.launch {
+            showMessage("Downloading: ${song.title}")
+            val ok = runCatching {
+                DownloadManager.download(getApplication(), song, innerTube, settings)
+            }.getOrDefault(false)
+            showMessage(if (ok) "Downloaded: ${song.title}" else "Download failed: ${song.title}")
+        }
+    }
+
+    fun deleteDownload(song: Song) {
+        viewModelScope.launch {
+            runCatching { DownloadManager.delete(getApplication(), song) }
+                .onSuccess { showMessage("Download deleted") }
+                .onFailure { showMessage("Delete failed: ${it.message}") }
+        }
+    }
+
+    fun saveAlbum(album: AlbumItem, save: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                if (save) {
+                    dao.saveAlbum(
+                        SavedAlbumEntity(album.id, album.title, album.artist, album.year, album.artworkUrl),
+                    )
+                } else {
+                    dao.unsaveAlbum(album.id)
+                }
+            }
+            showMessage(if (save) "Album saved" else "Album removed")
+        }
+    }
+
+    fun followArtist(artist: ArtistItem, follow: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                if (follow) {
+                    dao.followArtist(FollowedArtistEntity(artist.id, artist.name, artist.artworkUrl))
+                } else {
+                    dao.unfollowArtist(artist.id)
+                }
+            }
+            showMessage(if (follow) "Following ${artist.name}" else "Unfollowed ${artist.name}")
+        }
+    }
+
+    // ---- playlists ----
+    fun createPlaylist(name: String, thenAdd: Song? = null) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                val id = repo.createPlaylist(name.trim())
+                if (thenAdd != null) repo.addToPlaylist(id, thenAdd)
+            }.onSuccess { showMessage("Playlist created") }
+                .onFailure { showMessage("Create failed: ${it.message}") }
+        }
+    }
+
+    fun renamePlaylist(playlist: PlaylistEntity, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            runCatching { dao.updatePlaylist(playlist.copy(name = name.trim())) }
+        }
+    }
+
+    fun deletePlaylist(id: Long) {
+        viewModelScope.launch {
+            runCatching {
+                dao.clearPlaylistSongs(id)
+                dao.deletePlaylist(id)
+            }.onSuccess { showMessage("Playlist deleted") }
+        }
+    }
+
+    fun addToPlaylist(playlistId: Long, song: Song) {
+        cache(listOf(song))
+        viewModelScope.launch {
+            runCatching { repo.addToPlaylist(playlistId, song) }
+                .onSuccess { showMessage("Added to playlist") }
+                .onFailure { showMessage("Add failed: ${it.message}") }
+        }
+    }
+
+    fun removeFromPlaylist(playlistId: Long, songId: String) {
+        viewModelScope.launch {
+            runCatching { dao.removePlaylistSong(playlistId, songId) }
+        }
+    }
+
+    /** Persist a new order by rewriting playlist_songs positions. */
+    fun reorderPlaylist(playlistId: Long, orderedSongIds: List<String>) {
+        viewModelScope.launch {
+            runCatching {
+                orderedSongIds.forEachIndexed { index, songId ->
+                    dao.insertPlaylistSong(
+                        com.sahalikhon.shirabe.data.db.PlaylistSongEntity(playlistId, songId, index),
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- lyrics ----
+    fun loadLyrics() {
+        val song = _currentSong.value ?: return
+        viewModelScope.launch {
+            _lyricsLoading.value = true
+            runCatching { repo.lyricsRepo.lyrics(song) }
+                .onSuccess { _lyrics.value = it }
+                .onFailure {
+                    _lyrics.value = Lyrics()
+                    showMessage("Lyrics failed: ${it.message}")
+                }
+            _lyricsLoading.value = false
+        }
+    }
+
+    // ---- sign-in / update / backup ----
+    fun saveCookie(cookie: String) {
+        viewModelScope.launch {
+            val name = _prefs.value.accountName.ifBlank { "YouTube Music" }
+            runCatching { settings.setCookie(cookie, name) }
+                .onSuccess {
+                    showMessage("Signed in")
+                    back()
+                    loadHome()
+                }
+                .onFailure { showMessage("Sign-in save failed: ${it.message}") }
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            runCatching { settings.signOut() }
+            showMessage("Signed out")
+        }
+    }
+
+    fun checkUpdate() {
+        viewModelScope.launch {
+            _updateResult.value = "Checking…"
+            val latest = runCatching { UpdateCheck.latestRelease() }.getOrNull()
+            _updateResult.value = if (latest == null) {
+                "No update info available"
+            } else {
+                "Latest release: ${latest.first}\n${latest.second}"
+            }
+        }
+    }
+
+    fun exportTo(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val json = repo.exportJson()
+                getApplication<Application>().contentResolver
+                    .openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    ?: error("Could not open file")
+            }.onSuccess { showMessage("Library exported") }
+                .onFailure { showMessage("Export failed: ${it.message}") }
+        }
+    }
+
+    fun importFrom(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val json = getApplication<Application>().contentResolver
+                    .openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                    ?: error("Could not open file")
+                repo.importJson(json)
+            }.onSuccess { ok ->
+                showMessage(if (ok) "Library imported" else "Import failed: bad file")
+            }.onFailure { showMessage("Import failed: ${it.message}") }
+        }
+    }
+
+    // ---- settings setters (thin wrappers so screens stay declarative) ----
+    fun updateSettings(block: suspend (Settings) -> Unit) {
+        viewModelScope.launch { runCatching { block(settings) } }
+    }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        super.onCleared()
+    }
+}
