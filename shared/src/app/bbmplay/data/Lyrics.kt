@@ -10,7 +10,7 @@ object LyricsFinder {
     private val one = kotlinx.coroutines.sync.Mutex()
     /** Asked once for each song, however many places show it. What was found stays on the device: the same song has its words without a connection too, and while the library is down. */
     suspend fun find(t: Track): Lyrics? = one.withLock { val key = t.id + t.artist; synchronized(kept) { kept[key] }?.let { return@withLock it.orElse(null) }; val sure = t.seconds in 1..3600
-        fun keep(l: Lyrics?) { if (sure) synchronized(kept) { kept[key] = java.util.Optional.ofNullable(l) } }
+        fun keep(l: Lyrics?) { if (sure && l != null) synchronized(kept) { kept[key] = java.util.Optional.of(l) } }
         (beside(t) ?: stored(key))?.let { keep(it); return@withLock it }
         val l = try { search(t).also { if (it != null && sure) store(key, it) } ?: spare(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return@withLock spare(t) ?: throw e }
         keep(l); l }

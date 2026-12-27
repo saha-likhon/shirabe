@@ -34,12 +34,34 @@ internal object Ahead : androidx.compose.ui.platform.PlatformPrefetchScheduler, 
     private val near = ArrayDeque<androidx.compose.ui.platform.PlatformPrefetchRequest>(); private val far = ArrayDeque<androidx.compose.ui.platform.PlatformPrefetchRequest>(); private var on = false; private var tries = 0; var done = 0
     override fun scheduleHighPriorityPrefetch(request: androidx.compose.ui.platform.PlatformPrefetchRequest) { near.addLast(request); go() }
     override fun scheduleLowPriorityPrefetch(request: androidx.compose.ui.platform.PlatformPrefetchRequest) { far.addLast(request); go() }
+    // A prefetch can enqueue more work while executing. Keep the gate closed
+    // until the queue is empty, including the delay between batches.
+    private val nextBatch: javax.swing.Timer by lazy {
+        javax.swing.Timer(6) { this@Ahead.run() }.apply { isRepeats = false }
+    }
     private fun go() { if (!on) { on = true; java.awt.EventQueue.invokeLater(this) } }
-    override fun run() { on = false; val end = System.nanoTime() + 5_000_000
-        // What never fits into the small share of time gets a little more with each try. Never all it wants at once: a shelf took fifty milliseconds and more that way, and the page stood still.
-        val time = object : androidx.compose.ui.platform.PlatformPrefetchRequestScope { override fun availableTimeNanos() = (end - System.nanoTime() + (tries - 3).coerceAtLeast(0) * 1_000_000L).coerceAtLeast(0) }
-        while (System.nanoTime() < end) { val l = if (near.isNotEmpty()) near else far; val r = l.removeFirstOrNull() ?: break; if (with(r) { time.execute() }) { l.addFirst(r); tries++; break } else { tries = 0; done++ } }
-        if (!on && (near.isNotEmpty() || far.isNotEmpty())) javax.swing.Timer(4) { go() }.apply { isRepeats = false; start() } }
+    override fun run() {
+        val end = System.nanoTime() + 3_000_000L
+        val time = object : androidx.compose.ui.platform.PlatformPrefetchRequestScope {
+            override fun availableTimeNanos() =
+                (end - System.nanoTime() + (tries - 3).coerceAtLeast(0) * 1_000_000L).coerceAtLeast(0L)
+        }
+        try {
+            while (System.nanoTime() < end) {
+                val queue = if (near.isNotEmpty()) near else far
+                val request = queue.removeFirstOrNull() ?: break
+                if (with(request) { time.execute() }) {
+                    queue.addFirst(request)
+                    tries++
+                    break
+                }
+                tries = 0
+                done++
+            }
+        } finally {
+            if (near.isEmpty() && far.isEmpty()) on = false else nextBatch.restart()
+        }
+    }
 }
 /** How the pictures reach the screen on Windows. A crash inside the graphics driver leaves a note beside the app; the next start then takes another road, and a new version begins with the best one again. */
 private val Roads = listOf("ANGLE", "DIRECT3D", "SOFTWARE_FAST")
@@ -88,7 +110,7 @@ fun main(args: Array<String>) {
                 LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0 && ends == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
                 LaunchedEffect(Unit) { snapshotFlow { shown && app.nav.open && playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
-                CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides !st.isMinimized) { BbmApp(app) }
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides (shown && !st.isMinimized)) { BbmApp(app) }
                 if (System.getenv("BBMPLAY_TRY") != null) LaunchedEffect(Unit) { pace(File(desk.dir, "pace.txt"), window, app) }
             }
             if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
