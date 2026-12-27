@@ -30,6 +30,7 @@ interface Platform {
     val hasVoice: Boolean get() = false
     /** Whether this device can blur what lies behind a pane. */
     val blurs: Boolean get() = true
+    /** A device with little memory, such as a television with one gigabyte. */ val weak: Boolean get() = false
     fun font(weight: FontWeight): Font
     fun engine(cache: SongCache, key: (Track) -> String): Engine
     fun metered(): Boolean = false
@@ -82,6 +83,7 @@ interface Platform {
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
     init { Net.cacheDir = platform.cache }
+    /** Only what lies behind is painted more simply: from the start on a weak device, later on when pictures are seen to come too late. */ var light by mutableStateOf(platform.weak)
     val library = Library(platform.dir, scope)
     private var serverFor: Triple<String, String, String>? = null; private var serverNow: Server? = null
     fun server(): Server? {
@@ -181,6 +183,11 @@ class Nav {
     var rail: (() -> Boolean)? = null; var page: (() -> Boolean)? = null; var railed = false
     /** The page that has just opened takes the remote as soon as it has something to show, unless the user has moved on already. */
     var waits = true; var inPage by mutableStateOf(false)
+    /** On a television: the way to the song at the foot, whether the remote is there, and whether the user is on the way out, so that Back doesn't stop at the song on every page. */
+    var controls: (() -> Boolean)? = null; var inBar by mutableStateOf(false); var leaving by mutableStateOf(false)
+    /** The player was opened from there, and gives the remote back to it. */ var barred = false
+    /** A step back inside the search; false when it can close. */
+    var spotBack: (() -> Boolean)? = null
     val stack get() = stacks.getValue(tab)
     val current get() = stack.last()
     /** A touch on the page one is on leads back to its top. */
@@ -195,14 +202,15 @@ class Nav {
     private val before = ArrayDeque<Page>()
     /** The player shows words or queue beside the picture; on a small screen it opens with the picture. */
     var roomy = false; private var stepped = false
-    fun show() { side = null; open = true; spot = false }
-    fun close() { open = false; if (stepped) { side = null; stepped = false } }
+    fun show(with: String? = null) { barred = inBar; side = with; began = with; open = true; spot = false }
+    /** What the player opened with: from there Back leads out of it. */ private var began: String? = null; val leads get() = side == began
+    fun close() { open = false; began = null; if (stepped) { side = null; stepped = false } }
     /** The subject that is open in Settings. */
     /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
     /** After a fault: everything shut, on the start page. */
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || inner.isNotEmpty() || spot || open || rail != null && inPage || stack.size > 1 || tab != Page.Home
-    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> spot = false; open -> if (side == "lyrics" || side == "queue") { side = "cover"; stepped = true } else close(); inner.isNotEmpty() -> inner.last()(); stack.size > 1 -> { if (stack.removeAt(stack.lastIndex).found) spot = true }; inPage && rail?.invoke() == true -> {}; before.isNotEmpty() -> tab = before.removeLast(); tab != Page.Home -> tab = Page.Home; else -> return false }; return true }
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else close(); inner.isNotEmpty() -> inner.last()(); inPage && !inBar && !leaving && controls?.invoke() == true -> {}; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; inPage && rail?.invoke() == true -> {}; before.isNotEmpty() -> tab = before.removeLast(); tab != Page.Home -> tab = Page.Home; else -> return false }; return true }
 }
 
 /** A place where songs can be kept. */

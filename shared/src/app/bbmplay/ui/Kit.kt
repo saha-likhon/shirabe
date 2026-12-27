@@ -96,6 +96,9 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false): Modifier = composed {
 fun RoundB(i: ImageVector, label: String, size: Dp = 44.dp, icon: Dp = size * 0.52f, color: Color = paint.text, fill: Color = Color.Transparent, modifier: Modifier = Modifier, hold: (() -> Unit)? = null, onClick: () -> Unit) =
     Box(modifier.size(size).tap(CircleShape, sink = 0.86f, hold = hold, onClick = onClick).semantics { contentDescription = label }.clip(CircleShape).background(fill), contentAlignment = Alignment.Center) { Ic(i, icon, color) }
 
+/** A key of the remote and where it leads. */
+@Composable fun Hint(key: String, leads: String, modifier: Modifier = Modifier) { val p = paint; Row(modifier.clip(RoundedCornerShape(8.dp)).background(p.text.copy(0.13f)).padding(start = 4.dp, end = 8.dp, top = 3.dp, bottom = 3.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.clip(RoundedCornerShape(5.dp)).background(p.text.copy(0.85f)).padding(horizontal = 5.dp, vertical = 1.dp)) { T(key, Type.tag.copy(fontSize = 10.sp, letterSpacing = 0.sp), color = p.ground) }; Spacer(Modifier.width(6.dp)); T(leads, Type.small.copy(fontSize = 11.5.sp, lineHeight = 14.sp), color = p.text) } }
+
 @Composable
 fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = paint; val sh = CircleShape
@@ -232,6 +235,10 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
     if (s.playing) LaunchedEffect(Unit) { var last = withFrameMillis { it }; while (true) { kotlinx.coroutines.delay(1000L / steps); withFrameMillis { now -> v.floatValue = (v.floatValue + to * (now - last).coerceAtMost(200) / ms) % to; last = now } } }
     return v }
 
+/** Soft light has no edges: a sixteenth of the points is painted and laid over the whole place by the graphics chip, and what moves above it leaves it alone. */
+@Composable fun Modifier.thrift(by: Int = 4): Modifier = if (LocalForm.current == Form.Desk) this else this.layout { m, c -> if (!c.hasBoundedWidth || !c.hasBoundedHeight) { val x = m.measure(c); return@layout layout(x.width, x.height) { x.place(0, 0) } }
+    val x = m.measure(androidx.compose.ui.unit.Constraints.fixed((c.maxWidth + by - 1) / by, (c.maxHeight + by - 1) / by)); layout(c.maxWidth, c.maxHeight) { x.placeWithLayer(0, 0) { scaleX = by.toFloat(); scaleY = by.toFloat(); transformOrigin = TransformOrigin(0f, 0f) } } }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
 /** A calm ground with one large soft disc of the song's colour. It stands still: what never moves costs nothing, and the glass above stays quick. */
 @Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; if (p.pure) { Box(modifier.fillMaxSize().background(Color.Black)); return }; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
     val light: DrawScope.() -> Unit = { drawRect(p.ground); drawRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.025f else 0.35f), Color.Transparent, Color.Black.copy(if (p.dark) 0.12f else 0.045f))))
@@ -241,4 +248,4 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
     // In a window the light is worked out once for each song and size, and then only laid down: a page that moves above it costs far less.
     if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().drawWithCache { val w = (size.width / 2).toInt().coerceAtLeast(1); val h = (size.height / 2).toInt().coerceAtLeast(1); val b = ImageBitmap(w, h); CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) { light() }; val to = IntSize(size.width.roundToInt(), size.height.roundToInt()); onDrawBehind { drawImage(b, dstSize = to, filterQuality = FilterQuality.Low) } })
-    else Canvas(modifier.fillMaxSize()) { light() } }
+    else Canvas(modifier.fillMaxSize().thrift()) { light() } }
