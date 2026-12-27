@@ -53,3 +53,14 @@ fix compile errors by uploading corrected files, repeat until green.
   regression; CI assembleDebug does not compile/run it.
 - CI #23 compile fixes: Regex escape, duplicate Dispatchers import,
   missing VisualizerBus import.
+
+## Phone-test fixes round 2 (2026-12-27, untested on device, CI pending)
+Songs play (CI #39 green). Fixes: (1) tap-to-play resolves only tapped
+song, lazy background queue fill, cancel on new tap, row spinner;
+(2) Home disk cache (HomeCache/DataStore) instant + background refresh,
+skeleton first load, no empty-state while loading; (3) Albums/Artists
+search tabs: album/artist list rows without videoId now parsed
+(parseListItemCard), 3 filtered calls parallel, unfiltered fill;
+(4) all Settings strings -> resources, 58 en + 58 bn, About credits
+Hibiki/Metrolist; (5) nav/status bar colour + appearance flags per
+theme incl. AMOLED black.
