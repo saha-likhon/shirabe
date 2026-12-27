@@ -19,12 +19,13 @@ object Latin {
         "यह" to "yeh", "वह" to "woh", "वो" to "woh", "में" to "mein", "इश्क" to "ishq", "इश्क़" to "ishq", "क्यूँ" to "kyun", "क्यूं" to "kyun", "मुहब्बत" to "mohabbat", "हाँ" to "haan", "हां" to "haan",
         "ਤੁਸੀਂ" to "tussi", "ਤੁਸੀ" to "tussi", "ਅਸੀਂ" to "assi", "ਅਸੀ" to "assi", "ਸੋਹਣਿਆ" to "sohneya", "ਹੋਇਆ" to "hoya", "ਚਾਹੁੰਦਾ" to "chahunda", "ਚਾਹੁੰਦੀ" to "chahundi", "ਪੰਜਾਬ" to "punjab", "ਪੰਜਾਬੀ" to "punjabi", "ਵਰਗਾ" to "warga", "ਵਰਗੀ" to "wargi", "ਵਰਗੇ" to "warge", "हम" to "hum", "हमें" to "humein", "हमको" to "humko", "हमने" to "humne", "ख़्वाब" to "khwab", "ख्वाब" to "khwab", "ख़्वाबों" to "khwabon", "ख्वाबों" to "khwabon", "आसमान" to "aasman", "आसमां" to "aasman", "आसमाँ" to "aasman", "जिंदगी" to "zindagi", "जिन्दगी" to "zindagi", "जिंदा" to "zinda", "वहाँ" to "wahan", "वहां" to "wahan", "वहीं" to "wahin", "वही" to "wahi", "इंतज़ार" to "intezaar", "इंतजार" to "intezaar", "इन्तज़ार" to "intezaar", "वफ़ा" to "wafa", "वफा" to "wafa", "बेवफ़ा" to "bewafa", "बेवफा" to "bewafa", "वक़्त" to "waqt", "वक्त" to "waqt", "आवाज़" to "awaaz", "आवाज" to "awaaz", "कुछ" to "kuch", "मेहरबान" to "meherbaan", "इबादत" to "ibaadat", "नजर" to "nazar", "जरा" to "zara", "जमीन" to "zameen", "जमाना" to "zamana", "जमाने" to "zamane", "मंजिल" to "manzil", "हजार" to "hazaar", "हजारों" to "hazaaron", "रोज" to "roz", "चीज" to "cheez", "गम" to "gham", "सफर" to "safar", "सिर्फ" to "sirf", "मैंने" to "maine", "आ" to "aa", "ਆ" to "aa", "ਰਿਹਾ" to "reha", "तूफान" to "toofan", "बाजार" to "bazaar", "गजल" to "ghazal", "जुल्फ" to "zulf", "जुल्फें" to "zulfein", "इजहार" to "izhaar", "फिजा" to "fiza", "खुदा" to "khuda", "दुआएँ" to "duaayein", "मुहब्बतें" to "mohabbatein").mapKeys { (k, _) -> plain(k) }
 
-    private fun indic(s: String) = s.any { it in '\u0904'..'\u0939' || it in '\u0A05'..'\u0A39' }
+    private fun punjabi(c: Char) = c in '\u0A05'..'\u0A39' || c in '\u0A59'..'\u0A5E'
+    private fun indic(s: String) = s.any { it in '\u0904'..'\u0939' || it in '\u0958'..'\u095F' || punjabi(it) }
     /** Arabic letters alone say little: Arabic and Persian stay as they are. Ask for the whole song, as one short line can lack the signs of Urdu. */
     fun reads(s: String) = indic(s) || Urdu.letters(s) && Urdu.reads(sequenceOf(s))
     fun reads(l: Lyrics) = l.lines.any { indic(it.text) } || l.lines.any { Urdu.letters(it.text) } && Urdu.reads(l.lines.asSequence().map { it.text })
     /** The name of the script in its own letters. */
-    fun own(l: Lyrics) = if (l.lines.any { x -> x.text.any { it in '\u0A05'..'\u0A39' } }) "ਪੰਜਾਬੀ" else if (l.lines.any { indic(it.text) }) "हिन्दी" else Urdu.own(l.lines.asSequence().map { it.text })
+    fun own(l: Lyrics) = if (l.lines.any { x -> x.text.any(::punjabi) }) "ਪੰਜਾਬੀ" else if (l.lines.any { indic(it.text) }) "हिन्दी" else Urdu.own(l.lines.asSequence().map { it.text })
     private fun plain(s: String) = one(s).joinToString("") { it.c.toString() }
 
     /** One sign in the common table, and how far the text had come after it. */
@@ -39,13 +40,16 @@ object Latin {
     private const val SILENT = "·"
 
     /** The text in Latin letters, and for every place in [s] the place in the result: the light that runs through a line needs it. */
-    fun trace(s: String): Pair<String, IntArray> { val l = one(s); val o = StringBuilder(); val at = IntArray(s.length + 1); val gurmukhi = s.any { it in '\u0A05'..'\u0A39' }; var i = 0; val urdu = if (Urdu.letters(s)) Urdu.pieces(s) else emptyList(); var u = 0
+    fun trace(s: String): Pair<String, IntArray> { val l = one(s); val o = StringBuilder(); val at = IntArray(s.length + 1); var i = 0; val urdu = if (Urdu.letters(s)) Urdu.pieces(s) else emptyList(); var u = 0
         fun mark(from: Int, to: Int, start: Int) { for (k in from + 1..to) at[k] = start + (o.length - start) * (k - from) / (to - from) }
         while (i < l.size) { val c = l[i].c
             if (u < urdu.size && l[i].from >= urdu[u].from) { val x = urdu[u++]; val b = o.length; o.append(x.text); mark(x.from, x.to, b); while (i < l.size && l[i].from < x.to) i++; continue }
             if (!part(c)) { val b = o.length; when (c) { '।', '॥' -> o.append('.'); in '०'..'९' -> o.append('0' + (c - '०')); in '۰'..'۹' -> o.append('0' + (c - '۰')); in '٠'..'٩' -> o.append('0' + (c - '٠')); '۔' -> o.append('.'); '،' -> o.append(','); '؟' -> o.append('?'); '؛' -> o.append(';'); '٪' -> o.append('%'); in '\u064B'..'\u065F', 'ـ', in '\u200E'..'\u200F', in '\u202A'..'\u202E', in '\u2066'..'\u2069' -> {}; 'ॐ' -> o.append("Om"); '\u200C', '\u200D' -> {}; else -> o.append(if (c == s[l[i].from]) c else s[l[i].from]) }; mark(l[i].from, l[i].to, b); i++; continue }
             var j = i; while (j < l.size && (part(l[j].c) || (l[j].c == '\u200C' || l[j].c == '\u200D') && j + 1 < l.size && part(l[j + 1].c))) j++
-            val word = l.subList(i, j); val b = o.length; val w = known[word.joinToString("") { it.c.toString() }]
+            // A line can contain both scripts. Apply nasal and vowel rules to each word separately.
+            val word = l.subList(i, j)
+            val gurmukhi = word.any { punjabi(s[it.from]) }
+            val b = o.length; val w = known[word.joinToString("") { it.c.toString() }]
             if (w != null) { o.append(w); mark(word.first().from, word.last().to, b) } else for (x in beats(word, gurmukhi)) { val y = o.length; o.append(x.second); mark(x.first.from, x.first.to, y) }
             i = j }
         for (k in 1..s.length) if (at[k] < at[k - 1]) at[k] = at[k - 1]

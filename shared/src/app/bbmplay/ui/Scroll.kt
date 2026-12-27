@@ -72,7 +72,12 @@ private class Glide(val st: ScrollableState) { private var left = 0f; private va
         if (job?.isActive != true) job = scope.launch { try { st.scroll(MutatePriority.UserInput) { var last = 0L; var on = true
             // A pull that never overshoots, worked out exactly for the time that has passed: a late picture is a longer step and not a slower one.
             while (on) withFrameNanos { t -> val dt = if (last == 0L) 1 / 60f else ((t - last) / 1e9f).coerceIn(0f, 0.05f); last = t; val w = if (quick) 68f else 32f; val c = speed - w * left; val e = exp(-w * dt); val x = (c * dt - left) * e; val step = x + left; speed = (speed - w * c * dt) * e; left = -x
-                if (abs(left) < 0.5f && abs(speed) < 30f) { scrollBy(step + left); on = false } else if (abs(scrollBy(step) - step) > 0.5f) on = false } } } finally { left = 0f; speed = 0f } } } }
+                if (abs(left) < 0.5f && abs(speed) < 30f) { scrollBy(step + left); on = false } else {
+                    // Layout rounds to physical pixels. A fractional remainder
+                    // does not mean the list has reached its boundary.
+                    scrollBy(step)
+                    if (step > 0f && !st.canScrollForward || step < 0f && !st.canScrollBackward) on = false
+                } } } } finally { left = 0f; speed = 0f } } } }
 /** The wheel in a window. Compose runs each notch at one fixed speed and then stands still until the next, so that a page jerks along under a calm hand. Here every notch only moves the goal, and the page follows it without a stop. [first]: before anything on the page is asked. */
 @Composable fun Modifier.wheel(st: ScrollableState, turned: Boolean = false, first: Boolean = false, view: () -> Int = { 0 }): Modifier { val much = lines; if (much == null || LocalForm.current != Form.Desk) return this; val scope = rememberCoroutineScope(); val g = remember(st) { Glide(st) }
     return pointerInput(st, turned) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(if (first) PointerEventPass.Initial else PointerEventPass.Main); if (e.type != PointerEventType.Scroll || e.keyboardModifiers.isCtrlPressed || e.changes.any { it.isConsumed }) continue
@@ -80,6 +85,7 @@ private class Glide(val st: ScrollableState) { private var left = 0f; private va
         val viewport = view().takeIf { it > 0 } ?: size.height
         if (viewport <= 0 || !y.isFinite()) continue
         val lineCount = much(e)
+        if (!lineCount.isFinite() || lineCount <= 0f) continue
         val travel = if (lineCount >= 20f) viewport * 0.9f else lineCount * min(32.dp.toPx(), viewport / 20f)
         e.changes.forEach { it.consume() }
         g.add(y * travel, abs(y - y.roundToInt()) > 0.001f, scope, viewport * 1.25f) } } } }
