@@ -202,7 +202,15 @@ class Nav {
     /** The Back gesture under way: how far the finger is, and what gives way to it. */
     var peel by mutableFloatStateOf(0f); var peels by mutableStateOf("")
     fun peeled() = when { menu -> ""; spot -> "spot"; open -> if (side == "lyrics" || side == "queue") "" else "player"; inner.isNotEmpty() -> ""; else -> "page" }
-    fun go(p: Page) { val found = spot && ask.isNotEmpty(); val here = !open && !spot; barred = false; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); if (p == Page.Home) before.clear() else before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
+    fun go(p: Page) {
+        if (p == Page.Home) {
+            barred = false; open = false; spot = false; side = null; ask = ""
+            before.clear(); forward = false; tab = Page.Home
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+            rise++
+            return
+        }
+        val found = spot && ask.isNotEmpty(); val here = !open && !spot; barred = false; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
     /** From the rail of a television: one place at a time, so that Back never walks through all that was looked at. */
     fun place(p: Page) { if (p in Tabs) go(p) else { barred = false; open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
     /** The tabs on the way here, so that Back retraces the steps one by one. */
