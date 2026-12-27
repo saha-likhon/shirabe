@@ -45,6 +45,9 @@ object PlayerState {
         _songId.value = songId
     }
 
+    /** FFT bar levels from the player's own PCM (see FftVisualizer). */
+    val visualizerLevels: StateFlow<FloatArray> get() = VisualizerBus.levels
+
     /** Play/pause flip without touching the track fields. */
     fun setPlaying(isPlaying: Boolean) {
         _isPlaying.value = isPlaying
