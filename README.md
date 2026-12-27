@@ -60,11 +60,12 @@ Requirements: JDK 17, Android SDK platform 36.
 Shirabe is not affiliated with YouTube or Google. Streaming uses the InnerTube protocol;
 availability can change if the service changes. Use at your own responsibility.
 
-## Credits
-
-Shirabe is GPL-3.0. Where code is reused from
-[Hibiki](https://github.com/paradox1905006/Hibiki) or
-[Metrolist](https://github.com/mostafaalagamy/Metrolist), their license
-headers are kept and they are credited here. The player client chain
-(VISIONOS -> ANDROID -> WEB_REMIX, visitorData, per-client User-Agent)
-and the signed-out Home parsing lessons are ported/adapted from Hibiki. Shirabe's name and icon are its own.
+## Credits and license
+Shirabe is licensed under GPL-3.0.
+- Hibiki (GPL-3.0): player chain and
+  Home parsing, adapted.
+  github.com/paradox1905006/Hibiki
+- Metrolist (GPL-3.0): InnerTube
+  patterns, via Hibiki.
+  github.com/MetrolistGroup/Metrolist
+Modified for Shirabe, December 2026.
