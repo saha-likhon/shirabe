@@ -4,9 +4,7 @@
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
 Version 1.0.8 · Developed by Aakash Sharma</p>
 
-## Download 1-wave
-
-Choose the file for your device. Install the matching APK over 1.0.7 to keep your library. If you installed the earlier desktop build labelled 1.0.8, download and install the current file manually.
+## Download 1-wave 1.0.8
 
 | Device | File |
 | --- | --- |
@@ -15,7 +13,7 @@ Choose the file for your device. Install the matching APK over 1.0.7 to keep you
 | Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.8-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-x64-Setup.exe) |
 | Windows 11 on Snapdragon | [1-wave-1.0.8-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-ARM64-Setup.exe) |
 | Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.8-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.deb) |
-| Other x86-64 Linux distributions | [1-wave-1.0.8-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.AppImage) |
+| Any other Linux | [1-wave-1.0.8-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -23,20 +21,20 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 1.0.7 on Android
+### 1-wave 1.0.8 on Android
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-107.jpg" width="100%" alt="1-wave 1.0.7 Android Home, Good afternoon, My station"></td>
-<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-107.jpg" width="100%" alt="1-wave 1.0.7 Android player"></td>
+<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-107.jpg" width="100%" alt="1-wave 1.0.8 Android Home, Good afternoon, My station"></td>
+<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-107.jpg" width="100%" alt="1-wave 1.0.8 Android player"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave 1.0.7 floating search"></td>
-<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-keyboard-107.jpg" width="100%" alt="1-wave 1.0.7 search with keyboard"></td>
+<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave 1.0.8 floating search"></td>
+<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-keyboard-107.jpg" width="100%" alt="1-wave 1.0.8 search with keyboard"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-107.jpg" width="100%" alt="1-wave 1.0.7 Android Settings"></td>
-<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About version 1.0.7, designed and developed by Aakash Sharma"></td>
+<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-107.jpg" width="100%" alt="1-wave 1.0.8 Android Settings"></td>
+<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About version 1.0.8, designed and developed by Aakash Sharma"></td>
 </tr>
 </table>
 
@@ -55,15 +53,21 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 1.0.8
 
-- Tap the artwork, title or artist in the mini-player to open the full player. Artist and album links appear in the player when available.
-- Home returns to the main feed. Refresh Home or Explore after choosing your country in Settings.
-- On TV, press Back from a page to reach the mini-player and Up to return to the page. Exiting the app stops playback.
-- On desktop, scroll through Settings with the wheel or drag with the mouse.
-- The player schedules less work while hidden and limits artwork memory on lower-memory systems. Some long frames remain possible on Windows.
-- The equaliser handles incomplete or out-of-range saved settings.
-- The playback indicator checks whether audio has already started. Artwork can fall back to a cached cover.
-- Lyrics are hidden by default. You can retry empty results. Mixed Hindi and Punjabi transliteration uses per-word pronunciation rules.
-- Update downloads verify resumed byte ranges and limit repeated retries.
+Easier TV controls and smoother desktop playback. Install over 1.0.7 to keep your library, playlists and settings.
+
+- **Android TV:** Back reaches the mini player, Up returns to the list, and selecting the song title reopens the full player.
+- **Windows and Linux:** open the full player from the mini bar, scroll Settings with the mouse wheel, and enjoy lighter playback on low-memory systems.
+- **Playback:** larger phone controls, refreshed search, sharper lock-screen artwork and lyrics hidden until you open them.
+- **Updates:** Android notifications open the update screen, with progress, download speed and resume.
+
+## What's new in 1.0.8
+
+Easier TV controls and smoother desktop playback. Install over 1.0.7 to keep your library, playlists and settings.
+
+- **Android TV:** Back reaches the mini player, Up returns to the list, and selecting the song title reopens the full player.
+- **Windows and Linux:** open the full player from the mini bar, scroll Settings with the mouse wheel, and enjoy lighter playback on low-memory systems.
+- **Playback:** larger phone controls, refreshed search, sharper lock-screen artwork and lyrics hidden until you open them.
+- **Updates:** Android notifications open the update screen, with progress, download speed and resume.
 
 ## Music from everywhere
 
@@ -94,7 +98,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 - YouTube Music itself is not lossless, up to about 160 kbps. True lossless comes from your own files, your own server, the FLAC concerts and FLAC radio stations.
 - The app talks directly to the services it plays from. It has no server of its own, no advertising and no tracking.
-- 1-wave is the music app. [1-play](https://github.com/xskysharma/1-play) is a separate video app.
+- This is the app that was called BBM-play. It installs over the old version, and your library stays.
 
 ## Build it yourself
 
