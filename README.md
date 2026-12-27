@@ -59,6 +59,11 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 - **Simple with the TV remote:** Back closes the player and lands on Pause in the song bar, Up returns to the exact place in the list, and a line above the bar says where each key leads
 - **Android TV closes properly:** Back out of the app, Home, standby or opening another app ends the music, and the song waits where you left it. The screen saver lets it play on
 - **Playback you can rely on:** the loading circle ends with the first sound. A broken connection or a song that cannot be played no longer loses your place, and nothing starts by itself after you press pause
+- **Like from Android's floating window:** a heart beside pause and next, and the song's name for screen readers
+- **The sleep timer on the player:** a small moon says how long the music still plays. Touch it to change that
+- **Clear what is up next** with one press, and bring it back with the arrow if it was a mistake
+- **Channel keys on the TV remote** change the song
+- **More keys on a computer:** Ctrl with 1 to 6 opens the pages, Ctrl+S shuffles, Ctrl+R repeats, Ctrl+F searches. They work from the moment the window opens
 - **New frosted glass:** one design for every bar, card and menu, with an even blur, a fine edge of light and text that stays readable over any cover
 
 ## What's new in 1.0.6, the first release
