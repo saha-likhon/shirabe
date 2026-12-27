@@ -504,6 +504,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
         video: Boolean,
         client: Client,
     ): ClientOutcome {
+        val sts = if (client.useSts) signatureTimestamp() else null
         val body = buildJsonObject {
             put("videoId", videoId)
             putJsonObject("playbackContext") {
@@ -512,7 +513,7 @@ class InnerTube(private val cookieProvider: suspend () -> String = { "" }) {
                     put("splay", false)
                     // VISIONOS uses no signatureTimestamp (Hibiki);
                     // ANDROID and WEB_REMIX get the real one from base.js.
-                    if (client.useSts) put("signatureTimestamp", signatureTimestamp())
+                    sts?.let { put("signatureTimestamp", it) }
                 }
             }
         }
