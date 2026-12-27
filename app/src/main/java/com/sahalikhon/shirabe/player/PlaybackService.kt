@@ -150,6 +150,16 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(playerListener)
 
         mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback())
+            .setSessionActivity(
+                android.app.PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, com.sahalikhon.shirabe.MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                        android.app.PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .build()
 
         setMediaNotificationProvider(
@@ -266,6 +276,12 @@ class PlaybackService : MediaLibraryService() {
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                     .apply { if (durationSec > 0) setDurationMs(durationSec * 1000L) }
+                    .setExtras(
+                        android.os.Bundle().apply {
+                            localUri?.let { putString("localUri", it) }
+                            if (durationSec > 0) putInt("durationSec", durationSec)
+                        },
+                    )
                     .build(),
             )
             .build()
@@ -287,6 +303,8 @@ class PlaybackService : MediaLibraryService() {
                 artist = md.artist?.toString() ?: "",
                 album = md.albumTitle?.toString(),
                 artworkUrl = md.artworkUri?.toString(),
+                localUri = md.extras?.getString("localUri"),
+                durationSec = md.extras?.getInt("durationSec") ?: 0,
             )
         }
         if (songs.isEmpty()) return
@@ -306,6 +324,40 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        // Widget/tile start us as a foreground service; Android kills
+        // the process if startForeground() is not called within ~5s,
+        // and queue restore (stream resolves) can take longer. Post a
+        // placeholder now; Media3 replaces it once playback starts.
+        if (intent?.action in listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV) &&
+            ::player.isInitialized && player.mediaItemCount == 0
+        ) {
+            runCatching {
+                val manager = getSystemService(android.app.NotificationManager::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    manager?.createNotificationChannel(
+                        android.app.NotificationChannel(
+                            "playback",
+                            "Playback",
+                            android.app.NotificationManager.IMPORTANCE_LOW,
+                        ),
+                    )
+                }
+                val notification = android.app.Notification.Builder(this, "playback")
+                    .setContentTitle("Shirabe")
+                    .setContentText("Preparing playback…")
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .build()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            }
+        }
         when (intent?.action) {
             ACTION_TOGGLE -> {
                 if (player.mediaItemCount == 0) {

@@ -32,6 +32,7 @@ object DownloadManager {
         val songId: String,
         val percent: Int,
         val state: String, // "Downloading", "Paused", "Failed"
+        val title: String = "",
     )
 
     private val _progress = MutableStateFlow<Map<String, Progress>>(emptyMap())
@@ -56,19 +57,29 @@ object DownloadManager {
         innerTube: InnerTube,
         settings: Settings,
     ): Boolean {
+        if (jobs.containsKey(song.id)) return false
+        val dao0 = ShirabeDb.get(context).dao()
+        val existingPath = runCatching { dao0.song(song.id)?.downloadPath }.getOrNull()
+        if (!existingPath.isNullOrBlank() && java.io.File(existingPath).exists()) {
+            return true
+        }
         val prefs = runCatching { settings.current() }.getOrNull()
         if (prefs?.wifiOnlyDownloads == true && !isWifi(context)) {
-            setProgress(song.id, 0, "Waiting for Wi-Fi")
+            setProgress(song.id, 0, "Waiting for Wi-Fi", song.title)
             return false
         }
         val job = currentCoroutineContext()[Job]
         if (job != null) jobs[song.id] = job
         paused.remove(song.id)
         return try {
-            val stream = innerTube.stream(song.id, video = false) ?: return false
+            val stream = innerTube.stream(song.id, video = false)
+            if (stream == null) {
+                setProgress(song.id, 0, "Failed", song.title)
+                return false
+            }
             val target = fileFor(context, song.id)
             val existing = if (target.exists()) target.length() else 0L
-            setProgress(song.id, 0, "Downloading")
+            setProgress(song.id, 0, "Downloading", song.title)
             val ok = withContext(Dispatchers.IO) {
                 transfer(stream.url, target, existing, stream.userAgent) { percent ->
                     setProgress(song.id, percent, "Downloading")
@@ -122,6 +133,7 @@ object DownloadManager {
             }
             .build()
         http.newCall(request).execute().use { response ->
+            if (response.code == 416) return target.length() > 0
             if (!response.isSuccessful) return false
             val body = response.body ?: return false
             val append = existingBytes > 0 && response.code == 206
@@ -171,8 +183,11 @@ object DownloadManager {
         }
     }
 
-    private fun setProgress(songId: String, percent: Int, state: String) {
-        _progress.update { it + (songId to Progress(songId, percent, state)) }
+    private fun setProgress(songId: String, percent: Int, state: String, title: String = "") {
+        _progress.update {
+            val keptTitle = title.ifBlank { it[songId]?.title ?: "" }
+            it + (songId to Progress(songId, percent, state, keptTitle))
+        }
     }
 
     private fun isWifi(context: Context): Boolean {

@@ -575,7 +575,7 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
             LibrarySource.FOLDERS to stringResource(R.string.folders),
         ),
         selected = prefs.librarySource,
-        onSelect = { source -> vm.updateSettings { it.setLibrarySource(source) } },
+        onSelect = { source -> vm.updateSettingsAndRescan { it.setLibrarySource(source) } },
     )
 
     Spacer(Modifier.height(8.dp))
@@ -583,7 +583,7 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
         title = stringResource(R.string.selected_folders_only),
         description = stringResource(R.string.selected_folders_only_desc),
         checked = prefs.selectedFoldersOnly,
-        onCheckedChange = { v -> vm.updateSettings { it.setSelectedFoldersOnly(v) } },
+        onCheckedChange = { v -> vm.updateSettingsAndRescan { it.setSelectedFoldersOnly(v) } },
     )
 
     SettingsLabel(stringResource(R.string.chosen_folders))
@@ -613,7 +613,7 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
                 IconButton(
                     onClick = {
                         val updated = folders.filter { it != folderUri }.joinToString("\n")
-                        vm.updateSettings { it.setLibraryFolders(updated) }
+                        vm.updateSettingsAndRescan { it.setLibraryFolders(updated) }
                     },
                 ) {
                     Icon(

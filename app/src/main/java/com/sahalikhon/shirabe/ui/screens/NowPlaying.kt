@@ -346,7 +346,8 @@ fun NowPlayingScreen(vm: AppViewModel) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -471,7 +472,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
         }
 
         if (!videoMode) {
-            BottomVisualizer(prefs)
+            BottomVisualizer(prefs, isPlaying)
         }
     }
 }

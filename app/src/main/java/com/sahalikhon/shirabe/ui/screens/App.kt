@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -144,6 +147,7 @@ fun formatMs(ms: Long): String = formatDuration((ms / 1000).toInt()).ifEmpty { "
 fun ShirabeRoot(vm: AppViewModel) {
     val screen by vm.screen.collectAsState()
     val currentSong by vm.currentSong.collectAsState()
+    val rootIsPlaying by vm.isPlaying.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val message by vm.message.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -194,7 +198,8 @@ fun ShirabeRoot(vm: AppViewModel) {
             launchPermissionLauncher.launch(DeviceMusic.permission)
         }
     }
-    BackHandler(enabled = screen !is Screen.Home) { vm.back() }
+    val canGoBack by vm.canGoBack.collectAsState()
+    BackHandler(enabled = canGoBack) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
     Scaffold(
@@ -204,7 +209,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                 if (showChrome) {
                     Column {
                         if (currentSong != null) {
-                            BottomVisualizer(prefs)
+                            BottomVisualizer(prefs, rootIsPlaying)
                             MiniPlayer(vm)
                         }
                         NavigationBar(
@@ -490,6 +495,11 @@ fun AddToPlaylistDialog(vm: AppViewModel, song: Song, onDismiss: () -> Unit) {
         title = { Text("Add to playlist") },
         text = {
             Column {
+                Column(
+                    Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                 if (playlists.isEmpty()) {
                     Text("No playlists yet — create one below.")
                 }
@@ -504,6 +514,7 @@ fun AddToPlaylistDialog(vm: AppViewModel, song: Song, onDismiss: () -> Unit) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
                         },
                     )
+                }
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -885,8 +896,8 @@ fun HomeScreen(vm: AppViewModel) {
 
 @Composable
 fun SearchScreen(vm: AppViewModel) {
-    var query by remember { mutableStateOf("") }
-    var tab by remember { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val results by vm.searchResults.collectAsState()
     val suggestions by vm.suggestions.collectAsState()
 
@@ -939,6 +950,27 @@ fun SearchScreen(vm: AppViewModel) {
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.artists)) })
         }
         LazyColumn(Modifier.fillMaxSize()) {
+            val tabEmpty = when (tab) {
+                0 -> results.songs.isEmpty()
+                1 -> results.albums.isEmpty()
+                else -> results.artists.isEmpty()
+            }
+            if (tabEmpty && query.isNotBlank()) {
+                item {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("No results for \"$query\"")
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = { vm.search(query) }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+            }
             when (tab) {
                 0 -> itemsIndexed(results.songs, key = { _, s -> s.id }) { index, song ->
                     SongRow(vm, song, onClick = { vm.playSongs(results.songs, index) })
@@ -1046,6 +1078,8 @@ fun LibraryScreen(vm: AppViewModel) {
                 vm.scanDeviceSongs()
             }
             permissionGranted -> vm.scanDeviceSongs()
+            // Respect onboarding Skip: no auto-nag; Device tab tap asks.
+            prefs.musicSourceChoice == MusicSourceChoice.SKIPPED -> Unit
             !askedThisVisit -> {
                 askedThisVisit = true
                 permissionLauncher.launch(DeviceMusic.permission)
@@ -1671,8 +1705,16 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
         LoadingOrError(vm)
         val current = page
         if (current == null) {
+            val loadError by vm.error.collectAsState()
+            val loadingNow by vm.loading.collectAsState()
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                if (loadError != null && !loadingNow) {
+                    Button(onClick = { vm.openAlbum(albumId, navigate = false) }) {
+                        Text("Retry")
+                    }
+                } else {
+                    CircularProgressIndicator()
+                }
             }
             return@Column
         }
@@ -1744,8 +1786,16 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
         LoadingOrError(vm)
         val current = page
         if (current == null) {
+            val loadError by vm.error.collectAsState()
+            val loadingNow by vm.loading.collectAsState()
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                if (loadError != null && !loadingNow) {
+                    Button(onClick = { vm.openArtist(artistId, navigate = false) }) {
+                        Text("Retry")
+                    }
+                } else {
+                    CircularProgressIndicator()
+                }
             }
             return@Column
         }
@@ -1840,15 +1890,21 @@ fun DownloadsScreen(vm: AppViewModel) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.songId, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.title.ifBlank { item.songId }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${item.state} • ${item.percent}%",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(onClick = { DownloadManager.pause(item.songId) }) {
-                                Text("Pause")
+                            if (item.state == "Downloading") {
+                                TextButton(onClick = { DownloadManager.pause(item.songId) }) {
+                                    Text("Pause")
+                                }
+                            } else {
+                                TextButton(onClick = { vm.resumeDownload(item.songId, item.title) }) {
+                                    Text("Resume")
+                                }
                             }
                             TextButton(onClick = { DownloadManager.cancel(context, item.songId) }) {
                                 Text("Cancel")

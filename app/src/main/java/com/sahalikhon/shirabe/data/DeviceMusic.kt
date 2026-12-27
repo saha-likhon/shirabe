@@ -51,7 +51,15 @@ object DeviceMusic {
                 if (prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
                     prefs.onboardingFolderUri.isNotBlank()
                 ) {
-                    scanFolder(context.applicationContext, prefs.onboardingFolderUri)
+                    // Every chosen folder, not just the onboarding one.
+                    val trees = (listOf(prefs.onboardingFolderUri) +
+                        prefs.libraryFolders.lines())
+                        .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                    trees.flatMap { tree ->
+                        runCatching {
+                            scanFolder(context.applicationContext, tree)
+                        }.getOrDefault(emptyList())
+                    }.distinctBy { it.localUri }
                 } else {
                     query(context.applicationContext, prefs)
                 }
@@ -77,7 +85,7 @@ object DeviceMusic {
         val stack = ArrayDeque<Pair<String, String>>() // documentId to folder name
         stack.addLast(rootId to "")
         var guard = 0
-        while (stack.isNotEmpty() && guard < 500) {
+        while (stack.isNotEmpty() && guard < 5000) {
             guard++
             val (parentId, folderName) = stack.removeLast()
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
@@ -108,6 +116,8 @@ object DeviceMusic {
                             continue
                         }
                         val ext = name.substringAfterLast('.', "").lowercase()
+                        // .mp4 is usually video: only with an audio MIME.
+                        if (ext == "mp4" && !mime.startsWith("audio/")) continue
                         if (!mime.startsWith("audio/") && ext !in audioExtensions) {
                             continue
                         }
@@ -116,7 +126,9 @@ object DeviceMusic {
                         )
                         songs += Song(
                             id = Song.LOCAL_ID_PREFIX + "folder:" +
-                                docUri.toString().hashCode().toUInt().toString(),
+                                java.security.MessageDigest.getInstance("SHA-256")
+                                    .digest(docUri.toString().toByteArray())
+                                    .take(8).joinToString("") { "%02x".format(it) },
                             title = name.substringBeforeLast('.')
                                 .ifBlank { "Unknown" },
                             artist = "Unknown artist",

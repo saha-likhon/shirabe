@@ -57,7 +57,15 @@ fun LyricsScreen(vm: AppViewModel) {
             current == null || (current.lines.isEmpty() && current.plain.isNullOrBlank()) -> Box(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
-            ) { Text("No lyrics found for this song.") }
+            ) {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text("No lyrics found for this song.")
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { vm.loadLyrics() },
+                    ) { Text("Retry") }
+                }
+            }
             current.synced && current.lines.isNotEmpty() -> {
                 val lines = current.lines
                 val currentIndex = lines.indexOfLast { it.timeMs <= positionMs }

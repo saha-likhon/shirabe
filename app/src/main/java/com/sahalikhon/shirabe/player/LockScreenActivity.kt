@@ -87,7 +87,6 @@ class LockScreenActivity : ComponentActivity() {
                     WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD,
             )
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         runCatching {
             registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
             receiverRegistered = true
@@ -158,6 +157,21 @@ private fun LockScreenPlayer(
     // Nothing loaded -> close. Small grace period so a track transition
     // (or a cold start racing the first PlayerState publish) does not
     // flash the activity shut.
+    val lockActivity = androidx.compose.ui.platform.LocalContext.current
+        as? android.app.Activity
+    LaunchedEffect(isPlaying) {
+        // Keep screen on only while actually playing; paused lock
+        // screen must be allowed to sleep (battery).
+        if (isPlaying) {
+            lockActivity?.window?.addFlags(
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            )
+        } else {
+            lockActivity?.window?.clearFlags(
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            )
+        }
+    }
     LaunchedEffect(songId) {
         if (songId == null) {
             delay(1_500)
@@ -283,7 +297,7 @@ private fun LockScreenPlayer(
             }
 
             Spacer(Modifier.weight(1f))
-            BottomVisualizer(prefs)
+            BottomVisualizer(prefs, isPlaying)
         }
     }
 }
