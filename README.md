@@ -2,16 +2,16 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Windows and Linux 1.0.8 · Android and Android TV 1.0.7 · Developed by Aakash Sharma</p>
+Version 1.0.8 · Developed by Aakash Sharma</p>
 
 ## Download 1-wave
 
-Choose the file for your device. The signed Android phone and TV downloads remain at 1.0.7. Keep your current Android installation to retain your library.
+Choose the file for your device. Install the matching APK over 1.0.7 to keep your library. If you installed the earlier desktop build labelled 1.0.8, download and install the current file manually.
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.7-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-1.0.7-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.7/1-wave-1.0.7-Android-TV.apk) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.8-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-1.0.8-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Android-TV.apk) |
 | Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.8-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-x64-Setup.exe) |
 | Windows 11 on Snapdragon | [1-wave-1.0.8-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-ARM64-Setup.exe) |
 | Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.8-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.deb) |
@@ -53,9 +53,12 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 1.0.8 for Windows and Linux
+## What's new in 1.0.8
 
-- Click the song in the bottom bar to open the player. Scroll through Settings with the wheel or drag with the mouse.
+- Tap the artwork, title or artist in the mini-player to open the full player. Artist and album links appear in the player when available.
+- Home returns to the main feed. Refresh Home or Explore after choosing your country in Settings.
+- On TV, press Back from a page to reach the mini-player and Up to return to the page. Exiting the app stops playback.
+- On desktop, scroll through Settings with the wheel or drag with the mouse.
 - The player schedules less work while hidden and limits artwork memory on lower-memory systems. Some long frames remain possible on Windows.
 - The equaliser handles incomplete or out-of-range saved settings.
 - The playback indicator checks whether audio has already started. Artwork can fall back to a cached cover.
