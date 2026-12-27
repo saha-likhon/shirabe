@@ -76,6 +76,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.Screen
 import kotlin.math.abs
 
