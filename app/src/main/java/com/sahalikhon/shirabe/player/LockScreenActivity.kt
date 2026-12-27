@@ -1,6 +1,9 @@
 package com.sahalikhon.shirabe.player
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -61,6 +64,15 @@ import kotlinx.coroutines.delay
  */
 class LockScreenActivity : ComponentActivity() {
 
+    // If the user turns the screen off again, close instead of fighting
+    // the keyguard (prevents screen-off -> relaunch loops).
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) finish()
+        }
+    }
+    private var receiverRegistered = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -76,6 +88,10 @@ class LockScreenActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            receiverRegistered = true
+        }
 
         setContent {
             val prefs by remember { Settings(applicationContext).prefs }
@@ -89,6 +105,14 @@ class LockScreenActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(screenOffReceiver) }
+            receiverRegistered = false
+        }
+        super.onDestroy()
     }
 
     private fun sendCommand(action: String) {
