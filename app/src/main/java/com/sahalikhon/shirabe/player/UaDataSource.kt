@@ -39,6 +39,8 @@ class UaDataSource(private val upstream: HttpDataSource) : HttpDataSource {
 
     override fun getUri(): Uri? = upstream.uri
 
+    override fun getResponseCode(): Int = upstream.responseCode
+
     override fun getResponseHeaders(): Map<String, List<String>> =
         upstream.responseHeaders
 
