@@ -192,9 +192,9 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     // ---- calls, navigation and other apps
     private var paused = false; private var has = false
     private val ask = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener({ x -> when (x) {
-        AudioManager.AUDIOFOCUS_GAIN -> { duck = 1f; volume(); if (paused) { paused = false; play() } }
+        AudioManager.AUDIOFOCUS_GAIN -> { has = true; duck = 1f; volume(); if (paused) { paused = false; play() } }
         AudioManager.AUDIOFOCUS_LOSS -> { has = false; if (want) pause() }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (want) { want = false; hold(); paused = true; listener?.changed() }
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (want) { want = false; hold(); paused = true; listener?.changed() } else has = false // a call while the song is still on its way: it has to ask again before it sounds
         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.3f; volume() } } }, main).build()
     private fun focus(): Boolean { if (has) return true; has = am.requestAudioFocus(ask) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
     private fun unfocus() { if (has) { am.abandonAudioFocusRequest(ask); has = false } }

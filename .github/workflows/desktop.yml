@@ -88,7 +88,14 @@ jobs:
         with: { name: "1-wave-${{ matrix.system }}", path: dist/, if-no-files-found: error }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && matrix.system != 'linux-x64'
-        with: { name: "picture-${{ matrix.system }}", path: "${{ runner.temp }}/*.*g", if-no-files-found: ignore }
+        # Only the pictures by name: the folder also holds the run's own access file.
+        with:
+          name: "picture-${{ matrix.system }}"
+          path: |
+            ${{ runner.temp }}/shot.jpg
+            ${{ runner.temp }}/shot.worst.png
+            ${{ runner.temp }}/direct.jpg
+          if-no-files-found: ignore
   linux:
     needs: build
     runs-on: ubuntu-latest
