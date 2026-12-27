@@ -38,3 +38,18 @@ fix compile errors by uploading corrected files, repeat until green.
 - Still basic: no parallel client race / cipher descramble; visualizer
   no styles, pre-EQ tap; widget render state in-memory; BT resumption
   and all Group 2 behaviour untested on device.
+
+## Phone-test fixes (2026-12-27, untested on device, CI pending)
+- Playback: Hibiki player chain VISIONOS(1.02/1.04/Safari, guest,
+  fresh visitorData, LOGIN_REQUIRED refresh+retry) -> ANDROID
+  20.10.38 -> WEB_REMIX+sts; per-client UA threaded to ExoPlayer
+  (UaDataSource, fragment-encoded) and downloads; per-client failure
+  reasons shown in UI + Logcat (ShirabeInnerTube).
+- Settings crash: LocalizedContextWrapper keeps Activity chain
+  (createConfigurationContext broke rememberLauncherForActivityResult).
+- Home empty signed-out: keep playlist/mix cards + two-row songs,
+  continuation once, FEmusic_charts fallback, visitorData bootstrap.
+- ScreenSmokeTest (androidTest) opens all 13 screens + wrapper
+  regression; CI assembleDebug does not compile/run it.
+- CI #23 compile fixes: Regex escape, duplicate Dispatchers import,
+  missing VisualizerBus import.
