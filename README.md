@@ -38,20 +38,13 @@ in one fast, private app with no ads and no tracking.
 
 ## Screenshots
 
-<!--
-  Screenshots go in docs/screenshots/ — drop the files there and
-  uncomment the table below (adjust file names if needed).
-
-| Online | Library | Now Playing |
+| Online | Library | Equalizer |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/now-playing.png" width="220" alt="Now Playing" /> |
+| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> |
 
-| Lyrics | Equalizer | Settings |
+| Settings | Appearance | About |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/lyrics.png" width="220" alt="Lyrics" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> | <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> |
--->
-
-*Screenshots coming soon.*
+| <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Appearance" /> | <img src="docs/screenshots/about.png" width="220" alt="About" /> |
 
 ## Features
 
