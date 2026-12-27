@@ -43,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -385,7 +386,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _followedArtists = MutableStateFlow<List<FollowedArtistEntity>>(emptyList())
     val followedArtists: StateFlow<List<FollowedArtistEntity>> = _followedArtists.asStateFlow()
 
-    fun playlistSongs(id: Long): Flow<List<SongEntity>> = dao.playlistSongs(id)
+    fun playlistSongs(id: Long): Flow<List<SongEntity>> =
+        dao.playlistSongs(id).catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyList())
+        }
 
     // ---- player ----
     private var controllerFuture: ListenableFuture<MediaController>? = null
