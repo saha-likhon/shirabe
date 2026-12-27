@@ -109,3 +109,32 @@ theme incl. AMOLED black.
 - Checks: no hardcoded colours outside ui/theme, no gradients, brace/
   import clean, XML well-formed, aapt2 compile+link OK (package attr
   supplied in /tmp manifest copy). No Gradle/device test; CI pending.
+
+## 2026-12-27 Companion feature removed (local only, NOT pushed)
+- Saha: "companion eda bad de feature ta" — Companion removed entirely.
+- Deleted: Settings Companion row/section (palette, background artwork +
+  opacity, launcher-icon picker), CompanionTheme enum + companion/
+  companionThemeUi/companionBgOpacity/launcherIcon prefs + setters,
+  accent variants (single teal #2D9D8F kept), CompanionBackground,
+  companion/launcher strings. Settings subtitle no longer mentions it.
+- App icon (shirabe_icon) kept as branding in Home header/About/lock
+  screen (string renamed mascot_desc -> app_icon_desc).
+- Launcher aliases kept in manifest (disabled); MainActivity resets to
+  the default component on launch so upgraded installs that had a
+  companion-coloured alias enabled return to the default icon and never
+  lose the launcher entry.
+- No Gradle/device test; CI pending push.
+
+## Crash hardening (2026-12-27 ~18:46 Dhaka, phone crash after ~2 min playback)
+- No stacktrace available; hardened likely culprits: FFT analysis wrapped
+  (never breaks audio path) + sampleRate/channel/NaN bounds; lock-screen
+  launch throttled 30s and activity finishes on screen-off (no relaunch
+  loop); screen-off receiver registered once (was re-registered on every
+  widget/tile command); floating visualizer start/stop only on state
+  change (was startService every 5s); periodic tick + queue persist +
+  effects attach guarded.
+- New CrashLog: uncaught exceptions appended to filesDir/crash.log
+  (64KB cap, chained handler), installed in MainActivity + PlaybackService.
+  About-screen display not added yet.
+- Note: these changes were swept into commit 1a0e14f (Companion removal)
+  by concurrent work; tree clean after.
