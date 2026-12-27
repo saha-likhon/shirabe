@@ -31,6 +31,7 @@ MIT License
 BSD 3-Clause License
   Protocol Buffers, Copyright 2008 Google Inc.
   Skia, Copyright (c) 2011 Google Inc.
+  ANGLE, on Windows only, Copyright 2018 The ANGLE Project Authors
 
 SIL Open Font License 1.1
   Figtree, Copyright 2022 The Figtree Project Authors

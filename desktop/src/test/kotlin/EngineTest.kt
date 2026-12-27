@@ -40,6 +40,11 @@ class EngineTest {
         s.createContext("/") { x -> val from = Regex("bytes=(\\d+)").find(x.requestHeaders.getFirst("Range"))!!.groupValues[1].toInt(); if (from > 0) x.sendResponseHeaders(403, -1) else { val b = all.copyOf(524_288); x.responseHeaders.add("Content-Range", "bytes 0-${b.size - 1}/${all.size}"); x.sendResponseHeaders(206, b.size.toLong()); x.responseBody.use { it.write(b) } }; x.close() }; s.start()
         val u = "http://localhost:${s.address.port}/g.wav"; val ear = Ear(); val e = engine(Tape(), ear); e.load(Playable(Track(u, "g", seconds = 8, source = Source.Archive), Stream(u, "WAV")), 0, true)
         val what = ear.said.poll(20, TimeUnit.SECONDS) ?: "nothing"; assertTrue("$what at ${e.positionMs}", what.startsWith("failed") && e.positionMs > 1500); e.release(); s.stop(0) }
+    /** The sign for loading ends as soon as the song is heard: after a tap, after a jump and with the next song. */
+    @Test fun theWaitingEnds() = runBlocking<Unit> { val f = wave("w.wav", 0, 48_000 * 20); val s = CoroutineScope(Dispatchers.Default); val e = FfmpegEngine("ffmpeg", SongCache(File(dir, "wc"), s, { 1L shl 20 }), { it.id }, { _, _ -> Tape() }); val p = Player(e, s, Library(File(dir, "wl${System.nanoTime()}"), s), { t, _ -> Stream(t.id, "WAV") })
+        suspend fun heard(what: String) { val t0 = System.nanoTime(); while (p.state.value.waiting || !p.state.value.playing || e.waiting) { assertTrue("$what: ${p.state.value}", System.nanoTime() - t0 < 6e9); delay(10) } }
+        val l = List(3) { Track(f.path, "w$it", seconds = 20, source = Source.File) }
+        repeat(8) { p.play(l); heard("play $it"); e.seek(5000); delay(5); heard("jump $it"); p.next(); heard("next $it") }; p.pause(); assertFalse(p.state.value.playing); p.resume(); heard("again"); e.release(); s.cancel() }
     @Test fun saysWhatIsWrong() { val f = File(dir, "bad.wav").apply { writeText("not music") }; val ear = Ear(); val e = engine(Tape(), ear); e.load(song(f, 5), 0, true); assertTrue(ear.said.poll(20, TimeUnit.SECONDS)!!.startsWith("failed")); e.release() }
     /** The whole way: find a song on YouTube, fetch it, decode it, hear it, jump in it. */
     @Test fun playsYouTube() = runBlocking<Unit> {

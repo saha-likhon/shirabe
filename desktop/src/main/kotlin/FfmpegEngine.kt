@@ -139,6 +139,8 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     private fun mix() {
         val n = 960; val b = FloatArray(n * 2)
         while (alive) {
+            // The player hears it when the sound begins or runs dry: nobody else would tell it that the waiting is over. A gap of a blink is not worth a word.
+            if (!waiting) { dry = 0L; if (said) { said = false; listener?.changed() } } else { val t = System.nanoTime(); if (dry == 0L) dry = t; if (!said && t - dry > 250_000_000) { said = true; listener?.changed() } }
             var tell: (() -> Unit)? = null; var o: Output? = null; var ask: Triple<Voice, Int, Int>? = null
             synchronized(lock) {
                 val v = now
@@ -176,7 +178,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     private fun opened(v: Voice, r: Int, bits: Int): Output? { val x = runCatching { open(r, bits) }; val n = x.getOrNull()
         val fits = synchronized(lock) { if (n == null) { if (now === v) { now = null; on = false; v.close() }; false } else if (rate == r && out == null) { out = n; true } else false }
         if (n == null) listener?.failed(v.p.track, "No sound device: ${x.exceptionOrNull()?.message}") else if (!fits) n.close(); return n.takeIf { fits } }
-    private var fadeAt = 0f
+    private var fadeAt = 0f; /** Whether the player was told that the song is still on its way. */ @Volatile private var said = false; private var dry = 0L
     private fun voice(p: Playable, ms: Long) = Voice(p, ms, sound)
     override fun load(p: Playable?, startMs: Long, play: Boolean) = synchronized(lock) {
         // The next song has been decoding since the last one began: when it is chosen by hand it is simply let in.
@@ -185,14 +187,14 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         // Lossless files leave at their own rate when nothing else is asked for.
         val r = if (sound.pure && p?.track?.lossless == true) p.track.quality?.let { q -> Regex("([\\d.]+) kHz").find(q)?.groupValues?.get(1)?.toDoubleOrNull()?.times(1000)?.roundToInt() } ?: probe(p) ?: 48_000 else 48_000
         val same = r == rate && sound.pure == wasPure; if (!same || out == null) { out?.close(); out = null; rate = r; wasPure = sound.pure }
-        now = waiting?.takeIf { same } ?: run { waiting?.close(); p?.let { voice(it, startMs) } }; on = play && p != null; lock.notifyAll()
+        now = waiting?.takeIf { same } ?: run { waiting?.close(); p?.let { voice(it, startMs) } }; on = play && p != null; said = true; lock.notifyAll()
     }
     private var wasPure = false; /** Where the song stood when it failed. */ @Volatile private var broke = 0L
     private fun probe(p: Playable): Int? = if (!p.stream.local) null else runCatching { val pr = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", p.stream.url).redirectErrorStream(true).start(); Regex("Audio:.*?(\\d+) Hz").find(pr.inputStream.bufferedReader().readText())?.groupValues?.get(1)?.toInt() }.getOrNull()
     override fun next(p: Playable?) = synchronized(lock) { after?.close(); after = p?.let { voice(it, 0) }; wanted = p }
     override fun play() { synchronized(lock) { if (now != null) on = true; lock.notifyAll() }; listener?.changed() }
     override fun pause() { synchronized(lock) { on = false; lock.notifyAll() }; listener?.changed() }
-    override fun seek(ms: Long) = synchronized(lock) { val v = now ?: return@synchronized; fading?.close(); fading = null; if (v.p.track.live) return@synchronized; v.close(); gainNow = 0f; out?.flush(); now = voice(v.p, ms); lock.notifyAll() }
+    override fun seek(ms: Long) = synchronized(lock) { val v = now ?: return@synchronized; fading?.close(); fading = null; if (v.p.track.live) return@synchronized; v.close(); gainNow = 0f; out?.flush(); now = voice(v.p, ms); said = true; lock.notifyAll() }
     override fun volume(v: Float) { gain = v.coerceIn(0f, 1f).let { it * it } }
     override fun sound(s: SoundSettings) = synchronized(lock) {
         val old = sound; sound = s; val v = now ?: return@synchronized

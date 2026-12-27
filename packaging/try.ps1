@@ -6,7 +6,7 @@ $env:BBMPLAY_TRY = '1'
 # A library with one resting song, so that there is something to show.
 $home2 = Join-Path $env:APPDATA '1-wave'; New-Item -ItemType Directory -Force $home2 | Out-Null
 $art = 'file:///' + ((Resolve-Path (Join-Path $PSScriptRoot '..\desktop\icons\256.png')).Path -replace '\\', '/')
-[IO.File]::WriteAllText((Join-Path $home2 'library.json'), (@{ queue = @(@{ id = 'C:\none.wav'; title = 'Try'; artists = @(@{ name = '1-wave' }); art = $art; seconds = 60; source = 'File' }); queueIndex = 0; settings = @{ welcomed = $true; findCovers = $false } } | ConvertTo-Json -Depth 6))
+[IO.File]::WriteAllText((Join-Path $home2 'library.json'), (@{ queue = @(@(@{ id = 'C:\none.wav'; title = 'Try'; artists = @(@{ name = '1-wave' }); art = $art; seconds = 60; source = 'File' }) + @(1..30 | ForEach-Object { @{ id = "C:\none$_.wav"; title = "Song number $_"; artists = @(@{ name = "Singer $_" }); art = $art; seconds = 200; source = 'File' } })); queueIndex = 0; settings = @{ welcomed = $true; findCovers = $false } } | ConvertTo-Json -Depth 6))
 $exe = Join-Path (Resolve-Path $Folder) '1-wave.exe'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
@@ -57,8 +57,13 @@ $song = Await ($mine.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.Globa
 "media panel: $($song.Title) / $($song.Artist), cover: $($null -ne $song.Thumbnail), status $($mine.GetPlaybackInfo().PlaybackStatus), length $($mine.GetTimelineProperties().EndTime)"
 if ($song.Title -ne 'Try' -or $null -eq $song.Thumbnail) { throw 'the media panel shows the wrong song' }
 Get-Content $out -ErrorAction Ignore | Select-Object -First 60
-$pace = Join-Path $home2 'pace.txt'; foreach ($i in 1..30) { if (Test-Path $pace) { break }; Start-Sleep 1 }
-if (-not (Test-Path $pace)) { throw 'the pace was not measured' }; Get-Content $pace
+$pace = Join-Path $home2 'pace.txt'; foreach ($i in 1..150) { if ((Test-Path $pace) -and (Get-Content $pace -Raw) -match 'done') { break }; Start-Sleep 1 }
+if (-not (Test-Path $pace)) { throw 'the pace was not measured' }; $said = Get-Content $pace -Raw; $said; if ($said -notmatch 'done') { throw 'the player could not be opened again and again' }
+if ($Picture) { Copy-Item (Join-Path $home2 'worst.png') ($Picture -replace 'jpg$', 'worst.png') -ErrorAction Ignore }
+if (-not $env:SKIKO_RENDER_API -and $said -notmatch 'torn: 0') { throw 'parts of the player were missing' }
+Get-ChildItem (Split-Path $exe) -Filter 'crash-*' -ErrorAction Ignore | ForEach-Object { Get-Content $_.FullName -TotalCount 30; throw 'the app crashed' }
+if (Test-Path (Join-Path $home2 'faults.txt')) { Get-Content (Join-Path $home2 'faults.txt') -TotalCount 60; throw 'a fault was written down' }
+Remove-Item $pace
 $app.Refresh()
 Get-Process 1-wave -ErrorAction Ignore | Stop-Process -Force
 "works on $([Runtime.InteropServices.RuntimeInformation]::OSDescription) $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"

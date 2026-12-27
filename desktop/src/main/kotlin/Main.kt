@@ -40,11 +40,18 @@ internal object Ahead : androidx.compose.ui.platform.PlatformPrefetchScheduler, 
         while (System.nanoTime() < end) { val l = if (near.isNotEmpty()) near else far; val r = l.removeFirstOrNull() ?: break; if (with(r) { time.execute() }) { l.addFirst(r); tries++; break } else { tries = 0; done++ } }
         if (!on && (near.isNotEmpty() || far.isNotEmpty())) javax.swing.Timer(4) { go() }.apply { isRepeats = false; start() } }
 }
+/** How the pictures reach the screen on Windows. A crash inside the graphics driver leaves a note beside the app; the next start then takes another road, and a new version begins with the best one again. */
+private val Roads = listOf("ANGLE", "DIRECT3D", "SOFTWARE_FAST")
+private fun road(dir: File) { if (System.getenv("SKIKO_RENDER_API") != null) return; runCatching { dir.mkdirs(); val f = File(dir, "road.txt"); val me = System.getProperty("bbmplay.version").orEmpty(); var n = runCatching { f.readText().split(' ') }.getOrNull()?.takeIf { it.size == 2 && it[0] == me }?.get(1)?.toIntOrNull() ?: 0
+    val left = System.getProperty("bbmplay.parts")?.let { File(it).parentFile?.parentFile }?.listFiles { x -> x.name.startsWith("crash-") }.orEmpty()
+    for (c in left) { val head = c.useLines { l -> l.take(40).joinToString("\n") }; c.copyTo(File(dir, "crash.txt"), true); c.delete(); if (Regex("skiko|libEGL|libGLES|d3d|dxgi|nvwgf|nvoglv|nvgpu|igd|igc|igxe|amdx|atidx|atiu|qcdx", RegexOption.IGNORE_CASE).containsMatchIn(head.substringAfter("Problematic frame", ""))) n = (n + 1).coerceAtMost(Roads.lastIndex) }
+    f.writeText("$me $n"); System.setProperty("skiko.rendering.angle.enabled", "${n == 0}"); System.setProperty("skiko.renderApi", Roads[n]) } }
 /** The app that runs. */
 internal var main: Desk? = null
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 fun main(args: Array<String>) {
     System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ /* A chip without memory of its own takes it from the computer: half on a small one. */ val ram = if (Desk.windows) runCatching { com.sun.jna.platform.win32.WinBase.MEMORYSTATUSEX().also { com.sun.jna.platform.win32.Kernel32.INSTANCE.GlobalMemoryStatusEx(it) }.ullTotalPhys.toLong() }.getOrDefault(0L) else 0L; System.setProperty("skiko.gpu.resourceCacheLimit", "${(if (ram in 1..(10L shl 30)) 256L else 512L) shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
+    if (Desk.windows) road(Desk().dir)
     runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "1-wave") }
     val desk = Desk(); desk.dir.mkdirs(); val word = File(desk.dir, "open.txt")
     // A second start hands its link over and leaves.
@@ -75,7 +82,7 @@ fun main(args: Array<String>) {
                 // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
                 LaunchedEffect(Unit) { snapshotFlow { app.nav.open && s.playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides !st.isMinimized) { BbmApp(app) }
-                if (System.getenv("BBMPLAY_TRY") != null) LaunchedEffect(Unit) { pace(File(desk.dir, "pace.txt"), window) }
+                if (System.getenv("BBMPLAY_TRY") != null) LaunchedEffect(Unit) { pace(File(desk.dir, "pace.txt"), window, app) }
             }
             if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
         if (isTraySupported) Tray(Mark, tray, title, onAction = { front() }) { Item("Open") { front() }; Item("Small window") { small = true }; Separator(); Item(if (s.playing) "Pause" else "Play") { app.player.toggle() }; Item("Next") { app.player.next() }; Item("Previous") { app.player.previous() }; Separator(); Item("Quit") { quit() } }
@@ -83,8 +90,12 @@ fun main(args: Array<String>) {
 }
 
 /** Only while the app is tried out: writes down how evenly the pictures come and how long the memory's housekeeping held things up. */
-private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow) { delay(9000); val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans(); val g0 = gc.sumOf { it.collectionTime }; val l = ArrayList<Float>(); var last = withFrameNanos { it }; val end = last + 8_000_000_000L; val hand = runCatching { java.awt.Robot().also { r -> val c = w.locationOnScreen; r.mouseMove(c.x + w.width / 2, c.y + w.height / 2) } }.getOrNull(); while (last < end) { val n = withFrameNanos { it }; l += (n - last) / 1e6f; last = n; if (l.size % 8 == 0) runCatching { hand?.mouseWheel(if (l.size / 160 % 2 == 0) 1 else -1) } }; val s = l.sorted()
-    to.writeText("drawn by ${w.renderApi}, ${Ahead.done} rows made ready, ${s.size} pictures in 8 s, gap: middle %.1f ms, slowest hundredth %.1f ms, longest %.1f ms, over 50 ms: ${s.count { it > 50 }}, memory housekeeping ${gc.sumOf { it.collectionTime } - g0} ms (${gc.joinToString { it.name }})".format(s[s.size / 2], s[s.size * 99 / 100], s.last())) }
+private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow, app: Bbm) { delay(9000); val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans(); val g0 = gc.sumOf { it.collectionTime }; val l = ArrayList<Float>(); var last = withFrameNanos { it }; val end = last + 8_000_000_000L; val hand = runCatching { java.awt.Robot().also { r -> val c = w.locationOnScreen; r.mouseMove(c.x + w.width / 2, c.y + w.height / 2) } }.getOrNull(); while (last < end) { val n = withFrameNanos { it }; l += (n - last) / 1e6f; last = n; if (l.size % 8 == 0) runCatching { hand?.mouseWheel(if (l.size / 160 % 2 == 0) 1 else -1) } }; val s = l.sorted()
+    to.writeText("drawn by ${w.renderApi}, ${Ahead.done} rows made ready, ${s.size} pictures in 8 s, gap: middle %.1f ms, slowest hundredth %.1f ms, longest %.1f ms, over 50 ms: ${s.count { it > 50 }}, memory housekeeping ${gc.sumOf { it.collectionTime } - g0} ms (${gc.joinToString { it.name }})".format(s[s.size / 2], s[s.size * 99 / 100], s.last()))
+    // The player is opened again and again: every time all of it must be there. A picture with fewer light points than its siblings has lost a part.
+    if (hand == null) return; val lit = ArrayList<Int>(); val c = w.locationOnScreen; val i = w.insets; val area = java.awt.Rectangle(c.x + i.left, c.y + i.top, w.width - i.left - i.right, w.height - i.top - i.bottom); var worst: java.awt.image.BufferedImage? = null
+    repeat(24) { app.nav.show("queue"); delay(1500); val b = withContext(Dispatchers.IO) { hand.createScreenCapture(area) }; var n = 0; for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) { val p = b.getRGB(x, y); if ((p shr 16 and 255) > 200 && (p shr 8 and 255) > 200 && (p and 255) > 200) n++ }; if (worst == null || n < lit.min()) worst = b; lit += n; app.nav.close(); delay(700) }
+    val mid = lit.sorted()[lit.size / 2]; to.appendText("\nplayer opened ${lit.size} times, light points: middle $mid, fewest ${lit.min()}, torn: ${lit.count { it < mid * 0.8 }}\ndone"); runCatching { javax.imageio.ImageIO.write(worst, "png", File(to.parentFile, "worst.png")) } }
 
 /** The small player's own window: always on top, any size, taken by any edge. It clings to the rims of the screen and remembers its place, size and pin. */
 @Composable private fun Floating(app: Bbm, title: String, close: () -> Unit, large: () -> Unit) { val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val shapes = listOf(DpSize(440.dp, 96.dp), DpSize(470.dp, 206.dp), DpSize(340.dp, 340.dp), DpSize(360.dp, 680.dp)); var pin by remember { mutableStateOf(box.getBoolean("pin", true)) }

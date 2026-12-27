@@ -56,6 +56,24 @@ object Springs {
     val pop = spring<Float>(0.42f, 520f)
 }
 
+/** The player on its way out of the song at the foot, and back into it: [k] is 0 in the bar and 1 when it fills the screen. */
+class Rise(val k: State<Float>, private val nav: Nav) { var top by mutableStateOf<LayoutCoordinates?>(null)
+    /** Back in the bar and no longer to be seen: a press belongs to the bar again. */ val gone get() = !nav.open && k.value < 0.03f
+    val on get() = k.value < 0.999f; val q get() = k.value.coerceIn(0f, 1f); fun bar(s: Size) = nav.bar?.takeIf { it.height > 0f && it.bottom <= s.height * 1.1f } ?: Rect(0f, s.height, s.width, s.height * 1.2f); val thumb get() = nav.thumb.takeIf { nav.bar != null } }
+val LocalRise = staticCompositionLocalOf<Rise?> { null }
+/** The pane of the player: as large as the bar at first, it opens in one movement to the rims of the screen. Nothing in it is laid out anew on the way. */
+fun Modifier.rising(r: Rise) = graphicsLayer { if (r.on) { val q = r.q; val b = r.bar(size);
+        fun mix(a: Float, z: Float) = a + (z - a) * q
+        translationY = if (r.gone) size.height * 3 else mix(b.top, 0f); alpha = (q * 7f).coerceAtMost(1f); clip = true
+        val pane = RoundRect(mix(b.left, 0f), 0f, mix(b.right, size.width), mix(b.height.coerceAtMost(size.height), size.height), CornerRadius(mix(b.height / 2, 0f).coerceAtLeast(0f))); shape = object : Shape { override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(pane) } } }.onGloballyPositioned { r.top = it }
+/** The cover flies from its small place in the bar to its large one. */
+@Composable fun Modifier.flying(): Modifier { val r = LocalRise.current ?: return this; var at by remember { mutableStateOf<Rect?>(null) }
+    return onGloballyPositioned { c -> r.top?.takeIf { it.isAttached && c.isAttached }?.let { at = it.localBoundingBoxOf(c, false) } }.graphicsLayer { val a = at; val t = r.thumb; if (r.on && a != null && t != null && a.width > 0f) { val q = r.q; val up = r.bar(r.top?.size?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: return@graphicsLayer).top * (1 - q); val z = t.width / a.width; scaleX = z + (1 - z) * q; scaleY = scaleX; translationX = (t.center.x - a.center.x) * (1 - q); translationY = t.center.y + (a.center.y - t.center.y) * q - up - a.center.y } } }
+/** What would stand in the way of the flying cover comes once it has passed, and goes before it returns. */
+@Composable fun Modifier.arriving(): Modifier { val r = LocalRise.current ?: return this; return graphicsLayer { if (r.on) alpha = ((r.q - 0.6f) / 0.35f).coerceIn(0f, 1f) } }
+/** Notes where the bar lies, and where its picture. */
+@Composable fun Modifier.origin(picture: Boolean = false): Modifier { val nav = LocalApp.current.nav; return onGloballyPositioned { val b = it.boundsInRoot(); if (picture) nav.thumb = b else nav.bar = b } }
+
 /** The two edges of a highlight that slides from place to place. */
 class Stretch(private val a: State<Float>, private val b: State<Float>) { val from get() = min(a.value, b.value); val to get() = max(a.value, b.value) }
 @Composable fun rememberStretch(at: Float): Stretch {

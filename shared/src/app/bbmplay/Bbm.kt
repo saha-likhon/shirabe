@@ -207,6 +207,8 @@ class Nav {
     private val before = ArrayDeque<Page>()
     /** The player shows words or queue beside the picture; on a small screen it opens with the picture. */
     var roomy = false; private var stepped = false
+    /** Where the song and its picture lie at the foot of the page: the player grows out of there and returns to it. */
+    var bar: androidx.compose.ui.geometry.Rect? = null; var thumb: androidx.compose.ui.geometry.Rect? = null
     fun show(with: String? = null) { barred = inBar; side = with; began = with; open = true; spot = false }
     /** What the player opened with: from there Back leads out of it. */ private var began: String? = null; val leads get() = side == began
     fun close() { open = false; began = null; if (stepped) { side = null; stepped = false } }

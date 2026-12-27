@@ -60,7 +60,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     /** A song waiting to be loaded once the user presses play: the app starts silently where it stopped. */
     private var resting = 0L; private var rest = false
     /** Where a song that is still being fetched will begin; until then the engine speaks of the one before. */
-    private var coming: Long? = null
+    @Volatile private var coming: Long? = null
 
     val positionMs get() = coming ?: if (rest) resting else engine.positionMs
     val durationMs: Long get() = engine.durationMs.takeIf { it > 0 && !rest && coming == null } ?: ((queue.value.current?.seconds ?: 0) * 1000L)
@@ -221,7 +221,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     } }
     override fun changed() { sync() }
     override fun measured(track: Track, lufs: Double) { library.measured(track.id, lufs) }
-    fun sync() { _state.update { it.copy(playing = engine.playing || (it.waiting && engine.waiting && it.playing), waiting = engine.waiting && engine.playing) }; if (engine.playing && !engine.waiting) failures = 0 }
+    fun sync() { /* While a song is being fetched the engine only knows that it is silent. */ if (coming != null) return; _state.update { it.copy(playing = engine.playing || (it.waiting && engine.waiting && it.playing), waiting = engine.waiting && engine.playing) }; if (engine.playing && !engine.waiting) failures = 0 }
 
     private fun count() { val t = _queue.value.current ?: return; if (!counted && !t.live && heard >= minOf(30_000L, (t.seconds * 500L).coerceAtLeast(10_000L))) { counted = true; library.played(t) } }
     private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) }; counted = false; heard = 0 }

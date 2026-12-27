@@ -15,7 +15,7 @@ mkdir -p "$out"
   --icon "$(native "$icon")" --input "$(native "$work/input")" --main-jar 1-wave.jar --main-class app.bbmplay.MainKt --dest "$(native "$out")" \
   --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.xml,java.scripting,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.security.auth,jdk.accessibility,jdk.localedata,jdk.zipfs,jdk.httpserver,jdk.dynalink,java.datatransfer \
   --jlink-options "--generate-cds-archive --strip-debug --no-man-pages --no-header-files --compress zip-0 --include-locales=en,hi,de,fr,es,pt,it,ru,ja,ko,zh,ar,tr,id,pl,nl" \
-  --java-options '-Dbbmplay.parts=$APPDIR/parts' --java-options "-Dbbmplay.version=$version" --java-options -Xms192m --java-options -Xmx900m --java-options -XX:SoftMaxHeapSize=600m --java-options -XX:+UseZGC --java-options -XX:+ZGenerational --java-options -XX:ZCollectionInterval=10 \
+  --java-options '-Dbbmplay.parts=$APPDIR/parts' --java-options "-Dbbmplay.version=$version" --java-options -Xms192m --java-options -Xmx900m --java-options -XX:SoftMaxHeapSize=600m --java-options -XX:+UseZGC --java-options -XX:+ZGenerational --java-options -XX:ZCollectionInterval=10 --java-options '-XX:ErrorFile=$APPDIR/../crash-%p.txt' \
   --java-options --enable-native-access=ALL-UNNAMED --java-options --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED
 # Two archives for a quicker start are made; this way of tidying the memory reads only the one without short pointers.
 find "$out/1-wave" -name classes.jsa -delete; [ -n "$(find "$out/1-wave" -name classes_nocoops.jsa)" ] || { echo "the archive for the start is missing"; exit 1; }
