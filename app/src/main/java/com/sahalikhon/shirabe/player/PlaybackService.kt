@@ -57,11 +57,10 @@ import kotlinx.coroutines.launch
  * - Widget and Quick Settings tile drive it through the ACTION_* intents.
  * - Player changes are mirrored into [PlayerState] and the widget.
  *
- * Stream resolution is the UI's job: items queued from the app already carry
- * a playable URI. Browsable-tree (Auto) items carry only the song id as
- * mediaId plus metadata, and [LibraryCallback.onAddMediaItems] returns items
- * unchanged, so Auto-initiated playback of an unresolved id will not start
- * until the UI layer adds stream resolution there.
+ * Items queued from the app already carry a playable URI.
+ * Browsable-tree (Android Auto) items carry only the song id, so
+ * [LibraryCallback.onAddMediaItems] resolves them here (downloaded
+ * file first, else a fresh stream) before playback starts.
  */
 @UnstableApi
 class PlaybackService : MediaLibraryService() {
@@ -70,9 +69,29 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var player: ExoPlayer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Shared resolver for queue restore + Android Auto items. */
+    private val innerTube: InnerTube by lazy {
+        val settings = Settings(this)
+        InnerTube(
+            cookieProvider = {
+                runCatching { settings.current().cookie }.getOrDefault("")
+            },
+            context = applicationContext,
+            visitorDataLoad = {
+                runCatching { settings.current().visitorData }.getOrDefault("")
+            },
+            visitorDataSave = { vd ->
+                runCatching { settings.setVisitorData(vd) }
+            },
+        )
+    }
     private val queueStore by lazy { QueueStore(this) }
     @Volatile private var restoring = false
     @Volatile private var pendingPlay = false
+    @Volatile private var pendingIndexOffset = 0
+    /** Suppress queue persistence while a restore is rebuilding it. */
+    @Volatile private var suppressPersist = false
     @Volatile private var restoredOnce = false
     @Volatile private var screenReceiverRegistered = false
     @Volatile private var lastLockLaunchMs = 0L
@@ -218,44 +237,57 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             try {
                 val saved = runCatching { queueStore.load() }.getOrNull()
-                if (saved != null && player.mediaItemCount == 0) {
-                    val settings = Settings(this@PlaybackService)
-                    val innerTube = InnerTube(
-                        cookieProvider = {
-                            runCatching { settings.current().cookie }.getOrDefault("")
-                        },
-                        context = applicationContext,
-                        visitorDataLoad = {
-                            runCatching { settings.current().visitorData }.getOrDefault("")
-                        },
-                        visitorDataSave = { vd ->
-                            runCatching { settings.setVisitorData(vd) }
-                        },
-                    )
+                if (saved != null && saved.songs.isNotEmpty() &&
+                    player.mediaItemCount == 0
+                ) {
                     val dao = ShirabeDb.get(this@PlaybackService).dao()
-                    val items = mutableListOf<MediaItem>()
-                    val kept = mutableListOf<Song>()
-                    for (song in saved.songs) {
+                    suspend fun resolve(song: Song): String? {
                         val path = runCatching { dao.song(song.id)?.downloadPath }
                             .getOrNull()
-                        val uri = song.localContentUri()
+                        return song.localContentUri()
                             ?: if (!path.isNullOrBlank() && File(path).exists()) {
-                            Uri.fromFile(File(path)).toString()
-                        } else {
-                            runCatching { innerTube.stream(song.id)?.playbackUri() }.getOrNull()
-                        } ?: continue
-                        kept.add(song)
-                        items.add(song.toPlayableMediaItem(uri))
+                                Uri.fromFile(File(path)).toString()
+                            } else {
+                                runCatching {
+                                    innerTube.stream(song.id)?.playbackUri()
+                                }.getOrNull()
+                            }
                     }
-                    if (items.isNotEmpty()) {
-                        val startId = saved.songs.getOrNull(saved.index)?.id
-                        var start = kept.indexOfFirst { it.id == startId }
-                        if (start < 0) start = 0
+                    // Resolve ONLY the start song first so widget/tile/BT
+                    // play starts in seconds, not after the whole queue;
+                    // the rest fills lazily behind it. Persistence is
+                    // suppressed throughout, so a partial restore can
+                    // never shrink the saved queue.
+                    suppressPersist = true
+                    val startIndex = (saved.index + pendingIndexOffset)
+                        .coerceIn(0, saved.songs.lastIndex)
+                    pendingIndexOffset = 0
+                    var startSong: Song? = null
+                    var startUri: String? = null
+                    for (i in startIndex..saved.songs.lastIndex) {
+                        val uri = resolve(saved.songs[i])
+                        if (uri != null) {
+                            startSong = saved.songs[i]
+                            startUri = uri
+                            break
+                        }
+                    }
+                    if (startSong != null && startUri != null) {
+                        val first = startSong
                         withContext(Dispatchers.Main) {
                             if (player.mediaItemCount == 0) {
                                 player.shuffleModeEnabled = saved.shuffle
                                 player.repeatMode = saved.repeatMode
-                                player.setMediaItems(items, start, saved.positionMs)
+                                player.setMediaItem(
+                                    first.toPlayableMediaItem(startUri),
+                                    if (first.id ==
+                                        saved.songs.getOrNull(saved.index)?.id
+                                    ) {
+                                        saved.positionMs
+                                    } else {
+                                        0L
+                                    },
+                                )
                                 player.prepare()
                                 if (pendingPlay) {
                                     pendingPlay = false
@@ -263,9 +295,25 @@ class PlaybackService : MediaLibraryService() {
                                 }
                             }
                         }
+                        val startPos = saved.songs.indexOf(first)
+                        for (song in saved.songs.drop(startPos + 1)) {
+                            val uri = resolve(song) ?: continue
+                            withContext(Dispatchers.Main) {
+                                player.addMediaItem(song.toPlayableMediaItem(uri))
+                            }
+                        }
+                        for (song in saved.songs.take(startPos).asReversed()) {
+                            val uri = resolve(song) ?: continue
+                            withContext(Dispatchers.Main) {
+                                player.addMediaItem(0, song.toPlayableMediaItem(uri))
+                            }
+                        }
+                    } else {
+                        pendingPlay = false
                     }
                 }
             } finally {
+                suppressPersist = false
                 restoring = false
                 restoredOnce = true
             }
@@ -302,6 +350,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Snapshot the live queue into [QueueStore] (main-thread player read). */
     private fun persistQueue() {
+        if (suppressPersist) return
         runCatching { persistQueueLocked() }
     }
 
@@ -343,7 +392,7 @@ class PlaybackService : MediaLibraryService() {
         // and queue restore (stream resolves) can take longer. Post a
         // placeholder now; Media3 replaces it once playback starts.
         if (intent?.action in listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV) &&
-            ::player.isInitialized && player.mediaItemCount == 0
+            ::player.isInitialized && !player.isPlaying
         ) {
             runCatching {
                 val manager = getSystemService(android.app.NotificationManager::class.java)
@@ -381,7 +430,11 @@ class PlaybackService : MediaLibraryService() {
                     restoreQueueIfNeeded()
                     scope.launch {
                         delay(15_000)
-                        if (player.mediaItemCount == 0 && !player.isPlaying) stopSelf()
+                        if (!restoring && player.mediaItemCount == 0 &&
+                            !player.isPlaying
+                        ) {
+                            stopSelf()
+                        }
                     }
                 } else if (player.isPlaying) {
                     player.pause()
@@ -393,8 +446,17 @@ class PlaybackService : MediaLibraryService() {
             ACTION_NEXT -> {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
+                    pendingIndexOffset = 1
                     restoredOnce = false
                     restoreQueueIfNeeded()
+                    scope.launch {
+                        delay(20_000)
+                        if (!restoring && player.mediaItemCount == 0 &&
+                            !player.isPlaying
+                        ) {
+                            stopSelf()
+                        }
+                    }
                 } else {
                     player.seekToNext()
                 }
@@ -402,8 +464,17 @@ class PlaybackService : MediaLibraryService() {
             ACTION_PREV -> {
                 if (player.mediaItemCount == 0) {
                     pendingPlay = true
+                    pendingIndexOffset = -1
                     restoredOnce = false
                     restoreQueueIfNeeded()
+                    scope.launch {
+                        delay(20_000)
+                        if (!restoring && player.mediaItemCount == 0 &&
+                            !player.isPlaying
+                        ) {
+                            stopSelf()
+                        }
+                    }
                 } else {
                     player.seekToPrevious()
                 }
@@ -619,9 +690,59 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
-            // Items are returned as-is: the UI resolves stream URIs before
-            // queueing, and Auto items carry only the song id (see class doc).
-            return Futures.immediateFuture(mediaItems)
+            // App-queued items already carry a URI. Android Auto items
+            // carry only the song id: resolve each one (downloaded file
+            // first, else stream) or Auto playback can never start.
+            if (mediaItems.all { it.localConfiguration?.uri != null }) {
+                return Futures.immediateFuture(mediaItems)
+            }
+            val future = SettableFuture.create<MutableList<MediaItem>>()
+            scope.launch {
+                val dao = ShirabeDb.get(this@PlaybackService).dao()
+                val resolved = mutableListOf<MediaItem>()
+                for (item in mediaItems) {
+                    if (item.localConfiguration?.uri != null) {
+                        resolved.add(item)
+                        continue
+                    }
+                    val path = runCatching { dao.song(item.mediaId)?.downloadPath }
+                        .getOrNull()
+                    // Device songs in Liked/History carry local: ids;
+                    // rebuild their content URI instead of asking
+                    // InnerTube for a video called "local:...".
+                    val localId = item.mediaId.removePrefix("local:")
+                        .toLongOrNull()
+                        ?.takeIf { item.mediaId.startsWith("local:") }
+                    val uri = when {
+                        localId != null ->
+                            "content://media/external/audio/media/$localId"
+                        !path.isNullOrBlank() && File(path).exists() ->
+                            Uri.fromFile(File(path)).toString()
+                        else -> runCatching {
+                            innerTube.stream(item.mediaId)?.playbackUri()
+                        }.getOrNull()
+                    }
+                    if (uri != null) {
+                        resolved.add(
+                            item.buildUpon()
+                                .setUri(uri)
+                                .apply {
+                                    if (uri.contains("manifest/hls") ||
+                                        uri.contains(".m3u8")
+                                    ) {
+                                        setMimeType(
+                                            androidx.media3.common.MimeTypes
+                                                .APPLICATION_M3U8,
+                                        )
+                                    }
+                                }
+                                .build(),
+                        )
+                    }
+                }
+                future.set(resolved)
+            }
+            return future
         }
     }
 

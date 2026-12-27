@@ -1,6 +1,7 @@
 package com.sahalikhon.shirabe.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -192,6 +194,8 @@ private fun OnboardingHeader(title: String, subtitle: String) {
 fun OnboardingScreen(vm: AppViewModel) {
     val context = LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(0) }
+    // Back from source-choice returns to the terms step, not exit.
+    BackHandler(enabled = step == 1) { step = 0 }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -218,6 +222,7 @@ fun OnboardingScreen(vm: AppViewModel) {
     LazyColumn(
         Modifier
             .fillMaxSize()
+            .systemBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
         item {

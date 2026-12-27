@@ -56,6 +56,18 @@ private fun figmaScheme(dark: Boolean): ColorScheme {
             outlineVariant = OutlineDark,
             error = ErrorDark,
             onError = Color(0xFF3A0A06),
+            // Remaining roles from the same tokens, so Material
+            // baseline purple never leaks (snackbar, warning cards,
+            // tonal elevation).
+            errorContainer = Color(0xFF3A1712),
+            onErrorContainer = ErrorDark,
+            tertiaryContainer = SurfaceDarkVariant,
+            onTertiaryContainer = TextDark,
+            surfaceTint = Accent,
+            inverseSurface = TextDark,
+            inverseOnSurface = BgDark,
+            inversePrimary = AccentOnLight,
+            scrim = Color.Black,
         )
     } else {
         lightColorScheme(
@@ -84,18 +96,29 @@ private fun figmaScheme(dark: Boolean): ColorScheme {
             outlineVariant = OutlineLight,
             error = ErrorLight,
             onError = Color.White,
+            errorContainer = Color(0xFFF9DEDC),
+            onErrorContainer = Color(0xFF410E0B),
+            tertiaryContainer = SurfaceLightVariant,
+            onTertiaryContainer = TextLight,
+            surfaceTint = AccentOnLight,
+            inverseSurface = TextLight,
+            inverseOnSurface = BgLight,
+            inversePrimary = Accent,
+            scrim = Color.Black,
         )
     }
 }
 
 private fun ColorScheme.asAmoled(): ColorScheme = copy(
     background = Color.Black,
-    surface = Color.Black,
+    // Cards/mini-player/nav keep a whisper of olive so they separate
+    // from the true-black background; only the background is pure.
+    surface = GlassDark,
     surfaceVariant = GlassDark,
     surfaceContainer = BgDarkDeep,
     surfaceContainerHigh = GlassDark,
     surfaceContainerHighest = SurfaceDark,
-    surfaceContainerLow = Color.Black,
+    surfaceContainerLow = GlassDark,
     surfaceContainerLowest = Color.Black,
     onBackground = TextDark,
     onSurface = TextDark,

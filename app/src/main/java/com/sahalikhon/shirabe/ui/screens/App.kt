@@ -226,7 +226,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                         NavigationBar(
                             // Figma glass navigation bar (#161814 / #F6F8EF at 93%).
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                .copy(alpha = 0.93f),
+                                .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
                         ) {
                             NavigationBarItem(
                                 selected = screen is Screen.Home || screen is Screen.Search,
@@ -288,7 +288,8 @@ private fun MiniPlayer(vm: AppViewModel) {
     val current = song ?: return
     Surface(
         // Figma glass mini-player: floating rounded card, 12dp radius.
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+            .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
@@ -357,11 +358,15 @@ private fun MiniPlayer(vm: AppViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean = true) {
+fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
+    // Default: only show back when there is somewhere to go back to
+    // (bottom-nav roots like Equalizer have an empty back stack).
+    val canGoBack by vm.canGoBack.collectAsState()
+    val effectiveShowBack = showBack ?: canGoBack
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            if (showBack) {
+            if (effectiveShowBack) {
                 IconButton(onClick = { vm.back() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
@@ -911,6 +916,7 @@ fun SearchScreen(vm: AppViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val results by vm.searchResults.collectAsState()
     val suggestions by vm.suggestions.collectAsState()
+    val loading by vm.loading.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -966,7 +972,7 @@ fun SearchScreen(vm: AppViewModel) {
                 1 -> results.albums.isEmpty()
                 else -> results.artists.isEmpty()
             }
-            if (tabEmpty && query.isNotBlank()) {
+            if (tabEmpty && query.isNotBlank() && !loading) {
                 item {
                     Column(
                         Modifier

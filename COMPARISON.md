@@ -1,5 +1,10 @@
 # Shirabe vs Hibiki — honest feature audit
 
+> **Historical (2026-12-27 screenshot round).** Counts and tokens
+> below predate the Figma redesign, onboarding, offline device music
+> and the playback rounds; kept for reference, not current status.
+
+
 Audited 2026-12-27 against Hibiki source (55 Kotlin files, 31,812 lines;
 Shirabe 5,747 lines). Every PLAN.md feature marked:
 

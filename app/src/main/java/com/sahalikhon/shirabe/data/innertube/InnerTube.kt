@@ -12,6 +12,7 @@ import android.util.Log
 import com.sahalikhon.shirabe.data.StreamInfo
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -357,7 +359,9 @@ class InnerTube(
         // player source error) must not join a job that may use the client
         // that just failed.
         if (excludeClients.isNotEmpty()) {
-            val result = resolveStream(videoId, video, excludeClients)
+            val result = withTimeoutOrNull(60_000) {
+                resolveStream(videoId, video, excludeClients)
+            } ?: StreamResult.Failure(StreamError.NETWORK, "resolve timed out")
             if (result is StreamResult.Success) {
                 streamCache[key] = CachedStream(
                     result.info,
@@ -367,7 +371,10 @@ class InnerTube(
             return result
         }
         val deferred = synchronized(inFlight) {
-            inFlight[key] ?: scope.async { resolveStream(videoId, video) }
+            inFlight[key] ?: scope.async {
+                withTimeoutOrNull(60_000) { resolveStream(videoId, video) }
+                    ?: StreamResult.Failure(StreamError.NETWORK, "resolve timed out")
+            }
                 .also { inFlight[key] = it }
         }
         return try {
@@ -1090,7 +1097,10 @@ class InnerTube(
                     }
                 parsed to response.code
             }
-        }.getOrElse { null to 0 }
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            null to 0
+        }
     }
 
     private fun sapisidHash(cookie: String, host: String): String? {
