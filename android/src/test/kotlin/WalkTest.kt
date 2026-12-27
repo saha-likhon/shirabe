@@ -17,6 +17,23 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
 class WalkTest {
+    @Test fun homeReturnsToRootAcrossTabsAndOverlays() {
+        val nav = Nav()
+        nav.go(Page.SettingsPage)
+        nav.go(Page.Explore)
+        nav.show("queue")
+        nav.go(Page.Home)
+        assertEquals(Page.Home, nav.current.page)
+        assertFalse(nav.open)
+        assertNull(nav.side)
+        assertFalse(nav.back())
+        val first = nav.rise
+        nav.spot = true
+        nav.go(Page.Home)
+        assertFalse(nav.spot)
+        assertTrue(nav.rise > first)
+    }
+
     // The simulator can't blur, and must meet its native side on this thread first; a TV has no touch.
     init { Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(16)); androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!BuildConfig.TV) }
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
