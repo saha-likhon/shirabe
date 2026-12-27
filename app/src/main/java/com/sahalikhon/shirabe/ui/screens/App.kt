@@ -1,5 +1,9 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,11 +95,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -103,6 +107,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AlbumItem
@@ -147,10 +153,8 @@ fun ShirabeRoot(vm: AppViewModel) {
     BackHandler(enabled = screen !is Screen.Home) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
-    CompanionBackground(prefs) {
-        Scaffold(
-            containerColor = if (prefs.companionThemeUi) Color.Transparent
-            else MaterialTheme.colorScheme.background,
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (showChrome) {
@@ -214,7 +218,6 @@ fun ShirabeRoot(vm: AppViewModel) {
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -643,7 +646,7 @@ fun HomeScreen(vm: AppViewModel) {
         ) {
             Image(
                 painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = stringResource(R.string.mascot_desc),
+                contentDescription = stringResource(R.string.app_icon_desc),
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp)),
@@ -973,15 +976,45 @@ fun LibraryScreen(vm: AppViewModel) {
     var permissionGranted by remember {
         mutableStateOf(DeviceMusic.hasPermission(context))
     }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         permissionGranted = granted
-        if (granted) vm.scanDeviceSongs(force = true)
+        permissionDenied = !granted
+        if (granted) {
+            source = 1
+            vm.scanDeviceSongs(force = true)
+        }
     }
+    // Auto-request on first opening Library (once per visit), so offline
+    // songs appear without hunting for a button. If already granted, scan.
     LaunchedEffect(Unit) {
         permissionGranted = DeviceMusic.hasPermission(context)
-        if (permissionGranted) vm.scanDeviceSongs()
+        if (permissionGranted) {
+            vm.scanDeviceSongs()
+        } else if (!permissionDenied) {
+            permissionLauncher.launch(DeviceMusic.permission)
+        }
+    }
+    // Re-check when returning (e.g. after granting in system Settings).
+    DisposableEffect(context) {
+        val activity = context as? ComponentActivity
+        val observer = object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                val granted = DeviceMusic.hasPermission(context)
+                if (granted && !permissionGranted) {
+                    permissionGranted = true
+                    permissionDenied = false
+                    source = 1
+                    vm.scanDeviceSongs(force = true)
+                } else {
+                    permissionGranted = granted
+                }
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
     val allSongs = (liked + history + downloaded).map { it.toSong() }.distinctBy { it.id }
@@ -1177,7 +1210,11 @@ fun LibraryScreen(vm: AppViewModel) {
                         selected = source == 1,
                         onClick = {
                             source = 1
-                            if (permissionGranted) vm.scanDeviceSongs()
+                            if (permissionGranted) {
+                                vm.scanDeviceSongs()
+                            } else {
+                                permissionLauncher.launch(DeviceMusic.permission)
+                            }
                         },
                         label = { Text(stringResource(R.string.device)) },
                     )
@@ -1212,7 +1249,7 @@ fun LibraryScreen(vm: AppViewModel) {
                     )
                 }
             }
-            if (source == 1 && !permissionGranted) {
+            if (!permissionGranted) {
                 item {
                     Card(
                         modifier = Modifier
@@ -1232,12 +1269,37 @@ fun LibraryScreen(vm: AppViewModel) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    permissionLauncher.launch(DeviceMusic.permission)
-                                },
-                            ) {
-                                Text(stringResource(R.string.device_permission_grant))
+                            if (permissionDenied) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    stringResource(R.string.device_permission_denied),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        permissionLauncher.launch(DeviceMusic.permission)
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.device_permission_grant))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.parse("package:" + context.packageName),
+                                                ),
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.open_app_settings))
+                                }
                             }
                         }
                     }
