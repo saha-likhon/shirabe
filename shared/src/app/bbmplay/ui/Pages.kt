@@ -87,9 +87,21 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
 // ---- home
 @Composable
 fun HomePage() {
+    val app = LocalApp.current
+    val data by app.library.data.collectAsState()
+    val country = data.settings.region ?: app.platform.country
+    val language = data.settings.language ?: app.platform.language
+    key(country, language) { HomeFeed("$country:$language") }
+}
+
+@Composable
+private fun HomeFeed(market: String) {
     val menu = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val hist by app.library.history.collectAsState(); val form = LocalForm.current; val st = rememberLazyListState(); val sc = rememberCoroutineScope()
+    var seenRise by rememberSaveable { mutableIntStateOf(app.nav.rise) }
+    LaunchedEffect(Unit) { if (seenRise != app.nav.rise) st.scrollToItem(0) }
+    LaunchedEffect(app.nav.rise) { seenRise = app.nav.rise }
     var mood by remember { mutableStateOf<Mood?>(null) }
-    val home = load("home:${mood?.params}:${YtMusic.region}") { YtMusic.home(mood?.params) }; val chips = remember { mutableStateListOf<Mood>() }
+    val home = load("home:$market:${mood?.params}") { YtMusic.home(mood?.params) }; val chips = remember { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember { mutableStateOf(false) }
     (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
     val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
@@ -100,6 +112,7 @@ fun HomePage() {
         item { val day = daytime()
             val tall = form != Form.Tv && !LocalWide.current && !LocalLow.current; val hello = @Composable { m: Modifier -> Row(m, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(day, Modifier.weight(1f, false), transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(200)) }, label = "day") { T(it.words, if (LocalLow.current) Type.title.copy(fontSize = 24.sp) else Type.title) }; Spacer(Modifier.width(12.dp)); Smiley(if (LocalLow.current) 40.dp else 50.dp, sleepy = day == Daytime.Night) } }
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
+                RoundB(Icons.Rounded.Refresh, "Refresh Home") { home.again() }
                 if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
         item { StationCard() }
         if (d.saved.isNotEmpty() || d.playlists.isNotEmpty() || d.liked.isNotEmpty()) item { QuickGrid(d) }
@@ -107,8 +120,8 @@ fun HomePage() {
         if (mood == null) {
             if (d.recent.isNotEmpty()) item { ShelfView(Shelf("Play it again", d.recent.take(24).map { Song(it) })) }
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
-            if (roots.isNotEmpty()) item { val r = load("foryou:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
-            if (seed != null) item { val r = load("because:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
+            if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
+            if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
         }
         when (val s = home.state.value) {
             Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { home.again() } }
@@ -162,9 +175,18 @@ private fun QuickGrid(d: LibraryData) {
 // ---- explore
 @Composable
 fun ExplorePage() {
-    val app = LocalApp.current; val ex = load("explore:${YtMusic.region}") { YtMusic.explore() }; val ch = load("charts:${YtMusic.region}") { YtMusic.charts() }; val moods = load("moods", 24 * 60) { YtMusic.moods() }
+    val app = LocalApp.current
+    val data by app.library.data.collectAsState()
+    val country = data.settings.region ?: app.platform.country
+    val language = data.settings.language ?: app.platform.language
+    key(country, language) { ExploreFeed("$country:$language") }
+}
+
+@Composable
+private fun ExploreFeed(market: String) {
+    val app = LocalApp.current; val ex = load("explore:$market") { YtMusic.explore() }; val ch = load("charts:$market") { YtMusic.charts() }; val moods = load("moods:$market", 24 * 60) { YtMusic.moods() }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item { PageTop("Explore", false) { if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
+        item { PageTop("Explore", false) { RoundB(Icons.Rounded.Refresh, "Refresh Explore") { ex.again(); ch.again(); moods.again() }; if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
         item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases_albums")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } } } } } } }

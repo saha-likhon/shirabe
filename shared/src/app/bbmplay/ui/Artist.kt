@@ -25,8 +25,17 @@ fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
 
 /** The people of a song: bold, standing out of the page, and each a way to all their music. As plates where there is room, as raised letters in lists. */
 @Composable fun Names(t: Track, style: TextStyle = Type.small, modifier: Modifier = Modifier, plate: Boolean = false, color: Color = Color.Unspecified, after: String = "", most: Int = 3) { val app = LocalApp.current; val menu = LocalMenu.current; val p = paint; val tv = LocalForm.current == Form.Tv; val who = t.artists.filter { it.name.isNotBlank() }.take(most); val c = if (color != Color.Unspecified) color else p.name
-    if (t.live || who.isEmpty()) { T(listOf(t.artist, after).filter { it.isNotEmpty() }.joinToString(" • "), style, modifier, p.soft); return }
-    if (plate) Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { who.forEach { a -> Plate(a.name, style, Modifier.weight(1f, false)) { app.nav.artist(a) } } }
+    if (t.live || (who.isEmpty() && !(plate && !t.album?.id.isNullOrBlank()))) { T(listOf(t.artist, after).filter { it.isNotEmpty() }.joinToString(" • "), style, modifier, p.soft); return }
+    if (plate) Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        who.forEach { a -> Plate(a.name, style, Modifier.weight(1f, false)) { app.nav.artist(a) } }
+        t.album?.takeIf { !it.id.isNullOrBlank() && it.name.isNotBlank() }?.let { a ->
+            Plate(a.name, style, Modifier.weight(1f, false), label = "Open album ${a.name}") {
+                val kind = if (t.source == Source.Archive) Kind.Concert else Kind.Album
+                val id = if (t.source == Source.Server) "server:${a.id}" else a.id.orEmpty()
+                app.nav.go(Page.Opened(Card(kind, id, a.name, art = t.art)))
+            }
+        }
+    }
     // Read from the left: a name that has room stands whole, and only the last one is cut.
     else Row(modifier, verticalAlignment = Alignment.CenterVertically) { who.forEachIndexed { i, a -> if (i > 0) T(", ", style, color = p.faint)
             // In a list on a television the remote walks from song to song; the artist is in the song's menu there.
@@ -40,8 +49,8 @@ fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
 
 /** The two colours of a plate, above and below: always dark under white words and light under dark ones, whatever the song or the accent brings. */
 fun plate(p: app.bbmplay.ui.Paint): Pair<Color, Color> = if (p.dark) calm(lerp(Color(0xFF2A2B31), p.glow, 0.55f), 0.13f) to calm(lerp(Color(0xFF1B1C20), p.glow, 0.34f), 0.09f) else lerp(Color.White, p.glow, 0.08f) to lerp(Color.White, p.glow, 0.24f)
-@Composable fun Plate(name: String, style: TextStyle, modifier: Modifier = Modifier, onClick: () -> Unit) { val p = paint; val sh = CircleShape; val (top, low) = plate(p)
-    Row(modifier.padding(vertical = 3.dp).tap(sh, sink = 0.93f, grow = 1.03f, label = "All music by $name", onClick = onClick).shadow(7.dp, sh, ambientColor = Color.Black, spotColor = Color.Black).clip(sh).background(Brush.verticalGradient(listOf(top, low))).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.48f else 1f), Color.Black.copy(if (p.dark) 0.28f else 0.10f))), sh).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun Plate(name: String, style: TextStyle, modifier: Modifier = Modifier, label: String = "All music by $name", onClick: () -> Unit) { val p = paint; val sh = CircleShape; val (top, low) = plate(p)
+    Row(modifier.padding(vertical = 3.dp).tap(sh, sink = 0.93f, grow = 1.03f, label = label, onClick = onClick).shadow(7.dp, sh, ambientColor = Color.Black, spotColor = Color.Black).clip(sh).background(Brush.verticalGradient(listOf(top, low))).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.48f else 1f), Color.Black.copy(if (p.dark) 0.28f else 0.10f))), sh).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Raised(name, style, p.text, Modifier.weight(1f, false)); Spacer(Modifier.width(2.dp)); Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 17.dp, p.soft) } }
 
 private class Part(val name: String, val shelf: Shelf? = null)
