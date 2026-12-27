@@ -60,14 +60,6 @@ Easier TV controls and smoother desktop playback. Install over 1.0.7 to keep you
 - **Playback:** larger phone controls, refreshed search, sharper lock-screen artwork and lyrics hidden until you open them.
 - **Updates:** Android notifications open the update screen, with progress, download speed and resume.
 
-## What's new in 1.0.8
-
-Easier TV controls and smoother desktop playback. Install over 1.0.7 to keep your library, playlists and settings.
-
-- **Android TV:** Back reaches the mini player, Up returns to the list, and selecting the song title reopens the full player.
-- **Windows and Linux:** open the full player from the mini bar, scroll Settings with the mouse wheel, and enjoy lighter playback on low-memory systems.
-- **Playback:** larger phone controls, refreshed search, sharper lock-screen artwork and lyrics hidden until you open them.
-- **Updates:** Android notifications open the update screen, with progress, download speed and resume.
 
 ## Music from everywhere
 
