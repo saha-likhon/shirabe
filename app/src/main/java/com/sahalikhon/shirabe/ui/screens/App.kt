@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
@@ -72,7 +71,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -1619,7 +1617,8 @@ fun NameDialog(
 fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
     val playlists by vm.playlists.collectAsState()
     val playlist = playlists.firstOrNull { it.id == playlistId }
-    val entities by vm.playlistSongs(playlistId).collectAsState(initial = emptyList())
+    val entitiesFlow = remember(playlistId) { vm.playlistSongs(playlistId) }
+    val entities by entitiesFlow.collectAsState(initial = emptyList())
     val songs = entities.map { it.toSong() }
     var editMode by remember { mutableStateOf(false) }
 

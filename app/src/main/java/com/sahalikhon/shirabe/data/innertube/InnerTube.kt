@@ -29,7 +29,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -868,6 +867,21 @@ class InnerTube(
             }
             lastProbe = "itag ${chosen.itag} probe $probe"
             Log.w(TAG, "stream $videoId ${client.label} $lastProbe")
+        }
+        // Candidates existed but every probe was rejected; the same
+        // response may still carry a playable HLS manifest.
+        val hls = streaming["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
+        if (!hls.isNullOrBlank() && probeStream(hls, client.userAgent) == null) {
+            return ClientOutcome.Ok(
+                StreamInfo(
+                    url = hls,
+                    mimeType = "application/x-mpegURL",
+                    bitrate = 0,
+                    isVideo = video,
+                    userAgent = client.userAgent,
+                    clientName = client.label,
+                ),
+            )
         }
         return ClientOutcome.Failed(
             StreamError.NO_FORMAT,

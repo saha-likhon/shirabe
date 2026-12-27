@@ -1,6 +1,6 @@
 # Shirabe progress
 
-## v1.0.0 release (2026-12-27, versionCode 6)
+## v1.0.0 release (2026-12-27, versionCode 8)
 - Owner phone-tested run #115: online songs play (VISIONOS 0.1 +
   visitor rotation), Figma olive-lime UI, icon option 5, onboarding,
   offline device music. One visible bug: red "Search failed:
