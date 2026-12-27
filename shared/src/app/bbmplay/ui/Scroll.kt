@@ -51,8 +51,12 @@ internal fun Modifier.scroller(reel: Reel, top: Dp = 0.dp, bottom: Dp = 0.dp): M
             drawRoundRect(if (p.dark) Color.Black.copy(0.30f * s) else Color.White.copy(0.55f * s), Offset(x - 0.8f * density, y - 0.8f * density), Size(w + 1.6f * density, t + 1.6f * density), r)
             drawRoundRect(androidx.compose.ui.graphics.lerp(p.text, p.accent, f).copy((0.42f + 0.40f * f) * s), Offset(x, y), Size(w, t), r); drawRoundRect(Brush.horizontalGradient(listOf(Color.White.copy(0.45f * s), Color.Transparent), x, x + w), Offset(x, y), Size(w * 0.6f, t), r) } } } }
 
+/** In a window a page can be taken with the mouse and carried, as with a finger: one movement as long as the hand likes, and it glides on when let go. What a slider, a knob or the lit pane of a row of buttons takes for itself stays theirs. */
+@Composable fun Modifier.grab(st: ScrollableState, sideways: Boolean = false, turned: Boolean = false, fling: FlingBehavior = ScrollableDefaults.flingBehavior()): Modifier { if (LocalForm.current != Form.Desk) return this; val w = if (turned) 1f else -1f
+    return draggable(rememberDraggableState { st.dispatchRawDelta(it * w) }, if (sideways) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { st.stopScroll() }, onDragStopped = { v -> st.scroll { with(fling) { performFling(v * w) } } }) }
+
 /** A column that scrolls, with the scroller. */
-@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).verticalScroll(s) }
+@Composable fun Modifier.roll(top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier { val s = rememberScrollState(); val r = remember(s) { Poured(s) }; Under(top) { s.canScrollBackward }; return scroller(r, top, bottom).grab(s).verticalScroll(s) }
 
 /** Whether this is drawn inside a page, and not in a window above it. */
 val LocalPage = staticCompositionLocalOf { false }
@@ -63,4 +67,4 @@ val LocalPage = staticCompositionLocalOf { false }
 @Composable fun Rows(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), contentPadding: PaddingValues = PaddingValues(), reverseLayout: Boolean = false, verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: LazyListScope.() -> Unit) { val r = remember(state, reverseLayout) { Rowed(state, reverseLayout) }
     Under(contentPadding.calculateTopPadding()) { state.canScrollBackward }
     val rise = LocalApp.current.nav.rise; val was = remember { rise }; LaunchedEffect(rise) { if (rise != was && !reverseLayout) { if (state.firstVisibleItemIndex > 6) state.scrollToItem(6); state.animateScrollToItem(0) } }
-    LazyColumn(modifier.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) }
+    LazyColumn(modifier.scroller(r, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding()).grab(state, turned = reverseLayout), state, contentPadding, reverseLayout, verticalArrangement, horizontalAlignment, content = content) }

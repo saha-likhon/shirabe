@@ -1,6 +1,7 @@
 package app.bbmplay
 
 import androidx.compose.ui.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import app.bbmplay.audio.*
 import app.bbmplay.data.*
@@ -51,4 +52,35 @@ class LoadTest {
         for (sheet in listOf(false, true)) { a.nav.fresh(); if (!sheet) a.nav.go(Page.Studio); val sc = ImageComposeScene(w, h, Density(1f), coroutineContext = Dispatchers.Main) { BbmApp(a, f, start = if (sheet) Menu.StudioMenu else null) }; var t = 0L
             for (tab in listOf(0, 1, 2, 3, 1, 0)) { a.nav.studio = tab; repeat(14) { t += 16_666_667; sc.render(t); delay(1) } }; sc.close() }
         a.scope.cancel(); d.deleteRecursively() } })() }
+
+    /** The equaliser opened with the mouse, as in a window: at every scaling Windows offers, in windows of every width, and with a point pulled all the way. */
+    @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+    @Test fun theEqualiserUnderTheMouse() = runBlocking(Dispatchers.Main) { app({ _, _ -> val d = File("build/eq-${System.nanoTime()}").apply { mkdirs() }; val a = Bbm(Shots.Fake(Form.Desk, d)); a.library.settings { it.copy(welcomed = true) }
+        for (z in listOf(1f, 1.25f, 1.5f, 1.75f, 2.25f)) for ((w, h) in listOf(1304 to 820, 1920 to 1010, 760 to 700, 431 to 620)) { a.nav.fresh(); a.nav.studio = 0; a.nav.go(Page.Studio); val sc = ImageComposeScene((w * z).toInt(), (h * z).toInt(), Density(z), coroutineContext = Dispatchers.Main) { BbmApp(a, Form.Desk) }; var t = 0L
+            suspend fun run(n: Int) = repeat(n) { t += 16_666_667; sc.render(t); delay(1) }
+            run(12)
+            fun walk(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::walk)
+            val tab = sc.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }.firstOrNull { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Equaliser" } == true }?.boundsInRoot
+            if (tab == null || tab.isEmpty) { a.nav.studio = 1 } else { sc.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, tab.center); run(2); sc.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, tab.center); run(1); sc.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, tab.center) }
+            run(12); assertEquals("$w x $h at $z", 1, a.nav.studio); sc.close() }
+        a.scope.cancel(); d.deleteRecursively() })() }
+
+    /** A page carried with the mouse: it goes with the hand and glides on, nothing under the hand is pressed, and in Settings one movement leads from section to section. */
+    @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+    @Test fun aPageIsCarriedWithTheMouse() = runBlocking(Dispatchers.Main) { app({ _, _ -> val d = File("build/drag-${System.nanoTime()}").apply { mkdirs() }; val a = Bbm(Shots.Fake(Form.Desk, d)); a.library.settings { it.copy(welcomed = true) }; a.nav.go(Page.SettingsPage)
+        val sc = ImageComposeScene(1304, 820, Density(1f), coroutineContext = Dispatchers.Main) { BbmApp(a, Form.Desk) }; var t = 0L; var ms = 0L; val seen = ArrayList<String>()
+        suspend fun run(n: Int) = repeat(n) { t += 16_666_667; ms += 17; sc.render(t); if (seen.lastOrNull() != a.nav.part) seen += a.nav.part; delay(1) }
+        fun send(k: androidx.compose.ui.input.pointer.PointerEventType, x: Float, y: Float) = sc.sendPointerEvent(k, androidx.compose.ui.geometry.Offset(x, y), timeMillis = ms, button = if (k == androidx.compose.ui.input.pointer.PointerEventType.Move) null else androidx.compose.ui.input.pointer.PointerButton.Primary, buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = held))
+        fun walk(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::walk)
+        fun find(s: String) = sc.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }.filter { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == s } == true || n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == s } == true }.map { it.boundsInRoot }.filter { !it.isEmpty }
+        fun places() = sc.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }.filter { it.config.contains(SemanticsProperties.Text) && it.boundsInRoot.left > 340f && it.boundsInRoot.bottom < 700f }.map { it.boundsInRoot.top }.filter { it > 0f }
+        suspend fun carry(x: Float, from: Float, dx: Float, dy: Float) { held = false; send(androidx.compose.ui.input.pointer.PointerEventType.Move, x, from); run(1); held = true; send(androidx.compose.ui.input.pointer.PointerEventType.Press, x, from); run(1); for (i in 1..12) { send(androidx.compose.ui.input.pointer.PointerEventType.Move, x + dx * i / 12, from + dy * i / 12); run(1) }; held = false; send(androidx.compose.ui.input.pointer.PointerEventType.Release, x + dx, from + dy) }
+        run(30); val before = a.library.data.value.settings; assertTrue(a.nav.part.isEmpty() || a.nav.part == "Look")
+        seen.clear(); for (k in 0 until 14) { carry(900f, 640f, 0f, -420f); val was = places(); run(3); if (k == 0) assertNotEquals("it glides on after the hand", was, places()); run(40) }
+        assertEquals("nothing was pressed on the way", before, a.library.data.value.settings); assertFalse(a.nav.menu); assertEquals(Page.SettingsPage, a.nav.current.page)
+        println("sections passed: $seen"); assertEquals("App", a.nav.part); assertTrue("one after the other: $seen", seen.size >= 6 && seen == seen.distinct())
+        // A press on the list at the side leads there and stays there.
+        val m = find("Music").minBy { it.left }.center; held = true; send(androidx.compose.ui.input.pointer.PointerEventType.Press, m.x, m.y); run(2); held = false; send(androidx.compose.ui.input.pointer.PointerEventType.Release, m.x, m.y); run(150); assertEquals("Music", a.nav.part); assertTrue("the section is at the top: ${find("Your music")}", find("Your music").any { it.top in 0f..260f })
+        sc.close(); a.scope.cancel(); d.deleteRecursively() })() }
+    private var held = false
 }

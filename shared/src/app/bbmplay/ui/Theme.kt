@@ -110,10 +110,10 @@ fun paintOf(dark: Boolean, black: Boolean, tv: Boolean, light: Color, other: Col
     // On a light page a nearly black colour would be a stain and not a light.
     val glow = if (dark) light else lift(light); val second = if (dark) other else lift(other)
     val ground = if (!dark) lerp(Color(0xFFEBEFF1), glow, 0.05f) else if (black) Color.Black else if (tv) lerp(Color(0xFF07080A), deep, 0.12f) else lerp(Color(0xFF0D0E11), deep, 0.20f)
-    val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A); val high = if (dark) lerp(lerp(ground, Color.White, if (tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color.White, glow, 0.03f)
+    val text = if (dark) Color(0xFFF5F5F7) else Color(0xFF14161A); val high = if (dark) lerp(lerp(ground, Color.White, if (black) 0.20f else if (tv) 0.14f else 0.115f), glow, 0.02f) else lerp(Color.White, glow, 0.03f)
     val hard = hardest(grounds(dark, black, ground, high, text, glow, second), dark); val accent = readable(if (dark) acc else glow, hard)
-    return Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), high, text, readable(if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), hard), readable(if (dark) Color(0xFF8D9199) else Color(0xFF636973), hard, 3.4f),
-        if (dark) Color.White.copy(0.085f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second, black, readable(lerp(text, accent, if (dark) 0.30f else 0.45f), hard, 5f)) }
+    return Paint(dark, ground, if (dark) lerp(lerp(ground, Color.White, if (black) 0.165f else 0.065f), glow, 0.012f) else Color(0xFFFDFEFE), high, text, readable(if (black) Color(0xFFCDD0D6) else if (dark) Color(0xFFB4B7BE) else Color(0xFF555B64), hard), readable(if (black) Color(0xFFA9ADB5) else if (dark) Color(0xFF8D9199) else Color(0xFF636973), hard, 3.4f),
+        if (dark) Color.White.copy(if (black) 0.17f else 0.10f) else Color(0xFF14161A).copy(0.09f), accent, if (accent.luminance() > 0.36f) Color(0xFF14110F) else Color.White, glow, second, black, readable(lerp(text, accent, if (dark) 0.30f else 0.45f), hard, 5f)) }
 /** Every ground that words can lie on: the page, its lights at their brightest, panes, and the row that is pointed at. */
 fun grounds(dark: Boolean, black: Boolean, ground: Color, high: Color, text: Color, glow: Color, second: Color): List<Color> { val a = if (black) 0f else if (dark) 0.34f else 0.42f; val l = listOf(ground, high, lerp(ground, glow, a), lerp(ground, second, a * 0.62f)); return l + l.map { lerp(it, text, 0.085f) } }
 private fun hardest(l: List<Color>, dark: Boolean) = if (dark) l.maxBy { it.luminance() } else l.minBy { it.luminance() }
