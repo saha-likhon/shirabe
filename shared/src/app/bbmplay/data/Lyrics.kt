@@ -1,19 +1,80 @@
 package app.bbmplay.data
 
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** Lyrics from LRCLIB, an open library: word by word where somebody timed the words, else line by line. */
 object LyricsFinder {
     private const val HOST = "https://lrclib.net/api"
 
-    private val kept = object : LinkedHashMap<String, java.util.Optional<Lyrics>>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.util.Optional<Lyrics>>?) = size > 80 }
-    private val one = kotlinx.coroutines.sync.Mutex()
-    /** Asked once for each song, however many places show it. What was found stays on the device: the same song has its words without a connection too, and while the library is down. */
-    suspend fun find(t: Track): Lyrics? = one.withLock { val key = t.id + t.artist; synchronized(kept) { kept[key] }?.let { return@withLock it.orElse(null) }; val sure = t.seconds in 1..3600
-        fun keep(l: Lyrics?) { if (sure && l != null) synchronized(kept) { kept[key] = java.util.Optional.of(l) } }
-        (beside(t) ?: stored(key))?.let { keep(it); return@withLock it }
-        val l = try { search(t).also { if (it != null && sure) store(key, it) } ?: spare(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return@withLock spare(t) ?: throw e }
-        keep(l); l }
+    private data class Hit(val lyrics: Lyrics, val time: Long)
+    private val kept = object : LinkedHashMap<String, Hit>(32, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Hit>?) = size > 80
+    }
+
+    // A slow request for the previous track must not hold up the next one.
+    private class Gate(val lock: Mutex = Mutex(), var users: Int = 0)
+    private val gates = mutableMapOf<String, Gate>()
+    internal suspend fun <T> forSong(key: String, block: suspend () -> T): T {
+        val gate = synchronized(gates) { gates.getOrPut(key) { Gate() }.also { it.users++ } }
+        try {
+            return gate.lock.withLock { block() }
+        } finally {
+            synchronized(gates) { if (--gate.users == 0) gates.remove(key) }
+        }
+    }
+
+    suspend fun find(t: Track): Lyrics? {
+        if (t.live) return null
+        val key = t.id + t.artist // keep existing downloads available after upgrading
+        return forSong(key) {
+            if (t.source == Source.File) {
+                withContext(Dispatchers.IO) { beside(t) }?.let { return@forSong it }
+            }
+            val prior = synchronized(kept) { kept[key] }
+            // Recheck provisional plain lyrics later in case a timed version appears.
+            if (prior != null && (prior.lyrics.synced || System.nanoTime() - prior.time < 600_000_000_000L))
+                return@forSong prior.lyrics
+            val saved = prior?.lyrics ?: stored(key)?.takeIf { it.lines.any { line -> line.text.isNotBlank() } }
+            val result = if (saved?.synced == true) saved else withContext(Dispatchers.Default) {
+                resolve(t, saved, ::ask, ::spare)
+            }
+            if (result != null) {
+                currentCoroutineContext().ensureActive()
+                if (t.seconds in 1..3600 || t.source == Source.YouTube) {
+                    if (result !== saved) store(key, result)
+                    synchronized(kept) { kept[key] = Hit(result, System.nanoTime()) }
+                }
+            }
+            result
+        }
+    }
+
+    internal suspend fun resolve(
+        t: Track, saved: Lyrics?, request: suspend (String) -> JsonElement?,
+        alternate: suspend (Track) -> Lyrics?
+    ): Lyrics? {
+        var usable = saved
+        var failure: Exception? = null
+        try {
+            val result = withTimeoutOrNull(if (saved == null) 7000L else 1800L) {
+                search(t, request) { usable = it }
+            }
+            if (result != null) return result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = e
+        }
+        usable?.let { return it }
+        currentCoroutineContext().ensureActive()
+        return withTimeoutOrNull(8000L) { alternate(t) } ?: failure?.let { throw it }
+    }
     /** When the library has nothing or doesn't answer: the words that YouTube Music shows, without times. */
     private suspend fun spare(t: Track): Lyrics? = if (t.source != Source.YouTube) null else try { YtMusic.lyrics(t.id)?.let { p -> Lyrics(p.lines().map { Line(0, 0, it.trim()) }, false, false, "YouTube Music") } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
     private fun place(key: String) = Net.cacheDir?.let { java.io.File(java.io.File(it, "lyrics"), java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).take(12).joinToString("") { b -> "%02x".format(b) } + ".json") }
@@ -21,27 +82,71 @@ object LyricsFinder {
     private suspend fun store(key: String, l: Lyrics) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { val f = place(key) ?: return@runCatching; f.parentFile!!.mkdirs(); val w = java.io.File(f.path + ".new"); w.writeText(json.encodeToString(l)); w.renameTo(f); val all = f.parentFile!!.listFiles().orEmpty(); if (all.size > 3000) all.sortedBy { it.lastModified() }.take(500).forEach { it.delete() } } } }
     /** An .lrc file next to the user's own song comes first. */
     private fun beside(t: Track): Lyrics? = if (t.source != Source.File || ':' in t.id.take(9).drop(2)) null else runCatching { java.io.File(t.id.substringBeforeLast('.') + ".lrc").takeIf { it.length() in 1..1_000_000 }?.readText()?.let(::lrc)?.takeIf { it.isNotEmpty() }?.let { l -> Lyrics(l, true, l.any { it.words.isNotEmpty() }, "your file") } }.getOrNull()
-    /** A question that the library doesn't understand is a "no" and never an error in front of the listener; only a connection that fails or a library that is down is one. */
-    private suspend fun ask(url: String) = try { Net.json(url, tries = 2) } catch (e: HttpError) { if (e.code in 400..499 && e.code != 429) null else throw e }
-    private suspend fun search(t: Track): Lyrics? {
-        val title = clean(t.title); val names = t.artists.map { it.name }.filter { it.isNotBlank() }; val artist = names.firstOrNull() ?: ""
-        // The library takes lengths from a second to an hour; without one, it is asked without.
-        val long = t.seconds.takeIf { it in 1..3600 }
-        val exact = if (artist.isEmpty()) null else ask("$HOST/get?artist_name=${Net.enc(artist)}&track_name=${Net.enc(title)}" + if (long != null) "&duration=$long" else "")
-        read(exact)?.takeIf { it.synced }?.let { return it }
-        // Then more freely: by each singer, by words alone, and for a video by what stands on either side of its dash.
-        val ways = buildList { names.take(3).forEach { add("track_name=${Net.enc(title)}&artist_name=${Net.enc(it)}") }; add("q=${Net.enc("$title $artist".trim())}"); if (parts(t.title).size > 1) add("q=${Net.enc(parts(t.title).take(2).joinToString(" "))}") }.distinct()
-        val seen = LinkedHashMap<String, kotlinx.serialization.json.JsonElement>()
-        for (w in ways) { ask("$HOST/search?$w")?.list.orEmpty().filter { same(t, it) }.forEach { seen[it["id"].str ?: it.toString()] = it }
-            best(seen.values, long)?.let { return it } }
-        // The words are right even where another version keeps another time: then they stand still.
-        return read(exact) ?: seen.values.firstNotNullOfOrNull { e -> read(e) }?.let { l -> if (l.synced) Lyrics(l.lines.map { Line(0, 0, it.text) }, false, false, l.source) else l }
+    // Cancel the underlying request even if its response body has stalled.
+    private suspend fun ask(url: String): JsonElement? {
+        val text = suspendCancellableCoroutine<String?> { pending ->
+            val call = Net.client.newCall(Net.request(url))
+            call.timeout().timeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            pending.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = pending.resumeWithException(e)
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val body = try {
+                        response.use {
+                            when {
+                                it.isSuccessful -> it.body.string()
+                                it.code in 400..499 && it.code != 429 -> null
+                                else -> throw HttpError(it.code, url)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        pending.resumeWithException(e)
+                        return
+                    }
+                    pending.resume(body)
+                }
+            })
+        }
+        return text?.let { json.parseToJsonElement(it) }
+    }
+
+    private suspend fun search(t: Track, request: suspend (String) -> JsonElement?, found: (Lyrics) -> Unit): Lyrics? {
+        val title = clean(t.title)
+        val names = t.artists.map { it.name.removeSuffix(" - Topic").trim() }.filter { it.isNotBlank() }.distinct()
+        val artist = names.firstOrNull().orEmpty()
+        val seconds = t.seconds.takeIf { it in 1..3600 }
+        if (title.isBlank()) return null
+        val exact = if (artist.isEmpty()) null else request(
+            "$HOST/get?artist_name=${Net.enc(artist)}&track_name=${Net.enc(title)}" +
+                (t.album?.name?.takeIf { it.isNotBlank() }?.let { "&album_name=${Net.enc(it)}" } ?: "") +
+                (seconds?.let { "&duration=$it" } ?: "")
+        )
+        best(listOfNotNull(exact), seconds)?.let { return it }
+        fun asPlain(l: Lyrics) = if (!l.synced) l else Lyrics(l.lines.map { Line(0, 0, it.text) }, false, false, l.source)
+        var plain = read(exact)?.let(::asPlain)
+        plain?.let(found)
+        val ways = buildList {
+            names.take(3).forEach { add("track_name=${Net.enc(title)}&artist_name=${Net.enc(it)}") }
+            val labels = parts(t.title)
+            if (labels.size > 1) add("q=${Net.enc(labels.take(2).joinToString(" "))}")
+            add("q=${Net.enc("$title $artist".trim())}")
+        }.distinct()
+        for (w in ways) {
+            currentCoroutineContext().ensureActive()
+            val matches = request("$HOST/search?$w").list.filter { same(t, it) }
+            best(matches, seconds)?.let { return it }
+            if (plain == null) {
+                plain = matches.firstNotNullOfOrNull { read(it) }?.let(::asPlain)
+                plain?.let(found)
+            }
+        }
+        return plain
     }
     /** Timed words of a version as long as this one, the closest first. */
     private fun best(l: kotlin.collections.Collection<kotlinx.serialization.json.JsonElement>, long: Int?): Lyrics? { fun off(e: kotlinx.serialization.json.JsonElement) = if (long == null) 0 else kotlin.math.abs((e["duration"].str?.toDoubleOrNull()?.toInt() ?: -99) - long)
-        return l.filter { it["syncedLyrics"].str != null && off(it) <= 4 }.sortedWith(compareByDescending<kotlinx.serialization.json.JsonElement> { it["hasWordSync"].str == "true" }.thenBy { off(it) }).firstNotNullOfOrNull { e -> read(e)?.takeIf { it.synced } } }
-    private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-    private fun parts(s: String) = clean(s).split(Regex("\\s+[-–—|]\\s+|\\s*\\|\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
+        return l.filter { (it["syncedLyrics"].str != null || it["lyricsfile"].str != null) && off(it) <= 4 }.sortedWith(compareByDescending<kotlinx.serialization.json.JsonElement> { it["hasWordSync"].str == "true" }.thenBy { off(it) }).firstNotNullOfOrNull { e -> read(e)?.takeIf { it.synced } } }
+    private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK }
+    private fun parts(s: String) = clean(s).split(Regex("\\s+[-\\u2013\\u2014|]\\s+|\\s*\\|\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
     /** The same song by one of the same people. A video often carries the singer in its title and its channel as the singer. */
     private fun same(t: Track, e: kotlinx.serialization.json.JsonElement): Boolean { val mine = (listOf(clean(t.title)) + parts(t.title)).map(::plain).filter { it.isNotEmpty() }; val its = plain(clean(e["trackName"].str.orEmpty())); val by = plain(e["artistName"].str.orEmpty()); if (its.isEmpty() || by.isEmpty() || its !in mine) return false
         val all = plain(t.title); return t.artists.any { val a = plain(it.name.removeSuffix(" - Topic")); a.isNotEmpty() && (a in by || by in a) } || by in all && all != its }
@@ -59,17 +164,22 @@ object LyricsFinder {
     }
 
     private val STAMP = Regex("\\[(\\d+):(\\d{1,2}(?:[.:]\\d+)?)]"); private val WORD = Regex("<(\\d+):(\\d{1,2}(?:\\.\\d+)?)>([^<]*)")
-    private fun ms(m: String, s: String) = m.toLong() * 60_000 + (s.replace(':', '.').toDouble() * 1000).toLong()
+    private fun ms(m: String, s: String): Long? {
+        val minutes = m.toLongOrNull()?.takeIf { it in 0..1_000_000L } ?: return null
+        val seconds = s.replace(':', '.').toDoubleOrNull()?.takeIf { it < 60 } ?: return null
+        return minutes * 60_000 + (seconds * 1000).toLong()
+    }
 
     /** The common .lrc format, with its extension for single words. */
     fun lrc(text: String): List<Line> {
         val raw = text.lines().flatMap { l ->
             val body = l.replace(STAMP, "").trim()
-            STAMP.findAll(l).map { m -> ms(m.groupValues[1], m.groupValues[2]) to body }.toList()
+            STAMP.findAll(l).mapNotNull { m -> ms(m.groupValues[1], m.groupValues[2])?.let { it to body } }.toList()
         }.sortedBy { it.first }
+        if (raw.none { it.second.isNotBlank() }) return emptyList()
         return raw.mapIndexed { i, (at, body) ->
             val end = raw.getOrNull(i + 1)?.first ?: (at + 6_000)
-            val w = WORD.findAll(body).map { ms(it.groupValues[1], it.groupValues[2]) to it.groupValues[3] }.toList()
+            val w = WORD.findAll(body).mapNotNull { m -> ms(m.groupValues[1], m.groupValues[2])?.let { it to m.groupValues[3] } }.toList()
             Line(at, end, body.replace(Regex("<[^>]*>"), "").trim(), w.mapIndexedNotNull { j, (s, t) -> if (t.isBlank()) null else Word(s, w.getOrNull(j + 1)?.first ?: end, t) })
         }
     }
