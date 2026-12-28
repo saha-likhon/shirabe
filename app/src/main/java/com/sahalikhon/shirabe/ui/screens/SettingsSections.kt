@@ -7,8 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
@@ -74,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -83,19 +89,23 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
+import com.sahalikhon.shirabe.data.PlayerDesign
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
 import com.sahalikhon.shirabe.features.DynamicColorToggle
+import com.sahalikhon.shirabe.player.FloatingMiniPlayerService
 import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
@@ -401,6 +411,112 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
         checked = prefs.liquidGlass,
         onCheckedChange = { v -> vm.updateSettings { it.setLiquidGlass(v) } },
     )
+
+    SettingsLabel("Accent colour")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val swatches = listOf(
+            AccentChoice.LIME to Color(0xFFD7FA77),
+            AccentChoice.MINT to Color(0xFF7BF1C0),
+            AccentChoice.SKY to Color(0xFF8FD3FF),
+            AccentChoice.VIOLET to Color(0xFFCDB4FF),
+            AccentChoice.ROSE to Color(0xFFFFB3C7),
+            AccentChoice.AMBER to Color(0xFFFFD479),
+        )
+        swatches.forEach { (choice, colour) ->
+            val selected = prefs.accentChoice == choice
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colour)
+                    .border(
+                        width = if (selected) 3.dp else 1.dp,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        },
+                        shape = CircleShape,
+                    )
+                    .clickable {
+                        vm.updateSettings { it.setAccentChoice(choice) }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "Selected accent",
+                        tint = Color(0xFF171F0B),
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    SettingsBodyText(
+        "Applies to buttons, highlights and the player at once. " +
+            "Lime is the Shirabe olive-lime identity.",
+    )
+
+    SettingsLabel("Player design")
+    SettingsChipRows(
+        options = listOf(
+            PlayerDesign.CLASSIC to "Classic",
+            PlayerDesign.VINYL to "Vinyl",
+            PlayerDesign.MINIMAL to "Minimal",
+        ),
+        selected = prefs.playerDesign,
+        onSelect = { design ->
+            vm.updateSettings { it.setPlayerDesign(design) }
+        },
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsBodyText(
+        "Classic is the full cover, Vinyl is a round record with " +
+            "centred titles, Minimal keeps a small cover and more air. " +
+            "You can also change it inside Now Playing.",
+    )
+
+    val floatingContext = LocalContext.current
+    var floatingHint by remember { mutableStateOf(false) }
+    SettingsSwitchRow(
+        title = "Floating mini player",
+        description = "A small draggable player over other apps " +
+            "while music plays. Needs display-over-apps permission.",
+        checked = prefs.floatingMiniPlayer,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setFloatingMiniPlayer(v) }
+            if (v) {
+                if (AndroidSettings.canDrawOverlays(floatingContext)) {
+                    floatingHint = false
+                    FloatingMiniPlayerService.start(floatingContext)
+                } else {
+                    floatingHint = true
+                    runCatching {
+                        floatingContext.startActivity(
+                            Intent(
+                                AndroidSettings
+                                    .ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse(
+                                    "package:${floatingContext.packageName}",
+                                ),
+                            ),
+                        )
+                    }
+                }
+            } else {
+                floatingHint = false
+                FloatingMiniPlayerService.stop(floatingContext)
+            }
+        },
+    )
+    if (floatingHint ||
+        (prefs.floatingMiniPlayer &&
+            !AndroidSettings.canDrawOverlays(floatingContext))
+    ) {
+        SettingsBodyText(stringResource(R.string.overlay_permission_needed))
+    }
 }
 
 @Composable
@@ -1176,6 +1292,91 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         ),
         modifier = Modifier.fillMaxWidth(),
     )
+
+    SettingsSwitchRow(
+        title = "Last.fm scrobbling",
+        description = "Send played songs to your Last.fm profile " +
+            "after half the song (or 4 minutes) has played. " +
+            "Needs your own API key, shared secret and session key.",
+        checked = prefs.lastFmScrobble,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setLastFmScrobble(v) }
+        },
+    )
+    if (prefs.lastFmScrobble) {
+        var lastFmSecret by remember(prefs.lastFmSecret) {
+            mutableStateOf(prefs.lastFmSecret)
+        }
+        LaunchedEffect(lastFmSecret) {
+            if (lastFmSecret.trim() != prefs.lastFmSecret) {
+                delay(800)
+                vm.updateSettings { it.setLastFmSecret(lastFmSecret) }
+            }
+        }
+        OutlinedTextField(
+            value = lastFmSecret,
+            onValueChange = { lastFmSecret = it },
+            label = { Text("Last.fm shared secret") },
+            supportingText = {
+                Text("From your Last.fm API account. Stored only on this phone.")
+            },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    vm.updateSettings { it.setLastFmSecret(lastFmSecret) }
+                },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        var lastFmSession by remember(prefs.lastFmSessionKey) {
+            mutableStateOf(prefs.lastFmSessionKey)
+        }
+        LaunchedEffect(lastFmSession) {
+            if (lastFmSession.trim() != prefs.lastFmSessionKey) {
+                delay(800)
+                vm.updateSettings { it.setLastFmSessionKey(lastFmSession) }
+            }
+        }
+        OutlinedTextField(
+            value = lastFmSession,
+            onValueChange = { lastFmSession = it },
+            label = { Text("Last.fm session key") },
+            supportingText = {
+                Text(
+                    "The session key (sk) from Last.fm API auth for " +
+                        "your account. Scrobbling stays off until " +
+                        "key, secret and session are all filled in.",
+                )
+            },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    vm.updateSettings {
+                        it.setLastFmSessionKey(lastFmSession)
+                    }
+                },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        SettingsBodyText(
+            if (prefs.lastFmApiKey.isNotBlank() &&
+                prefs.lastFmSecret.isNotBlank() &&
+                prefs.lastFmSessionKey.isNotBlank()
+            ) {
+                "Scrobbling is ready: songs will appear on Last.fm " +
+                    "as they play."
+            } else {
+                "Fill in the API key above plus secret and session " +
+                    "key to start scrobbling."
+            },
+        )
+    }
 
     // Bandsintown app ID: same debounced-save pattern as Last.fm.
     // Blank = artist pages show honest "Find concerts" links only.

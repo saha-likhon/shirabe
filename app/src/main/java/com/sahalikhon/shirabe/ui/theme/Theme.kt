@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.features.ShirabeExpressive
@@ -25,14 +26,61 @@ import com.sahalikhon.shirabe.features.isDynamicColorAvailable
  * one lime-green accent, rounded cards, glass mini-player/nav.
  * Backgrounds and surfaces are the fixed tokens in Color.kt.
  */
-private fun figmaScheme(dark: Boolean): ColorScheme {
-    val accent = if (dark) Accent else AccentOnLight
+/** One accent palette: primary for dark/light + containers. */
+private data class AccentPalette(
+    val darkPrimary: Color,
+    val onDarkPrimary: Color,
+    val darkContainer: Color,
+    val onDarkContainer: Color,
+    val lightPrimary: Color,
+    val lightContainer: Color,
+    val onLightContainer: Color,
+)
+
+private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
+    AccentChoice.LIME -> AccentPalette(
+        Accent, OnAccent, AccentContainerDark, OnAccentContainerDark,
+        AccentOnLight, AccentFillLight, OnAccentLight,
+    )
+    AccentChoice.MINT -> AccentPalette(
+        Color(0xFF7BF1C0), Color(0xFF06281A), Color(0xFF1E4634),
+        Color(0xFFC8F7DE), Color(0xFF0B6B45), Color(0xFFB9EFD2),
+        Color(0xFF06301F),
+    )
+    AccentChoice.SKY -> AccentPalette(
+        Color(0xFF8FD3FF), Color(0xFF06283D), Color(0xFF1E3D52),
+        Color(0xFFCFEAFF), Color(0xFF075E8F), Color(0xFFC2E6FF),
+        Color(0xFF06304A),
+    )
+    AccentChoice.VIOLET -> AccentPalette(
+        Color(0xFFCDB4FF), Color(0xFF2A1452), Color(0xFF3D2A63),
+        Color(0xFFE9DFFF), Color(0xFF5B3FA8), Color(0xFFE2D6FF),
+        Color(0xFF2E1A5E),
+    )
+    AccentChoice.ROSE -> AccentPalette(
+        Color(0xFFFFB3C7), Color(0xFF471222), Color(0xFF55263A),
+        Color(0xFFFFDCE6), Color(0xFF9C2B4E), Color(0xFFFFD3DF),
+        Color(0xFF4A1226),
+    )
+    AccentChoice.AMBER -> AccentPalette(
+        Color(0xFFFFD479), Color(0xFF3A2803), Color(0xFF4F3B14),
+        Color(0xFFFFEBC2), Color(0xFF7A5200), Color(0xFFFFE3A3),
+        Color(0xFF3D2A00),
+    )
+}
+
+private fun figmaScheme(
+    dark: Boolean,
+    accentChoice: AccentChoice = AccentChoice.LIME,
+): ColorScheme {
+    val palette = accentPalette(accentChoice)
+    val accent = if (dark) palette.darkPrimary else palette.lightPrimary
     return if (dark) {
         darkColorScheme(
             primary = accent,
-            onPrimary = OnAccent,
-            primaryContainer = AccentContainerDark,
-            onPrimaryContainer = OnAccentContainerDark,
+            onPrimary = palette.onDarkPrimary,
+            primaryContainer = palette.darkContainer,
+            onPrimaryContainer = palette.onDarkContainer,
             secondary = TextDarkSecondary,
             onSecondary = BgDark,
             secondaryContainer = SurfaceDarkVariant,
@@ -61,18 +109,18 @@ private fun figmaScheme(dark: Boolean): ColorScheme {
             onErrorContainer = ErrorDark,
             tertiaryContainer = SurfaceDarkVariant,
             onTertiaryContainer = TextDark,
-            surfaceTint = Accent,
+            surfaceTint = palette.darkPrimary,
             inverseSurface = TextDark,
             inverseOnSurface = BgDark,
-            inversePrimary = AccentOnLight,
+            inversePrimary = palette.lightPrimary,
             scrim = Color.Black,
         )
     } else {
         lightColorScheme(
             primary = accent,
             onPrimary = Color.White,
-            primaryContainer = AccentFillLight,
-            onPrimaryContainer = OnAccentLight,
+            primaryContainer = palette.lightContainer,
+            onPrimaryContainer = palette.onLightContainer,
             secondary = TextLightSecondary,
             onSecondary = Color.White,
             secondaryContainer = SurfaceLightVariant,
@@ -98,10 +146,10 @@ private fun figmaScheme(dark: Boolean): ColorScheme {
             onErrorContainer = Color(0xFF410E0B),
             tertiaryContainer = SurfaceLightVariant,
             onTertiaryContainer = TextLight,
-            surfaceTint = AccentOnLight,
+            surfaceTint = palette.lightPrimary,
             inverseSurface = TextLight,
             inverseOnSurface = BgLight,
-            inversePrimary = Accent,
+            inversePrimary = palette.darkPrimary,
             scrim = Color.Black,
         )
     }
@@ -147,16 +195,43 @@ fun ShirabeTheme(
     var scheme = when {
         dynamicColor && isDynamicColorAvailable() ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> figmaScheme(dark)
+        else -> figmaScheme(dark, prefs.accentChoice)
+    }
+    if (dynamicColor && isDynamicColorAvailable()) {
+        // The accent choice is explicit, so it wins the primary
+        // roles even over Material You (surfaces stay dynamic).
+        val palette = accentPalette(prefs.accentChoice)
+        scheme = scheme.copy(
+            primary = if (dark) palette.darkPrimary else palette.lightPrimary,
+            onPrimary = if (dark) palette.onDarkPrimary else Color.White,
+            primaryContainer = if (dark) {
+                palette.darkContainer
+            } else {
+                palette.lightContainer
+            },
+            onPrimaryContainer = if (dark) {
+                palette.onDarkContainer
+            } else {
+                palette.onLightContainer
+            },
+            surfaceTint = if (dark) palette.darkPrimary else palette.lightPrimary,
+        )
     }
     if (prefs.themeMode == ThemeMode.AMOLED) {
         // True-black background either way; with dynamic color on, the
         // wallpaper accents survive on top of the black surfaces
         // instead of the toggle appearing to do nothing in AMOLED.
         scheme = if (dynamicColor && isDynamicColorAvailable()) {
-            dynamicDarkColorScheme(context).asAmoled()
+            val palette = accentPalette(prefs.accentChoice)
+            dynamicDarkColorScheme(context).asAmoled().copy(
+                primary = palette.darkPrimary,
+                onPrimary = palette.onDarkPrimary,
+                primaryContainer = palette.darkContainer,
+                onPrimaryContainer = palette.onDarkContainer,
+                surfaceTint = palette.darkPrimary,
+            )
         } else {
-            figmaScheme(dark = true).asAmoled()
+            figmaScheme(dark = true, prefs.accentChoice).asAmoled()
         }
     }
 

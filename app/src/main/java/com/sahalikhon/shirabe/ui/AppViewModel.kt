@@ -22,6 +22,8 @@ import com.sahalikhon.shirabe.data.ArtistPage
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.JioSaavn
+import com.sahalikhon.shirabe.data.LastFmScrobbler
+import com.sahalikhon.shirabe.data.SongShare
 import com.sahalikhon.shirabe.data.Lyrics
 import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Repo
@@ -43,7 +45,10 @@ import com.sahalikhon.shirabe.data.db.SavedAlbumEntity
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.data.innertube.StreamError
 import com.sahalikhon.shirabe.data.innertube.StreamResult
+import com.sahalikhon.shirabe.features.Bookmarks
+import com.sahalikhon.shirabe.features.QueueHistory
 import com.sahalikhon.shirabe.features.ResumePositions
+import com.sahalikhon.shirabe.player.FloatingMiniPlayerService
 import com.sahalikhon.shirabe.player.PlaybackService
 import coil.Coil
 import coil.request.ImageRequest
@@ -169,6 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "playlists" -> goRoot(Screen.Playlists)
             "settings" -> goRoot(Screen.Settings)
             "home" -> goRoot(Screen.Home)
+            "nowplaying", "player" -> go(Screen.NowPlaying)
         }
     }
 
@@ -567,6 +573,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _sleepMinutes = MutableStateFlow(0)
     val sleepMinutes: StateFlow<Int> = _sleepMinutes.asStateFlow()
+
+    // ---- player extras pack ----
+    /** A-B repeat points (ms in current song), null = not set. */
+    private val _abStartMs = MutableStateFlow<Long?>(null)
+    val abStartMs: StateFlow<Long?> = _abStartMs.asStateFlow()
+    private val _abEndMs = MutableStateFlow<Long?>(null)
+    val abEndMs: StateFlow<Long?> = _abEndMs.asStateFlow()
+
+    private val _bookmarks = MutableStateFlow<List<Bookmarks.Bookmark>>(emptyList())
+    val bookmarks: StateFlow<List<Bookmarks.Bookmark>> = _bookmarks.asStateFlow()
+
+    private val _queueHistory =
+        MutableStateFlow<List<QueueHistory.Entry>>(emptyList())
+    val queueHistory: StateFlow<List<QueueHistory.Entry>> =
+        _queueHistory.asStateFlow()
+
+    // Last.fm scrobble bookkeeping for the current play instance.
+    private var scrobbleSongId: String? = null
+    private var scrobbleStartedAtSec: Long = 0L
+    private var scrobblePlayedMs: Long = 0L
+    private var scrobbledThisPlay: Boolean = false
     private var sleepJob: Job? = null
 
     private val _lyrics = MutableStateFlow<Lyrics?>(null)
@@ -740,6 +767,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 lastRecordedSongId = song.id
                 lastRecordedAtMs = now
                 viewModelScope.launch { runCatching { repo.recordPlay(song) } }
+                // A-B points belong to one song only.
+                if (song.id != previousId) {
+                    _abStartMs.value = null
+                    _abEndMs.value = null
+                }
+                // Fresh scrobble window for this play instance.
+                scrobbleSongId = song.id
+                scrobbleStartedAtSec = now / 1_000L
+                scrobblePlayedMs = 0L
+                scrobbledThisPlay = false
+                val prefsNow = _prefs.value
+                if (LastFmScrobbler.isConfigured(prefsNow)) {
+                    viewModelScope.launch {
+                        runCatching {
+                            LastFmScrobbler.updateNowPlaying(prefsNow, song)
+                        }
+                    }
+                }
             }
             _lyrics.value = null
         }
@@ -805,7 +850,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         collectSafely(settings.prefs) {
             _prefs.value = it
             _prefsLoaded.value = true
+            if (it.floatingMiniPlayer) {
+                FloatingMiniPlayerService.start(getApplication())
+            }
         }
+        refreshBookmarks()
+        refreshQueueHistory()
         // Even if prefs storage fails entirely, never hang on the
         // blank onboarding gate: open with defaults.
         viewModelScope.launch {
@@ -902,6 +952,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // so process death loses at most a few seconds.
                 if (++ticks % 20 == 0 && _isPlaying.value) {
                     saveResumePosition()
+                }
+                // A-B repeat: jump back to A once B is reached.
+                val abA = _abStartMs.value
+                val abB = _abEndMs.value
+                if (abA != null && abB != null && abB > abA &&
+                    _isPlaying.value && _positionMs.value >= abB
+                ) {
+                    seekTo(abA)
+                }
+                // Last.fm: accumulate real playing time, scrobble
+                // once at half the track or 4 minutes (Last.fm rule,
+                // tracks over 30 seconds only). Seeking does not
+                // count — only time actually played.
+                val scrobbleSong = _currentSong.value
+                if (_isPlaying.value && scrobbleSong != null &&
+                    scrobbleSong.id == scrobbleSongId &&
+                    !scrobbledThisPlay
+                ) {
+                    scrobblePlayedMs += 500L
+                    val durationMs = when {
+                        _durationMs.value > 0L -> _durationMs.value
+                        scrobbleSong.durationSec > 0 ->
+                            scrobbleSong.durationSec * 1_000L
+                        else -> 0L
+                    }
+                    val thresholdMs = minOf(durationMs / 2, 240_000L)
+                    val prefsNow = _prefs.value
+                    if (durationMs > 30_000L &&
+                        scrobblePlayedMs >= thresholdMs &&
+                        LastFmScrobbler.isConfigured(prefsNow)
+                    ) {
+                        scrobbledThisPlay = true
+                        val startedAt = scrobbleStartedAtSec
+                        viewModelScope.launch {
+                            runCatching {
+                                LastFmScrobbler.scrobble(
+                                    prefsNow, scrobbleSong, startedAt,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1101,6 +1192,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Persist the outgoing song's position before switching.
         saveResumePosition()
         cache(songs)
+        // Snapshot multi-song queues for Queue history (replayable).
+        runCatching {
+            QueueHistory.record(getApplication(), songs, startIndex)
+        }
+        refreshQueueHistory()
         playJob?.cancel()
         queueFillJob?.cancel()
         // Generation token: a superseded tap's queue fill must never
@@ -1228,6 +1324,112 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             deltaMs).coerceAtLeast(0L)
         if (duration > 0) target = target.coerceAtMost(duration)
         seekTo(target)
+    }
+
+    // ---- player extras: A-B repeat, bookmarks, queue history, share ----
+
+    /**
+     * One-button A-B repeat: first tap sets A at the current
+     * position, second sets B (loop starts), third clears both.
+     */
+    fun cycleAbRepeat() {
+        val position = _positionMs.value
+        when {
+            _abStartMs.value == null -> {
+                _abStartMs.value = position
+                showMessage("A-B repeat: A set at ${position / 1000}s — tap again to set B")
+            }
+            _abEndMs.value == null -> {
+                if (position <= (_abStartMs.value ?: 0L) + 1_000L) {
+                    showMessage("A-B repeat: B must be after A")
+                } else {
+                    _abEndMs.value = position
+                    showMessage("A-B repeat on: looping the marked section")
+                }
+            }
+            else -> {
+                _abStartMs.value = null
+                _abEndMs.value = null
+                showMessage("A-B repeat off")
+            }
+        }
+    }
+
+    fun refreshBookmarks() {
+        _bookmarks.value = runCatching {
+            Bookmarks.all(getApplication())
+        }.getOrDefault(emptyList())
+    }
+
+    /** Bookmark the current position in the current song. */
+    fun addBookmark() {
+        val song = _currentSong.value ?: return
+        val saved = runCatching {
+            Bookmarks.add(getApplication(), song, _positionMs.value)
+        }.getOrNull()
+        refreshBookmarks()
+        showMessage(
+            if (saved != null) {
+                "Bookmarked at ${_positionMs.value / 1000}s in ${song.title}"
+            } else {
+                "A bookmark already exists near this position"
+            },
+        )
+    }
+
+    fun removeBookmark(bookmark: Bookmarks.Bookmark) {
+        runCatching { Bookmarks.remove(getApplication(), bookmark) }
+        refreshBookmarks()
+    }
+
+    /** Jump to a bookmark, playing its song first when needed. */
+    fun jumpToBookmark(bookmark: Bookmarks.Bookmark) {
+        if (_currentSong.value?.id == bookmark.songId) {
+            seekTo(bookmark.positionMs)
+            runCatching { controller?.play() }
+            return
+        }
+        playSong(bookmark.toSong())
+        // Seek once the new stream reports a duration (bounded wait).
+        viewModelScope.launch {
+            repeat(24) {
+                delay(500)
+                if (_currentSong.value?.id == bookmark.songId &&
+                    _durationMs.value > 0L
+                ) {
+                    seekTo(bookmark.positionMs)
+                    return@launch
+                }
+            }
+        }
+    }
+
+    fun refreshQueueHistory() {
+        _queueHistory.value = runCatching {
+            QueueHistory.all(getApplication())
+        }.getOrDefault(emptyList())
+    }
+
+    fun clearQueueHistory() {
+        runCatching { QueueHistory.clear(getApplication()) }
+        refreshQueueHistory()
+    }
+
+    fun replayQueue(entry: QueueHistory.Entry) {
+        playSongs(entry.songs, entry.startIndex)
+    }
+
+    /**
+     * Resolve the shareable link for [song] (Odesli/song.link, with
+     * a YouTube Music fallback) and hand it to [onReady] on the main
+     * thread so the UI can open the share sheet.
+     */
+    fun shareSongLink(song: Song, onReady: (String?) -> Unit) {
+        viewModelScope.launch {
+            val link = runCatching { SongShare.shareLink(song) }
+                .getOrNull()
+            onReady(link)
+        }
     }
 
     fun jumpToQueue(index: Int) {

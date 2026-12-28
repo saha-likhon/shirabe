@@ -348,6 +348,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 syncFloatingVisualizer()
+                syncFloatingMiniPlayer()
                 checkpointStats()
                 // Throttled inside (1h, toggle-aware); hourly while
                 // the service lives, plus app start in the ViewModel.
@@ -1502,6 +1503,7 @@ class PlaybackService : MediaLibraryService() {
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
             syncFloatingVisualizer()
+            syncFloatingMiniPlayer()
             syncMusicHaptics()
             if (!isPlaying) persistQueue()
         }
@@ -1669,6 +1671,27 @@ class PlaybackService : MediaLibraryService() {
                     stopService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
                 }
             }.onFailure { floatingRunning = false }
+        }
+    }
+
+    /**
+     * Floating mini player overlay: (re)start it while playing when
+     * the toggle is on and overlay permission is granted. The
+     * service itself hides/stops when the toggle turns off, the
+     * permission is revoked, or nothing is loaded; pausing keeps
+     * the card so playback can be resumed from it.
+     */
+    private fun syncFloatingMiniPlayer() {
+        scope.launch {
+            val prefs = runCatching {
+                Settings(this@PlaybackService).current()
+            }.getOrNull() ?: return@launch
+            if (prefs.floatingMiniPlayer &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    AndroidSettings.canDrawOverlays(this@PlaybackService))
+            ) {
+                FloatingMiniPlayerService.start(this@PlaybackService)
+            }
         }
     }
 
