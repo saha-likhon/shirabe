@@ -83,16 +83,49 @@ dependencies {
 gradle.taskGraph.afterTask {
     val f = state.failure
     if (f != null) {
-        var e: Throwable? = f
-        var depth = 0
-        while (e != null && depth < 5) {
-            println(
-                "::error file=app/build.gradle.kts,line=1,title=diag-cause-" +
-                    depth + "::" +
-                    e.toString().replace("\n", "%0A").take(800),
-            )
-            e = e.cause
-            depth++
+        val home = System.getProperty("user.home")
+        var printed = 0
+        val roots = arrayOf(
+            java.io.File(home + "/.gradle/daemon"),
+            java.io.File(home + "/.kotlin/daemon"),
+        )
+        var ri = 0
+        while (ri < roots.size) {
+            val versions = roots[ri].listFiles()
+            if (versions != null) {
+                var vi = 0
+                while (vi < versions.size) {
+                    val logs = versions[vi].listFiles()
+                    if (logs != null) {
+                        var li = 0
+                        while (li < logs.size) {
+                            val file = logs[li]
+                            if (file.name.endsWith(".log") && printed < 40) {
+                                val lines = file.readLines()
+                                var i = 0
+                                while (i < lines.size && printed < 40) {
+                                    val line = lines[i]
+                                    if (line.startsWith("e: ")) {
+                                        println(
+                                            "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
+                                                line.take(800),
+                                        )
+                                        printed++
+                                    }
+                                    i++
+                                }
+                            }
+                            li++
+                        }
+                    }
+                    vi++
+                }
+            }
+            ri++
         }
+        println(
+            "::error file=app/build.gradle.kts,line=1,title=diag-done::printed=" +
+                printed + " task=" + name + " home=" + home,
+        )
     }
 }
