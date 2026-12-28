@@ -262,8 +262,11 @@ object YtMusic {
         return found.map { f ->
             val ft = flat(f.title); val fa = flat(f.artist)
             var p = 0.0
-            if (ft == t) p += 3 else if (t.isNotEmpty() && (t in ft || ft in t)) p += 1.6
-            if (a.isNotEmpty() && (a in fa || fa in a)) p += 2
+            if (t.isEmpty() || ft.isEmpty()) return@map f to 0.0
+            if (ft == t) p += 3 else if (minOf(t.length, ft.length) >= 3 && (t in ft || ft in t)) p += 1.6 else return@map f to 0.0
+            if (a.isNotEmpty() && fa.isNotEmpty()) {
+                if (a in fa || fa in a) p += 2 else return@map f to 0.0
+            }
             if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; else -> -1.0 }
             f to p
         }.maxByOrNull { it.second }?.takeIf { it.second >= 3.0 }?.first
