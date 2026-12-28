@@ -19,6 +19,20 @@ private val Jakarta = FontFamily(
     Font(R.font.jakarta_extrabold, FontWeight.ExtraBold),
 )
 
+/** Hind Siliguri (OFL) for Bengali text; Bebas Neue (OFL) for
+ *  big English lyric lines on share cards. Licences in
+ *  assets/licenses. */
+val HindSiliguri = FontFamily(
+    Font(R.font.hind_siliguri_semibold, FontWeight.SemiBold),
+    Font(R.font.hind_siliguri_bold, FontWeight.Bold),
+)
+
+val BebasNeue = FontFamily(
+    Font(R.font.bebas_neue, FontWeight.Normal),
+)
+
+fun String.hasBengali(): Boolean = any { it in '\u0980'..'\u09FF' }
+
 private val Inter = FontFamily(
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),

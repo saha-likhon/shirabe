@@ -48,6 +48,8 @@ import com.sahalikhon.shirabe.features.LyricsTranslation
 import com.sahalikhon.shirabe.features.LyricsTranslationControls
 import com.sahalikhon.shirabe.features.LyricsTranslator
 import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.ui.theme.HindSiliguri
+import com.sahalikhon.shirabe.ui.theme.hasBengali
 import kotlin.math.abs
 
 /**
@@ -315,6 +317,11 @@ fun LyricsScreen(vm: AppViewModel) {
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     lineHeight = MaterialTheme.typography
                                         .titleLarge.fontSize * 1.35f,
+                                    fontFamily = if (displayText.hasBengali()) {
+                                        HindSiliguri
+                                    } else {
+                                        MaterialTheme.typography.titleLarge.fontFamily
+                                    },
                                 ),
                                 fontWeight = if (isCurrent) {
                                     FontWeight.Bold
@@ -351,7 +358,13 @@ fun LyricsScreen(vm: AppViewModel) {
                                         Text(
                                             translated,
                                             style = MaterialTheme.typography
-                                                .bodyMedium,
+                                                .bodyMedium.copy(
+                                                    fontFamily = if (translated.hasBengali()) {
+                                                        HindSiliguri
+                                                    } else {
+                                                        MaterialTheme.typography.bodyMedium.fontFamily
+                                                    },
+                                                ),
                                             color = dim.copy(
                                                 alpha = alpha * 0.85f,
                                             ),
@@ -384,7 +397,13 @@ fun LyricsScreen(vm: AppViewModel) {
                                 Text(
                                     plainLine,
                                     style = MaterialTheme.typography
-                                        .titleMedium,
+                                        .titleMedium.copy(
+                                            fontFamily = if (plainLine.hasBengali()) {
+                                                HindSiliguri
+                                            } else {
+                                                MaterialTheme.typography.titleMedium.fontFamily
+                                            },
+                                        ),
                                 )
                                 val translatedLine =
                                     translation?.takeIf { translationSongId == song?.id }?.lines?.getOrNull(index)
