@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -68,6 +69,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.DeviceMusic
@@ -156,10 +159,11 @@ fun SettingsHome(vm: AppViewModel) {
                 )
             },
             navigationIcon = {
-                if (section != null) {
-                    IconButton(onClick = { section = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
+                // Section -> hub; hub -> previous screen.
+                IconButton(onClick = {
+                    if (section != null) section = null else vm.back()
+                }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
         )
@@ -168,10 +172,15 @@ fun SettingsHome(vm: AppViewModel) {
         if (current == null) {
             SettingsHubList(onOpen = { section = it })
         } else {
+            // Each section keeps its own scroll position.
+            val sectionScroll = rememberSaveable(
+                current,
+                saver = ScrollState.Saver,
+            ) { ScrollState(0) }
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(sectionScroll)
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
