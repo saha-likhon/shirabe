@@ -42,7 +42,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/desktop-home.png" width="100%" alt="1-wave desktop Home with My station and Play it again"></td>
+<td width="50%" valign="top" align="center"><strong>1-wave 2.0.3 desktop Home, Good night</strong><br><br><img src="docs/images/desktop-home-203.png" width="100%" alt="1-wave 2.0.3 desktop Home, Good night"></td>
 <td width="50%" valign="top" align="center"><strong>Discover</strong><br><br><img src="docs/images/desktop-discover.png" width="100%" alt="1-wave desktop recommendations, Because you played Akhil"></td>
 </tr>
 <tr>
