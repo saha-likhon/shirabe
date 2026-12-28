@@ -95,6 +95,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,6 +131,7 @@ import com.sahalikhon.shirabe.features.AdaptiveContent
 import com.sahalikhon.shirabe.features.ConcertInfoSection
 import com.sahalikhon.shirabe.features.LinkDownloads
 import com.sahalikhon.shirabe.features.PasteLinkBar
+import com.sahalikhon.shirabe.features.PlayingIndicator
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
 import java.util.Calendar
@@ -410,33 +412,78 @@ fun SongRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val likedIds by vm.likedIds.collectAsState()
-    val liked = song.id in likedIds
-    val resolvingSongId by vm.resolvingSongId.collectAsState()
-    val resolving = resolvingSongId == song.id
+    // derivedStateOf booleans: a row recomposes only when ITS liked /
+    // resolving / current / playing state flips, not on every
+    // liked-set or song change across the whole list (item 27).
+    val likedIdsState = vm.likedIds.collectAsState()
+    val liked by remember(song.id, likedIdsState) {
+        derivedStateOf { song.id in likedIdsState.value }
+    }
+    val resolvingSongIdState = vm.resolvingSongId.collectAsState()
+    val resolving by remember(song.id, resolvingSongIdState) {
+        derivedStateOf { resolvingSongIdState.value == song.id }
+    }
+    val currentSongState = vm.currentSong.collectAsState()
+    val isCurrent by remember(song.id, currentSongState) {
+        derivedStateOf { currentSongState.value?.id == song.id }
+    }
+    val isPlayingState = vm.isPlaying.collectAsState()
+    val showPlaying by remember(isCurrent, isPlayingState) {
+        derivedStateOf { isCurrent && isPlayingState.value }
+    }
+    val supportingText = remember(song.artist, song.durationSec) {
+        listOf(song.artist, formatDuration(song.durationSec))
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+    }
     var menuOpen by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
 
     ListItem(
         modifier = modifier.clickable { onClick() },
         leadingContent = {
-            AsyncImage(
-                model = song.artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            )
+            Box {
+                AsyncImage(
+                    model = song.artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                if (isCurrent) {
+                    // Animated equalizer overlay on the current
+                    // song's cover (still bars when paused).
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(3.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surface
+                                    .copy(alpha = 0.78f),
+                            )
+                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                    ) {
+                        PlayingIndicator(isPlaying = showPlaying)
+                    }
+                }
+            }
         },
         headlineContent = {
-            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                song.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (isCurrent) FontWeight.Bold
+                else FontWeight.Normal,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
+            )
         },
         supportingContent = {
             Text(
-                listOf(song.artist, formatDuration(song.durationSec))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" • "),
+                supportingText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

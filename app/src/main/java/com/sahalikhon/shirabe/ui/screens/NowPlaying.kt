@@ -49,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -76,6 +75,10 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.features.PlayingIndicator
+import com.sahalikhon.shirabe.features.WaveformSeekBar
+import com.sahalikhon.shirabe.features.rememberWaveformPeaks
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
 import kotlinx.coroutines.delay
@@ -239,7 +242,11 @@ fun NowPlayingScreen(vm: AppViewModel) {
                             Text(item.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
                         trailingContent = {
-                            Row {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (index == queueIndex) {
+                                    PlayingIndicator(isPlaying = isPlaying)
+                                    Spacer(Modifier.width(4.dp))
+                                }
                                 IconButton(
                                     enabled = index > 0,
                                     onClick = { vm.moveQueue(index, index - 1) },
@@ -403,7 +410,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
         }
 
         Column(Modifier.padding(horizontal = 24.dp)) {
-            SeekSection(vm)
+            SeekSection(vm, current)
             Spacer(Modifier.height(8.dp))
 
             // Chip row: Up Next / seek steps / speed / pitch / reverse.
@@ -573,7 +580,10 @@ private fun formatSpeed(speed: Float): String =
  * figures: no layout shift while scrubbing.
  */
 @Composable
-private fun SeekSection(vm: AppViewModel) {
+private fun SeekSection(vm: AppViewModel, song: Song) {
+    // Waveform peaks for local/downloaded songs; null (online) keeps
+    // the plain slider inside WaveformSeekBar.
+    val peaks = rememberWaveformPeaks(song)
     val positionMs by vm.positionMs.collectAsState()
     val durationMs by vm.durationMs.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
@@ -620,28 +630,33 @@ private fun SeekSection(vm: AppViewModel) {
     }
 
     val shownMs = if (scrubbing) (scrubValue * duration).toLong() else displayMs
-    Slider(
+    WaveformSeekBar(
         // Unknown duration (stream not ready): seeking is meaningless.
         enabled = durationMs > 0L,
-        value = if (durationMs <= 0L) {
+        progress = if (durationMs <= 0L) {
             0f
         } else if (scrubbing) {
             scrubValue
         } else {
             (displayMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
         },
-        onValueChange = {
-            scrubbing = true
-            scrubValue = it
+        peaks = peaks,
+        onScrubChange = { fraction ->
+            if (fraction != null) {
+                scrubbing = true
+                scrubValue = fraction
+            } else {
+                scrubbing = false
+            }
         },
-        onValueChangeFinished = {
-            val target = (scrubValue * duration).toLong()
+        onSeek = { fraction ->
+            // Seek once, on release, exactly as the old slider did;
+            // the target stays displayed until the player catches up.
+            val target = (fraction * duration).toLong()
             pendingSeekMs = target
             displayMs = target
             vm.seekTo(target)
-            scrubbing = false
         },
-        valueRange = 0f..1f,
     )
     Row(Modifier.fillMaxWidth()) {
         Text(

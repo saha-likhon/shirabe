@@ -1053,6 +1053,15 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         },
     )
     SettingsSwitchRow(
+        title = "Resume long songs",
+        description = "Songs longer than 10 minutes restart where " +
+            "you left off instead of from the beginning.",
+        checked = prefs.resumeLongSongs,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setResumeLongSongs(v) }
+        },
+    )
+    SettingsSwitchRow(
         title = "Music haptics",
         description = "Gentle vibration in time with the music " +
             "while a song plays.",
