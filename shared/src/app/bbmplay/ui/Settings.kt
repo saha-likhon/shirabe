@@ -57,26 +57,26 @@ interface CarOptions {
 /** One subject of the settings, with its sign. */
 private class Subject(val id: String, val name: String, val icon: ImageVector, val now: String = "") {
     val summary get() = when (id) {
-        "Look" -> "Theme, font, accent colour and effects"
-        "Player" -> "Cover art, record and orbit styles"
-        "Lyrics" -> "Language, text size and timing"
-        "Sound" -> "App volume, streaming quality and Studio"
+        "Look" -> "Theme, font and colours"
+        "Player" -> "Artwork and player style"
+        "Lyrics" -> "Language, size and timing"
+        "Sound" -> "Volume, quality and Studio"
         "Car" -> "Android Auto and playback"
-        "Music" -> "Country, recommendations and servers"
+        "Music" -> "Region, discovery and servers"
         "Network" -> "DNS and hostname privacy"
-        "Downloads" -> "Quality, storage and offline cache"
+        "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
-        "Look" -> "light dark black amoled color glass touch like typography typeface family figtree serif sans monospace"
-        "Player" -> "vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree serif sans monospace"
+        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
-        "Sound" -> "equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
+        "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
-        "Music" -> "region charts radio explicit covers playlists import spotify navidrome subsonic"
+        "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
-        "Downloads" -> "folder location wifi wi-fi clear memory files"
+        "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
         else -> "install background download check"
     }
@@ -288,40 +288,110 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             "Backup" -> Color(0xFF4055AD)
             else -> Color(0xFF526272)
         }
-        Box(Modifier.size(36.dp).background(tint, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-            Ic(x.icon, 22.dp, Color.White)
+        val ink = lerp(p.text, tint, if (p.dark) 0.26f else 0.58f)
+        Box(
+            Modifier.size(if (both) 36.dp else 42.dp)
+                .background(tint.copy(if (p.dark) 0.20f else 0.075f), CircleShape)
+                .border(1.dp, lerp(p.line, ink, 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Ic(x.icon, if (both) 21.dp else 23.dp, ink)
         }
     }
+    @Composable fun Brand(modifier: Modifier) {
+        val shape = RoundedCornerShape(26.dp)
+        Column(
+            modifier.fillMaxWidth().tap(shape, label = "About 1-wave") { app.nav.go(Page.About) }
+                .background(p.panel, shape)
+                .background(Brush.linearGradient(listOf(p.glow.copy(0.18f), p.second.copy(0.08f))), shape)
+                .border(1.dp, p.line, shape).padding(if (both) 14.dp else 18.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Logo(if (both) 44.dp else 58.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    T("1-wave", Type.head)
+                    Spacer(Modifier.height(3.dp))
+                    Premium(size = 11f)
+                }
+                Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.soft)
+            }
+            T("Made by " + MAKER, Type.small, Modifier.padding(top = 10.dp), p.soft, lines = 2)
+        }
+    }
+    val lastCategory = remember { mutableStateOf<FocusRequester?>(null) }
     @Composable fun CategoryRow(x: Subject, last: Boolean) {
-        Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(18.dp), sink = 0.985f, label = x.name) {
+        val chosen = both && x.id == here?.id
+        val shape = RoundedCornerShape(18.dp)
+        val handle = remember { FocusRequester() }
+        val touch = Modifier.fillMaxWidth().focusRequester(handle).onFocusChanged {
+            if (it.isFocused) lastCategory.value = handle
+        }.tap(shape, sink = 0.985f, role = if (both) Role.Tab else Role.Button, label = x.name) {
             choose(x)
-        }.heightIn(min = 68.dp).padding(start = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+        }.semantics { if (both) selected = chosen }
+        Row(
+            touch.background(if (chosen) p.accent.copy(if (p.dark) 0.19f else 0.10f) else Color.Transparent, shape)
+                .heightIn(min = if (both) 62.dp else 72.dp)
+                .padding(start = if (both) 9.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             CategoryIcon(x)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(if (both) 10.dp else 14.dp))
             Row(Modifier.weight(1f).drawBehind {
-                if (!last) drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            }.padding(top = 12.dp, bottom = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!last && !chosen) drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }.padding(vertical = if (both) 9.dp else 12.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T(x.name, Type.item, lines = 2)
-                    T(x.summary, Type.small, Modifier.padding(top = 3.dp), color = p.soft, lines = 3)
+                    T(x.summary, Type.small, Modifier.padding(top = 2.dp), color = p.soft, lines = 3)
                 }
-                Spacer(Modifier.width(8.dp))
-                Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint)
+                if (!both || chosen) {
+                    Spacer(Modifier.width(6.dp))
+                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, if (chosen) p.accent else p.soft)
+                }
             }
         }
     }
-
-
-    if (both) Row(Modifier.fillMaxSize()) { val edge = side(); val sh = CircleShape
-        Column(Modifier.width(if (form == Form.Tv) 304.dp else 300.dp).fillMaxHeight().roll().padding(pads()).padding(start = edge)) { T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() }); SearchSettings(Modifier.padding(bottom = 12.dp)); if (visible.isEmpty()) NoMatches(); if (terms.isEmpty() && app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true); if (terms.isEmpty()) { if (form != Form.Tv) AboutRow(Modifier.padding(bottom = 12.dp), slim = true) else Row(Modifier.fillMaxWidth().tap(sh, label = "About 1-wave") { app.nav.go(Page.About) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Logo(30.dp); Spacer(Modifier.width(13.dp)); T("About 1-wave", Type.item) } }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { visible.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { choose(x) }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 8.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
+    @Composable fun CategoryPanel(title: String, entries: List<Subject>, modifier: Modifier = Modifier) {
+        Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
+                Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
+            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(4.dp)) {
+                entries.forEachIndexed { i, x -> key(x.id) { CategoryRow(x, i == entries.lastIndex) } }
+            }
+        }
+    }
+    if (both) Row(Modifier.fillMaxSize()) {
+        val edge = side()
+        Column(
+            Modifier.width(if (form == Form.Tv) 312.dp else 308.dp).fillMaxHeight()
+                .roll().padding(pads()).padding(start = edge).focusGroup()
+        ) {
+            T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() })
+            SearchSettings(Modifier.padding(bottom = 12.dp))
+            if (terms.isEmpty()) {
+                if (app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true)
+                Brand(Modifier.padding(bottom = 6.dp))
+            }
+            if (visible.isEmpty()) NoMatches()
+            visible.groupBy { it.group }.forEach { (name, entries) ->
+                key(name) { CategoryPanel(name, entries) }
+            }
+        }
         // With a mouse or a finger all of it is one page: whoever goes on moving comes to the next section, and the list at the side keeps up. A remote has one section at a time.
         if (form != Form.Tv) { val st = rememberLazyListState(subjects.indexOf(here).coerceAtLeast(0))
             // The section that has reached the upper third is the one that is read; at the very end it is the last.
             LaunchedEffect(st) { snapshotFlow { if (!st.isScrollInProgress) null else if (!st.canScrollForward) subjects.lastIndex else { val i = st.layoutInfo; val line = i.viewportStartOffset + (i.viewportEndOffset - i.viewportStartOffset) / 3; i.visibleItemsInfo.lastOrNull { it.offset <= line }?.index ?: 0 } }.collect { i -> if (i != null && !going.value) subjects.getOrNull(i)?.let { open = it.id } } }
             LaunchedEffect(jump.value) { val i = jump.value?.first ?: return@LaunchedEffect; going.value = true; try { if (still || kotlin.math.abs(i - st.firstVisibleItemIndex) > 1) st.scrollToItem(i) else st.animateScrollToItem(i) } finally { going.value = false } }
             Rows(Modifier.weight(1f).fillMaxHeight(), st, pads()) { items(subjects.size, key = { subjects[it].id }) { i -> Column(if (i == subjects.lastIndex) Modifier.fillParentMaxHeight(0.6f) else Modifier.padding(bottom = 18.dp)) { PageTop(subjects[i].name, false); Body(subjects[i].id) } } } }
-        else AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) } }
+        else {
+            var inDetails by remember { mutableStateOf(false) }
+            OnBack(inDetails && lastCategory.value != null) {
+                val restored = runCatching { lastCategory.value?.requestFocus() == true }.getOrDefault(false)
+                if (!restored) runCatching { searchFocus.requestFocus() }
+            }
+            AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight().onFocusChanged { inDetails = it.hasFocus }.focusGroup(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) }
+        }
+    }
     else {
         val list = rememberLazyListState()
         OnBack(here != null) { open = "" }
@@ -361,19 +431,11 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                     item("search") { SearchSettings(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
                     if (terms.isEmpty()) {
                         if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
-                        item("about") { AboutRow(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                        item("about") { Brand(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
                     }
                     if (visible.isEmpty()) item("none") { NoMatches() }
                     visible.groupBy { it.group }.forEach { (title, entries) ->
-                        item(title) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 9.dp)) {
-                                T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
-                                    Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
-                                Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp))) {
-                                    entries.forEachIndexed { k, y -> key(y.id) { CategoryRow(y, k == entries.lastIndex) } }
-                                }
-                            }
-                        }
+                        item(title) { CategoryPanel(title, entries, Modifier.padding(horizontal = side())) }
                     }
                 }
             }
