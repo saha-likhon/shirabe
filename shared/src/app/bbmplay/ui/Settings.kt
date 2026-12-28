@@ -57,31 +57,34 @@ interface CarOptions {
 /** One subject of the settings, with its sign. */
 private class Subject(val id: String, val name: String, val icon: ImageVector, val now: String = "") {
     val summary get() = when (id) {
-        "Look" -> "Theme, font, accent colour and effects"
-        "Player" -> "Cover art, record and orbit styles"
-        "Lyrics" -> "Language, text size and timing"
-        "Sound" -> "App volume, streaming quality and Studio"
+        "Look" -> "Theme, font and colours"
+        "Player" -> "Artwork and player style"
+        "Lyrics" -> "Language, size and timing"
+        "Sound" -> "Volume, quality and Studio"
         "Car" -> "Android Auto and playback"
-        "Music" -> "Country, recommendations and servers"
-        "Downloads" -> "Quality, storage and offline cache"
+        "Music" -> "Region, discovery and servers"
+        "Network" -> "DNS and hostname privacy"
+        "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
-        "Look" -> "light dark black amoled color glass touch like typography typeface family figtree serif sans monospace"
-        "Player" -> "vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree serif sans monospace"
+        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
-        "Sound" -> "equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
+        "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
-        "Music" -> "region charts radio explicit covers playlists import spotify navidrome subsonic"
-        "Downloads" -> "folder location wifi wi-fi clear memory files"
+        "Music" -> "country recommendations region charts radio explicit covers playlists import spotify navidrome subsonic"
+        "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
+        "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
         else -> "install background download check"
     }
     val group get() = when (id) {
         "Look", "Player", "Lyrics" -> "Personalisation"
         "Car", "Sound", "Music" -> "Listening"
-        else -> "Storage, privacy and updates"
+        "Downloads", "Network", "Backup" -> "Storage and privacy"
+        else -> "About this app"
     }
     fun matches(terms: List<String>): Boolean {
         val index = listOf(name, summary, keywords, now, group).joinToString(" ")
@@ -118,9 +121,10 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     val sc = rememberCoroutineScope(); val both = LocalWide.current
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
+        Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
-    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
+    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier.reflectiveRim(RoundedCornerShape(26.dp), p.dark), radius = 26.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
     // One subject: nothing to wade through.
     @Composable fun Body(part: String) { key(part) {
@@ -208,6 +212,17 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             if (part == "Downloads") {
                 item { Group("Storage and quality") { Choice("Quality of downloads", Quality.entries.map { it.label }, s.downloads.ordinal) { i -> set { it.copy(downloads = Quality.entries[i]) } }; if (form == Form.Phone) Toggle("Only on Wi-Fi", "", s.downloadWifi) { set { it.copy(downloadWifi = !it.downloadWifi) } }; run { val menu = LocalMenu.current; val now by produceState("", s.downloadPlace) { value = withContext(Dispatchers.IO) { app.platform.placed(s.downloadPlace).name } }; Go("Download location", now, Icons.Rounded.Folder) { menu(Menu.Where) } }; Choice("Simultaneous downloads", listOf("1", "2", "3", "4"), s.downloadMany - 1, "More is quicker on a fast line") { i -> set { it.copy(downloadMany = i + 1) } }; val sizes = listOf(256, 512, 1024, 2048, 5120, 10240); Choice("Playback cache size", sizes.map { if (it < 1024) "$it MB" else "${it / 1024} GB" }, sizes.indexOf(s.cacheMb), "Songs you heard play again without the network") { i -> set { it.copy(cacheMb = sizes[i]) } }; var used by remember { mutableStateOf<Long?>(null) }; LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { app.songs.size } }; Go("Clear playback cache", used?.let { "${it shr 20} MB in use" }, Icons.Rounded.CleaningServices) { app.songs.clear(); used = 0; app.say("Emptied") } } }
             }
+            if (part == "Network") {
+                item {
+                    Group("Name resolution") {
+                        Choice("DNS", DnsMode.entries.map { it.label }, s.dns.ordinal) { i ->
+                            app.library.settings { it.copy(dns = DnsMode.entries[i]) }
+                        }
+                        T("Applies to new app lookups. HTTPS shares public hostnames with the selected provider. Local names use device DNS.",
+                            Type.small, Modifier.padding(horizontal = 20.dp, vertical = 14.dp), color = p.soft, lines = 8)
+                    }
+                }
+            }
             if (part == "Backup") {
                 item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("1-wave backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a 1-wave backup") } } } }  } }
             }
@@ -218,7 +233,15 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                         Toggle("Download in the background", if (form == Form.Phone) "On Wi-Fi. You only have to touch Install" else "You only have to choose Install", s.updateLoad) { set { it.copy(updateLoad = !it.updateLoad) } } } } }
             }
     } }
-    @Composable fun Detail(x: Subject, modifier: Modifier) = key(x.id) { Rows(modifier, contentPadding = pads()) { item { PageTop(x.name, !both) }; item { Column { Body(x.id) } } } }
+    @Composable fun panelInsets() = if (both) pads() else PaddingValues(
+        top = 4.dp, bottom = LocalFoot.current + 24.dp
+    )
+    @Composable fun Detail(x: Subject, modifier: Modifier) = key(x.id) {
+        Rows(modifier, contentPadding = panelInsets()) {
+            if (both) item { PageTop(x.name, false) }
+            item { Column { Body(x.id) } }
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val terms = query.trim().split(' ').filter { it.isNotBlank() }
     val visible = subjects.filter { it.matches(terms) }
@@ -233,8 +256,17 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         query = ""
         focus.clearFocus()
     }
+    val searchFocus = remember { FocusRequester() }
+    var find by remember { mutableStateOf(false) }
     @Composable fun SearchSettings(modifier: Modifier) {
-        Field(query, "Search settings", modifier.fillMaxWidth(), onDone = {
+        LaunchedEffect(find) {
+            if (find) {
+                withFrameMillis { }
+                runCatching { searchFocus.requestFocus() }
+                find = false
+            }
+        }
+        Field(query, "Search settings", modifier.fillMaxWidth(), focus = searchFocus, onDone = {
             if (visible.size == 1) choose(visible.first())
             else if (form == Form.Tv) focus.moveFocus(FocusDirection.Down)
             else focus.clearFocus()
@@ -252,62 +284,158 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             "Car" -> Color(0xFF475566)
             "Music" -> Color(0xFFB3411B)
             "Downloads" -> Color(0xFF087761)
+            "Network" -> Color(0xFF126A97)
             "Backup" -> Color(0xFF4055AD)
             else -> Color(0xFF526272)
         }
-        Box(Modifier.size(36.dp).background(tint, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-            Ic(x.icon, 22.dp, Color.White)
+        val ink = lerp(p.text, tint, if (p.dark) 0.26f else 0.58f)
+        Box(
+            Modifier.size(if (both) 36.dp else 42.dp)
+                .background(tint.copy(if (p.dark) 0.20f else 0.075f), CircleShape)
+                .border(1.dp, lerp(p.line, ink, 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Ic(x.icon, if (both) 21.dp else 23.dp, ink)
         }
     }
+    @Composable fun Brand(modifier: Modifier) {
+        val shape = RoundedCornerShape(26.dp)
+        Column(
+            modifier.fillMaxWidth().tap(shape, label = "About 1-wave") { app.nav.go(Page.About) }
+                .background(p.panel, shape)
+                .background(Brush.linearGradient(listOf(p.glow.copy(0.18f), p.second.copy(0.08f))), shape)
+                .border(1.dp, p.line, shape).padding(if (both) 14.dp else 18.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Logo(if (both) 44.dp else 58.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    T("1-wave", Type.head)
+                    Spacer(Modifier.height(3.dp))
+                    Premium(size = 11f)
+                }
+                Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.soft)
+            }
+            T("Made by " + MAKER, Type.small, Modifier.padding(top = 10.dp), p.soft, lines = 2)
+        }
+    }
+    val lastCategory = remember { mutableStateOf<FocusRequester?>(null) }
     @Composable fun CategoryRow(x: Subject, last: Boolean) {
-        Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(18.dp), sink = 0.985f, label = x.name) {
+        val chosen = both && x.id == here?.id
+        val shape = RoundedCornerShape(24.dp)
+        val handle = remember { FocusRequester() }
+        val touch = Modifier.fillMaxWidth().focusRequester(handle).onFocusChanged {
+            if (it.isFocused) lastCategory.value = handle
+        }.tap(shape, sink = 0.985f, role = if (both) Role.Tab else Role.Button, label = x.name) {
             choose(x)
-        }.heightIn(min = 76.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        }.semantics { if (both) selected = chosen }
+        Row(
+            touch.then(if (chosen) Modifier.background(if (p.dark) Color(0x88476880) else Color(0x889EC6EA), shape).reflectiveRim(shape, p.dark) else Modifier)
+                .heightIn(min = if (both) 62.dp else 72.dp)
+                .padding(start = if (both) 9.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             CategoryIcon(x)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(if (both) 10.dp else 14.dp))
             Row(Modifier.weight(1f).drawBehind {
-                if (!last) drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            }.padding(top = 14.dp, bottom = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!last && !chosen) drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }.padding(vertical = if (both) 9.dp else 12.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T(x.name, Type.item, lines = 2)
-                    T(x.summary, Type.small, Modifier.padding(top = 3.dp), color = p.soft, lines = 3)
+                    T(x.summary, Type.small, Modifier.padding(top = 2.dp), color = p.soft, lines = 3)
                 }
-                Spacer(Modifier.width(8.dp))
-                Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint)
+                if (!both || chosen) {
+                    Spacer(Modifier.width(6.dp))
+                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, if (chosen) p.accent else p.soft)
+                }
             }
         }
     }
-
-
-    if (both) Row(Modifier.fillMaxSize()) { val edge = side(); val sh = CircleShape
-        Column(Modifier.width(if (form == Form.Tv) 304.dp else 300.dp).fillMaxHeight().roll().padding(pads()).padding(start = edge)) { T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() }); SearchSettings(Modifier.padding(bottom = 12.dp)); if (visible.isEmpty()) NoMatches(); if (terms.isEmpty() && app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true); if (terms.isEmpty()) { if (form != Form.Tv) AboutRow(Modifier.padding(bottom = 12.dp), slim = true) else Row(Modifier.fillMaxWidth().tap(sh, label = "About 1-wave") { app.nav.go(Page.About) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Logo(30.dp); Spacer(Modifier.width(13.dp)); T("About 1-wave", Type.item) } }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { visible.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { choose(x) }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 8.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
+    @Composable fun CategoryPanel(title: String, entries: List<Subject>, modifier: Modifier = Modifier) {
+        Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
+                Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
+            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).padding(6.dp)) {
+                entries.forEachIndexed { i, x -> key(x.id) { CategoryRow(x, i == entries.lastIndex) } }
+            }
+        }
+    }
+    if (both) Row(Modifier.fillMaxSize()) {
+        val edge = side()
+        Column(
+            Modifier.width(if (form == Form.Tv) 312.dp else 308.dp).fillMaxHeight()
+                .roll().padding(pads()).padding(start = edge).focusGroup()
+        ) {
+            T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() })
+            SearchSettings(Modifier.padding(bottom = 12.dp))
+            if (terms.isEmpty()) {
+                if (app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true)
+                Brand(Modifier.padding(bottom = 6.dp))
+            }
+            if (visible.isEmpty()) NoMatches()
+            visible.groupBy { it.group }.forEach { (name, entries) ->
+                key(name) { CategoryPanel(name, entries) }
+            }
+        }
         // With a mouse or a finger all of it is one page: whoever goes on moving comes to the next section, and the list at the side keeps up. A remote has one section at a time.
         if (form != Form.Tv) { val st = rememberLazyListState(subjects.indexOf(here).coerceAtLeast(0))
             // The section that has reached the upper third is the one that is read; at the very end it is the last.
             LaunchedEffect(st) { snapshotFlow { if (!st.isScrollInProgress) null else if (!st.canScrollForward) subjects.lastIndex else { val i = st.layoutInfo; val line = i.viewportStartOffset + (i.viewportEndOffset - i.viewportStartOffset) / 3; i.visibleItemsInfo.lastOrNull { it.offset <= line }?.index ?: 0 } }.collect { i -> if (i != null && !going.value) subjects.getOrNull(i)?.let { open = it.id } } }
             LaunchedEffect(jump.value) { val i = jump.value?.first ?: return@LaunchedEffect; going.value = true; try { if (still || kotlin.math.abs(i - st.firstVisibleItemIndex) > 1) st.scrollToItem(i) else st.animateScrollToItem(i) } finally { going.value = false } }
             Rows(Modifier.weight(1f).fillMaxHeight(), st, pads()) { items(subjects.size, key = { subjects[it].id }) { i -> Column(if (i == subjects.lastIndex) Modifier.fillParentMaxHeight(0.6f) else Modifier.padding(bottom = 18.dp)) { PageTop(subjects[i].name, false); Body(subjects[i].id) } } } }
-        else AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) } }
-    else { OnBack(here != null) { open = "" }; val list = rememberLazyListState()
-        AnimatedContent(here?.id.orEmpty(), Modifier.fillMaxSize().sweep(steps = false) { w -> w < 0 && app.nav.back() }, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val w = if (targetState.isEmpty()) -1 else 1; (slideInHorizontally(spring(0.95f, 420f)) { (if (w > 0) it else it / 4) * w } + fadeIn(tween(160))) togetherWith (slideOutHorizontally(spring(1f, 420f)) { -(if (w > 0) it / 4 else it) * w } + fadeOut(tween(180))) } }, label = "subject") { id -> val x = subjects.firstOrNull { it.id == id }
-            if (x != null) Detail(x, Modifier.fillMaxSize()) else Rows(Modifier.fillMaxSize(), list, pads()) {
-                item("header") { PageTop("Settings") }
-                item("search") { SearchSettings(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
-                if (terms.isEmpty()) {
-                    if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
-                    item("about") { AboutRow(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+        else {
+            var inDetails by remember { mutableStateOf(false) }
+            OnBack(inDetails && lastCategory.value != null) {
+                val restored = runCatching { lastCategory.value?.requestFocus() == true }.getOrDefault(false)
+                if (!restored) runCatching { searchFocus.requestFocus() }
+            }
+            AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight().onFocusChanged { inDetails = it.hasFocus }.focusGroup(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) }
+        }
+    }
+    else {
+        val list = rememberLazyListState()
+        OnBack(here != null) { open = "" }
+        // Keep the top level and search reachable even inside a long settings page.
+        Column(Modifier.fillMaxSize().padding(top = LocalHead.current)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp)
+                    .pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RoundB(Icons.AutoMirrored.Rounded.ArrowBack,
+                    if (here != null) "Back to settings" else if (query.isNotEmpty()) "Clear search" else "Back",
+                    48.dp, 24.dp, color = p.accent) {
+                    focus.clearFocus()
+                    when {
+                        here != null -> open = ""
+                        query.isNotEmpty() -> query = ""
+                        else -> app.nav.back()
+                    }
                 }
-                if (visible.isEmpty()) item("none") { NoMatches() }
-                visible.groupBy { it.group }.forEach { (title, entries) ->
-                    item(title) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 9.dp)) {
-                            T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
-                                Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
-                            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp))) {
-                                entries.forEachIndexed { k, y -> key(y.id) { CategoryRow(y, k == entries.lastIndex) } }
-                            }
-                        }
+                Column(Modifier.weight(1f).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (here != null && !LocalLow.current) T("Settings", Type.tag, color = p.soft)
+                    T(here?.name ?: "Settings", Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                        Modifier.semantics { heading() }, lines = 2, align = TextAlign.Center)
+                }
+                RoundB(Icons.Rounded.Search, "Find a setting", 48.dp, 23.dp, color = p.accent) {
+                    open = ""
+                    find = true
+                }
+            }
+            LaunchedEffect(find, here?.id) {
+                if (find && here == null) list.scrollToItem(0)
+            }
+            AnimatedContent(here?.id.orEmpty(), Modifier.fillMaxWidth().weight(1f).sweep(steps = false) { w -> w < 0 && app.nav.back() }, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val w = if (targetState.isEmpty()) -1 else 1; (slideInHorizontally(spring(0.95f, 420f)) { (if (w > 0) it else it / 4) * w } + fadeIn(tween(160))) togetherWith (slideOutHorizontally(spring(1f, 420f)) { -(if (w > 0) it / 4 else it) * w } + fadeOut(tween(180))) } }, label = "subject") { id -> val x = subjects.firstOrNull { it.id == id }
+                if (x != null) Detail(x, Modifier.fillMaxSize()) else Rows(Modifier.fillMaxSize(), list, panelInsets()) {
+                    item("search") { SearchSettings(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                    if (terms.isEmpty()) {
+                        if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
+                        item("about") { Brand(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                    }
+                    if (visible.isEmpty()) item("none") { NoMatches() }
+                    visible.groupBy { it.group }.forEach { (title, entries) ->
+                        item(title) { CategoryPanel(title, entries, Modifier.padding(horizontal = side())) }
                     }
                 }
             }

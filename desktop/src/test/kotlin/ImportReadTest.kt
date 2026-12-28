@@ -7,6 +7,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ImportReadTest {
+    @Test fun structuredCreditsKeepPublicSongsInOrder() {
+        val html = """<script type="application/ld+json">{"@type":"MusicPlaylist","name":"Demo","track":{"itemListElement":[{"item":{"@type":"MusicRecording","name":"First","duration":"PT2M5S","byArtist":{"name":"Artist"}}},{"item":{"@type":"MusicRecording","name":"Second"}}]}}</script>"""
+        val result = Import.publicCredits(html, "Gaana")
+        assertEquals(listOf("First", "Second"), result.wanted.map { it.title })
+        assertEquals("Artist", result.wanted.first().artist)
+        assertEquals(125, result.wanted.first().seconds)
+        assertNull(Import.service("https://gaana.com.example.org/song/track"))
+        assertTrue(runCatching { Import.publicCredits("<html></html>", "Gaana") }.isFailure)
+    }
+
     @Test fun validateHostsBeforeReadingMetadata() {
         assertNull(Import.service("https://open.spotify.com.attacker.example/playlist/foo"))
         assertNull(Import.service("https://open.spotify.com@localhost/playlist/foo"))

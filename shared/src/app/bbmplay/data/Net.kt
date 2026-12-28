@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cache
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -20,28 +21,59 @@ import java.util.concurrent.TimeUnit
 
 class HttpError(val code: Int, url: String) : IOException("$code from ${url.substringAfter("//").substringBefore('/')}")
 
-/** The app's own connections. Nothing here reports to anyone: only the services that a page needs are asked. */
+/** Keep local addresses and private music servers on the device's resolver. */
+internal class AppDns(
+    private val system: Dns,
+    private val encrypted: (DnsMode) -> Dns,
+) : Dns {
+    private data class Policy(val mode: DnsMode, val server: String?)
+    @Volatile private var policy = Policy(DnsMode.System, null)
+    private val localSuffixes = setOf("local", "localhost", "lan", "home", "internal", "intranet",
+        "corp", "private", "localdomain", "arpa", "onion", "invalid", "test")
+
+    fun configure(mode: DnsMode, serverUrl: String) {
+        policy = Policy(mode, serverUrl.toHttpUrlOrNull()?.host?.trimEnd('.'))
+    }
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        val active = policy
+        if (active.mode == DnsMode.System) return system.lookup(hostname)
+        val host = hostname.trimEnd('.').lowercase()
+        if (host == active.server || '.' !in host || ':' in host ||
+            host.all { it.isDigit() || it == '.' } || host.substringAfterLast('.') in localSuffixes
+        ) return system.lookup(hostname)
+        // Do not silently retry a failed HTTPS lookup with plaintext DNS.
+        return encrypted(active.mode).lookup(hostname)
+    }
+}
+
+/** Shared network settings for 1-wave's OkHttp clients. */
 object Net {
     const val BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
     const val APP = "1-wave"
     @Volatile var cacheDir: File? = null
 
-    /** The network's own names first; encrypted DNS when they fail or lead nowhere. */
-    private object Names : Dns {
-        val plain by lazy { OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).build() }
-        val secure by lazy {
-            DnsOverHttps.Builder().client(plain).url("https://cloudflare-dns.com/dns-query".toHttpUrl())
-                .bootstrapDnsHosts(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1")).build()
-        }
-        override fun lookup(hostname: String): List<InetAddress> {
-            val own = runCatching { Dns.SYSTEM.lookup(hostname) }
-            own.getOrNull()?.takeIf { l -> l.isNotEmpty() && l.none { it.isAnyLocalAddress || (it.isLoopbackAddress && hostname != "localhost") } }?.let { return it }
-            return runCatching { secure.lookup(hostname) }.getOrElse { throw own.exceptionOrNull() as? IOException ?: it }
+    // Separate dispatcher and no disk cache for DNS requests. POST keeps names out of URLs.
+    private val dnsClient by lazy {
+        OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .callTimeout(8, TimeUnit.SECONDS).build()
+    }
+    private fun resolver(url: String, first: String, second: String): Dns =
+        DnsOverHttps.Builder().client(dnsClient).url(url.toHttpUrl()).post(true)
+            .bootstrapDnsHosts(InetAddress.getByName(first), InetAddress.getByName(second)).build()
+    private val cloudflare by lazy { resolver("https://cloudflare-dns.com/dns-query", "1.1.1.1", "1.0.0.1") }
+    private val google by lazy { resolver("https://dns.google/dns-query", "8.8.8.8", "8.8.4.4") }
+    private val names = AppDns(Dns.SYSTEM) { mode ->
+        when (mode) {
+            DnsMode.System -> Dns.SYSTEM
+            DnsMode.Cloudflare -> cloudflare
+            DnsMode.Google -> google
         }
     }
+    internal fun configureDns(settings: Settings) = names.configure(settings.dns, settings.serverHost)
 
     val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().dns(Names).connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
+        OkHttpClient.Builder().dns(names).connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
             .apply { cacheDir?.let { cache(Cache(File(it, "http"), 48L shl 20)) } }.build()
     }
     val media: OkHttpClient by lazy { client.newBuilder().cache(null).readTimeout(20, TimeUnit.SECONDS).build() }
@@ -61,8 +93,12 @@ object Net {
         }
         return once(url, headers, body)
     }
+    private val localServer by lazy { client.newBuilder().dns(Dns.SYSTEM).build() }
     private suspend fun once(url: String, headers: Map<String, String>, body: String?) = runInterruptible(Dispatchers.IO) {
-        client.newCall(request(url, headers, body)).execute().use { r -> if (!r.isSuccessful) throw HttpError(r.code, url); r.body.string() }
+        val req = request(url, headers, body)
+        // The first server check happens before its address has been saved.
+        val transport = if (req.url.encodedPath.endsWith("/rest/ping.view")) localServer else client
+        transport.newCall(req).execute().use { r -> if (!r.isSuccessful) throw HttpError(r.code, url); r.body.string() }
     }
     suspend fun json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, tries: Int = 3) = /* Never on the screen's thread: the answers are large. */ withContext(Dispatchers.Default) { json.parseToJsonElement(text(url, headers, body, tries)) }
     /** The address that a short link leads to. */

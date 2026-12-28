@@ -43,11 +43,24 @@ object Concerts {
 
 /** Radio from all over the world, from the community's Radio Browser. */
 object Radio {
+    internal fun filterQuery(name: String, tag: String, language: String, country: String, lossless: Boolean, sort: Int, descending: Boolean): String {
+        val order = listOf("clickcount", "clicktrend", "votes", "name").getOrNull(sort) ?: "clickcount"
+        return buildString {
+            append("order=$order&reverse=$descending&limit=100")
+            if (name.isNotBlank()) append("&name=" + Net.enc(name.trim()))
+            if (tag.isNotBlank()) append("&tag=" + Net.enc(tag))
+            if (language.isNotBlank()) append("&language=" + Net.enc(language.lowercase()))
+            if (country.isNotBlank()) append("&countrycode=" + Net.enc(country.uppercase()))
+            if (lossless) append("&codec=FLAC")
+        }
+    }
+    suspend fun filtered(query: String) = ask(query)
+
     private val hosts = listOf("https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info", "https://fi1.api.radio-browser.info", "https://nl1.api.radio-browser.info")
     private suspend fun ask(q: String): List<Track> {
         var last: Exception? = null
         for (h in hosts) try {
-            return Net.json("$h/json/stations/search?hidebroken=true&$q", tries = 1).list.mapNotNull(::station).distinctBy { it.title.lowercase() }
+            return Net.json("$h/json/stations/search?hidebroken=true&$q", tries = 1).list.mapNotNull(::station).distinctBy { it.id }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { last = e }
         throw last!!
     }
@@ -55,7 +68,7 @@ object Radio {
         val url = s["url_resolved"].str?.takeIf { it.startsWith("http") } ?: return null
         val codec = s["codec"].str?.takeIf { it.isNotBlank() && it != "UNKNOWN" }; val rate = s["bitrate"].long ?: 0
         val q = when { codec == null -> null; codec.contains("FLAC", true) || (codec == "OGG" && rate > 500) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
-        val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
+        val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["language"].str?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
         return Track(url, s["name"].str?.trim()?.ifEmpty { null } ?: return null, listOf(Ref(place.joinToString(" • ").ifEmpty { "Radio" })), art = s["favicon"].str?.takeIf { it.startsWith("https") }, source = Source.Radio, quality = q)
     }
     suspend fun lossless() = ask("codec=FLAC&order=votes&reverse=true&limit=60")
@@ -76,6 +89,28 @@ class Server(private val host: String, private val user: String, private val pas
         val r = Net.json(url(method, extra), tries = 2)["subsonic-response"]
         if (r["status"].str != "ok") throw java.io.IOException(r.at("error", "message").str ?: "The server refused")
         return r
+    }
+    suspend fun lyrics(t: Track): Lyrics? {
+        suspend fun read(method: String, extra: String) = try {
+            kotlinx.coroutines.withTimeoutOrNull(1800L) { ask(method, extra) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        val versions = read("getLyricsBySongId", "&id=" + Net.enc(t.id)).at("lyricsList", "structuredLyrics").list
+        var fallback: Lyrics? = null
+        for (version in versions.take(12)) {
+            val rows = version["line"].list
+            if (rows.isEmpty() || rows.size > 5000) continue
+            val offset = (version["offset"].long ?: 0L).coerceIn(-60000L, 60000L)
+            val values = rows.map { it["value"].str.orEmpty() }
+            if (values.none { it.isNotBlank() } || values.any { it.length > 4096 }) continue
+            val times = rows.mapNotNull { it["start"].long?.takeIf { n -> n in 0..86400000L }?.let { n -> (n - offset).coerceAtLeast(0L) } }
+            if (version["synced"].str == "true" && times.size == rows.size && times.zipWithNext().all { it.first <= it.second }) {
+                return Lyrics(values.mapIndexed { i, text -> Line(times[i], times.getOrNull(i + 1) ?: (times[i] + 6000L), text) }, true, false, "OpenSubsonic")
+            }
+            if (fallback == null) fallback = LyricsFinder.textLyrics(values.joinToString("\n"), "OpenSubsonic")
+        }
+        if (fallback != null || t.artist.isBlank()) return fallback
+        val legacy = read("getLyrics", "&artist=" + Net.enc(t.artist) + "&title=" + Net.enc(t.title))
+        return LyricsFinder.textLyrics(legacy.at("lyrics", "value").str, "Subsonic")
     }
     suspend fun ping() { ask("ping") }
     /** Plays from a fresh address each time, so that no password stands in the library. */
@@ -123,7 +158,7 @@ object Import {
     private const val MAX = 5000
     private const val PREVIEW = "Only publicly listed tracks can be read. For private or incomplete lists, import an exported file."
     private val short = setOf("spotify.link", "link.deezer.com", "deezer.page.link", "dzr.page.link")
-    private val hosts = short + setOf("open.spotify.com", "spotify.com", "www.spotify.com", "deezer.com", "www.deezer.com", "api.deezer.com", "music.apple.com", "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com", "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com")
+    private val hosts = short + setOf("open.spotify.com", "spotify.com", "www.spotify.com", "deezer.com", "www.deezer.com", "api.deezer.com", "music.apple.com", "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com", "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com", "gaana.com", "www.gaana.com")
     private val yt = setOf("youtube.com", "music.youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
     private val url = Regex("""(?:^|[\s(<])https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
     private fun allowed(u: okhttp3.HttpUrl, names: Set<String>) =
@@ -196,7 +231,10 @@ object Import {
             "deezer.com", "www.deezer.com", "api.deezer.com" -> deezer(link)
             "music.apple.com" -> apple(link + (target.queryParameter("i")?.takeIf { it.all(Char::isDigit) }?.let { "?i=$it" } ?: ""))
             "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com" -> tidal(link)
-            "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com" -> saavn(link)
+            "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com" -> try { saavn(link).also { if (it.wanted.isEmpty()) throw gone } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { publicCredits(page(link), "JioSaavn") }
+            "gaana.com", "www.gaana.com" -> publicCredits(page(link), "Gaana")
             else -> throw gone
         }
         val tracks = found.wanted.filter { it.title.isNotBlank() }.take(MAX)
@@ -266,6 +304,46 @@ object Import {
         if (kind == "track") return Found(title, listOf(Wanted(title.substringAfter(" - "), who, 0)))
         val l = page("https://embed.tidal.com/${kind}s/$id").split("<list-item").drop(1).map { x -> fun slot(n: String): String { return clean(Regex("slot=\"$n\"[^>]*>(.*?)</(?:span|time)>", RegexOption.DOT_MATCHES_ALL).find(x)?.groupValues?.get(1).orEmpty().replace(Regex("<[^>]*>"), "")) }
             Wanted(slot("title"), slot("artist").ifEmpty { who }, YtMusic.seconds(slot("duration"))) }; return Found(title.removePrefix("$who - ").ifEmpty { "Tidal" }, l, notice = PREVIEW) }
+    /** Read only public track credits. Never follow URLs embedded in structured data. */
+    internal fun publicCredits(html: String, provider: String): Found {
+        val scripts = Regex("""(?is)<script\b[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script\s*>""")
+        fun nodes(value: kotlinx.serialization.json.JsonElement): List<kotlinx.serialization.json.JsonElement> =
+            if (value is kotlinx.serialization.json.JsonArray) value else listOf(value)
+        fun recording(row: kotlinx.serialization.json.JsonElement): Wanted? {
+            val item = if (row is kotlinx.serialization.json.JsonObject && row.containsKey("item")) row["item"] ?: return null else row
+            if (item !is kotlinx.serialization.json.JsonObject) return null
+            val kind = item["@type"]?.str
+            if (kind != null && kind != "MusicRecording" && kind != "Song") return null
+            val title = clean(item["name"]?.str.orEmpty()).takeIf { it.isNotEmpty() } ?: return null
+            val artist = (item["byArtist"] ?: item["artist"])?.let { artists ->
+                nodes(artists).mapNotNull { if (it is kotlinx.serialization.json.JsonObject) it["name"]?.str else it.str }
+                    .joinToString(", ")
+            }.orEmpty()
+            val duration = runCatching { java.time.Duration.parse(item["duration"]?.str.orEmpty()).seconds.coerceIn(0L, 86400L).toInt() }.getOrDefault(0)
+            return Wanted(title, clean(artist), duration)
+        }
+        val candidates = scripts.findAll(html).take(24).mapNotNull { match ->
+            runCatching { json.parseToJsonElement(match.groupValues[1]) }.getOrNull()
+        }.flatMap { nodes(it).asSequence() }.flatMap { node ->
+            if (node is kotlinx.serialization.json.JsonObject && node.containsKey("@graph")) node["@graph"]?.list.orEmpty().asSequence() else sequenceOf(node)
+        }
+        var best: Found? = null
+        for (node in candidates) {
+            if (node !is kotlinx.serialization.json.JsonObject) continue
+            val group = node["track"] ?: node["tracks"] ?: node["itemListElement"]
+            val rows = when {
+                group is kotlinx.serialization.json.JsonObject && group.containsKey("itemListElement") -> group["itemListElement"]?.list.orEmpty()
+                group != null -> nodes(group)
+                node["@type"]?.str == "MusicRecording" -> listOf(node)
+                else -> continue
+            }
+            val credits = rows.asSequence().mapNotNull(::recording).take(MAX).toList()
+            if (credits.size > (best?.wanted?.size ?: 0)) {
+                best = Found(clean(node["name"]?.str.orEmpty()).ifBlank { provider }, credits, notice = PREVIEW)
+            }
+        }
+        return best ?: throw gone
+    }
     private suspend fun saavn(link: String): Found { val m = Regex("saavn\\.com/(?:s/)?(song|album|playlist|featured)/(?:[^?#\\s]*/)?([\\w-]+)").find(link) ?: throw gone; val kind = if (m.groupValues[1] == "featured") "playlist" else m.groupValues[1]
         suspend fun ask(n: Int): kotlinx.serialization.json.JsonElement { return Net.json("https://www.jiosaavn.com/api.php?__call=webapi.get&token=${m.groupValues[2]}&type=$kind&p=$n&n=100&includeMetaTags=0&ctx=web6dot0&api_version=4&_format=json&_marker=0", tries = 2) }
         val d = ask(1)
