@@ -272,8 +272,22 @@ object Import {
         fun w(x: kotlinx.serialization.json.JsonElement): Wanted { val i = x["more_info"]; return Wanted(clean(x["title"].str.orEmpty()), clean(i.at("artistMap", "primary_artists").list.mapNotNull { it["name"].str }.joinToString(", ").ifEmpty { i["music"].str.orEmpty() }), i["duration"].str?.toIntOrNull() ?: 0) }
         if (kind == "song") return d["songs"].list.map(::w).let { Found(it.firstOrNull()?.title.orEmpty(), it.take(1)) }; val out = d["list"].list.map(::w).toMutableList(); val all = d["list_count"].str?.toIntOrNull() ?: 0; var n = 2; while (out.size < all && n <= 50) { val x = ask(n++)["list"].list; if (x.isEmpty()) break; out += x.map(::w) }; return Found(clean(d["title"].str.orEmpty()).ifEmpty { "JioSaavn" }, out) }
     private fun csv(lines: List<String>): List<Wanted> {
-        fun cells(l: String): List<String> { val out = mutableListOf(StringBuilder()); var q = false; for (c in l) when { c == '"' -> q = !q; c == ',' && !q -> out += StringBuilder(); else -> out.last().append(c) }; return out.map { it.toString() } }
+        fun cells(l: String): List<String> {
+            val out = mutableListOf(StringBuilder())
+            var quoted = false
+            var i = 0
+            while (i < l.length) {
+                val ch = l[i++]
+                when {
+                    ch == '"' && quoted && l.getOrNull(i) == '"' -> { out.last().append('"'); i++ }
+                    ch == '"' -> quoted = !quoted
+                    ch == ',' && !quoted -> out.add(StringBuilder())
+                    else -> out.last().append(ch)
+                }
+            }
+            return out.map { it.toString() }
+        }
         val head = cells(lines[0]).map { it.lowercase() }; val t = head.indexOfFirst { "track name" in it }; val a = head.indexOfFirst { "artist name" in it }; val d = head.indexOfFirst { "duration" in it }
-        return lines.drop(1).map(::cells).filter { it.size > t }.map { Wanted(it[t], it.getOrNull(a).orEmpty().replace(';', ','), ((it.getOrNull(d)?.toLongOrNull() ?: 0) / 1000).toInt()) }
+        return lines.drop(1).map(::cells).filter { t in it.indices }.map { Wanted(it[t], it.getOrNull(a).orEmpty().replace(';', ','), ((it.getOrNull(d)?.toLongOrNull() ?: 0) / 1000).toInt()) }
     }
 }
