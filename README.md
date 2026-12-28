@@ -10,11 +10,13 @@ A free, open-source music player for Android.
 Stream online, play the songs already on your phone, shape the sound —
 in one fast app. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
 
+Shirabe (しらべ, "melody") is a free and open-source music player app for Android, built in Bangladesh. It brings online streaming and your offline music library together in one fast, clean app — with synced lyrics, a studio equalizer, a live visualizer, offline downloads, playlists, a home-screen widget and lock-screen controls. There are no ads and no personal tracking, sign-in is optional, and everything works signed-out. If you are looking for a free Android music app with lyrics and an equalizer that respects your privacy, Shirabe is made for you.
+
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
 [![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
-[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://getshirabe.asf.run/)
+[![Website](https://img.shields.io/badge/Website-getshirabe.asf.run-d7fa77.svg)](https://getshirabe.asf.run/)
 
 ### [🌐 Website](https://getshirabe.asf.run/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
@@ -43,11 +45,11 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 
 | Online | Library | Equalizer |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> |
+| <img src="docs/screenshots/online.png" width="220" alt="Shirabe online music home screen" /> | <img src="docs/screenshots/library.png" width="220" alt="Shirabe offline music library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Shirabe studio equalizer" /> |
 
 | Settings | Appearance | About |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Appearance" /> | <img src="docs/screenshots/about.png" width="220" alt="About" /> |
+| <img src="docs/screenshots/settings.png" width="220" alt="Shirabe settings screen" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Shirabe appearance and themes" /> | <img src="docs/screenshots/about.png" width="220" alt="About Shirabe music player" /> |
 
 ## Features
 
