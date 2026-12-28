@@ -2,6 +2,23 @@ package app.bbmplay.data
 
 import kotlinx.serialization.Serializable
 
+
+// STREAMINFO follows the native FLAC marker and the four-byte metadata header.
+internal fun flacDetails(input: java.io.InputStream): String? {
+    val b = ByteArray(42)
+    try { java.io.DataInputStream(input).readFully(b) } catch (_: java.io.EOFException) { return null }
+    fun byte(i: Int) = b[i].toInt() and 255
+    if (String(b, 0, 4, Charsets.US_ASCII) != "fLaC" || (byte(4) and 127) != 0 ||
+        byte(5) != 0 || byte(6) != 0 || byte(7) != 34) return null
+    val hz = (byte(18) shl 12) or (byte(19) shl 4) or (byte(20) shr 4)
+    val bits = (((byte(20) and 1) shl 4) or (byte(21) shr 4)) + 1
+    if (hz !in 1..655350 || bits !in 4..32) return null
+    return "FLAC $bits-bit " + (hz / 1000.0).toString().removeSuffix(".0") + " kHz"
+}
+
+private val losslessToken = Regex("""(?i)\b(?:flac|alac|wav|wave|aiff|lossless|ape|tta|tak|shorten|truehd|mlp|dts-hd ma|dsd\d*)\b""")
+private val highDepth = Regex("""(?i)\b(?:24|32)[ -]bit\b""")
+
 @Serializable data class Ref(val name: String, val id: String? = null)
 
 /** Where a song's sound comes from. */
@@ -24,7 +41,9 @@ data class Track(
     val year: String? = null,
 ) {
     val artist: String get() = artists.joinToString(", ") { it.name }
-    val lossless: Boolean get() = quality?.let { q -> LOSSLESS.any { q.contains(it, true) } } == true
+    val lossless: Boolean get() = quality?.let(losslessToken::containsMatchIn) == true
+    val highResolution: Boolean get() = lossless && highDepth.containsMatchIn(quality.orEmpty())
+    val flac: Boolean get() = quality?.contains("FLAC", true) == true
     val live: Boolean get() = source == Source.Radio
     companion object { val LOSSLESS = listOf("FLAC", "ALAC", "WAV", "AIFF", "Lossless", "APE", "TTA", "TAK", "SHORTEN", "TRUEHD", "MLP", "DTS-HD MA", "DSD") }
 }

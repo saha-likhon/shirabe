@@ -46,6 +46,8 @@ class Streams(private val library: Library, private val cache: SongCache, privat
     }
 
     /** Every version of the sound that YouTube has. */
+    internal fun forgetOptions(id: String) { synchronized(found) { found.remove(id) } }
+
     suspend fun options(id: String, again: Boolean = false): List<Stream> {
         if (!again) synchronized(found) { found[id] }?.let { (at, l) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return l }
         var first: Exception? = null
