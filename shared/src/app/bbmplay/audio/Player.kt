@@ -55,9 +55,9 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private var station: String? = null; private var stationSeed: String? = null
     private var loading: Job? = null; private var preparing: Job? = null; private var growing: Job? = null; private var sleeping: Job? = null
     private var prepared: Pair<String, Stream>? = null
-    private var retried: String? = null; private var failures = 0
-    /** Where it was when songs began to fail one after another. */
-    private var lost: Pair<String, Long>? = null
+    private var retried: String? = null
+    @Volatile private var generation = 0L
+    private var stalled = 0; private var lastPosition = -1L
     private var heard = 0L; private var counted = false
     /** A song waiting to be loaded once the user presses play: the app starts silently where it stopped. */
     private var resting = 0L; private var rest = false
@@ -78,8 +78,18 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         scope.launch { var n = 0; while (isActive) { delay(1000)
             // A short underrun may end between engine notifications. Reconcile the
             // spinner without interfering with a pending source change or a retry.
-            if (_state.value.waiting && coming == null && !engine.waiting) sync()
-            if (engine.playing && !engine.waiting) { heard += 1000; if (heard >= 10_000) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+            if (coming != null || rest) continue
+            if (_state.value.waiting && !engine.waiting) sync()
+            val at = engine.positionMs
+            val stuck = engine.playing && at == lastPosition && (engine.waiting || queue.value.current?.live == false)
+            stalled = if (stuck) stalled + 1 else 0
+            lastPosition = at
+            if (stalled >= 30) {
+                stalled = 0
+                queue.value.current?.let { failed(it, "Playback stalled. Press play to reconnect.") }
+                continue
+            }
+            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -88,7 +98,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         this.station = station; stationSeed = null; growing?.cancel()
         order = tracks
         val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
-        leave(); retried = null; failures = 0; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
+        leave(); retried = null; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
         start(0)
     }
     /** One song, and a station of songs like it behind. */
@@ -97,13 +107,13 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
     private fun start(at: Long, play: Boolean = true) {
         val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at
-        rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
+        generation++; stalled = 0; lastPosition = -1L; rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
         // The old song stops at once: the tap has an answer before the network has.
         engine.pause()
         _state.update { it.copy(waiting = play, error = null, stream = null, playing = play) }
         loading = scope.launch {
             try {
-                val s = prepared?.takeIf { it.first == t.id }?.second ?: streams(t, retried == t.id)
+                val s = prepared?.takeIf { it.first == t.id }?.second ?: withTimeoutOrNull(45_000L) { streams(t, retried == t.id) } ?: throw java.io.IOException("The connection timed out")
                 currentCoroutineContext().ensureActive()
                 prepared = null
                 engine.level(t, library.loudness(t.id))
@@ -111,7 +121,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 _state.update { it.copy(stream = s) }
                 sync(); remember()
                 if (_queue.value.upNext.isEmpty() && library.data.value.settings.autoplay && t.source == Source.YouTube && _queue.value.repeat == Repeat.Off) grow()
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(t, e.message ?: "This song can't be played") }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { currentCoroutineContext().ensureActive(); failed(t, e.message ?: "This song can't be played") }
         }
     }
 
@@ -126,9 +136,9 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (i >= 0) jump(i, byHand) else if (byHand) grow { if (_queue.value.index < _queue.value.tracks.lastIndex) jump(_queue.value.index + 1) }
     }
     fun previous() { if (positionMs > 4000 && _queue.value.current?.live != true || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
-    fun jump(i: Int, byHand: Boolean = true) { if (i !in _queue.value.tracks.indices) return; leave(); if (byHand) failures = 0; _queue.update { it.copy(index = i) }; retried = null; start(0) }
+    fun jump(i: Int, byHand: Boolean = true) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
-    fun stop() { leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
+    fun stop() { generation++; leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 
     /** The app was closed on a television: the sound and its decoder go, the song and its place stay. Nothing on its way may still begin to play. */
     fun close() { val t = _queue.value.current ?: return pause(); val at = if (t.live) 0L else positionMs; sleep(null); growing?.cancel(); preparing?.cancel(); preparing = null; prepared = null; pause(); finish()
@@ -209,38 +219,60 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun sleepAfterSong() { sleep(null); preparing?.cancel(); preparing = null; prepared = null; _state.update { it.copy(sleepAfterSong = true) }; engine.next(null) }
 
     // ---- what the engine says
-    override fun advanced() { scope.launch {
-        if (coming != null) return@launch // the user was faster and chose for himself
+    override fun advanced() { val token = generation; scope.launch {
+        if (token != generation || coming != null || rest || prepared == null) return@launch // the user was faster and chose for himself
         finish(); val q = _queue.value
         val i = when { q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; else -> 0 }
-        _queue.value = q.copy(index = i); heard = 0; counted = false; failures = 0
+        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; stalled = 0
         _state.update { it.copy(stream = prepared?.second, error = null) }; prepared = null; preparing = null; sync(); remember()
     } }
-    override fun ended() { scope.launch {
-        if (coming != null) return@launch
+    override fun ended() { val token = generation; scope.launch {
+        if (token != generation || coming != null || rest) return@launch
+        val current = _queue.value.current ?: return@launch
+        val at = positionMs
+        if (current.live || (at > 0 && durationMs - at > 4_000L && !library.data.value.sound.skipSilence)) {
+            failed(current, "The stream ended early. Press play to reconnect.")
+            return@launch
+        }
         finish()
         if (_state.value.sleepAfterSong) { _state.update { it.copy(sleepAfterSong = false, playing = false, waiting = false) }; rest = true; resting = 0; next(false); pause(); return@launch }
         val q = _queue.value
         if (following() != null) next(false) else { rest = true; resting = 0; _state.update { it.copy(playing = false, waiting = false) }; /* Without a station the song can still be played again. */ if (library.data.value.settings.autoplay && q.current?.source == Source.YouTube) grow { if (rest && _queue.value.index == q.index) next(false) } }
     } }
-    override fun failed(track: Track, message: String) { val on = _state.value.playing; scope.launch {
-        if (track.id != _queue.value.current?.id) { prepared = null; return@launch }
-        // A song that fails while it is paused is fetched anew when it is wanted.
-        if (!on) { resting = positionMs; rest = true; coming = null; return@launch }
-        if (retried != track.id) { retried = track.id; start(positionMs.takeIf { !track.live } ?: 0); return@launch }
-        val at = positionMs; if (++failures == 1) lost = track.id to at
-        // One bad song is stepped over; if none plays, the reason stays on the screen, and the queue goes back to where it was.
-        if (failures < 3 && following() != null && _queue.value.repeat != Repeat.One) { loading = currentCoroutineContext()[Job]; coming = at; _state.update { it.copy(error = message, playing = true, waiting = true) }; delay(1200); if (_state.value.error == message && _queue.value.current?.id == track.id) next(false) }
-        else { val l = lost; lost = null; val i = _queue.value.tracks.indexOfFirst { it.id == l?.first }; if (i >= 0) _queue.update { it.copy(index = i) }; rest = true; resting = if (i >= 0) l!!.second else at; coming = null; _state.update { it.copy(error = message, playing = false, waiting = false) } }
-    } }
+    override fun failed(track: Track, message: String) {
+        val token = generation
+        scope.launch {
+            if (token != generation || rest || track.id != _queue.value.current?.id) return@launch
+            val at = if (track.live) 0L else positionMs.coerceAtLeast(0L)
+            preparing?.cancel()
+            preparing = null
+            prepared = null
+            if (_state.value.playing && retried != track.id) {
+                retried = track.id
+                start(at)
+                return@launch
+            }
+            // Only the listener may skip an unavailable song. Pause at the last
+            // position and let Play request a fresh source even for repeat-one.
+            generation++
+            retried = track.id
+            resting = at
+            rest = true
+            coming = null
+            engine.pause()
+            _state.update { it.copy(error = message, playing = false, waiting = false) }
+            remember()
+        }
+    }
+
     override fun changed() { sync() }
     override fun measured(track: Track, lufs: Double) { library.measured(track.id, lufs) }
     fun sync() {
-        if (coming != null) return
+        if (coming != null || rest) return
         val playing = engine.playing
         val waiting = playing && engine.waiting
         _state.update { if (coming != null) it else it.copy(playing = playing, waiting = waiting) }
-        if (playing && !waiting) failures = 0
+
     }
 
     private fun count() { val t = _queue.value.current ?: return; if (!counted && !t.live && heard >= minOf(30_000L, (t.seconds * 500L).coerceAtLeast(10_000L))) { counted = true; library.played(t) } }
