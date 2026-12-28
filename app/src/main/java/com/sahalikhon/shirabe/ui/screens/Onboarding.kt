@@ -4,7 +4,9 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -52,6 +59,7 @@ import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.ui.theme.BebasNeue
 
 /**
  * First-launch onboarding (owner request 2026-12-27), in the Figma
@@ -117,12 +125,7 @@ private val termCards = listOf(
             "title and artist, for lyrics). MusicBrainz and " +
             "ListenBrainz (title and artist, for similar songs), " +
             "and Last.fm only if you add your own API key. " +
-            "GitHub (update check). Album-art image servers. " +
-            "Shirabe's own anonymous stats server " +
-            "(shirabe-stats.sahalikhon-official.workers.dev): " +
-            "anonymous listening stats are on by default, are " +
-            "disclosed in Settings, and can be turned off there " +
-            "anytime. No ads.",
+            "GitHub (update check). Album-art image servers. No ads.",
     ),
     TermCard(
         Icons.Filled.Info,
@@ -148,7 +151,7 @@ fun TermsCards() {
     Column {
         termCards.forEach { card ->
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
@@ -161,8 +164,12 @@ fun TermsCards() {
                         Icon(
                             card.icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
+                            tint = Color(0xFF171F0B),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFD7FA77))
+                                .padding(10.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
@@ -197,8 +204,10 @@ private fun OnboardingHeader(title: String, subtitle: String) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            title,
-            style = MaterialTheme.typography.headlineLarge,
+            title.uppercase(),
+            fontFamily = BebasNeue,
+            fontSize = 44.sp,
+            lineHeight = 44.sp,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
@@ -243,8 +252,38 @@ fun OnboardingScreen(vm: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
+            .background(
+                if (step == 0) Color(0xFF10110F) else Color(0xFF16210F),
+            )
             .systemBarsPadding(),
     ) {
+        // Wavy expressive progress (own design, olive-lime identity)
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .padding(horizontal = 20.dp),
+        ) {
+            val path = Path()
+            val steps = 40
+            for (i in 0..steps) {
+                val x = size.width * i / steps
+                val y = size.height / 2 +
+                    kotlin.math.sin(i * 0.9f) * size.height * 0.28f
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Color(0xFF454C38), style = Stroke(width = 6f))
+            val done = if (step == 0) 0.5f else 1f
+            val donePath = Path()
+            val doneSteps = (steps * done).toInt()
+            for (i in 0..doneSteps) {
+                val x = size.width * i / steps
+                val y = size.height / 2 +
+                    kotlin.math.sin(i * 0.9f) * size.height * 0.28f
+                if (i == 0) donePath.moveTo(x, y) else donePath.lineTo(x, y)
+            }
+            drawPath(donePath, Color(0xFFD7FA77), style = Stroke(width = 8f))
+        }
     LazyColumn(
         Modifier
             .weight(1f)
@@ -278,7 +317,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                 )
                 Spacer(Modifier.height(24.dp))
                 Card(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
@@ -323,7 +362,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(20.dp))
                 Card(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
