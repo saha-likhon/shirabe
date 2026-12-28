@@ -43,11 +43,24 @@ object Concerts {
 
 /** Radio from all over the world, from the community's Radio Browser. */
 object Radio {
+    internal fun filterQuery(name: String, tag: String, language: String, country: String, lossless: Boolean, sort: Int, descending: Boolean): String {
+        val order = listOf("clickcount", "clicktrend", "votes", "name").getOrNull(sort) ?: "clickcount"
+        return buildString {
+            append("order=$order&reverse=$descending&limit=100")
+            if (name.isNotBlank()) append("&name=" + Net.enc(name.trim()))
+            if (tag.isNotBlank()) append("&tag=" + Net.enc(tag))
+            if (language.isNotBlank()) append("&language=" + Net.enc(language.lowercase()))
+            if (country.isNotBlank()) append("&countrycode=" + Net.enc(country.uppercase()))
+            if (lossless) append("&codec=FLAC")
+        }
+    }
+    suspend fun filtered(query: String) = ask(query)
+
     private val hosts = listOf("https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info", "https://fi1.api.radio-browser.info", "https://nl1.api.radio-browser.info")
     private suspend fun ask(q: String): List<Track> {
         var last: Exception? = null
         for (h in hosts) try {
-            return Net.json("$h/json/stations/search?hidebroken=true&$q", tries = 1).list.mapNotNull(::station).distinctBy { it.title.lowercase() }
+            return Net.json("$h/json/stations/search?hidebroken=true&$q", tries = 1).list.mapNotNull(::station).distinctBy { it.id }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { last = e }
         throw last!!
     }
@@ -55,7 +68,7 @@ object Radio {
         val url = s["url_resolved"].str?.takeIf { it.startsWith("http") } ?: return null
         val codec = s["codec"].str?.takeIf { it.isNotBlank() && it != "UNKNOWN" }; val rate = s["bitrate"].long ?: 0
         val q = when { codec == null -> null; codec.contains("FLAC", true) || (codec == "OGG" && rate > 500) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
-        val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
+        val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["language"].str?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
         return Track(url, s["name"].str?.trim()?.ifEmpty { null } ?: return null, listOf(Ref(place.joinToString(" • ").ifEmpty { "Radio" })), art = s["favicon"].str?.takeIf { it.startsWith("https") }, source = Source.Radio, quality = q)
     }
     suspend fun lossless() = ask("codec=FLAC&order=votes&reverse=true&limit=60")
