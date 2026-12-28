@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
@@ -109,7 +110,7 @@ import kotlinx.coroutines.delay
 
 private enum class SettingsSection {
     APPEARANCE, VISUALIZER, LOCK_SCREEN, WIDGETS, LIBRARY,
-    UPDATES, ABOUT, ACCOUNT, PLAYBACK, BACKUP,
+    UPDATES, ABOUT, ACCOUNT, PLAYBACK, BACKUP, STATS,
 }
 
 private data class SettingsHubItem(
@@ -132,6 +133,7 @@ private fun settingsSectionTitle(section: SettingsSection): String = stringResou
         SettingsSection.ACCOUNT -> R.string.account
         SettingsSection.PLAYBACK -> R.string.playback_downloads
         SettingsSection.BACKUP -> R.string.backup
+        SettingsSection.STATS -> R.string.anonymous_stats
     },
 )
 
@@ -184,6 +186,7 @@ fun SettingsHome(vm: AppViewModel) {
                     SettingsSection.ACCOUNT -> AccountSection(vm, prefs)
                     SettingsSection.PLAYBACK -> PlaybackSection(vm, prefs)
                     SettingsSection.BACKUP -> BackupSection(vm)
+                    SettingsSection.STATS -> StatsSection(vm, prefs)
                 }
                 Spacer(Modifier.height(32.dp))
             }
@@ -229,6 +232,11 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
         SettingsHubItem(
             SettingsSection.PLAYBACK, Icons.Filled.Download,
             stringResource(R.string.playback_downloads), stringResource(R.string.playback_sub),
+        ),
+        SettingsHubItem(
+            SettingsSection.STATS, Icons.Filled.BarChart,
+            stringResource(R.string.anonymous_stats),
+            stringResource(R.string.anonymous_stats_sub),
         ),
         SettingsHubItem(
             SettingsSection.BACKUP, Icons.Filled.Backup,
@@ -393,7 +401,7 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         (wave * envelope).coerceIn(0.05, 1.0).toFloat()
     }
     VisualizerCanvas(
-        magnitudes = fakeLevels,
+        magnitudesState = androidx.compose.runtime.rememberUpdatedState(fakeLevels),
         style = prefs.visualizerStyle,
         colorMode = prefs.visualizerColorMode,
         speedPct = prefs.visualizerSpeedPct,
@@ -1017,5 +1025,35 @@ private fun BackupSection(vm: AppViewModel) {
         OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
             Text(stringResource(R.string.import_json))
         }
+    }
+}
+
+@Composable
+private fun StatsSection(vm: AppViewModel, prefs: Settings.Prefs) {
+    SettingsSwitchRow(
+        title = stringResource(R.string.anonymous_stats_toggle),
+        description = stringResource(R.string.anonymous_stats_desc),
+        checked = prefs.anonymousStats,
+        onCheckedChange = { v -> vm.updateSettings { it.setAnonymousStats(v) } },
+    )
+    Spacer(Modifier.height(16.dp))
+    OutlinedButton(onClick = { vm.go(Screen.Stats) }) {
+        Text(stringResource(R.string.your_stats))
+    }
+    Spacer(Modifier.height(16.dp))
+    SettingsBodyText(stringResource(R.string.stats_reset_id_desc))
+    Spacer(Modifier.height(8.dp))
+    var resetDone by remember { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = {
+            vm.updateSettings { it.setStatsInstallId("") }
+            resetDone = true
+        },
+    ) {
+        Text(stringResource(R.string.stats_reset_id))
+    }
+    if (resetDone) {
+        Spacer(Modifier.height(8.dp))
+        SettingsBodyText(stringResource(R.string.stats_id_reset_done))
     }
 }

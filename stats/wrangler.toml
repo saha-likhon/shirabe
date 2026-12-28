@@ -1,0 +1,12 @@
+name = "shirabe-stats"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Deployed 2026-12-28: https://shirabe-stats.sahalikhon-official.workers.dev
+[[d1_databases]]
+binding = "DB"
+database_name = "shirabe-stats"
+database_id = "b1365991-82db-4521-ba5b-35ba08f8fb00"
+
+# The admin password is NOT set here. Set it as a secret:
+#   wrangler secret put ADMIN_PASSWORD

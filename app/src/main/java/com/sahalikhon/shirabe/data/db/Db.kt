@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Update
 import com.sahalikhon.shirabe.data.Song
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +83,44 @@ data class LyricsEntity(
     val syncedJson: String,
     val plain: String?,
     val fetchedAt: Long = System.currentTimeMillis(),
+)
+
+/**
+ * One play of one song, for Your Stats (local) and the anonymous
+ * stats sender. [plays] is 1 for real plays; seeded rows summarising
+ * pre-stats history carry the old playCount and are never sent
+ * ([seeded] = true, [sent] = true). A row is inserted as a checkpoint
+ * after a few seconds of listening ([finalized] = false) and
+ * finalized when the track changes/ends, so process death loses at
+ * most the last few seconds, never whole plays.
+ */
+@Entity(tableName = "play_events")
+data class PlayEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val startedAt: Long,
+    val listenedSec: Int = 0,
+    val plays: Int = 1,
+    val finalized: Boolean = false,
+    val sent: Boolean = false,
+    val seeded: Boolean = false,
+    val attempts: Int = 0,
+)
+
+data class TopSongRow(
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val plays: Int,
+    val listenedSec: Long,
+)
+
+data class TopArtistRow(
+    val artist: String,
+    val plays: Int,
+    val listenedSec: Long,
 )
 
 @Dao
@@ -163,6 +203,75 @@ interface ShirabeDao {
     @Query("SELECT * FROM lyrics_cache WHERE songId = :songId")
     suspend fun lyrics(songId: String): LyricsEntity?
 
+    // ---- play events / stats ----
+
+    @Insert
+    suspend fun insertPlayEvent(event: PlayEventEntity): Long
+
+    @Query("UPDATE play_events SET listenedSec = :listenedSec WHERE id = :id")
+    suspend fun updatePlayEventListened(id: Long, listenedSec: Int)
+
+    @Query(
+        "UPDATE play_events SET listenedSec = :listenedSec, finalized = 1 " +
+            "WHERE id = :id",
+    )
+    suspend fun finalizePlayEvent(id: Long, listenedSec: Int)
+
+    @Query("DELETE FROM play_events WHERE id = :id")
+    suspend fun deletePlayEvent(id: Long)
+
+    @Query("SELECT COUNT(*) FROM play_events")
+    suspend fun playEventCount(): Int
+
+    @Query("SELECT COALESCE(SUM(plays), 0) FROM play_events")
+    fun totalPlays(): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(listenedSec), 0) FROM play_events")
+    fun totalListenedSec(): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(plays), 0) FROM play_events WHERE startedAt >= :since")
+    fun playsSince(since: Long): Flow<Int>
+
+    @Query(
+        "SELECT COALESCE(SUM(listenedSec), 0) FROM play_events " +
+            "WHERE startedAt >= :since",
+    )
+    fun listenedSince(since: Long): Flow<Long>
+
+    @Query(
+        "SELECT songId, title, artist, SUM(plays) AS plays, " +
+            "SUM(listenedSec) AS listenedSec FROM play_events " +
+            "GROUP BY songId ORDER BY plays DESC, listenedSec DESC LIMIT :limit",
+    )
+    fun topSongs(limit: Int): Flow<List<TopSongRow>>
+
+    @Query(
+        "SELECT artist, SUM(plays) AS plays, SUM(listenedSec) AS listenedSec " +
+            "FROM play_events WHERE artist != '' GROUP BY artist " +
+            "ORDER BY plays DESC, listenedSec DESC LIMIT :limit",
+    )
+    fun topArtists(limit: Int): Flow<List<TopArtistRow>>
+
+    @Query(
+        "SELECT * FROM play_events WHERE finalized = 1 AND sent = 0 " +
+            "AND seeded = 0 ORDER BY startedAt ASC LIMIT :limit",
+    )
+    suspend fun unsentPlayEvents(limit: Int): List<PlayEventEntity>
+
+    @Query("UPDATE play_events SET sent = 1 WHERE id IN (:ids)")
+    suspend fun markPlayEventsSent(ids: List<Long>)
+
+    @Query("UPDATE play_events SET attempts = attempts + 1 WHERE id IN (:ids)")
+    suspend fun bumpPlayEventAttempts(ids: List<Long>)
+
+    /** Give up on events the server keeps rejecting / never accepts. */
+    @Query("UPDATE play_events SET sent = 1 WHERE sent = 0 AND attempts >= :maxAttempts")
+    suspend fun dropStalePlayEvents(maxAttempts: Int)
+
+    /** Songs with pre-stats play counts, for one-time local seeding. */
+    @Query("SELECT * FROM songs WHERE playCount > 0")
+    suspend fun songsWithPlayCount(): List<SongEntity>
+
     // Synchronous reads for Android Auto browsing (binder thread).
     @Query("SELECT * FROM songs WHERE liked = 1 ORDER BY likedAt DESC LIMIT 100")
     fun likedSync(): List<SongEntity>
@@ -184,8 +293,9 @@ interface ShirabeDao {
     entities = [
         SongEntity::class, PlaylistEntity::class, PlaylistSongEntity::class,
         SavedAlbumEntity::class, FollowedArtistEntity::class, LyricsEntity::class,
+        PlayEventEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class ShirabeDb : RoomDatabase() {
@@ -197,7 +307,25 @@ abstract class ShirabeDb : RoomDatabase() {
         fun get(context: Context): ShirabeDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, ShirabeDb::class.java, "shirabe.db",
-            ).fallbackToDestructiveMigration().build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2)
+                // Destructive fallback only for unknown future paths;
+                // 1 -> 2 above preserves library, likes and downloads.
+                .fallbackToDestructiveMigration().build().also { instance = it }
         }
+    }
+}
+
+/** v2: play_events for Your Stats + anonymous stats. Additive only. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `play_events` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`songId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, " +
+                "`listenedSec` INTEGER NOT NULL, `plays` INTEGER NOT NULL, " +
+                "`finalized` INTEGER NOT NULL, `sent` INTEGER NOT NULL, " +
+                "`seeded` INTEGER NOT NULL, `attempts` INTEGER NOT NULL)",
+        )
     }
 }

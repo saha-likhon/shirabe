@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,6 +52,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -73,6 +77,7 @@ import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
+import kotlinx.coroutines.delay
 
 /**
  * Now Playing: artwork (or video), title/artist with lyrics + like,
@@ -86,8 +91,6 @@ import com.sahalikhon.shirabe.ui.Screen
 fun NowPlayingScreen(vm: AppViewModel) {
     val song by vm.currentSong.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
-    val positionMs by vm.positionMs.collectAsState()
-    val durationMs by vm.durationMs.collectAsState()
     val shuffle by vm.shuffle.collectAsState()
     val repeatMode by vm.repeatMode.collectAsState()
     val videoMode by vm.videoMode.collectAsState()
@@ -106,8 +109,6 @@ fun NowPlayingScreen(vm: AppViewModel) {
     var showSimilar by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
     var overflowMenu by remember { mutableStateOf(false) }
-    var scrubbing by remember { mutableStateOf(false) }
-    var scrubValue by remember { mutableFloatStateOf(0f) }
 
     val current = song
     Column(Modifier.fillMaxSize()) {
@@ -348,7 +349,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).height(84.dp)) {
                         Text(
                             current.title,
                             style = MaterialTheme.typography.headlineSmall,
@@ -384,33 +385,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
         }
 
         Column(Modifier.padding(horizontal = 24.dp)) {
-            val duration = durationMs.coerceAtLeast(1L)
-            val sliderValue = if (scrubbing) scrubValue
-            else (positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-            Slider(
-                value = sliderValue,
-                onValueChange = {
-                    scrubbing = true
-                    scrubValue = it
-                },
-                onValueChangeFinished = {
-                    vm.seekTo((scrubValue * duration).toLong())
-                    scrubbing = false
-                },
-                valueRange = 0f..1f,
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(
-                    formatMs(if (scrubbing) (scrubValue * duration).toLong() else positionMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    formatMs(durationMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.End,
-                )
-            }
+            SeekSection(vm)
             Spacer(Modifier.height(8.dp))
 
             // Chip row: Up Next / seek steps / speed / pitch / reverse.
@@ -568,3 +543,97 @@ fun NowPlayingScreen(vm: AppViewModel) {
 private fun formatSpeed(speed: Float): String =
     if (speed % 1f == 0f) speed.toInt().toString()
     else speed.toString().trimEnd('0').trimEnd('.')
+
+/**
+ * Seek bar, isolated so position updates (500 ms poll + frame
+ * interpolation) and scrub drags recompose only this section, never
+ * the artwork/title/transport above it (phone-reported flicker).
+ * Displayed position is interpolated between polls while playing so
+ * the thumb moves smoothly; seeking happens once, on release, and
+ * the target stays displayed until the player catches up so the
+ * thumb does not snap back. Time labels are fixed-width tabular
+ * figures: no layout shift while scrubbing.
+ */
+@Composable
+private fun SeekSection(vm: AppViewModel) {
+    val positionMs by vm.positionMs.collectAsState()
+    val durationMs by vm.durationMs.collectAsState()
+    val isPlaying by vm.isPlaying.collectAsState()
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubValue by remember { mutableFloatStateOf(0f) }
+    var pendingSeekMs by remember { mutableLongStateOf(-1L) }
+    var displayMs by remember { mutableLongStateOf(0L) }
+
+    val duration = durationMs.coerceAtLeast(1L)
+
+    LaunchedEffect(pendingSeekMs) {
+        if (pendingSeekMs >= 0L) {
+            delay(1_500L)
+            pendingSeekMs = -1L
+        }
+    }
+    LaunchedEffect(positionMs) {
+        if (pendingSeekMs >= 0L &&
+            kotlin.math.abs(positionMs - pendingSeekMs) < 1_500L
+        ) {
+            pendingSeekMs = -1L
+        }
+    }
+    LaunchedEffect(positionMs, isPlaying, scrubbing, pendingSeekMs) {
+        if (scrubbing) return@LaunchedEffect
+        if (pendingSeekMs >= 0L) {
+            displayMs = pendingSeekMs
+            return@LaunchedEffect
+        }
+        displayMs = positionMs
+        if (!isPlaying) return@LaunchedEffect
+        val anchorPos = positionMs
+        var anchorFrame = -1L
+        while (true) {
+            withFrameMillis { frame ->
+                if (anchorFrame < 0L) anchorFrame = frame
+                displayMs = (anchorPos + (frame - anchorFrame))
+                    .coerceIn(0L, duration)
+            }
+        }
+    }
+
+    val shownMs = if (scrubbing) (scrubValue * duration).toLong() else displayMs
+    Slider(
+        value = if (scrubbing) {
+            scrubValue
+        } else {
+            (displayMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+        },
+        onValueChange = {
+            scrubbing = true
+            scrubValue = it
+        },
+        onValueChangeFinished = {
+            val target = (scrubValue * duration).toLong()
+            pendingSeekMs = target
+            displayMs = target
+            vm.seekTo(target)
+            scrubbing = false
+        },
+        valueRange = 0f..1f,
+    )
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            formatMs(shownMs),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFeatureSettings = "tnum",
+            ),
+            modifier = Modifier.width(56.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            formatMs(durationMs),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFeatureSettings = "tnum",
+            ),
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(56.dp),
+        )
+    }
+}

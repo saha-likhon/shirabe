@@ -374,3 +374,28 @@ theme incl. AMOLED black.
   queue capped at 500, position save every 10 s. FFT processor was
   already bounded/guarded; stream cache already capped at 64.
 - versionCode 7, versionName 1.0.0. Phone-untested until owner test.
+
+## Stats + admin dashboard (2026-12-28, in v1.1.0 test build)
+- Your Stats page (Library chip + Settings): total plays, listening
+  time, last 7/30 days, top songs/artists — local play_events table
+  (Room v2, additive migration 1->2). Pre-stats play counts seeded
+  locally (never uploaded, listening time estimated).
+- Anonymous usage stats ON by default, disclosed in onboarding +
+  Settings > Anonymous stats, toggle off anytime, resettable random
+  install ID. Sent: install ID, play counts, listening seconds,
+  song title/artist/id, app version, country (locale), Android
+  version. Never name/email/phone. Batched, throttled 1h, queued
+  offline, dropped after 5 failed attempts.
+- Backend in stats/: Cloudflare Worker + D1 (POST /v1/events,
+  GET /api/summary bearer ADMIN_PASSWORD, GET /admin dashboard).
+  Deployed as shirabe-stats Worker; app STATS_ENDPOINT points at it.
+- README/website/onboarding wording corrected: "no personal
+  tracking", stats disclosed. No radio (owner rejected).
+- Phone-untested until owner test; no release published.
+- Phone-reported fixes (Saha video 2026-12-28 09:37, static-verified
+  only, awaiting his retest): visualizer lag — 512-frame window,
+  ~60 fps publish, instant attack/faster release, preallocated
+  analysis buffers, draw-phase state read (no recomposition storm);
+  Now Playing seek glitch — seek bar isolated in its own composable,
+  frame-interpolated thumb, seek once on release with no snap-back,
+  fixed-width tabular time labels, fixed-height title block.
