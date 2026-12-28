@@ -20,6 +20,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,8 +115,14 @@ import kotlinx.coroutines.withContext
 
 const val MAX_SHARE_LINES = 8
 
-enum class ShareCardStyle(val label: String) {
-    Artwork("Artwork"), Olive("Olive"), Lime("Lime")
+enum class ShareCardStyle(val label: String, val wallpaper: String? = null) {
+    Artwork("Artwork"), Olive("Olive"), Lime("Lime"),
+    Midnight("Midnight", "wallpapers/midnight_olive.png"),
+    Aurora("Aurora", "wallpapers/aurora_lime.png"),
+    Sunset("Sunset", "wallpapers/sunset_glow.png"),
+    Ocean("Ocean", "wallpapers/ocean_deep.png"),
+    Violet("Violet", "wallpapers/violet_dusk.png"),
+    Golden("Golden", "wallpapers/golden_hour.png"),
 }
 
 /** Lyric lines as shareable text rows: synced lines when present,
@@ -169,7 +177,7 @@ fun LyricsSharePicker(
         )
         Spacer(Modifier.height(12.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ShareCardStyle.entries.forEach { style ->
                 FilterChip(
                     selected = cardStyle == style,
@@ -324,7 +332,15 @@ fun LyricsSharePicker(
                     sharing = true
                     scope.launch {
                         val artwork = withContext(Dispatchers.IO) {
-                            loadArtworkBitmap(song.artworkUrl)
+                            if (cardStyle.wallpaper != null) {
+                                runCatching {
+                                    context.assets.open(cardStyle.wallpaper!!).use {
+                                        BitmapFactory.decodeStream(it)
+                                    }
+                                }.getOrNull() ?: loadArtworkBitmap(song.artworkUrl)
+                            } else {
+                                loadArtworkBitmap(song.artworkUrl)
+                            }
                         }
                         val bitmap = withContext(Dispatchers.Default) {
                             renderLyricsShareCard(
@@ -541,6 +557,21 @@ internal fun drawShareCardBackground(
     canvas: Canvas, widthPx: Int, heightPx: Int,
     style: ShareCardStyle, artwork: Bitmap?,
 ) {
+    if (style.wallpaper != null) {
+        // Bundled premium wallpaper/card backgrounds (assets/wallpapers).
+        val bg = runCatching {
+            // context is not available here; wallpaper bitmap is passed
+            // through the artwork slot by the caller for these styles.
+            artwork
+        }.getOrNull()
+        if (bg != null) {
+            val scale = maxOf(widthPx.toFloat() / bg.width, heightPx.toFloat() / bg.height)
+            val w = bg.width * scale; val h = bg.height * scale
+            canvas.drawBitmap(bg, null, RectF((widthPx - w) / 2f, (heightPx - h) / 2f, (widthPx + w) / 2f, (heightPx + h) / 2f), Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply { color = 0x66000000 })
+            return
+        }
+    }
     if (style == ShareCardStyle.Lime) {
         canvas.drawColor(CARD_ACCENT)
         val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); alpha = 36 }
