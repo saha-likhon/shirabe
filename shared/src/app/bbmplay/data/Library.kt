@@ -16,6 +16,9 @@ import java.time.*
 }
 @Serializable enum class Stage { Cover, Vinyl, Orbit }
 @Serializable enum class Quality(val label: String) { Best("Best"), Balanced("Balanced"), Saver("Data saver") }
+@Serializable enum class DnsMode(val label: String) {
+    System("System"), Cloudflare("Cloudflare (HTTPS)"), Google("Google (HTTPS)")
+}
 @Serializable
 data class Settings(
     val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true,
@@ -30,6 +33,7 @@ data class Settings(
     /** In the car: a sound of its own (the name of a preset or of an own sound), music that goes on by itself, and what the sound was before. */
     val carSound: String = "", val carPlay: Boolean = false, val homeSound: SoundSettings? = null, val learns: Boolean = true, val kiss: Boolean = true,
     val appFont: AppFont = AppFont.Wave,
+    val dns: DnsMode = DnsMode.System,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
@@ -62,6 +66,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     init {
         dir.mkdirs()
         _data = MutableStateFlow(read(file) ?: read(File(dir, "library.old")) ?: LibraryData()); spot = _data.value.queuePosition
+        Net.configureDns(_data.value.settings)
         scope.launch(Dispatchers.IO) {
             _history.value = runCatching { plays.useLines { l -> l.mapNotNull { runCatching { json.decodeFromString<Play>(it) }.getOrNull() }.toList() } }.getOrDefault(emptyList()).takeLast(60_000)
             runCatching { levels.putAll(json.decodeFromString<Map<String, Double>>(loud.readText())) }
@@ -79,7 +84,10 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
 
     /** What was found out about one of the user's own files; nothing found is remembered as well. */
     fun detail(t: Track) = change { it.copy(details = (if (it.details.size > 4000) it.details.entries.drop(500).associate { e -> e.toPair() } else it.details) + (t.id to t)) }
-    fun settings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
+    fun settings(f: (Settings) -> Settings) {
+        change { it.copy(settings = f(it.settings)) }
+        Net.configureDns(_data.value.settings)
+    }
     fun sound(f: (SoundSettings) -> SoundSettings) = change { it.copy(sound = f(it.sound)) }
     fun like(t: Track) = change { d -> d.copy(liked = if (d.liked.any { it.id == t.id }) d.liked.filter { it.id != t.id } else listOf(t) + d.liked) }
     fun isLiked(id: String) = data.value.liked.any { it.id == id }
@@ -134,7 +142,9 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         change { d -> d.copy(
             liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
             playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound), hidden = d.hidden + o.hidden) }
+            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
+        // Importing a backup never opts this device into a third-party resolver.
+        Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
         return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before

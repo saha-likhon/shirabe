@@ -123,7 +123,7 @@ object Import {
     private const val MAX = 5000
     private const val PREVIEW = "Only publicly listed tracks can be read. For private or incomplete lists, import an exported file."
     private val short = setOf("spotify.link", "link.deezer.com", "deezer.page.link", "dzr.page.link")
-    private val hosts = short + setOf("open.spotify.com", "spotify.com", "www.spotify.com", "deezer.com", "www.deezer.com", "api.deezer.com", "music.apple.com", "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com", "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com")
+    private val hosts = short + setOf("open.spotify.com", "spotify.com", "www.spotify.com", "deezer.com", "www.deezer.com", "api.deezer.com", "music.apple.com", "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com", "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com", "gaana.com", "www.gaana.com")
     private val yt = setOf("youtube.com", "music.youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
     private val url = Regex("""(?:^|[\s(<])https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
     private fun allowed(u: okhttp3.HttpUrl, names: Set<String>) =
@@ -196,7 +196,10 @@ object Import {
             "deezer.com", "www.deezer.com", "api.deezer.com" -> deezer(link)
             "music.apple.com" -> apple(link + (target.queryParameter("i")?.takeIf { it.all(Char::isDigit) }?.let { "?i=$it" } ?: ""))
             "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com" -> tidal(link)
-            "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com" -> saavn(link)
+            "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com" -> try { saavn(link).also { if (it.wanted.isEmpty()) throw gone } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { publicCredits(page(link), "JioSaavn") }
+            "gaana.com", "www.gaana.com" -> publicCredits(page(link), "Gaana")
             else -> throw gone
         }
         val tracks = found.wanted.filter { it.title.isNotBlank() }.take(MAX)
@@ -266,6 +269,46 @@ object Import {
         if (kind == "track") return Found(title, listOf(Wanted(title.substringAfter(" - "), who, 0)))
         val l = page("https://embed.tidal.com/${kind}s/$id").split("<list-item").drop(1).map { x -> fun slot(n: String): String { return clean(Regex("slot=\"$n\"[^>]*>(.*?)</(?:span|time)>", RegexOption.DOT_MATCHES_ALL).find(x)?.groupValues?.get(1).orEmpty().replace(Regex("<[^>]*>"), "")) }
             Wanted(slot("title"), slot("artist").ifEmpty { who }, YtMusic.seconds(slot("duration"))) }; return Found(title.removePrefix("$who - ").ifEmpty { "Tidal" }, l, notice = PREVIEW) }
+    /** Read only public track credits. Never follow URLs embedded in structured data. */
+    internal fun publicCredits(html: String, provider: String): Found {
+        val scripts = Regex("""(?is)<script\b[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script\s*>""")
+        fun nodes(value: kotlinx.serialization.json.JsonElement): List<kotlinx.serialization.json.JsonElement> =
+            if (value is kotlinx.serialization.json.JsonArray) value else listOf(value)
+        fun recording(row: kotlinx.serialization.json.JsonElement): Wanted? {
+            val item = if (row is kotlinx.serialization.json.JsonObject && row.containsKey("item")) row["item"] ?: return null else row
+            if (item !is kotlinx.serialization.json.JsonObject) return null
+            val kind = item["@type"]?.str
+            if (kind != null && kind != "MusicRecording" && kind != "Song") return null
+            val title = clean(item["name"]?.str.orEmpty()).takeIf { it.isNotEmpty() } ?: return null
+            val artist = (item["byArtist"] ?: item["artist"])?.let { artists ->
+                nodes(artists).mapNotNull { if (it is kotlinx.serialization.json.JsonObject) it["name"]?.str else it.str }
+                    .joinToString(", ")
+            }.orEmpty()
+            val duration = runCatching { java.time.Duration.parse(item["duration"]?.str.orEmpty()).seconds.coerceIn(0L, 86400L).toInt() }.getOrDefault(0)
+            return Wanted(title, clean(artist), duration)
+        }
+        val candidates = scripts.findAll(html).take(24).mapNotNull { match ->
+            runCatching { json.parseToJsonElement(match.groupValues[1]) }.getOrNull()
+        }.flatMap { nodes(it).asSequence() }.flatMap { node ->
+            if (node is kotlinx.serialization.json.JsonObject && node.containsKey("@graph")) node["@graph"]?.list.orEmpty().asSequence() else sequenceOf(node)
+        }
+        var best: Found? = null
+        for (node in candidates) {
+            if (node !is kotlinx.serialization.json.JsonObject) continue
+            val group = node["track"] ?: node["tracks"] ?: node["itemListElement"]
+            val rows = when {
+                group is kotlinx.serialization.json.JsonObject && group.containsKey("itemListElement") -> group["itemListElement"]?.list.orEmpty()
+                group != null -> nodes(group)
+                node["@type"]?.str == "MusicRecording" -> listOf(node)
+                else -> continue
+            }
+            val credits = rows.asSequence().mapNotNull(::recording).take(MAX).toList()
+            if (credits.size > (best?.wanted?.size ?: 0)) {
+                best = Found(clean(node["name"]?.str.orEmpty()).ifBlank { provider }, credits, notice = PREVIEW)
+            }
+        }
+        return best ?: throw gone
+    }
     private suspend fun saavn(link: String): Found { val m = Regex("saavn\\.com/(?:s/)?(song|album|playlist|featured)/(?:[^?#\\s]*/)?([\\w-]+)").find(link) ?: throw gone; val kind = if (m.groupValues[1] == "featured") "playlist" else m.groupValues[1]
         suspend fun ask(n: Int): kotlinx.serialization.json.JsonElement { return Net.json("https://www.jiosaavn.com/api.php?__call=webapi.get&token=${m.groupValues[2]}&type=$kind&p=$n&n=100&includeMetaTags=0&ctx=web6dot0&api_version=4&_format=json&_marker=0", tries = 2) }
         val d = ask(1)
