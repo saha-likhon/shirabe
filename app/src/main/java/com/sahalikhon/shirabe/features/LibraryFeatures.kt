@@ -23,6 +23,9 @@ import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.data.innertube.InnerTube
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -1071,7 +1074,10 @@ object YouTubeLinkParser {
 
     /** Parse a pasted URL (or bare video ID). Null when unrecognized. */
     fun parse(input: String): ParsedLink? {
-        val text = input.trim()
+        // Shared text often wraps the URL: "Title https://youtu.be/.."
+        val extracted = Regex("""https?://\S+""").find(input)?.value
+            ?.trimEnd('.', ',', ')', ']', '"', '\'')
+        val text = (extracted ?: input).trim()
         if (text.isEmpty()) return null
         if (bareVideoId.matches(text)) return ParsedLink.Video(text)
         val withScheme = if (text.contains("://")) text else "https://$text"
@@ -1144,6 +1150,10 @@ object YouTubeLinkParser {
  */
 object LinkDownloads {
 
+    // Own scope: leaving Tools/Search must not cancel a queued
+    // album/playlist download sequence.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     data class Result(
         val total: Int,
         val downloaded: Int,
@@ -1182,15 +1192,17 @@ object LinkDownloads {
                 }
             }
             is ParsedLink.Video -> {
-                val match = innerTube.related(link.videoId)
+                // Exact-ID match from related, then search; last
+                // resort a bare-ID song so a valid link always
+                // downloads instead of dead-ending.
+                val match = runCatching { innerTube.related(link.videoId) }
+                    .getOrDefault(emptyList())
                     .firstOrNull { it.id == link.videoId }
-                if (match != null) {
-                    listOf(match) to "Song: ${match.title}"
-                } else {
-                    emptyList<Song>() to
-                        "Shirabe could not read this song's details " +
-                        "from the link. Try searching for it instead."
-                }
+                    ?: runCatching { innerTube.search(link.videoId).songs }
+                        .getOrDefault(emptyList())
+                        .firstOrNull { it.id == link.videoId }
+                    ?: Song(id = link.videoId, title = "Downloaded song", artist = "")
+                listOf(match) to "Song: ${match.title}"
             }
             is ParsedLink.Artist ->
                 emptyList<Song>() to
@@ -1206,6 +1218,16 @@ object LinkDownloads {
 
     /** Download [songs] sequentially; progress is (done, total, title). */
     suspend fun downloadSongs(
+        context: Context,
+        songs: List<Song>,
+        innerTube: InnerTube,
+        settings: Settings,
+        onProgress: (done: Int, total: Int, currentTitle: String) -> Unit = { _, _, _ -> },
+    ): Result = scope.async {
+        downloadSongsInternal(context, songs, innerTube, settings, onProgress)
+    }.await()
+
+    private suspend fun downloadSongsInternal(
         context: Context,
         songs: List<Song>,
         innerTube: InnerTube,

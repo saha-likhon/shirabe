@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -32,6 +33,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 
 /**
  * Offline downloads: audio files in app-private storage, progress exposed
@@ -68,7 +72,13 @@ object DownloadManager {
 
     private val jobs = mutableMapOf<String, Job>()
     private val paused = mutableSetOf<String>()
-    private val http = OkHttpClient()
+    // Short read timeout: a throttled/stalled googlevideo drip must
+    // fail fast so the retry loop can re-resolve and resume, instead
+    // of sitting at 1% forever (Saha phone bug, Dec 28).
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
 
     /**
      * App context captured by [download]/[resumePending]: [pause] has
@@ -100,7 +110,32 @@ object DownloadManager {
     fun storageUsed(context: Context): Long =
         dir(context).listFiles()?.sumOf { it.length() } ?: 0L
 
+    /**
+     * Public entry: runs the transfer in the manager's own scope so
+     * leaving the Tools/Search screen (rememberCoroutineScope
+     * cancellation) cannot kill a download mid-flight. Pause still
+     * cancels the registered internal job.
+     */
     suspend fun download(
+        context: Context,
+        song: Song,
+        innerTube: InnerTube,
+        settings: Settings,
+    ): Boolean {
+        if (jobs.containsKey(song.id)) return false
+        val deferred = resumeScope.async {
+            downloadInternal(context, song, innerTube, settings)
+        }
+        return try {
+            deferred.await()
+        } catch (e: CancellationException) {
+            // Caller went away; the download itself keeps running
+            // in resumeScope unless pause() cancelled its job.
+            if (song.id in paused) false else throw e
+        }
+    }
+
+    private suspend fun downloadInternal(
         context: Context,
         song: Song,
         innerTube: InnerTube,
@@ -129,49 +164,77 @@ object DownloadManager {
         if (job != null) jobs[song.id] = job
         paused.remove(song.id)
         return try {
-            val stream = try {
-                innerTube.stream(song.id, video = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            // An HLS manifest is a playlist, not audio: saving it as
-            // .audio would mark a text file as a downloaded song.
-            val hls = stream != null && (stream.url.contains(".m3u8") ||
-                stream.mimeType?.contains("mpegURL") == true)
-            val url: String?
-            val userAgent: String
-            if (stream != null && !hls) {
-                url = stream.url
-                userAgent = stream.userAgent
-            } else if (prefs?.jioSaavnFallback ?: true) {
-                // InnerTube failed or only offered HLS: JioSaavn
-                // direct-audio fallback (plain browser UA).
-                url = runCatching { JioSaavn.streamUrl(song) }.getOrNull()
-                    ?.takeUnless { it.contains(".m3u8") }
-                userAgent = "Mozilla/5.0"
-            } else {
-                url = null
-                userAgent = ""
-            }
-            if (url == null || !url.startsWith("https://")) {
-                setProgress(song.id, 0, "Failed", song.title)
-                removePendingIfOwner(context, song.id, job)
-                return false
-            }
-            val target = fileFor(context, song.id)
-            val existing = if (target.exists()) target.length() else 0L
-            setProgress(song.id, 0, "Downloading", song.title)
-            // Transfer is about to start: keep it alive in background.
-            // Progress is already "Downloading" so the service does
-            // not see an idle map and stop itself immediately.
-            DownloadService.start(context)
-            val ok = withContext(Dispatchers.IO) {
-                transfer(context, song.id, url, target, existing, userAgent) { percent ->
-                    setProgress(song.id, percent, "Downloading")
+            // Up to 3 attempts: googlevideo URLs expire / get
+            // throttled; a stall or 403 re-resolves a fresh URL and
+            // resumes from the partial file instead of dying at 1%.
+            var ok = false
+            var lastError = "network error"
+            for (attempt in 1..3) {
+                if (song.id in paused) break
+                if (attempt > 1) {
+                    innerTube.invalidateStream(song.id)
+                    setProgress(
+                        song.id,
+                        _progress.value[song.id]?.percent ?: 0,
+                        "Downloading",
+                        song.title,
+                    )
+                    delay(1500L * attempt)
+                }
+                val stream = try {
+                    innerTube.stream(song.id, video = false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lastError = e.message ?: "stream lookup failed"
+                    null
+                }
+                val hls = stream != null && (stream.url.contains(".m3u8") ||
+                    stream.mimeType?.contains("mpegURL") == true)
+                val url: String?
+                val userAgent: String
+                if (stream != null && !hls) {
+                    url = stream.url
+                    userAgent = stream.userAgent
+                } else if (prefs?.jioSaavnFallback ?: true) {
+                    url = runCatching { JioSaavn.streamUrl(song) }.getOrNull()
+                        ?.takeUnless { it.contains(".m3u8") }
+                    userAgent = "Mozilla/5.0"
+                } else {
+                    url = null
+                    userAgent = ""
+                }
+                if (url == null || !url.startsWith("https://")) {
+                    lastError = "no downloadable stream"
+                    continue
+                }
+                val target = fileFor(context, song.id)
+                val existing = if (target.exists()) target.length() else 0L
+                setProgress(
+                    song.id,
+                    _progress.value[song.id]?.percent ?: 0,
+                    "Downloading",
+                    song.title,
+                )
+                DownloadService.start(context)
+                ok = try {
+                    withContext(Dispatchers.IO) {
+                        transfer(context, song.id, url, target, existing, userAgent) { percent ->
+                            setProgress(song.id, percent, "Downloading")
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lastError = e.message ?: "transfer failed"
+                    false
+                }
+                if (ok) break
+                if (lastError == "network error") {
+                    lastError = "connection stalled or was refused"
                 }
             }
+            val target = fileFor(context, song.id)
             if (ok) {
                 val dao = ShirabeDb.get(context).dao()
                 dao.insertSong(SongEntity.from(song))
@@ -190,7 +253,11 @@ object DownloadManager {
                 // Pending entry already removed by pause().
                 setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
             } else {
-                setProgress(song.id, 0, "Failed")
+                setProgress(
+                    song.id,
+                    _progress.value[song.id]?.percent ?: 0,
+                    "Failed: $lastError",
+                )
                 removePendingIfOwner(context, song.id, job)
             }
             ok
@@ -257,13 +324,23 @@ object DownloadManager {
         return resumed
     }
 
+    /**
+     * Chunked Range transfer. A single plain GET to googlevideo is
+     * throttled to a drip (the Dec 28 phone bug: stuck at 1%);
+     * sequential 1 MiB Range requests are served at full speed,
+     * the same approach yt-dlp/Metrolist use. Resumes from the
+     * partial file; a changed server total (different encode)
+     * restarts from zero instead of splicing formats. Throws
+     * IOException on stall/refusal so the caller can re-resolve a
+     * fresh URL and retry; returns false only for a clean but
+     * incomplete/unknown-total transfer.
+     */
     private suspend fun transfer(
         context: Context,
         songId: String,
         url: String,
         target: File,
         existingBytes: Long,
-        // Same UA as the resolving InnerTube client (URL is bound to it).
         userAgent: String = "",
         onPercent: (Int) -> Unit,
     ): Boolean {
@@ -271,98 +348,136 @@ object DownloadManager {
         var storedTotal = runCatching {
             meta.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
         }.getOrNull()
-        var existing = existingBytes
-        // At most two attempts: the second is the no-splice restart
-        // from zero when the server total no longer matches the
-        // partial file's recorded total (different encode/format).
-        for (attempt in 0..1) {
-            val request = Request.Builder().url(url)
-                .header("User-Agent", userAgent.ifBlank { "Mozilla/5.0" })
-                .apply {
-                    if (existing > 0) header("Range", "bytes=$existing-")
-                }
-                .build()
-            var restartFromZero = false
-            val result = http.newCall(request).execute().use { response ->
-                if (response.code == 416) {
-                    // Range beyond the server's file. Complete ONLY if
-                    // the partial length equals a known total (sidecar
-                    // meta, or the Content-Range total in this 416).
-                    // With no meta we cannot prove completeness — a
-                    // truncated partial must restart from zero, never
-                    // be marked downloaded.
-                    val rangeTotal = response.header("Content-Range")
-                        ?.substringAfter('/', "")?.trim()?.toLongOrNull()
-                    val knownTotal = storedTotal ?: rangeTotal
-                    if (knownTotal != null && knownTotal > 0 &&
-                        target.length() == knownTotal
-                    ) {
-                        return@use true
-                    }
-                    if (attempt == 0 && existing > 0) {
-                        restartFromZero = true
-                        return@use false
-                    }
-                    return@use false
-                }
-                if (!response.isSuccessful) return@use false
-                val body = response.body ?: return@use false
-                val append = existing > 0 && response.code == 206
-                val total = body.contentLength().let { len ->
-                    if (len <= 0) -1 else len + if (append) existing else 0
-                }
-                if (append && storedTotal != null && total > 0 &&
-                    total != storedTotal && attempt == 0
-                ) {
-                    // This response is the tail of a different encode
-                    // than the partial on disk: appending would splice
-                    // two formats into one corrupt file. Restart.
-                    restartFromZero = true
-                    return@use false
-                }
-                // A 200 (Range ignored) already truncates via
-                // append=false; record the (possibly new) total.
-                // Unknown total (-1) or a pre-v1.1 partial without a
-                // sidecar cannot be splice-checked and proceeds as
-                // before, recording the total once known.
-                if (total > 0) {
-                    storedTotal = total
-                    runCatching { meta.writeText(total.toString()) }
-                }
-                var written = if (append) existing else 0L
-                body.byteStream().use { input ->
-                    java.io.FileOutputStream(target, append).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            written += read
-                            if (total > 0) {
-                                onPercent(((written * 100) / total).toInt().coerceIn(0, 100))
-                            }
-                        }
-                    }
-                }
-                // Unknown total (no Content-Length): a cleanly
-                // closed but truncated stream is indistinguishable
-                // from a complete one, so never mark it complete
-                // on length alone. Only a known total (this
-                // response or the sidecar from an earlier attempt)
-                // that was fully written counts as downloaded;
-                // otherwise the partial stays for resume/retry.
-                val knownTotal = if (total > 0) total else storedTotal
-                target.length() > 0 && knownTotal != null &&
-                    knownTotal > 0 && written >= knownTotal
-            }
-            if (!restartFromZero) return result
+        var written = existingBytes
+        if (storedTotal != null && written > storedTotal!!) {
+            // Partial longer than the recorded total: corrupt.
             runCatching { target.delete() }
             runCatching { meta.delete() }
             storedTotal = null
-            existing = 0L
+            written = 0L
         }
-        return false
+        if (storedTotal != null && written == storedTotal && written > 0) {
+            onPercent(100)
+            return true
+        }
+        val chunkSize = 1024L * 1024L
+        var restarted = false
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val end = written + chunkSize - 1
+            val request = Request.Builder().url(url)
+                .header("User-Agent", userAgent.ifBlank { "Mozilla/5.0" })
+                .header("Range", "bytes=$written-$end")
+                .build()
+            val outcome = http.newCall(request).execute().use { response ->
+                when {
+                    response.code == 416 -> {
+                        val rangeTotal = response.header("Content-Range")
+                            ?.substringAfter('/', "")?.trim()?.toLongOrNull()
+                        val known = storedTotal ?: rangeTotal
+                        if (known != null && known > 0 && written >= known) {
+                            ChunkOutcome.Complete
+                        } else if (!restarted && written > 0) {
+                            ChunkOutcome.Restart
+                        } else {
+                            ChunkOutcome.Incomplete
+                        }
+                    }
+                    response.code == 403 || response.code == 410 ->
+                        throw IOException("stream link expired (${response.code})")
+                    !response.isSuccessful ->
+                        throw IOException("server refused download (${response.code})")
+                    else -> {
+                        val body = response.body
+                            ?: throw IOException("empty response")
+                        if (response.code == 200 && written > 0) {
+                            // Server ignored Range: this body starts
+                            // at byte 0, appending would corrupt.
+                            if (!restarted) {
+                                return@use ChunkOutcome.Restart
+                            }
+                            // After restart written==0, handled below.
+                        }
+                        if (response.code == 200) written = 0L
+                        val append = written > 0
+                        val rangeTotal = response.header("Content-Range")
+                            ?.substringAfter('/', "")?.trim()?.toLongOrNull()
+                        val total = when {
+                            rangeTotal != null && rangeTotal > 0 -> rangeTotal
+                            body.contentLength() > 0 ->
+                                body.contentLength() + if (append) written else 0
+                            else -> -1L
+                        }
+                        if (append && storedTotal != null && total > 0 &&
+                            total != storedTotal && !restarted
+                        ) {
+                            return@use ChunkOutcome.Restart
+                        }
+                        if (total > 0) {
+                            storedTotal = total
+                            runCatching { meta.writeText(total.toString()) }
+                        }
+                        var chunkWritten = 0L
+                        body.byteStream().use { input ->
+                            java.io.FileOutputStream(target, append).use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    currentCoroutineContext().ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    chunkWritten += read
+                                    val now = written + chunkWritten
+                                    if (total > 0) {
+                                        onPercent(
+                                            ((now * 100) / total).toInt()
+                                                .coerceIn(0, 100),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        written += chunkWritten
+                        when {
+                            total > 0 && written >= total ->
+                                ChunkOutcome.Complete
+                            chunkWritten == 0L ->
+                                throw IOException("connection stalled")
+                            response.code == 200 ->
+                                // No Range support: whole body read.
+                                if (total > 0) ChunkOutcome.Incomplete
+                                else ChunkOutcome.UnknownTotal
+                            else -> ChunkOutcome.More
+                        }
+                    }
+                }
+            }
+            when (outcome) {
+                ChunkOutcome.Complete -> {
+                    onPercent(100)
+                    return target.length() > 0
+                }
+                ChunkOutcome.More -> continue
+                ChunkOutcome.Restart -> {
+                    restarted = true
+                    runCatching { target.delete() }
+                    runCatching { meta.delete() }
+                    storedTotal = null
+                    written = 0L
+                    onPercent(0)
+                }
+                ChunkOutcome.Incomplete -> return false
+                ChunkOutcome.UnknownTotal -> {
+                    // No Content-Length anywhere: cannot prove the
+                    // file is complete, keep partial for retry.
+                    return false
+                }
+            }
+        }
+    }
+
+    private enum class ChunkOutcome {
+        Complete, More, Restart, Incomplete, UnknownTotal,
     }
 
     fun pause(songId: String) {
