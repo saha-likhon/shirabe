@@ -25,16 +25,16 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-200.png" width="100%" alt="1-wave 2.0.0 Android Home, Good evening, Last played"></td>
-<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-200.png" width="100%" alt="1-wave 2.0.0 Android player"></td>
+<td width="50%" valign="top" align="center"><strong>Home, Good night</strong><br><br><img src="docs/images/android-home-203.jpg" width="100%" alt="1-wave 2.0.3 Android Home, Good night"></td>
+<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-203.jpg" width="100%" alt="1-wave 2.0.3 Android player"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Hinglish lyrics</strong><br><br><img src="docs/images/android-lyrics-200.png" width="100%" alt="1-wave 2.0.0 Hinglish lyrics"></td>
-<td width="50%" valign="top" align="center"><strong>Up next</strong><br><br><img src="docs/images/android-up-next-200.png" width="100%" alt="1-wave 2.0.0 Up next queue"></td>
+<td width="50%" valign="top" align="center"><strong>Hinglish lyrics</strong><br><br><img src="docs/images/android-lyrics-203.jpg" width="100%" alt="1-wave 2.0.3 Hinglish lyrics"></td>
+<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-203.jpg" width="100%" alt="1-wave 2.0.3 Android Search"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave floating search"></td>
-<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About, version 1.0.7 shown, designed and developed by Aakash Sharma"></td>
+<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-203.jpg" width="100%" alt="1-wave 2.0.3 Android Settings"></td>
+<td width="50%" valign="top" align="center"><strong>About Version 2.0.3</strong><br><br><img src="docs/images/android-about-203.jpg" width="100%" alt="1-wave Premium About, version 2.0.3, designed and developed by Aakash Sharma"></td>
 </tr>
 </table>
 
