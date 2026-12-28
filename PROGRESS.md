@@ -399,3 +399,141 @@ theme incl. AMOLED black.
   Now Playing seek glitch — seek bar isolated in its own composable,
   frame-interpolated thumb, seek once on release with no snap-back,
   fixed-width tabular time labels, fixed-height title block.
+
+## v1.1.0 QA checklist (2026-12-28, static verification only)
+
+Version stays 1.1.0 / versionCode 9, test build, no release
+published. Nothing below is phone-verified; Saha's phone test is
+still the ground truth for every item.
+
+### A. Manifest / security — 6 fixed
+- [x] A-F4 PlaybackService controller allowlist (own package,
+  system UI, Bluetooth, Android Auto) + per-install token required
+  on custom ACTION_* intents.
+- [x] A-F3 Backup rules (cloud + device transfer) exclude settings/
+  queue/home DataStores, Room DB (+wal/shm/journal), pending
+  downloads, crash log, service token, WebView data, downloads.
+- [x] A-F5 DownloadService onTimeout stops foreground + self.
+- [x] A-F6 Dead launcher activity-aliases removed; ui-tooling-preview
+  dependency removed. (`assets-b64/` still in repo: push tooling
+  cannot delete files; see Remaining.)
+- [x] G-F6 HTTPS-only stream/artwork URLs (parser sanitisation,
+  http upgraded, widget refuses non-https).
+- [x] Lock-screen player gated only by its own setting.
+
+### B. Playback — 12 fixed
+- [x] B-F1 Queue-restore generation token aborts on queue change.
+- [x] B-F4 Queue-fill generation token (superseded tap cannot append).
+- [x] B-F3 InnerTube per-client runCatching + safe JSON casts.
+- [x] B-F5 Visitor rotation only on LOGIN_REQUIRED; good visitor
+  never overwritten by a failed rotation.
+- [x] B-F2 Player-error recovery in the service (works UI-less);
+  UI only shows a delayed message if still not playing.
+- [x] B-F6 Stream-cache expiry from expire param; HLS TTL 5 min;
+  expired URLs never cached.
+- [x] B-F7 JioSaavn candidates probed (https, ranged GET,
+  audio content type) best-first.
+- [x] B-F10 JioSaavn strict match (duration ±6s verified, artist
+  overlap required, non-exact title needs both).
+- [x] B-F12 Queue persist single-writer + latest-wins snapshots.
+- [x] B-F13 SponsorBlock repeat-one guard + category whitelist.
+- [x] B-F16 Play-count recorded once; stats checkpoint identity
+  token; onDestroy flush before scope cancel.
+- [x] B-F18 Error-retry cap time-based (3/song/5min), respects
+  playWhenReady.
+
+### C. Data / similar — 3 fixed
+- [x] C9 Similar tries up to 4 ranked MusicBrainz recording IDs,
+  studio/length preferred over live/remix/cover variants.
+- [x] E12 Download 416 with no metadata restarts instead of
+  marking a truncated file complete.
+- [x] E13 Wi-Fi-only downloads persist as pending before the Wi-Fi
+  check, resume on connectivity/launch, no "failed" toast.
+
+### D. Stats / disclosure — 8 fixed
+- [x] Full honest disclosure (random install ID, per-event UUID,
+  songId incl. "local" marker, title/artist incl. device songs,
+  exact startedAt, listened seconds, app/Android version, locale
+  country) in onboarding, Settings, README, website FAQ (visible +
+  JSON-LD), About, stats README/worker header.
+- [x] Onboarding stats toggle (default on).
+- [x] Toggle-off purges unsent queue; off-period plays are marked
+  never-send at birth and never upload later.
+- [x] Reset install ID purges unsent queue first.
+- [x] Event UUID idempotency client + server (partial unique index,
+  INSERT OR IGNORE, song_plays trigger, in-batch dedupe, accepted
+  counts real inserts). Worker redeployed 2026-12-28 with D1
+  binding + ADMIN_PASSWORD secret preserved; health check OK.
+- [x] Seeding gated by persisted flag inside a Room transaction.
+- [x] Stats send/purge/reset/seed serialised by one mutex.
+- [x] QA test event (installId qa-audit-20261228-test) deleted
+  from D1 incl. aggregate/install/rate rows; verified zero rows.
+
+### E. Home / search — 5 fixed
+- [x] F-F1 Offline vs empty distinguished (OfflineException) for
+  home/search/album/artist.
+- [x] F-F4 Per-screen loading/error + generation; loadHome guard.
+- [x] F-F5 Search debounce 300ms, searchedQuery empty-state,
+  clear button clears results/suggestions/error.
+- [x] F-F7 Home cache timestamped; sign-out clears memory + disk
+  cache and reloads as guest.
+- [x] Home/search refresh guarded while loading.
+
+### F. UI — 24 fixed
+- [x] Library folder-mode hides dead source controls; selected-
+  folders empty shows empty list + choose-folder prompt.
+- [x] Library permission respects Skip, asked once (saveable).
+- [x] Negative preamp is real PCM attenuation (-12..+12 honest).
+- [x] Visualizer reserves height while paused (no layout shove).
+- [x] Duplicate LazyColumn/LazyRow keys index-qualified everywhere.
+- [x] Hardcoded version replaced by BuildConfig.VERSION_NAME
+  (single source; buildConfig enabled).
+- [x] Auto-update copy honest (≤1 check/3h while used, message
+  only, nothing auto-downloads/installs).
+- [x] EQ preset identity persisted; band count/presets/range
+  re-queried when playback starts.
+- [x] EQ import respects unit field, feedback toast, imported
+  named preset saved; export writes unit=millibels.
+- [x] EQ save dialog: blank disabled, duplicate overwrite warning,
+  delete selected custom preset.
+- [x] EQ controls disabled while EQ is off; subtitle honest.
+- [x] Dynamic color disabled with note in AMOLED theme.
+- [x] Lyrics fixed line height, speed-aware interpolation,
+  autoscroll pauses 5s on manual drag.
+- [x] Seek thumb speed-aware; slider disabled when duration unknown.
+- [x] FFT analysis on worker thread with reused/double-buffered
+  arrays (audio thread only copies samples).
+- [x] Floating visualizer follows prefs live, stops when toggled off.
+- [x] Widget dark-olive background, readable text, body tap opens
+  app, sampled https artwork decode with byte cap.
+- [x] Settings/Stats back arrows; per-section scroll saveable.
+- [x] Album/artist empty states.
+- [x] Downloads waiting state has no Resume (auto-resume note);
+  delete download asks for confirmation.
+- [x] Now Playing hides download/video for device songs; sleep
+  timer shows selected check.
+- [x] Sign-in WebView loading bar + main-frame error with Retry.
+- [x] Onboarding sticky bottom action; network-contacts card.
+- [x] Stats rows padding fixed (no double section padding, rank
+  column aligned). Low: widgets pin button, sign-in card dismiss
+  persisted, theme-flash mitigation (bounded sync prefs read).
+
+### G. Credits / docs — 3 fixed
+- [x] G-F2 Network disclosure list in README + onboarding +
+  Settings/About + website FAQ.
+- [x] G-F8 InnerTubeX + yt-dlp credits added below the verbatim
+  credits block (README, About string, website footer).
+- [x] PLAN.md wording corrected (stats disclosed default-on,
+  Hibiki/Metrolist/InnerTubeX adapted GPL, yt-dlp informed).
+
+### Remaining (honest)
+- Phone verification of everything above: pending Saha's test.
+  Especially: service error recovery, SponsorBlock repeat-one,
+  Wi-Fi download resume, EQ/preamp audibility, widget, floating
+  visualizer, stats purge/off behaviour, sign-in WebView.
+- `assets-b64/` (13 .b64 files) still in repo: the push tool
+  cannot delete files and per-file delete would need 13 separate
+  approvals; remove in one manual commit when convenient.
+- Stats worker migration (event_uuid column/index/trigger) applies
+  lazily on first ingest after redeploy; not yet exercised by a
+  real event (no test event was sent on purpose).
