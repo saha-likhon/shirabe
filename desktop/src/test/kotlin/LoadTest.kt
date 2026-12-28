@@ -56,6 +56,23 @@ class LoadTest {
         assertEquals(listOf(Import.Wanted("A", "One", 180), Import.Wanted("B", "Two", 124)), songs)
     }
 
+    @Test fun masterRestoresPreferences() = runBlocking(Dispatchers.Main) {
+        app({ a, _ ->
+            val lib = a.library
+            lib.settings { it.copy(volume = .08f, mobile = Quality.Saver) }
+            val before = lib.data.value
+            lib.toggleMaster()
+            assertTrue(lib.data.value.sound.pure)
+            assertFalse(lib.data.value.sound.even)
+            assertEquals(.08f, lib.data.value.settings.volume, .001f)
+            assertEquals(Quality.Best, lib.data.value.settings.mobile)
+            lib.toggleMaster()
+            assertEquals(before.settings, lib.data.value.settings)
+            assertEquals(before.sound, lib.data.value.sound)
+            assertEquals("FLAC", Streams.choose(listOf(Stream("one", "Opus", 160), Stream("two", "FLAC")), Quality.Best).codec)
+        })()
+    }
+
     @Test fun flacUsesStreamInfoNotBitrate() {
         val header = ByteArray(42)
         "fLaC".toByteArray().copyInto(header)
