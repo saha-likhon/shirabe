@@ -98,11 +98,12 @@ fun HomePage() {
 private fun HomeFeed(market: String) {
     val menu = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val hist by app.library.history.collectAsState(); val form = LocalForm.current; val st = rememberLazyListState(); val sc = rememberCoroutineScope()
     var seenRise by rememberSaveable { mutableIntStateOf(app.nav.rise) }
-    LaunchedEffect(Unit) { if (seenRise != app.nav.rise) st.scrollToItem(0) }
-    LaunchedEffect(app.nav.rise) { seenRise = app.nav.rise }
-    var mood by remember { mutableStateOf<Mood?>(null) }
-    val home = load("home:$market:${mood?.params}") { YtMusic.home(mood?.params) }; val chips = remember { mutableStateListOf<Mood>() }
-    val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(app.nav.rise) { if (seenRise != app.nav.rise) { seenRise = app.nav.rise; st.scrollToItem(0) } }
+
+    var mood by remember(app.nav.rise) { mutableStateOf<Mood?>(null) }
+    val selected = mood; val podcasts = selected?.title?.startsWith("Podcast", ignoreCase = true) == true
+    val home = load("home:$market:${selected?.params}") { YtMusic.home(selected?.params) }; val chips = remember { mutableStateListOf<Mood>() }
+    val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember(home.state) { mutableStateOf(false) }
     (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
     val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
     val seed = remember(hist.size / 5) { hist.takeLast(40).filter { it.i.length == 11 }.groupBy { it.a }.maxByOrNull { it.value.size }?.value?.last() }
@@ -114,7 +115,7 @@ private fun HomeFeed(market: String) {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
                 RoundB(Icons.Rounded.Refresh, "Refresh Home") { home.again() }
                 if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
-        item { StationCard() }
+        item { ContinueCard() }
         if (d.saved.isNotEmpty() || d.playlists.isNotEmpty() || d.liked.isNotEmpty()) item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
@@ -123,44 +124,75 @@ private fun HomeFeed(market: String) {
             if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
             if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
         }
+        if (podcasts) item {
+            val world = load("podcast-world:$market", 180) { YtMusic.worldPodcasts(selected?.params) }
+            when (val result = world.state.value) {
+                Load.Busy -> Busy()
+                is Load.Failed -> Sorry("Couldn’t load international podcasts") { world.again() }
+                is Load.Done -> Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                    result.v.forEach { ShelfView(it) }
+                }
+            }
+        }
         when (val s = home.state.value) {
             Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { home.again() } }
             is Load.Done -> { val l = s.v.shelves + later; items(l.size) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
         }
     }
-    NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; sc.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
+    key(home.state) { val pageScope = rememberCoroutineScope(); NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; pageScope.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } } }
 }
 
-/** Play the personal mix or explore the listening history behind it. */
+/** The queue is restored before playback starts. Never start audio just by opening Home. */
 @Composable
-private fun StationCard() {
-    val app = LocalApp.current; val menu = LocalMenu.current; val p = paint; val d by app.library.data.collectAsState(); val hist by app.library.history.collectAsState(); val low = LocalLow.current; val roomy = LocalWide.current && !low || LocalForm.current == Form.Tv; val sh = RoundedCornerShape(28.dp)
-    val week = look(7, hist.size); val covers = remember(d.recent, d.liked) { (d.recent + d.liked).mapNotNull { it.art }.distinct().take(3) }
-    val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val mine = q.from == "My station" && s.playing
-    Column(Modifier.fillMaxWidth().padding(horizontal = side()).clip(sh).background(p.panel).background(Brush.linearGradient(listOf(p.glow.copy(0.06f), p.second.copy(0.19f)))).border(1.dp, p.line, sh)) {
-        Row(Modifier.fillMaxWidth().tap(sh, sink = 0.985f, grow = 1.01f, hold = { menu(Menu.Quick("My station", acts = listOfNotNull(QuickAct(Icons.Rounded.Sensors, "A new mix") { app.scope.launch { myStation(app) } }, if (d.liked.isEmpty()) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle liked songs") { app.player.play(d.liked, 0, "Liked songs", shuffle = true) }, QuickAct(Icons.Rounded.Insights, "My music in numbers") { app.nav.go(Page.Rotation) }))) }) { if (mine) app.player.pause() else if (q.from == "My station" && q.current != null) app.player.resume() else app.scope.launch { myStation(app) } }.semantics(true) { contentDescription = "My station" }.padding(if (low) 14.dp else if (roomy) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T("My station", Type.title.copy(fontSize = if (roomy) 32.sp else 25.sp, lineHeight = if (roomy) 37.sp else 30.sp)); T(if (d.recent.isEmpty() && d.liked.isEmpty()) "Like songs to shape your mix." else if (low) "A mix made for you" else "Your favourites and new discoveries", Type.small, color = p.soft, lines = 2); Spacer(Modifier.height(if (low) 10.dp else 16.dp))
-                Row(Modifier.height(48.dp).clip(CircleShape).background(p.accent).padding(start = 14.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) { AnimatedContent(mine, transitionSpec = { (fadeIn() + scaleIn(Springs.pop, 0.6f)) togetherWith fadeOut() }, label = "mine") { Ic(if (it) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 24.dp, p.onAccent) }; Spacer(Modifier.width(7.dp)); T(if (mine) "Pause" else "Play", Type.item, color = p.onAccent) } }
-            // The last covers, fanned like cards in a hand.
-            if (covers.isNotEmpty()) { val z = if (roomy) 132.dp else if (low) 66.dp else 78.dp; Box(Modifier.padding(start = 12.dp, end = 10.dp).size(z * 1.35f, z * 1.12f), contentAlignment = Alignment.Center) { covers.reversed().forEachIndexed { k, a -> val n = k - (covers.size - 1) / 2f; Art(a, Modifier.size(z).graphicsLayer { rotationZ = n * 11f; translationX = n * z.toPx() * 0.24f; translationY = abs(n) * z.toPx() * 0.05f }.shadow(6.dp, RoundedCornerShape(z * 0.18f)).border(1.dp, Color.White.copy(0.16f), RoundedCornerShape(z * 0.18f)), RoundedCornerShape(z * 0.18f), 400) } } } }
-        if (week.plays > 0 && !low) { Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(1.dp).background(p.line)); Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(18.dp), label = "Listening history") { app.nav.go(Page.Rotation) }.background(p.high.copy(0.48f)).height(IntrinsicSize.Min).padding(vertical = 13.dp)) { val l = listOf((week.seconds / 60).let { if (it < 600) "$it min" else "${it / 60} h" } to "This week", "${week.plays}" to "Plays", "${week.artists.size}" to "Artists"); l.forEachIndexed { i, (n, t) -> if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(p.line)); Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Rolling(n, Type.head.copy(fontSize = 18.sp), p.text); T(t, Type.small, color = p.soft) } } } }
+private fun ContinueCard() {
+    val app = LocalApp.current
+    val q by app.player.queue.collectAsState()
+    val state by app.player.state.collectAsState()
+    val library by app.library.data.collectAsState()
+    val current = q.current
+    val recent = library.recent
+    val song = current ?: recent.firstOrNull() ?: return
+    val playing = current != null && state.playing
+    val shape = RoundedCornerShape(26.dp)
+    val p = paint
+    val white = Color.White
+    val tv = LocalForm.current == Form.Tv
+    fun openPlayer() {
+        if (current == null) app.continueListening()
+        app.nav.show()
+    }
+    BoxWithConstraints(Modifier.padding(horizontal = side()).fillMaxWidth().clip(shape)
+        .background(Color(0xFF191922))
+        .background(Brush.linearGradient(listOf(p.glow.copy(0.25f), Color.Transparent)))
+        .border(1.dp, white.copy(0.14f), shape).padding(12.dp)) {
+        val wide = maxWidth >= 470.dp
+        val size = if (wide) 168.dp else (maxWidth * 0.39f).coerceAtMost((maxWidth - 156.dp).coerceIn(52.dp, 138.dp))
+        val icon = if (tv) 58.dp else if (maxWidth < 276.dp) 42.dp else 48.dp
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 12.dp)) {
+            Art(song.art, Modifier.size(size).tap(RoundedCornerShape(18.dp), label = "Open player", onClick = ::openPlayer), RoundedCornerShape(18.dp), 512)
+            Column(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth().tap(RoundedCornerShape(12.dp), label = song.title, onClick = ::openPlayer)) {
+                    T(if (playing) "NOW PLAYING" else "LAST PLAYED", Type.tag, color = white.copy(0.74f))
+                    T(song.title, Type.title.copy(fontSize = if (wide) 28.sp else 20.sp, lineHeight = if (wide) 34.sp else 25.sp), color = white)
+                    T(listOfNotNull(song.artist, song.album?.name).filter { it.isNotBlank() }.distinct().joinToString(" / "), Type.small, color = white.copy(0.8f))
+                }
+                if (current != null && !song.live) OnStage { WaveBar(Modifier.fillMaxWidth(), slim = true, tall = if (wide) 40.dp else 28.dp) }
+                else Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (current != null) RoundB(Icons.Rounded.SkipPrevious, "Previous", icon, 26.dp, white) { app.player.previous() }
+                    RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", icon, 28.dp, Color(0xFF171722), white) {
+                        if (playing) app.player.pause() else app.continueListening()
+                    }
+                    if (current != null) RoundB(Icons.Rounded.SkipNext, "Next", icon, 26.dp, white) { app.player.next() }
+                }
+            }
+        }
     }
 }
 /** What a longer press on a list of songs offers. */
 fun listMenu(app: Bbm, name: String, l: List<Track>, own: Playlist? = null, menu: (Menu?) -> Unit = {}) = Menu.Quick(name, if (l.size == 1) "1 song" else "${l.size} songs", l.firstOrNull()?.art, listOfNotNull(
     if (l.isEmpty()) null else QuickAct(Icons.Rounded.PlayArrow, "Play") { app.player.play(l, 0, name) }, if (l.size < 2) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle") { app.player.play(l, 0, name, shuffle = true) }, if (l.isEmpty()) null else QuickAct(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { app.player.playNext(l); app.say("Plays next") },
     if (l.isEmpty() || l.all { it.id in app.library.data.value.downloads || it.live || it.source == Source.File }) null else QuickAct(Icons.Rounded.Download, "Download all") { app.downloads.add(l) }, own?.let { o -> QuickAct(Icons.Rounded.Edit, "Rename", stays = true) { menu(Menu.Name(o)) } }))
-/** Mixes stations of several favourites with the favourites themselves. */
-suspend fun myStation(app: Bbm) {
-    val d = app.library.data.value; val taste = withContext(Dispatchers.Default) { app.library.taste() }; val seeds = taste.seeds(4).ifEmpty { d.recent.filter { it.source == Source.YouTube }.map { it.id }.take(8).shuffled().take(2) }
-    app.say("Tuning your station…")
-    try {
-        val lists = coroutineScope { if (seeds.isEmpty()) listOf(async { YtMusic.charts().shelves.flatMap { it.entries }.filterIsInstance<Song>().map { it.track }.ifEmpty { YtMusic.home().shelves.flatMap { it.entries }.filterIsInstance<Song>().map { it.track } } }) else seeds.map { async { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) } } }.awaitAll()
-        val own = d.liked.shuffled().take(8); val mix = LinkedHashMap<String, Track>(); val longest = lists.maxOfOrNull { it.size } ?: 0
-        for (i in 0 until longest) { lists.shuffled().forEach { l -> l.getOrNull(i)?.let { mix.putIfAbsent(it.id, it) } } }; val best = withContext(Dispatchers.Default) { taste.order(mix.values.toList()) }.toMutableList(); own.filterNot { x -> best.any { it.id == x.id } }.forEachIndexed { i, x -> best.add((i * 5 + 3).coerceAtMost(best.size), x) }
-        if (best.isEmpty()) app.say("No connection. Your downloads still play") else app.player.play(best, 0, "My station")
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { app.say(plain(e)) }
-}
 @Composable
 private fun QuickGrid(d: LibraryData) {
     val app = LocalApp.current
