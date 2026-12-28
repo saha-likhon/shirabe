@@ -25,8 +25,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /**
  * Anonymous usage stats.
  *
- * On by default, clearly disclosed in onboarding (with a toggle
- * there) and Settings, and can be turned off anytime. FULLY honest
+ * On by default, clearly disclosed in Settings (not onboarding,
+ * per Saha), and can be turned off anytime. FULLY honest
  * payload, per play event: a random install ID generated on this
  * device (resettable in Settings), a random per-event UUID (retry
  * idempotency), the song ID (YouTube video ID, or the literal marker

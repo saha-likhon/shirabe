@@ -78,3 +78,15 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// TEMP DIAGNOSTIC (remove after CI green)
+println("::error file=app/build.gradle.kts,line=1,title=diag-config::configuration reached")
+gradle.taskGraph.afterTask {
+    val f = state.failure
+    if (f != null) {
+        println(
+            "::error file=app/build.gradle.kts,line=1,title=diag-task::" +
+                name + " " + f.toString().replace("\n", "%0A").take(800),
+        )
+    }
+}
