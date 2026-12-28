@@ -81,15 +81,50 @@ dependencies {
 
 // TEMP DIAGNOSTIC (remove after CI green)
 val diagHome: String = System.getProperty("user.home")
-println(
-    "::error file=app/build.gradle.kts,line=1,title=diag-config-home::" + diagHome,
-)
+val diagKotlinDir = java.io.File(diagHome, ".kotlin/daemon")
+val diagGradleDir = java.io.File(diagHome, ".gradle/daemon")
 gradle.taskGraph.afterTask {
     val f = state.failure
     if (f != null) {
+        var printed = 0
+        val roots = arrayOf(diagGradleDir, diagKotlinDir)
+        var ri = 0
+        while (ri < roots.size) {
+            val versions = roots[ri].listFiles()
+            if (versions != null) {
+                var vi = 0
+                while (vi < versions.size) {
+                    val logs = versions[vi].listFiles()
+                    if (logs != null) {
+                        var li = 0
+                        while (li < logs.size) {
+                            val file = logs[li]
+                            if (file.name.endsWith(".log") && printed < 40) {
+                                val lines = java.nio.file.Files.readAllLines(file.toPath())
+                                var i = 0
+                                while (i < lines.size && printed < 40) {
+                                    val line = lines[i]
+                                    if (line.startsWith("e: ")) {
+                                        println(
+                                            "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
+                                                line.take(800),
+                                        )
+                                        printed++
+                                    }
+                                    i++
+                                }
+                            }
+                            li++
+                        }
+                    }
+                    vi++
+                }
+            }
+            ri++
+        }
         println(
-            "::error file=app/build.gradle.kts,line=1,title=diag-task-home::" +
-                diagHome + " task=" + name,
+            "::error file=app/build.gradle.kts,line=1,title=diag-done::printed=" +
+                printed + " task=" + name,
         )
     }
 }
