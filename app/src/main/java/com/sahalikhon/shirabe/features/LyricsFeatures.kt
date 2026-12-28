@@ -4,6 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.LinearGradient
+import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,16 +55,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import coil.compose.AsyncImage
+import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.Lyrics
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.ui.theme.Accent
 import com.sahalikhon.shirabe.ui.theme.BgDark
 import com.sahalikhon.shirabe.ui.theme.TextDark
+import com.sahalikhon.shirabe.ui.theme.BebasNeue
+import com.sahalikhon.shirabe.ui.theme.HindSiliguri
 import com.sahalikhon.shirabe.ui.theme.TextDarkSecondary
+import com.sahalikhon.shirabe.ui.theme.hasBengali
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +112,10 @@ import kotlinx.coroutines.withContext
  */
 
 const val MAX_SHARE_LINES = 8
+
+enum class ShareCardStyle(val label: String) {
+    Artwork("Artwork"), Olive("Olive"), Lime("Lime")
+}
 
 /** Lyric lines as shareable text rows: synced lines when present,
  *  otherwise the plain text split into non-blank lines. */
@@ -140,6 +158,7 @@ fun LyricsSharePicker(
     val lines = remember(song.id, lyrics) { shareableLyricLines(lyrics) }
     var selected by remember(song.id) { mutableStateOf<Set<Int>>(emptySet()) }
     var sharing by remember { mutableStateOf(false) }
+    var cardStyle by remember { mutableStateOf(ShareCardStyle.Artwork) }
     val selectedLines = lines.filterIndexed { index, _ -> index in selected }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -150,18 +169,39 @@ fun LyricsSharePicker(
         )
         Spacer(Modifier.height(12.dp))
 
-        // Olive-lime preview, mirroring the rendered bitmap.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShareCardStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = cardStyle == style,
+                    onClick = { cardStyle = style },
+                    label = { Text(style.label) },
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        // Premium preview, mirroring the rendered bitmap.
+        val previewText = if (cardStyle == ShareCardStyle.Lime) Color(0xFF171F0B) else TextDark
+        val previewDim = if (cardStyle == ShareCardStyle.Lime) Color(0xFF3E4A24) else TextDarkSecondary
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(BgDark)
-                .padding(20.dp),
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (cardStyle == ShareCardStyle.Lime) Accent else BgDark),
         ) {
-            Column {
+            if (cardStyle == ShareCardStyle.Artwork && !song.artworkUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = song.artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.38f,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
+            }
+            Column(Modifier.padding(22.dp)) {
                 Text(
-                    "SHIRABE",
-                    color = Accent,
+                    "SHIRABE  •  LYRICS",
+                    color = if (cardStyle == ShareCardStyle.Lime) previewText else Accent,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -169,16 +209,18 @@ fun LyricsSharePicker(
                 if (selectedLines.isEmpty()) {
                     Text(
                         "Your chosen lines will appear here.",
-                        color = TextDarkSecondary,
+                        color = previewDim,
                         style = MaterialTheme.typography.titleMedium,
                     )
                 } else {
                     selectedLines.forEach { line ->
                         Text(
                             line,
-                            color = TextDark,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            color = previewText,
+                            fontFamily = if (line.hasBengali()) HindSiliguri else BebasNeue,
+                            fontSize = if (line.hasBengali()) 24.sp else 30.sp,
+                            lineHeight = if (line.hasBengali()) 32.sp else 32.sp,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(vertical = 2.dp),
                         )
                     }
@@ -186,13 +228,13 @@ fun LyricsSharePicker(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     song.title,
-                    color = Accent,
+                    color = if (cardStyle == ShareCardStyle.Lime) previewText else Accent,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     song.artist,
-                    color = TextDarkSecondary,
+                    color = previewDim,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -281,8 +323,13 @@ fun LyricsSharePicker(
                 onClick = {
                     sharing = true
                     scope.launch {
+                        val artwork = withContext(Dispatchers.IO) {
+                            loadArtworkBitmap(song.artworkUrl)
+                        }
                         val bitmap = withContext(Dispatchers.Default) {
-                            renderLyricsShareCard(song, selectedLines)
+                            renderLyricsShareCard(
+                                context, song, selectedLines, cardStyle, artwork,
+                            )
                         }
                         val shared = shareBitmapCard(
                             context = context,
@@ -332,9 +379,19 @@ fun lyricsShareText(song: Song, selectedLines: List<String>): String =
  * 1080 px wide (social-post friendly); height grows with the lines
  * between 1080 and 1600 px.
  */
+fun loadArtworkBitmap(url: String?): Bitmap? {
+    if (url.isNullOrBlank()) return null
+    return runCatching {
+        URL(url).openStream().use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+}
+
 fun renderLyricsShareCard(
+    context: Context,
     song: Song,
     selectedLines: List<String>,
+    style: ShareCardStyle = ShareCardStyle.Artwork,
+    artwork: Bitmap? = null,
     widthPx: Int = 1080,
 ): Bitmap {
     val lines = selectedLines.map { it.trim() }.filter { it.isNotEmpty() }
@@ -351,11 +408,18 @@ fun renderLyricsShareCard(
     // ran over the footer.)
     var lineLayouts: List<StaticLayout> = emptyList()
     var lyricsHeight = 0f
-    for (scale in listOf(0.052f, 0.046f, 0.040f, 0.034f, 0.029f)) {
+    for (scale in listOf(0.068f, 0.060f, 0.052f, 0.046f, 0.040f, 0.034f)) {
         val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CARD_TEXT
+            color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_TEXT
             textSize = widthPx * scale
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            // Bengali: Hind Siliguri. English big lines: Bebas Neue.
+            typeface = if (lines.any { it.hasBengali() }) {
+                ResourcesCompat.getFont(context, R.font.hind_siliguri_bold)
+                    ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            } else {
+                ResourcesCompat.getFont(context, R.font.bebas_neue)
+                    ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
         }
         lineLayouts = lines.map { line ->
             StaticLayout.Builder
@@ -377,15 +441,15 @@ fun renderLyricsShareCard(
 
     val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    drawCardBackground(canvas, widthPx, heightPx)
+    drawShareCardBackground(canvas, widthPx, heightPx, style, artwork)
 
     val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = CARD_ACCENT
+        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_ACCENT
         textSize = widthPx * 0.034f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         letterSpacing = 0.28f
     }
-    canvas.drawText("SHIRABE", padding, padding + brandPaint.textSize, brandPaint)
+    canvas.drawText("SHIRABE  •  LYRICS", padding, padding + brandPaint.textSize, brandPaint)
 
     var y = headerHeight
     lineLayouts.forEach { layout ->
@@ -398,7 +462,7 @@ fun renderLyricsShareCard(
 
     val footerTop = heightPx - footerHeight + widthPx * 0.045f
     val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = CARD_ACCENT
+        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_ACCENT
         strokeWidth = widthPx * 0.006f
     }
     canvas.drawLine(
@@ -408,10 +472,29 @@ fun renderLyricsShareCard(
         footerTop,
         rulePaint,
     )
+    // Album-art thumbnail, bottom-right, rounded.
+    if (artwork != null) {
+        val thumb = widthPx * 0.16f
+        val left = widthPx - padding - thumb
+        val top = heightPx - footerHeight + widthPx * 0.02f
+        canvas.save()
+        val clip = Path().apply {
+            addRoundRect(RectF(left, top, left + thumb, top + thumb), widthPx * 0.03f, widthPx * 0.03f, Path.Direction.CW)
+        }
+        canvas.clipPath(clip)
+        canvas.drawBitmap(artwork, null, RectF(left, top, left + thumb, top + thumb), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+    }
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = CARD_TEXT
+        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_TEXT
         textSize = widthPx * 0.042f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = if (song.title.hasBengali()) {
+            ResourcesCompat.getFont(context, R.font.hind_siliguri_bold)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        } else {
+            ResourcesCompat.getFont(context, R.font.jakarta_extrabold)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
     }
     drawEllipsized(
         canvas,
@@ -423,7 +506,14 @@ fun renderLyricsShareCard(
     )
     if (song.artist.isNotBlank()) {
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CARD_SECONDARY
+            color = if (style == ShareCardStyle.Lime) 0xFF3E4A24.toInt() else CARD_SECONDARY
+            typeface = if (song.artist.hasBengali()) {
+                ResourcesCompat.getFont(context, R.font.hind_siliguri_semibold)
+                    ?: Typeface.DEFAULT
+            } else {
+                ResourcesCompat.getFont(context, R.font.jakarta_bold)
+                    ?: Typeface.DEFAULT
+            }
             textSize = widthPx * 0.036f
         }
         drawEllipsized(
@@ -446,6 +536,41 @@ internal const val CARD_ACCENT = 0xFFD7FA77.toInt()
 internal const val CARD_TEXT = 0xFFF4F5EF.toInt()
 internal const val CARD_SECONDARY = 0xFFADB0A7.toInt()
 internal const val CARD_ON_ACCENT = 0xFF171F0B.toInt()
+
+internal fun drawShareCardBackground(
+    canvas: Canvas, widthPx: Int, heightPx: Int,
+    style: ShareCardStyle, artwork: Bitmap?,
+) {
+    if (style == ShareCardStyle.Lime) {
+        canvas.drawColor(CARD_ACCENT)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); alpha = 36 }
+        canvas.drawCircle(widthPx * 0.92f, heightPx * 0.04f, widthPx * 0.42f, glow)
+        return
+    }
+    if (style == ShareCardStyle.Artwork && artwork != null) {
+        canvas.drawColor(CARD_BG)
+        // Blurred artwork: downscale hard, draw back up with filtering.
+        val tiny = Bitmap.createScaledBitmap(artwork, 24, 24, true)
+        val scale = maxOf(widthPx.toFloat() / tiny.width, heightPx.toFloat() / tiny.height)
+        val w = tiny.width * scale; val h = tiny.height * scale
+        canvas.drawBitmap(
+            tiny, null,
+            RectF((widthPx - w) / 2f, (heightPx - h) / 2f, (widthPx + w) / 2f, (heightPx + h) / 2f),
+            Paint(Paint.FILTER_BITMAP_FLAG),
+        )
+        val shade = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, heightPx.toFloat(),
+                0xB310110F.toInt(), 0xE610110F.toInt(), Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), shade)
+        val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARD_ACCENT }
+        canvas.drawRoundRect(RectF(0f, 0f, widthPx * 0.014f, heightPx.toFloat()), widthPx * 0.007f, widthPx * 0.007f, bar)
+        return
+    }
+    drawCardBackground(canvas, widthPx, heightPx)
+}
 
 internal fun drawCardBackground(canvas: Canvas, widthPx: Int, heightPx: Int) {
     canvas.drawColor(CARD_BG)
