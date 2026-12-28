@@ -21,7 +21,7 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 2.0.0 on Android
+### 1-wave 2.0.2 on Android
 
 <table>
 <tr>
