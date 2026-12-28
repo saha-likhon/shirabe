@@ -150,7 +150,7 @@ fun formatDuration(sec: Int): String {
 fun formatMs(ms: Long): String = formatDuration((ms / 1000).toInt()).ifEmpty { "0:00" }
 
 /**
- * Root composable: bottom navigation (Online/Library/Equalizer), mini
+ * Root composable: bottom navigation (Online/Library/Tools/Equalizer), mini
  * player above it, and routing for every [Screen]. The host activity should
  * forward launcher-shortcut extras to [AppViewModel.navigate].
  */
@@ -253,11 +253,16 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 selected = screen is Screen.Library ||
                                     screen is Screen.Playlists ||
                                     screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads || screen is Screen.Stats ||
-                                    screen is Screen.Tools,
+                                    screen is Screen.Downloads || screen is Screen.Stats,
                                 onClick = { vm.goRoot(Screen.Library) },
                                 icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_library)) },
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Tools,
+                                onClick = { vm.goRoot(Screen.Tools) },
+                                icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                label = { Text("Tools") },
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Equalizer,

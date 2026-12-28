@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -381,7 +382,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 // height inside this scrolling hub.
                 FolderBrowseList(
                     folders = folders,
-                    modifier = Modifier.height(420.dp),
+                    modifier = Modifier.heightIn(max = 420.dp),
                     onSongClick = { song -> vm.playSongs(listOf(song), 0) },
                     onPlayFolder = { folder ->
                         if (folder.songs.isNotEmpty()) {
@@ -448,7 +449,7 @@ fun ToolsScreen(vm: AppViewModel) {
             if (groups != null) {
                 DuplicateReviewList(
                     groups = groups,
-                    modifier = Modifier.height(420.dp),
+                    modifier = Modifier.heightIn(max = 420.dp),
                     onSongClick = { song -> vm.playSongs(listOf(song), 0) },
                 )
             }
@@ -563,7 +564,7 @@ fun ToolsScreen(vm: AppViewModel) {
                     modifier = Modifier.padding(16.dp),
                 )
             } else {
-                LazyColumn(Modifier.height(300.dp)) {
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
                     items(editableSongs.take(200), key = { it.id }) { song ->
                         Column(
                             Modifier
@@ -605,12 +606,12 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             RewindRecapSection(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             LyricsProviderPrioritySection(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 // Reordering refetches the current song at once
@@ -647,7 +648,7 @@ private fun ToolsSectionTitle(title: String) {
         title,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
     )
 }
 
