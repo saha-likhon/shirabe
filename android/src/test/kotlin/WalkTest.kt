@@ -49,7 +49,7 @@ class WalkTest {
         // The floating search opens over the page and Back takes it away; the face laughs when touched.
         rule.runOnUiThread { app.nav.go(Page.Home); app.nav.spot = true }; pass(900); snap("spot-${app.platform.form}"); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500); assertFalse(app.nav.spot)
         if (app.platform.form == Form.Phone) { rule.onNodeWithContentDescription("Smiley").performClick(); pass(700); snap("smile"); pass(3000) }
-        if (app.platform.form == Form.Phone) { val m = rule.activity.getSystemService(android.content.pm.ShortcutManager::class.java); assertEquals(listOf("downloads", "liked", "search", "station"), m.dynamicShortcuts.map { it.id }.sorted())
+        if (app.platform.form == Form.Phone) { val m = rule.activity.getSystemService(android.content.pm.ShortcutManager::class.java); assertEquals(listOf("downloads", "liked", "resume", "search"), m.dynamicShortcuts.map { it.id }.sorted())
             // A country chooser over the settings: Back returns to the settings, and the app stays.
             rule.runOnUiThread { app.nav.part = "Music"; app.nav.go(Page.SettingsPage) }; pass(900); rule.onNodeWithText("Country", useUnmergedTree = true).performClick(); pass(900); assertTrue("the chooser is open", app.nav.menu); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(900); assertFalse(app.nav.menu); assertEquals(Page.SettingsPage, app.nav.current.page); assertFalse(rule.activity.isFinishing) }
         var n = 0; while (app.nav.canBack && n++ < 30) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500) }
