@@ -454,9 +454,10 @@ still the ground truth for every item.
 - [x] Full honest disclosure (random install ID, per-event UUID,
   songId incl. "local" marker, title/artist incl. device songs,
   exact startedAt, listened seconds, app/Android version, locale
-  country) in onboarding, Settings, README, website FAQ (visible +
-  JSON-LD), About, stats README/worker header.
-- [x] Onboarding stats toggle (default on).
+  country) in Settings (full), About, stats README/worker header.
+  Per Saha 2026-12-28: no stats disclosure/toggle in onboarding;
+  README/website carry one short line only (see Release update).
+- [x] Settings stats toggle (default on).
 - [x] Toggle-off purges unsent queue; off-period plays are marked
   never-send at birth and never upload later.
 - [x] Reset install ID purges unsent queue first.
@@ -539,10 +540,16 @@ still the ground truth for every item.
   real event (no test event was sent on purpose).
 
 ### Release update (2026-12-28, Saha)
-- Saha lifted the test-first gate: publish v1.1.0 in one go after
-  CI green. README/website stats wording trimmed to one short line
+- Saha lifted the test-first gate, BUT release is now HELD for
+  signing: no signing config/keystore exists, CI debug key is
+  random per run, so a v1.1.0 APK would not install over v1.0.0
+  (different certificate). Do NOT publish v1.1.0 release/tag
+  until Saha approves a permanent keystore plan (encrypted
+  keystore in repo + 1 GitHub Actions secret, release signing
+  in CI). README/website download links reverted to v1.0.0
+  while the release is held.
+- README/website stats wording trimmed to one short line
   ("No ads, no personal tracking. Anonymous usage stats can be
   turned off in Settings."); stats disclosure removed from
   onboarding entirely (card + toggle); full clear disclosure +
   default-on toggle remain in Settings > Anonymous stats.
-  README/website download links updated to v1.1.0.

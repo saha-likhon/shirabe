@@ -73,10 +73,8 @@ class Settings(private val context: Context) {
         val crossfadeSec: Int = 0, // 0..12, 0 = off
         val lastFmApiKey: String = "",
         // Anonymous usage stats: ON by default, clearly disclosed in
-        // onboarding + Settings, can be turned off anytime. Only a
-        // random install ID, play counts, listening time, song
-        // title/artist, app version, country and Android version are
-        // ever sent — never name, email or phone.
+        // Settings (not onboarding), can be turned off anytime.
+        // Full payload honesty lives in Stats.kt / Settings copy.
         val anonymousStats: Boolean = true,
         val statsInstallId: String = "",
         val statsLastSentMs: Long = 0L,

@@ -12,11 +12,11 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
-[![Version 1.1.0](https://img.shields.io/badge/Version-1.1.0-blue.svg)](#download)
+[![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
 [![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
 
-### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
+### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
 </div>
 
@@ -87,7 +87,7 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 
 ## Download
 
-**[⬇️ Download Shirabe v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk)**
+**[⬇️ Download Shirabe v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk)**
 (Android 8.0–16) — or browse
 [all releases](https://github.com/saha-likhon/shirabe/releases) and the
 [website](https://saha-likhon.github.io/shirabe/).
@@ -101,7 +101,7 @@ debug APK in GitHub Actions (`shirabe-debug-apk` artifact).
 
 - **Android 8.0 (API 26) to Android 16 (API 36)**
 - Package: `com.sahalikhon.shirabe`
-- Version: **1.1.0**
+- Version: **1.0.0**
 
 ## Build
 
