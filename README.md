@@ -14,9 +14,9 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
 [![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
-[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
+[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://getshirabe.asf.run/)
 
-### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
+### [🌐 Website](https://getshirabe.asf.run/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
 </div>
 
@@ -90,7 +90,7 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 **[⬇️ Download Shirabe v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk)**
 (Android 8.0–16) — or browse
 [all releases](https://github.com/saha-likhon/shirabe/releases) and the
-[website](https://saha-likhon.github.io/shirabe/).
+[website](https://getshirabe.asf.run/).
 
 Install: open the APK on your phone (allow installing from your
 browser/files app if asked), then choose where your songs come from.
