@@ -71,4 +71,4 @@ private fun Updates.line() = note ?: if (installing) "Installing the verified up
                     Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(p.accent))
                 }
             }
-            Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Details", modifier = Modifier.weight(1f)) { menu(Menu.Update) }; NextStep(Modifier.weight(1.25f)) } } } }
+            Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("What's new", modifier = Modifier.weight(1f)) { menu(Menu.Update) }; NextStep(Modifier.weight(1.25f)) } } } }
