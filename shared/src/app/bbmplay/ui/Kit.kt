@@ -173,7 +173,7 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
 
 @Composable fun Tag(text: String, color: Color = paint.accent) = Box(Modifier.clip(RoundedCornerShape(5.dp)).background(color.copy(0.16f)).padding(horizontal = 5.dp, vertical = 1.5.dp)) { T(text, Type.tag, color = color) }
 @Composable fun Marks(t: Track) { if (t.explicit) { Box(Modifier.size(15.dp).clip(RoundedCornerShape(3.5.dp)).background(paint.faint.copy(0.55f)), contentAlignment = Alignment.Center) { T("E", Type.tag.copy(fontSize = 9.sp, letterSpacing = 0.sp), color = paint.ground) }; Spacer(Modifier.width(6.dp)) }
-    if (t.lossless) { Tag(if ("24" in t.quality.orEmpty()) "HI-RES" else "LOSSLESS"); Spacer(Modifier.width(6.dp)) } }
+    if (t.lossless) { Tag(if (t.highResolution) "HI-RES" else "LOSSLESS"); Spacer(Modifier.width(6.dp)) } }
 
 @Composable
 fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: Boolean = true, sub: String? = null, pad: Dp = side(), trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {

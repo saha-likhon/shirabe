@@ -168,7 +168,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                     if (form == Form.Phone && app.platform.floats) Toggle("Small player when you leave", "A floating window appears while music plays", s.autoFloat) { set { it.copy(autoFloat = !it.autoFloat) } }
                     if (form == Form.Phone && app.platform.floats) Choice("Shape of the small player", listOf("Cover", "Wide", "Lyrics"), s.floatShape) { i -> set { it.copy(floatShape = i) } }
                 } }
-                if (app.platform.locks) item { Group("Lock screen") { Toggle("Full-screen player", "The cover fills the locked screen while music plays", s.lockPlayer) { set { it.copy(lockPlayer = !it.lockPlayer) }; if (!s.lockPlayer && !app.platform.lockAllowed) app.platform.allowLock() }; if (s.lockPlayer && !app.platform.lockAllowed) Go("Allow it to open", "Turn on Display over other apps for 1-wave", Icons.AutoMirrored.Rounded.OpenInNew) { app.platform.allowLock() } } }
+                if (app.platform.locks) item { Group("Lock screen") { Toggle("Full-screen player", "Show cover art when Android allows it. Standard media controls remain available.", s.lockPlayer) { set { it.copy(lockPlayer = !it.lockPlayer, lockAsked = true) } }; if (s.lockPlayer && !app.platform.lockAllowed) Go("Optional display access", "If Android blocks this, use the standard lock screen instead", Icons.AutoMirrored.Rounded.OpenInNew) { app.platform.allowLock() } } }
             }
             if (part == "Lyrics") {
                 item { Group("Lyrics") { if (form != Form.Tv) Toggle("Show lyrics in Player", "The words being sung, on the player itself", s.playerLyrics) { set { it.copy(playerLyrics = !it.playerLyrics) } }; if (form != Form.Tv) Toggle("Show lyrics in media controls", "Include the current line in notifications", s.lockLyrics) { set { it.copy(lockLyrics = !it.lockLyrics) } }; Choice("Punjabi, Hindi and Urdu songs", listOf("Original script", "Hinglish", "Both"), s.letters.ordinal) { i -> set { it.copy(letters = Letters.entries[i]) } }; Knob("Size", "${(s.lyricsSize * 100).roundToInt()} %", s.lyricsSize, 0.7f..1.5f, step = 0.05f) { v -> set { it.copy(lyricsSize = round20(v)) } }; Knob("Timing", if (s.lyricsOffset == 0) "As written" else "${if (s.lyricsOffset > 0) "Earlier" else "Later"} by ${abs(s.lyricsOffset)} ms", s.lyricsOffset.toFloat(), -1500f..1500f, 0f, 50f) { v -> set { it.copy(lyricsOffset = (v / 50).roundToInt() * 50) } } } }
@@ -288,14 +288,14 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             "Backup" -> Color(0xFF4055AD)
             else -> Color(0xFF526272)
         }
-        val ink = lerp(p.text, tint, if (p.dark) 0.26f else 0.58f)
+        val iconShape = RoundedCornerShape(30)
         Box(
-            Modifier.size(if (both) 36.dp else 42.dp)
-                .background(tint.copy(if (p.dark) 0.20f else 0.075f), CircleShape)
-                .border(1.dp, lerp(p.line, ink, 0.12f), CircleShape),
+            Modifier.size(if (form == Form.Tv) 44.dp else if (both) 36.dp else 42.dp)
+                .background(Brush.verticalGradient(listOf(lerp(tint, Color.White, .16f), tint)), iconShape)
+                .border(1.dp, Color.White.copy(.18f), iconShape),
             contentAlignment = Alignment.Center
         ) {
-            Ic(x.icon, if (both) 21.dp else 23.dp, ink)
+            Ic(x.icon, if (form == Form.Tv) 26.dp else if (both) 21.dp else 23.dp, Color.White)
         }
     }
     @Composable fun Brand(modifier: Modifier) {
