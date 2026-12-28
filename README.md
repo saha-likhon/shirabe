@@ -8,16 +8,15 @@
 
 A free, open-source music player for Android.
 Stream online, play the songs already on your phone, shape the sound —
-in one fast app with no ads and no personal tracking. Anonymous
-usage stats are on by default and can be turned off anytime in Settings.
+in one fast app. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
-[![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
+[![Version 1.1.0](https://img.shields.io/badge/Version-1.1.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
 [![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
 
-### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
+### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
 </div>
 
@@ -36,9 +35,7 @@ usage stats are on by default and can be turned off anytime in Settings.
   optional floating overlay.
 - ⬇️ **Offline downloads** with progress, pause/resume and a
   Wi-Fi-only option.
-- 🔒 **No ads, no personal tracking** — anonymous usage stats (plays,
-  listening time) are on by default, disclosed in onboarding and
-  Settings, and can be turned off anytime in Settings. Your library,
+- 🔒 **No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.** Your library,
   playlists, likes and downloads stay on your device. Sign-in is
   optional; the app works fully signed-out.
 
@@ -90,8 +87,8 @@ usage stats are on by default and can be turned off anytime in Settings.
 
 ## Download
 
-**[⬇️ Download Shirabe v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk)**
-(26 MB, Android 8.0–16) — or browse
+**[⬇️ Download Shirabe v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk)**
+(Android 8.0–16) — or browse
 [all releases](https://github.com/saha-likhon/shirabe/releases) and the
 [website](https://saha-likhon.github.io/shirabe/).
 
@@ -104,7 +101,7 @@ debug APK in GitHub Actions (`shirabe-debug-apk` artifact).
 
 - **Android 8.0 (API 26) to Android 16 (API 36)**
 - Package: `com.sahalikhon.shirabe`
-- Version: **1.0.0**
+- Version: **1.1.0**
 
 ## Build
 
@@ -139,21 +136,9 @@ See [PLAN.md](PLAN.md) for the feature plan and
 ## Privacy
 
 Shirabe does not host or distribute any music. Streaming uses the
-InnerTube protocol against YouTube Music. There are no ads and no
-personal tracking. Anonymous usage stats are on by default — clearly
-disclosed in onboarding (with a toggle there) and Settings — and can
-be turned off anytime in Settings > Anonymous stats. When on, each
-play sends: a random install ID, a random per-event ID, the song ID
-(device songs send the word `local` instead), the song title and
-artist — including for songs stored on your phone — the exact date
-and time playback started, how many seconds you listened, the app
-version, your Android version, and your country (from your phone's
-locale setting). Never your name, email, phone number, or file
-paths. Turning stats off deletes anything not yet sent, plays made
-while stats are off are never uploaded later, and resetting the
-random install ID also deletes the unsent queue. Library data stays
-on your device, and the sign-in cookie, settings, queue, database
-and crash log are excluded from Android backups.
+InnerTube protocol against YouTube Music. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
+Library data stays on your device, and the sign-in cookie, settings,
+queue, database and crash log are excluded from Android backups.
 
 Network contacts (nothing else, no ads or trackers):
 
@@ -169,7 +154,6 @@ Network contacts (nothing else, no ads or trackers):
   songs; **Last.fm** only if you add your own API key.
 - **GitHub Releases** — update check (at most once every 3 hours
   while the app is used; nothing downloads or installs itself).
-- **Anonymous stats server** — only while stats are on, as above.
 - **Album-art image servers** — artwork thumbnails.
 
 ## Disclaimer

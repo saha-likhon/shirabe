@@ -537,3 +537,12 @@ still the ground truth for every item.
 - Stats worker migration (event_uuid column/index/trigger) applies
   lazily on first ingest after redeploy; not yet exercised by a
   real event (no test event was sent on purpose).
+
+### Release update (2026-12-28, Saha)
+- Saha lifted the test-first gate: publish v1.1.0 in one go after
+  CI green. README/website stats wording trimmed to one short line
+  ("No ads, no personal tracking. Anonymous usage stats can be
+  turned off in Settings."); stats disclosure removed from
+  onboarding entirely (card + toggle); full clear disclosure +
+  default-on toggle remain in Settings > Anonymous stats.
+  README/website download links updated to v1.1.0.
