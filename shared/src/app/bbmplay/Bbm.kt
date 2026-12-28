@@ -145,6 +145,11 @@ class Bbm(val platform: Platform) {
 
 /** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
 suspend fun Bbm.words(t: Track): Lyrics? {
+    if (t.source == Source.Server) {
+        val local = try { withContext(Dispatchers.IO) { server()?.lyrics(t) } }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (local != null) return local
+    }
     if (t.seconds in 1..3600 || t.live) return LyricsFinder.find(t)
     // Media3 getters are confined to the application looper, even on a cache miss.
     repeat(6) {
