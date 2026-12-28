@@ -434,7 +434,10 @@ fun WaveformSeekBar(
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val shown = (dragFraction ?: progress).coerceIn(0f, 1f)
 
-    if (peaks.isNullOrEmpty()) {
+    // FloatArray has no isNullOrEmpty() extension; bind a non-null
+    // local so the Canvas below can use it without safe calls.
+    val bars = peaks?.takeIf { it.isNotEmpty() }
+    if (bars == null) {
         Box(
             modifier.fillMaxWidth().height(48.dp),
             contentAlignment = Alignment.Center,
@@ -519,7 +522,7 @@ fun WaveformSeekBar(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val count = peaks.size
+            val count = bars.size
             val gap = 2.dp.toPx()
             val barWidth = max(1f, (size.width - gap * (count - 1)) / count)
             val minBarHeight = 3.dp.toPx()
@@ -528,7 +531,7 @@ fun WaveformSeekBar(
                 val barFraction = (index + 0.5f) / count
                 val barHeight = max(
                     minBarHeight,
-                    peaks[index].coerceIn(0f, 1f) * maxBarHeight,
+                    bars[index].coerceIn(0f, 1f) * maxBarHeight,
                 )
                 val left = index * (barWidth + gap)
                 val top = (size.height - barHeight) / 2f
