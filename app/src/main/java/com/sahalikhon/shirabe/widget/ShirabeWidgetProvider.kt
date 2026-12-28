@@ -63,9 +63,20 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         val cachedArt = cachedArtwork
         if (cachedArt != null && cachedArtworkUrl == PlayerState.artworkUrl.value) {
             views.setImageViewBitmap(R.id.widget_art, cachedArt)
+            // Blurred backdrop: tiny downscale, stretched by the view.
+            val blurred = Bitmap.createScaledBitmap(cachedArt, 24, 24, true)
+            views.setImageViewBitmap(R.id.widget_bg_art, blurred)
         } else {
             views.setImageViewResource(R.id.widget_art, R.drawable.ic_notification)
         }
+        views.setBoolean(R.id.widget_art, "setClipToOutline", true)
+        val duration = PlayerState.durationMs.value
+        val position = PlayerState.positionMs.value
+        views.setProgressBar(
+            R.id.widget_progress, 1000,
+            if (duration > 0) ((position * 1000) / duration).toInt().coerceIn(0, 1000) else 0,
+            false,
+        )
 
         views.setOnClickPendingIntent(
             R.id.widget_play,
@@ -143,7 +154,7 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         views.setTextColor(R.id.widget_artist, artist)
         // ImageView.setColorFilter(int) via RemoteViews reflection;
         // available on every supported API level.
-        views.setInt(R.id.widget_play, "setColorFilter", accent)
+        views.setInt(R.id.widget_play, "setColorFilter", 0xFF171F0B.toInt())
         views.setInt(R.id.widget_prev, "setColorFilter", icon)
         views.setInt(R.id.widget_next, "setColorFilter", icon)
     }
