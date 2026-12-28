@@ -18,8 +18,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("SHIRABE_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SHIRABE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SHIRABE_KEY_ALIAS") ?: "shirabe"
+                keyPassword = System.getenv("SHIRABE_KEY_PASSWORD")
+                    ?: System.getenv("SHIRABE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (
+                System.getenv("SHIRABE_KEYSTORE_PATH").isNullOrBlank()
+            ) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
