@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,8 +45,49 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.*
 
+interface CarOptions {
+    val carStatus: String
+    val manualCar: Boolean
+    val bluetoothCar: Boolean
+    val supportsCarAudio: Boolean
+    fun useManualCar(on: Boolean)
+    fun useBluetoothCar(on: Boolean)
+}
+
 /** One subject of the settings, with its sign. */
-private class Subject(val id: String, val name: String, val icon: ImageVector, val now: String = "")
+private class Subject(val id: String, val name: String, val icon: ImageVector, val now: String = "") {
+    val summary get() = when (id) {
+        "Look" -> "Theme, font, accent colour and effects"
+        "Player" -> "Cover art, record and orbit styles"
+        "Lyrics" -> "Language, text size and timing"
+        "Sound" -> "App volume, streaming quality and Studio"
+        "Car" -> "Android Auto and playback"
+        "Music" -> "Country, recommendations and servers"
+        "Downloads" -> "Quality, storage and offline cache"
+        "Backup" -> "Listening history and data"
+        else -> "Version and automatic updates"
+    }
+    private val keywords get() = when (id) {
+        "Look" -> "light dark black amoled color glass touch like typography typeface family figtree serif sans monospace"
+        "Player" -> "vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
+        "Sound" -> "equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
+        "Car" -> "autoplay sound connection bluetooth manual mode"
+        "Music" -> "region charts radio explicit covers playlists import spotify navidrome subsonic"
+        "Downloads" -> "folder location wifi wi-fi clear memory files"
+        "Backup" -> "save import export restore forget clear"
+        else -> "install background download check"
+    }
+    val group get() = when (id) {
+        "Look", "Player", "Lyrics" -> "Personalisation"
+        "Car", "Sound", "Music" -> "Listening"
+        else -> "Storage, privacy and updates"
+    }
+    fun matches(terms: List<String>): Boolean {
+        val index = listOf(name, summary, keywords, now, group).joinToString(" ")
+        return terms.all { index.contains(it, ignoreCase = true) }
+    }
+}
 
 /** A sign on a small lens of clear glass, drawn with the same fine line as those of the bar. [on] is on the bright field of what is chosen. */
 @Composable internal fun Lens(i: ImageVector, size: Dp = 38.dp, on: Boolean = false, turn: () -> Float = { 0f }) { val p = paint; val dark = p.dark && !on
@@ -74,7 +116,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
 @Composable
 fun SettingsView() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val s = d.settings; val p = paint; val menu = LocalMenu.current; val form = LocalForm.current; val still = LocalStill.current; fun set(f: (Settings) -> Settings) = app.library.settings(f)
     val sc = rememberCoroutineScope(); val both = LocalWide.current
-    val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player and lyrics", Icons.Rounded.Lyrics, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
+    val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
@@ -86,9 +128,34 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             if (part == "Look") {
                 item { Group("Theme") { Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(0, 3, 1, 2).forEach { i -> LookCard(i, Looks[i], s.look.ordinal == i, Modifier.weight(1f)) { set { it.copy(look = Look.entries[i]) } } } }
                     if (s.look == Look.Black) T("Dark pixels are switched off on an AMOLED screen", Type.small, Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), p.soft) } } }
+                item {
+                    Group("Font family") {
+                        Column(Modifier.fillMaxWidth().selectableGroup()) {
+                            AppFont.entries.forEach { family ->
+                                val chosen = s.appFont == family
+                                val preview = appTypeface(app, family)
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .tap(RoundedCornerShape(16.dp), role = Role.RadioButton, label = family.label) {
+                                            set { it.copy(appFont = family) }
+                                        }
+                                        .semantics { selected = chosen }
+                                        .heightIn(min = 56.dp)
+                                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    T("Aa", Type.head.copy(fontFamily = preview), Modifier.width(50.dp), p.accent)
+                                    T(family.label, Type.item.copy(fontFamily = preview), Modifier.weight(1f), lines = 2)
+                                    Spacer(Modifier.width(8.dp))
+                                    if (chosen) Ic(Icons.Rounded.Check, 24.dp, p.accent)
+                                }
+                            }
+                        }
+                    }
+                }
                 item { Group("Accent colour", if (s.accent == null) "The colours follow the cover of the song" else null) { BoxWithConstraints(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) { val n = if (maxWidth > 500.dp) 10 else 5; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Accents.indices.chunked(n).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { r.forEach { i -> val c = Accents[i]; val on = s.accent == c; val z by animateDpAsState(if (on) 32.dp else 40.dp, spring(0.6f, 500f), label = "dot"); val ring = c?.let { Color(it) } ?: Color(0xFFB03AFB)
                     Box(Modifier.size(48.dp).tap(CircleShape, label = if (c == null) "From the cover" else "Colour $i") { set { it.copy(accent = c) } }.semantics { selected = on }.drawBehind { if (on) drawCircle(ring, size.minDimension / 2 - 2.5.dp.toPx(), style = Stroke(2.5.dp.toPx())) }, contentAlignment = Alignment.Center) { Box(Modifier.size(z).clip(CircleShape).background(if (c == null) Brush.sweepGradient(listOf(Color(0xFFFF7A45), Color(0xFFE0368C), Color(0xFF5B6CFF), Color(0xFF14B8A6), Color(0xFFFF7A45))) else Brush.verticalGradient(listOf(lerp(ring, Color.White, 0.18f), ring)))) } } } } } } } }
-                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("A kiss for a like", "The little face comes out when you like a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
+                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
             }
             if (part == "Player") {
                 item { Group("Player") {
@@ -98,39 +165,89 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                     if (form == Form.Phone && app.platform.floats) Choice("Shape of the small player", listOf("Cover", "Wide", "Lyrics"), s.floatShape) { i -> set { it.copy(floatShape = i) } }
                 } }
                 if (app.platform.locks) item { Group("Lock screen") { Toggle("Full-screen player", "The cover fills the locked screen while music plays", s.lockPlayer) { set { it.copy(lockPlayer = !it.lockPlayer) }; if (!s.lockPlayer && !app.platform.lockAllowed) app.platform.allowLock() }; if (s.lockPlayer && !app.platform.lockAllowed) Go("Allow it to open", "Turn on Display over other apps for 1-wave", Icons.AutoMirrored.Rounded.OpenInNew) { app.platform.allowLock() } } }
-                item { Group("Lyrics") { if (form != Form.Tv) Toggle("Line under the song", "The words being sung, on the player itself", s.playerLyrics) { set { it.copy(playerLyrics = !it.playerLyrics) } }; if (form != Form.Tv) Toggle("Words outside the app", "In the media controls and the notification", s.lockLyrics) { set { it.copy(lockLyrics = !it.lockLyrics) } }; Choice("Punjabi, Hindi and Urdu songs", listOf("Their own letters", "Hinglish", "Both"), s.letters.ordinal) { i -> set { it.copy(letters = Letters.entries[i]) } }; Knob("Size", "${(s.lyricsSize * 100).roundToInt()} %", s.lyricsSize, 0.7f..1.5f, step = 0.05f) { v -> set { it.copy(lyricsSize = round20(v)) } }; Knob("Timing", if (s.lyricsOffset == 0) "As written" else "${if (s.lyricsOffset > 0) "Earlier" else "Later"} by ${abs(s.lyricsOffset)} ms", s.lyricsOffset.toFloat(), -1500f..1500f, 0f, 50f) { v -> set { it.copy(lyricsOffset = (v / 50).roundToInt() * 50) } } } }
+            }
+            if (part == "Lyrics") {
+                item { Group("Lyrics") { if (form != Form.Tv) Toggle("Show lyrics in Player", "The words being sung, on the player itself", s.playerLyrics) { set { it.copy(playerLyrics = !it.playerLyrics) } }; if (form != Form.Tv) Toggle("Show lyrics in media controls", "Include the current line in notifications", s.lockLyrics) { set { it.copy(lockLyrics = !it.lockLyrics) } }; Choice("Punjabi, Hindi and Urdu songs", listOf("Original script", "Hinglish", "Both"), s.letters.ordinal) { i -> set { it.copy(letters = Letters.entries[i]) } }; Knob("Size", "${(s.lyricsSize * 100).roundToInt()} %", s.lyricsSize, 0.7f..1.5f, step = 0.05f) { v -> set { it.copy(lyricsSize = round20(v)) } }; Knob("Timing", if (s.lyricsOffset == 0) "As written" else "${if (s.lyricsOffset > 0) "Earlier" else "Later"} by ${abs(s.lyricsOffset)} ms", s.lyricsOffset.toFloat(), -1500f..1500f, 0f, 50f) { v -> set { it.copy(lyricsOffset = (v / 50).roundToInt() * 50) } } } }
             }
             if (part == "Sound") {
+                item { Group("Playback") { AppVolume(Modifier.padding(horizontal = 6.dp, vertical = 14.dp)) } }
                 item { Group("Quality") { Go("Studio", app.soundNow()?.let { "Now: $it" } ?: "Your own sound", Icons.Rounded.Tune) { app.nav.go(Page.Studio) }; Choice(if (form == Form.Phone) "Streaming on Wi-Fi" else "Streaming", Quality.entries.map { it.label }, s.quality.ordinal, "Best takes the richest sound that YouTube Music has for a song") { i -> set { it.copy(quality = Quality.entries[i]) } }; if (form == Form.Phone) Choice("Streaming on mobile data", Quality.entries.map { it.label }, s.mobile.ordinal) { i -> set { it.copy(mobile = Quality.entries[i]) } } } }
             }
             if (part == "Car") {
-                item { Group("Android Auto") { val names = listOf("As everywhere") + app.sounds(); Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(46.dp).clip(CircleShape).background(if (app.car) p.accent else p.text.copy(0.10f)), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.DirectionsCar, 23.dp, if (app.car) p.onAccent else p.text) }; Spacer(Modifier.width(15.dp)); Column { T(if (app.car) "On your car's screen" else "No car connected", Type.item); T("1-wave notices Android Auto by itself", Type.small, color = p.soft, lines = 2) } }
+                val options = app.platform as? CarOptions
+                item {
+                    Group("Car mode") {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Lens(Icons.Rounded.DirectionsCar)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                T(options?.carStatus ?: if (app.car) "Connected" else "No car detected", Type.item)
+                                T("Android Auto connects automatically.", Type.small, color = p.soft, lines = 2)
+                            }
+                        }
+                        if (options != null) {
+                            if (options.supportsCarAudio) Toggle("Detect Bluetooth car audio",
+                                "Only devices identified as car kits. Nearby devices access may be required.",
+                                options.bluetoothCar) { options.useBluetoothCar(!options.bluetoothCar) }
+                            Toggle("Manual car mode", "Use car settings until switched off or the app restarts.",
+                                options.manualCar) { options.useManualCar(!options.manualCar) }
+                        }
+                    }
+                }
+                item { Group("Playback") { val names = listOf("Same as usual") + app.sounds()
                     Choice("Sound in the car", names, if (s.carSound.isEmpty()) 0 else names.indexOf(s.carSound).coerceAtLeast(0), "Switches with the car, and back when you leave") { i -> set { it.copy(carSound = if (i == 0) "" else names[i]) } }
-                    Toggle("Go on playing in the car", "Starts the last song when the car connects", s.carPlay) { set { it.copy(carPlay = !it.carPlay) } } } }
-                item { Group("If 1-wave isn't on the car's screen") { Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { listOf("Open Android Auto in the phone's settings and touch Version ten times", "In its menu, open Developer settings and turn on Unknown sources", "Connect the car again, then choose 1-wave under Customise launcher").forEachIndexed { i, x -> Row { T("${i + 1}", Type.item, Modifier.width(24.dp), p.accent); T(x, Type.body, color = p.soft, lines = 3) } } } } }
+                    Toggle("Resume playback in the car", "Starts the last song when the car connects", s.carPlay) { set { it.copy(carPlay = !it.carPlay) } } } }
+                item { Group("Android Auto") {
+                    T("While parked, open Android Auto settings on your phone. Choose Customise launcher and select 1-wave. If your car only supports audio, use Bluetooth or manual car mode.",
+                        Type.body, Modifier.padding(18.dp), color = p.soft, lines = 8)
+                } }
             }
             if (part == "Music") {
-                item { Group("Your music") { val r = s.region ?: app.platform.country; Choice("Country", Regions.map { it.second }, Regions.indexOfFirst { it.first == r }, "For charts, new releases and radio") { i -> YtMusic.region = Regions[i].first; forgetPages(); set { it.copy(region = Regions[i].first) } }; Toggle("Find missing covers", "Looks up the title of your own file when it has no picture or no singer", s.findCovers) { set { it.copy(findCovers = !it.findCovers) } }; Toggle("Learn what I love", "From what you play, finish, repeat, like and leave. It never leaves this device", s.learns) { set { it.copy(learns = !it.learns) } }; Toggle("Leave out explicit songs", "In stations and endless music", s.hideExplicit) { set { it.copy(hideExplicit = !it.hideExplicit) } }; Go("Your music server", if (s.serverHost.isEmpty()) "Navidrome and other Subsonic servers, lossless" else s.serverHost.substringAfter("://"), Icons.Rounded.Dns) { menu(Menu.ServerMenu) }; if (form != Form.Tv) Go("Bring playlists", "From Spotify, Apple Music, Deezer, Tidal, JioSaavn or a file", Icons.Rounded.FileDownload) { app.nav.go(Page.ImportPage()) } } }
+                item { Group("Your music") { val r = s.region ?: app.platform.country; Choice("Country", Regions.map { it.second }, Regions.indexOfFirst { it.first == r }, "For charts, new releases and radio") { i -> YtMusic.region = Regions[i].first; forgetPages(); set { it.copy(region = Regions[i].first) } }; Toggle("Find missing covers", "Looks up the title of your own file when it has no picture or no singer", s.findCovers) { set { it.copy(findCovers = !it.findCovers) } }; Toggle("Learn what I love", "From what you play, finish, repeat, like and leave. It never leaves this device", s.learns) { set { it.copy(learns = !it.learns) } }; Toggle("Leave out explicit songs", "Filter explicit songs from recommendations", s.hideExplicit) { set { it.copy(hideExplicit = !it.hideExplicit) } }; Go("Your music server", if (s.serverHost.isEmpty()) "Navidrome and other Subsonic servers, lossless" else s.serverHost.substringAfter("://"), Icons.Rounded.Dns) { menu(Menu.ServerMenu) }; if (form != Form.Tv) Go("Bring playlists", "From Spotify, Apple Music, Deezer, Tidal, JioSaavn or a file", Icons.Rounded.FileDownload) { app.nav.go(Page.ImportPage()) } } }
             }
             if (part == "Downloads") {
-                item { Group("Storage and quality") { Choice("Quality of downloads", Quality.entries.map { it.label }, s.downloads.ordinal) { i -> set { it.copy(downloads = Quality.entries[i]) } }; if (form == Form.Phone) Toggle("Only on Wi-Fi", "", s.downloadWifi) { set { it.copy(downloadWifi = !it.downloadWifi) } }; run { val menu = LocalMenu.current; val now by produceState("", s.downloadPlace) { value = withContext(Dispatchers.IO) { app.platform.placed(s.downloadPlace).name } }; Go("Where songs are kept", now, Icons.Rounded.Folder) { menu(Menu.Where) } }; Choice("Songs at the same time", listOf("1", "2", "3", "4"), s.downloadMany - 1, "More is quicker on a fast line") { i -> set { it.copy(downloadMany = i + 1) } }; val sizes = listOf(256, 512, 1024, 2048, 5120, 10240); Choice("Remember songs", sizes.map { if (it < 1024) "$it MB" else "${it / 1024} GB" }, sizes.indexOf(s.cacheMb), "Songs you heard play again without the network") { i -> set { it.copy(cacheMb = sizes[i]) } }; var used by remember { mutableStateOf<Long?>(null) }; LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { app.songs.size } }; Go("Empty the memory", used?.let { "${it shr 20} MB in use" }, Icons.Rounded.CleaningServices) { app.songs.clear(); used = 0; app.say("Emptied") } } }
+                item { Group("Storage and quality") { Choice("Quality of downloads", Quality.entries.map { it.label }, s.downloads.ordinal) { i -> set { it.copy(downloads = Quality.entries[i]) } }; if (form == Form.Phone) Toggle("Only on Wi-Fi", "", s.downloadWifi) { set { it.copy(downloadWifi = !it.downloadWifi) } }; run { val menu = LocalMenu.current; val now by produceState("", s.downloadPlace) { value = withContext(Dispatchers.IO) { app.platform.placed(s.downloadPlace).name } }; Go("Download location", now, Icons.Rounded.Folder) { menu(Menu.Where) } }; Choice("Simultaneous downloads", listOf("1", "2", "3", "4"), s.downloadMany - 1, "More is quicker on a fast line") { i -> set { it.copy(downloadMany = i + 1) } }; val sizes = listOf(256, 512, 1024, 2048, 5120, 10240); Choice("Playback cache size", sizes.map { if (it < 1024) "$it MB" else "${it / 1024} GB" }, sizes.indexOf(s.cacheMb), "Songs you heard play again without the network") { i -> set { it.copy(cacheMb = sizes[i]) } }; var used by remember { mutableStateOf<Long?>(null) }; LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { app.songs.size } }; Go("Clear playback cache", used?.let { "${it shr 20} MB in use" }, Icons.Rounded.CleaningServices) { app.songs.clear(); used = 0; app.say("Emptied") } } }
             }
             if (part == "Backup") {
-                item { Group("Your data") { Go("Forget my listening", "Stations and numbers start afresh. Likes and playlists stay", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("1-wave backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Bring a backup back", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a 1-wave backup") } } } }  } }
+                item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("1-wave backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a 1-wave backup") } } } }  } }
             }
             if (part == "App") {
                 item { val u = app.updates; Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth()) { if (u.found != null) UpdateRow(Modifier.padding(horizontal = side(), vertical = 8.dp))
                     Group("New versions", "Every file is checked before it is installed, and your library stays") { if (u.found == null) Go("Check now", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt) { sc.launch { u.look(false) } }
-                        Toggle("Look for them by itself", if (form == Form.Desk) "At the start and every few hours" else "At the start and twice a day, also when the app is closed", s.updates) { set { it.copy(updates = !it.updates) } }
+                        Toggle("Check for updates automatically", if (form == Form.Desk) "At the start and every few hours" else "At the start and twice a day, also when the app is closed", s.updates) { set { it.copy(updates = !it.updates) } }
                         Toggle("Download in the background", if (form == Form.Phone) "On Wi-Fi. You only have to touch Install" else "You only have to choose Install", s.updateLoad) { set { it.copy(updateLoad = !it.updateLoad) } } } } }
             }
     } }
     @Composable fun Detail(x: Subject, modifier: Modifier) = key(x.id) { Rows(modifier, contentPadding = pads()) { item { PageTop(x.name, !both) }; item { Column { Body(x.id) } } } }
-    // Not named: the seams between the rows leave out the signs.
+    var query by rememberSaveable { mutableStateOf("") }
+    val terms = query.trim().split(' ').filter { it.isNotBlank() }
+    val visible = subjects.filter { it.matches(terms) }
+    val focus = LocalFocusManager.current
+    val jump = remember { mutableStateOf<Pair<Int, Long>?>(null) }; val going = remember { mutableStateOf(false) }
+    fun choose(x: Subject) {
+        if (form != Form.Tv) focus.clearFocus()
+        open = x.id
+        if (both && form != Form.Tv) jump.value = subjects.indexOf(x) to System.nanoTime()
+    }
+    OnBack(query.isNotEmpty() && (both || here == null)) {
+        query = ""
+        focus.clearFocus()
+    }
+    @Composable fun SearchSettings(modifier: Modifier) {
+        Field(query, "Search settings", modifier.fillMaxWidth(), onDone = {
+            if (visible.size == 1) choose(visible.first())
+            else if (form == Form.Tv) focus.moveFocus(FocusDirection.Down)
+            else focus.clearFocus()
+        }, onChange = { query = it })
+    }
+    @Composable fun NoMatches() {
+        T("No settings found. Try a different word.", Type.body, Modifier.padding(16.dp), p.soft, lines = 3)
+    }
     @Composable fun CategoryIcon(x: Subject) {
         val tint = when (x.id) {
             "Look" -> Color(0xFF6753BE)
-            "Player" -> Color(0xFFC63262)
+            "Player" -> Color(0xFF9144B7)
+            "Lyrics" -> Color(0xFFC63262)
             "Sound" -> Color(0xFF1466CE)
             "Car" -> Color(0xFF475566)
             "Music" -> Color(0xFFB3411B)
@@ -142,12 +259,29 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             Ic(x.icon, 22.dp, Color.White)
         }
     }
-    @Composable fun Row1(x: Subject, last: Boolean) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, label = x.name) { open = x.id }.heightIn(min = 64.dp).padding(horizontal = 13.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(14.dp))
-        Row(Modifier.weight(1f).fillMaxHeight().drawBehind { if (!last) drawRect(p.line, Offset(0f, size.height - 1f), Size(size.width + 13.dp.toPx(), 1f)) }, verticalAlignment = Alignment.CenterVertically) { T(x.name, Type.item, Modifier.weight(1f)); if (x.now.isNotEmpty()) T(x.now, Type.body, Modifier.widthIn(max = 130.dp), p.soft); Spacer(Modifier.width(4.dp)); Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, p.faint) } }
-    val jump = remember { mutableStateOf<Pair<Int, Long>?>(null) }; val going = remember { mutableStateOf(false) }
+    @Composable fun CategoryRow(x: Subject, last: Boolean) {
+        Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(18.dp), sink = 0.985f, label = x.name) {
+            choose(x)
+        }.heightIn(min = 76.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CategoryIcon(x)
+            Spacer(Modifier.width(14.dp))
+            Row(Modifier.weight(1f).drawBehind {
+                if (!last) drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }.padding(top = 14.dp, bottom = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T(x.name, Type.item, lines = 2)
+                    T(x.summary, Type.small, Modifier.padding(top = 3.dp), color = p.soft, lines = 3)
+                }
+                Spacer(Modifier.width(8.dp))
+                Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint)
+            }
+        }
+    }
+
+
     if (both) Row(Modifier.fillMaxSize()) { val edge = side(); val sh = CircleShape
-        Column(Modifier.width(if (form == Form.Tv) 304.dp else 300.dp).fillMaxHeight().roll().padding(pads()).padding(start = edge)) { T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() }); if (app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true); if (form != Form.Tv) AboutRow(Modifier.padding(bottom = 12.dp), slim = true) else Row(Modifier.fillMaxWidth().tap(sh, label = "About 1-wave") { app.nav.go(Page.About) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Logo(30.dp); Spacer(Modifier.width(13.dp)); T("About 1-wave", Type.item) }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { subjects.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { open = x.id; jump.value = subjects.indexOf(x) to System.nanoTime() }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 5.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
+        Column(Modifier.width(if (form == Form.Tv) 304.dp else 300.dp).fillMaxHeight().roll().padding(pads()).padding(start = edge)) { T("Settings", Type.title, Modifier.padding(vertical = 10.dp, horizontal = 4.dp).semantics { heading() }); SearchSettings(Modifier.padding(bottom = 12.dp)); if (visible.isEmpty()) NoMatches(); if (terms.isEmpty() && app.updates.found != null) UpdateRow(Modifier.padding(bottom = 10.dp), slim = true); if (terms.isEmpty()) { if (form != Form.Tv) AboutRow(Modifier.padding(bottom = 12.dp), slim = true) else Row(Modifier.fillMaxWidth().tap(sh, label = "About 1-wave") { app.nav.go(Page.About) }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Logo(30.dp); Spacer(Modifier.width(13.dp)); T("About 1-wave", Type.item) } }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { visible.forEach { x -> val on = x === here; val z by animateFloatAsState(if (on) 1f else 0f, spring(0.8f, 500f), label = "chosen"); Row(Modifier.fillMaxWidth().tap(sh, sink = 0.98f, role = Role.Tab, label = x.name) { choose(x) }.semantics { selected = on }.drawBehind { if (z > 0.01f) { val k = CornerRadius(size.height / 2); for (n in 3 downTo 1) drawRoundRect(Color.Black.copy(0.06f * z), Offset(0f, n * 1.2.dp.toPx()), size, k); drawRoundRect(Brush.verticalGradient(listOf(Color.White, if (p.dark) Color(0xFFE4E4EC) else Color(0xFFF6F7FA))), cornerRadius = k, alpha = z.coerceIn(0f, 1f)) } }.padding(horizontal = 9.dp, vertical = if (form == Form.Tv) 8.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(x); Spacer(Modifier.width(13.dp)); T(x.name, Type.item, Modifier.weight(1f), if (on) Color(0xFF131418) else p.text) } } } }
         // With a mouse or a finger all of it is one page: whoever goes on moving comes to the next section, and the list at the side keeps up. A remote has one section at a time.
         if (form != Form.Tv) { val st = rememberLazyListState(subjects.indexOf(here).coerceAtLeast(0))
             // The section that has reached the upper third is the one that is read; at the very end it is the last.
@@ -157,6 +291,26 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         else AnimatedContent(here!!.id, Modifier.weight(1f).fillMaxHeight(), transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(160)) + slideInVertically(spring(1f, 600f)) { it / 40 }) togetherWith fadeOut(tween(60)) }, label = "subject") { id -> Detail(subjects.first { it.id == id }, Modifier.fillMaxSize()) } }
     else { OnBack(here != null) { open = "" }; val list = rememberLazyListState()
         AnimatedContent(here?.id.orEmpty(), Modifier.fillMaxSize().sweep(steps = false) { w -> w < 0 && app.nav.back() }, transitionSpec = { if (still) EnterTransition.None togetherWith ExitTransition.None else { val w = if (targetState.isEmpty()) -1 else 1; (slideInHorizontally(spring(0.95f, 420f)) { (if (w > 0) it else it / 4) * w } + fadeIn(tween(160))) togetherWith (slideOutHorizontally(spring(1f, 420f)) { -(if (w > 0) it / 4 else it) * w } + fadeOut(tween(180))) } }, label = "subject") { id -> val x = subjects.firstOrNull { it.id == id }
-            if (x != null) Detail(x, Modifier.fillMaxSize()) else Rows(Modifier.fillMaxSize(), list, pads()) { item { PageTop("Settings") }; if (app.updates.found != null) item { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }; item { AboutRow(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
-                val sets = listOf(listOf("Look", "Player", "Sound"), listOf("Car", "Music", "Downloads"), listOf("Backup", "App")).map { l -> subjects.filter { it.id in l } }
-                items(sets.size) { i -> Column(Modifier.padding(horizontal = side(), vertical = 9.dp).fillMaxWidth().pane(RoundedCornerShape(24.dp))) { sets[i].forEachIndexed { k, y -> Row1(y, k == sets[i].lastIndex) } } } } } } }
+            if (x != null) Detail(x, Modifier.fillMaxSize()) else Rows(Modifier.fillMaxSize(), list, pads()) {
+                item("header") { PageTop("Settings") }
+                item("search") { SearchSettings(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                if (terms.isEmpty()) {
+                    if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
+                    item("about") { AboutRow(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                }
+                if (visible.isEmpty()) item("none") { NoMatches() }
+                visible.groupBy { it.group }.forEach { (title, entries) ->
+                    item(title) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 9.dp)) {
+                            T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
+                                Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
+                            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp))) {
+                                entries.forEachIndexed { k, y -> key(y.id) { CategoryRow(y, k == entries.lastIndex) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

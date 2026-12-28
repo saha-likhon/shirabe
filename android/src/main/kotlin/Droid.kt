@@ -50,7 +50,7 @@ class BbmApplication : Application() {
     /** What the app's own icon offers when it is held. */
     private fun shortcuts() { val m = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
         fun one(id: String, name: String, icon: Int, put: Intent.() -> Unit) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(name).setIcon(android.graphics.drawable.Icon.createWithResource(this, icon)).setIntent(Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java).apply(put)).build()
-        m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("station", "My station", R.drawable.short_station) { putExtra("go", "station") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
+        m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("resume", "Resume playback", R.drawable.short_station) { putExtra("go", "resume") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
     private fun getProcessName2() = if (Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
     private var controller: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
     /** Session, notification and service go, in this order: otherwise Media3 calls a service to the front that is just leaving, and Android ends the app for it. */
@@ -62,8 +62,37 @@ class BbmApplication : Application() {
 class MainActivity : ComponentActivity() {
     private val app get() = (application as BbmApplication).bbm; private val droid get() = (application as BbmApplication).droid
     private var textDone: ((String) -> Unit)? = null; private var saving: Pair<String, (Boolean) -> Unit>? = null; private var heard: ((String) -> Unit)? = null; private var allowed: CompletableDeferred<Boolean>? = null
-    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u -> val f = textDone; if (u != null && f != null) runCatching { contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() } }.onSuccess(f) }
-    private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> val s = saving; if (s != null && u != null) s.second(runCatching { contentResolver.openOutputStream(u, "wt")!!.use { it.write(s.first.toByteArray()) } }.isSuccess) }
+    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        val f = textDone
+        textDone = null
+        if (u != null && f != null) app.scope.launch {
+            val text = withContext(Dispatchers.IO) { runCatching {
+                contentResolver.openInputStream(u)!!.bufferedReader().use { reader ->
+                    val buffer = CharArray(8192)
+                    val out = StringBuilder()
+                    while (true) {
+                        val n = reader.read(buffer)
+                        if (n < 0) break
+                        require(out.length + n <= 32 * 1024 * 1024)
+                        out.append(buffer, 0, n)
+                    }
+                    out.toString()
+                }
+            }.getOrNull() }
+            if (text != null) f(text) else app.say("Could not open this file. Check the size and format.")
+        }
+    }
+    private val save = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val s = saving
+        saving = null
+        val u = result.data?.data
+        if (s != null && u != null && result.resultCode == android.app.Activity.RESULT_OK) app.scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching {
+                contentResolver.openOutputStream(u, "wt")!!.bufferedWriter().use { it.write(s.first) }
+            }.isSuccess }
+            s.second(ok)
+        }
+    }
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard?.invoke(it) } }
     private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> allowed?.complete(r.values.any { it }) }
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.onFailure { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; folder?.invoke(u.toString()) } }
@@ -85,6 +114,21 @@ class MainActivity : ComponentActivity() {
         // Drawn large again, the song itself is there and not the page behind it. Closed with the cross, the activity has stopped already and stays where it was.
         if (!on && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.player.queue.value.current != null) { app.nav.shut?.takeIf { app.nav.menu }?.invoke(); app.nav.spot = false; app.nav.open = true }; small = on }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float(false) }
+    private val connectCar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        (application as BbmApplication).car.bluetoothMode(granted)
+        if (!granted) app.say("Bluetooth access declined. You can use manual car mode.")
+    }
+    fun enableCarAudio() {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            connectCar.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else (application as BbmApplication).car.bluetoothMode(true)
+    }
+    override fun onResume() {
+        super.onResume()
+        (application as BbmApplication).car.look()
+    }
+
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     /** Not every television is as quick as its memory promises. When a quarter of the pictures takes twice its time, what lies behind the player is painted more simply. The start itself doesn't count. */
     private fun watch() { val from = android.os.SystemClock.uptimeMillis() + 10_000; var n = 0; var late = 0; val each = 1_000_000_000L / ((if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)?.refreshRate ?: 60f).coerceAtLeast(24f).toLong()
@@ -122,15 +166,15 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION") private fun swift() { runCatching { val d = windowManager.defaultDisplay; val m = d.mode; d.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.maxByOrNull { it.refreshRate }?.takeIf { !BuildConfig.TV && it.refreshRate > m.refreshRate + 1 }?.let { best -> window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId } } } }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); swift() }
     private fun read(i: Intent?) { i ?: return; if (i.getBooleanExtra("player", false)) app.nav.show(); if (i.getBooleanExtra("update", false)) { i.removeExtra("update"); Lookout.quiet(this); app.nav.open = false; app.nav.spot = false; app.scope.launch { app.updates.look(false); if (app.updates.found == null) app.updates.note?.let(app::say) } }; if (i.getBooleanExtra("downloads", false)) app.nav.go(Page.Mine2("downloads"))
-        when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station" -> app.scope.launch { myStation(app) }; "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
+        when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station", "resume" -> app.continueListening(); "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
         val t = if (i.action == Intent.ACTION_VIEW) i.dataString else if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT) else null; if (t != null && !app.link(t)) app.say("This link can't be opened here")
-        if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
+        if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) app.continueListening() else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStart() { super.onStart(); (application as BbmApplication).curtain.open() }
     override fun onUserInteraction() { super.onUserInteraction(); (application as BbmApplication).curtain.rise() }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
     override fun onDestroy() { if (droid.activity === this) droid.activity = null; super.onDestroy() }
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
-    fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { save.launch(name) }.onFailure { app.say("No file picker on this device") } }
+    fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { val type = when (name.substringAfterLast(".")) { "csv" -> "text/csv"; "txt" -> "text/plain"; else -> "application/json" }; save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,name)) }.onFailure { app.say("No file picker on this device") } }
     fun hear(f: (String) -> Unit) { heard = f; runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH).putExtra(RecognizerIntent.EXTRA_PROMPT, "A song, an artist or a line you remember")) }.onFailure { app.say("This device has no speech recognition") } }
     suspend fun allow(vararg p: String): Boolean { if (p.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return true; val d = CompletableDeferred<Boolean>(); allowed = d; permit.launch(arrayOf(*p)); return d.await() }
     private companion object { const val SearchManagerQuery = "query" }
@@ -138,7 +182,17 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable private fun StateFlow<LibraryData>.collectAsStateIn(): LibraryData { val s = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(value) }; androidx.compose.runtime.LaunchedEffect(this) { collect { s.value = it } }; return s.value }
 
 /** Phones, tablets and televisions. */
-class Droid(private val c: Context) : Platform {
+class Droid(private val c: Context) : Platform, CarOptions {
+    private val carMode get() = (c.applicationContext as BbmApplication).car
+    override val carStatus get() = carMode.status
+    override val manualCar get() = carMode.manual
+    override val bluetoothCar get() = carMode.bluetooth
+    override val supportsCarAudio get() = Build.VERSION.SDK_INT >= 28 &&
+        c.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+    override fun useManualCar(on: Boolean) = carMode.manualMode(on)
+    override fun useBluetoothCar(on: Boolean) {
+        if (on) activity?.enableCarAudio() else carMode.bluetoothMode(false)
+    }
     var activity: MainActivity? = null
     override val form = if (BuildConfig.TV) Form.Tv else Form.Phone
     override val version: String = BuildConfig.VERSION_NAME

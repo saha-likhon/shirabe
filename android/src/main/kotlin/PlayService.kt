@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.*
 
 /** Shows the app's player to Android: notification, lock screen, headsets, watches and cars. */
 @OptIn(UnstableApi::class)
-class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLooper()) {
+class SessionPlayer(private val app: Bbm, private val select: (List<MediaItem>) -> Unit = {}) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val ears = app.scope.launch { combine(app.player.queue, app.player.state, app.verse.line) { q, s, l -> Triple(q, s, l) }.collect { invalidateState() } }
     override fun getState(): State {
         val q = app.player.queue.value; val s = app.player.state.value; val from = (q.index - 20).coerceAtLeast(0); val near = q.tracks.drop(from).take(80)
@@ -40,6 +40,13 @@ class SessionPlayer(private val app: Bbm) : SimpleBasePlayer(Looper.getMainLoope
     }
     private fun done(f: () -> Unit): ListenableFuture<*> { f(); return Futures.immediateVoidFuture() }
     override fun handleSetPlayWhenReady(on: Boolean) = done { if (on) app.player.resume() else app.player.pause() }
+    override fun handleSetMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) = done {
+        val item = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: return@done
+        if (item.mediaId == app.player.queue.value.current?.id && item.requestMetadata.searchQuery == null) {
+            if (startPositionMs > 0) app.player.seek(startPositionMs)
+        } else select(listOf(item))
+    }
+    override fun handleAddMediaItems(index: Int, mediaItems: MutableList<MediaItem>) = done { select(mediaItems) }
     override fun handlePrepare() = done { }
     override fun handleStop() = done { app.player.pause() }
     override fun handleRelease() = done { ears.cancel() }
@@ -70,23 +77,38 @@ class PlayService : MediaLibraryService() {
         super.onCreate(); (application as BbmApplication).service = this; setMediaNotificationProvider(DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_note) }); begin() }
     private var buttons: Job? = null
     private fun begin() { if (session != null) return
-        session = MediaLibrarySession.Builder(this, SessionPlayer(app), Tree()).setBitmapLoader(CacheBitmapLoader(Covers(this, app))).setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+        val tree = Tree()
+        session = MediaLibrarySession.Builder(this, SessionPlayer(app, tree::start), tree).setBitmapLoader(CacheBitmapLoader(Covers(this, app))).setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
         // Beside play and skip: like, shuffle, repeat, the sound, and more music like this. Android puts as many of them in the bar as fit, the rest behind the dots.
         buttons = app.scope.launch { combine(app.player.queue, app.library.data) { q, d -> listOf(q.current?.let { t -> d.liked.any { it.id == t.id } }, q.shuffled, q.repeat, app.soundNow(), q.current?.live) }.distinctUntilChanged().collect { (on, mix, again, sound, live) ->
             fun b(icon: Int, name: String, cmd: SessionCommand, pic: Int = 0) = CommandButton.Builder(icon).setDisplayName(name).setSessionCommand(cmd).apply { if (pic != 0) setCustomIconResId(pic) }.build()
             session?.setMediaButtonPreferences(ImmutableList.copyOf(listOfNotNull(b(if (on == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED, if (on == true) "Remove from liked songs" else "Like", LIKE), if (live == true) null else b(CommandButton.ICON_RADIO, "More like this", STATION),
                 b(if (mix == true) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, if (mix == true) "Shuffle is on" else "Shuffle", MIX), b(when (again) { Repeat.One -> CommandButton.ICON_REPEAT_ONE; Repeat.All -> CommandButton.ICON_REPEAT_ALL; else -> CommandButton.ICON_REPEAT_OFF }, "Repeat", AGAIN), b(CommandButton.ICON_UNDEFINED, "Sound: ${sound ?: "own"}", SOUND, R.drawable.car_sound)))) } }
     }
-    override fun onGetSession(c: MediaSession.ControllerInfo) = session
+    override fun onGetSession(c: MediaSession.ControllerInfo): MediaLibrarySession? { begin(); return session }
     /** A television doesn't call the service back by itself. */
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { begin(); val r = super.onStartCommand(i, f, id); return if (BuildConfig.TV) START_NOT_STICKY else r }
     /** Taken out first, the session's notification goes with it and can't come back. */
-    fun end() { buttons?.cancel(); session?.let { session = null; if (isSessionAdded(it)) removeSession(it); it.player.release(); it.release() } }
+    fun end() { buttons?.cancel(); if (carHosts.isNotEmpty()) { carHosts.clear(); (application as BbmApplication).car.controller(false) }; session?.let { session = null; if (isSessionAdded(it)) removeSession(it); it.player.release(); it.release() } }
     override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else if (!app.player.state.value.playing) a.hush(); app.library.save() }
     override fun onDestroy() { end(); (application as BbmApplication).let { if (it.service === this) it.service = null }; super.onDestroy() }
 
     /** What a car's screen can browse, and what a voice can ask for. */
+    private val carHosts = mutableSetOf<MediaSession.ControllerInfo>()
     private inner class Tree : MediaLibrarySession.Callback {
+        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            if (!BuildConfig.TV && session.isAutoCompanionController(controller) && carHosts.add(controller)) {
+                (application as BbmApplication).car.controller(true)
+            }
+        }
+        override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            if (carHosts.remove(controller) && carHosts.isEmpty()) (application as BbmApplication).car.controller(false)
+        }
+        private fun <T> List<T>.pageAt(number: Int, count: Int): List<T> {
+            if (number < 0 || count <= 0) return emptyList()
+            val offset = number.toLong() * count
+            return if (offset >= size) emptyList() else drop(offset.toInt()).take(count)
+        }
         private fun pic(id: Int) = Uri.parse("android.resource://$packageName/$id")
         /** How a car lays things out: covers in a grid or rows, and headings between them. */
         private fun look(group: String? = null, folders: Int = 0, songs: Int = 0) = Bundle().apply { group?.let { putString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT", it) }; if (folders > 0) putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", folders); if (songs > 0) putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", songs) }
@@ -97,7 +119,7 @@ class PlayService : MediaLibraryService() {
         /** Four tabs, as many as every car shows; all rows large enough for the road. */
         private suspend fun list(id: String): List<MediaItem> { val d = app.library.data.value; return when (id) {
             "root" -> listOf(folder("home", "Home", icon = R.drawable.car_home, folders = 2, songs = 2), folder("lists", "Library", icon = R.drawable.car_library, folders = 2, songs = 1), folder("radio", "Radio", icon = R.drawable.car_radio, songs = 1), folder("sound", "Sound", icon = R.drawable.car_sound, songs = 1))
-            "home" -> listOfNotNull(act("do\nstation", "My station", R.drawable.car_station, "Made from what you love", "Start"), if (d.liked.isEmpty()) null else act("do\nliked", "Shuffle liked songs", R.drawable.car_shuffle, "${d.liked.size} songs", "Start"), if (d.downloads.isEmpty()) null else act("do\ndownloads", "Shuffle downloads", R.drawable.car_load, "Without a network", "Start")) +
+            "home" -> listOfNotNull(if (app.player.queue.value.current == null && d.recent.isEmpty()) null else act("do\nresume", "Resume playback", R.drawable.car_station, "Continue listening", "Start"), if (d.liked.isEmpty()) null else act("do\nliked", "Shuffle liked songs", R.drawable.car_shuffle, "${d.liked.size} songs", "Start"), if (d.downloads.isEmpty()) null else act("do\ndownloads", "Shuffle downloads", R.drawable.car_load, "Without a network", "Start")) +
                 d.recent.take(12).map { song(it, "recent", "Play it again") } + d.playlists.take(6).map { folder("pl:${it.id}", it.name, it.tracks.firstOrNull()?.art, R.drawable.car_list, "${it.tracks.size} songs", "Your playlists") }
             "lists" -> listOf(folder("liked", "Liked songs", icon = R.drawable.car_heart, sub = "${d.liked.size} songs", group = "Yours"), folder("downloads", "Downloads", icon = R.drawable.car_load, sub = "${d.downloads.size} songs", group = "Yours"), folder("recent", "Play it again", icon = R.drawable.car_recent, sub = "What you heard lately", group = "Yours"), folder("own", "On this device", icon = R.drawable.car_library, sub = "Your own files", group = "Yours")) +
                 d.playlists.map { folder("pl:${it.id}", it.name, it.tracks.firstOrNull()?.art, R.drawable.car_list, "${it.tracks.size} songs", "Playlists") } + d.saved.sortedBy { it.kind.ordinal }.map { folder("card:${it.id}", it.title, it.art, R.drawable.car_list, it.subtitle, if (it.kind == Kind.Artist) "Artists" else if (it.kind == Kind.Album) "Albums" else "Saved") }
@@ -111,16 +133,16 @@ class PlayService : MediaLibraryService() {
         override fun onGetLibraryRoot(s: MediaLibrarySession, c: MediaSession.ControllerInfo, p: LibraryParams?) = Futures.immediateFuture(LibraryResult.ofItem(folder("root", "1-wave", folders = 1, songs = 1), LibraryParams.Builder().setExtras(Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true); putAll(look(null, 1, 1)) }).build()))
         override fun onGetItem(s: MediaLibrarySession, c: MediaSession.ControllerInfo, id: String) = Futures.immediateFuture(LibraryResult.ofItem(folder(id, "1-wave"), null))
         override fun onGetChildren(s: MediaLibrarySession, c: MediaSession.ControllerInfo, id: String, page: Int, size: Int, p: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = later { val l = list(id)
-            LibraryResult.ofItemList(l.drop(page * size).take(size), p) }
+            LibraryResult.ofItemList(l.pageAt(page, size), p) }
         override fun onSearch(s: MediaLibrarySession, c: MediaSession.ControllerInfo, q: String, p: LibraryParams?) = later { s.notifySearchResultChanged(c, q, songs("find:$q").size, p); LibraryResult.ofVoid() }
-        override fun onGetSearchResult(s: MediaLibrarySession, c: MediaSession.ControllerInfo, q: String, page: Int, size: Int, p: LibraryParams?) = later { LibraryResult.ofItemList(songs("find:$q").drop(page * size).take(size).map { SessionPlayer.item(app, it, "find:$q\n") }, p) }
+        override fun onGetSearchResult(s: MediaLibrarySession, c: MediaSession.ControllerInfo, q: String, page: Int, size: Int, p: LibraryParams?) = later { LibraryResult.ofItemList(songs("find:$q").pageAt(page, size).map { SessionPlayer.item(app, it, "find:$q\n") }, p) }
         // The app's own player takes the songs; the session only mirrors it.
-        override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> { start(l); return Futures.immediateFailedFuture(UnsupportedOperationException()) }
-        override fun onSetMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>, i: Int, ms: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> { start(l); return Futures.immediateFailedFuture(UnsupportedOperationException()) }
-        private fun start(l: List<MediaItem>) { val f = l.firstOrNull() ?: return; val q = f.requestMetadata.searchQuery; app.scope.launch { runCatching { if (q != null) { if (q.isBlank()) myStation(app) else songs("find:$q").firstOrNull()?.let { app.player.playRadio(it, "Search: $q") } } else { val from = f.mediaId.substringBefore('\n'); val id = f.mediaId.substringAfter('\n')
+        override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(l)
+        override fun onSetMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>, i: Int, ms: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(l, i, ms))
+        fun start(l: List<MediaItem>) { val f = l.firstOrNull() ?: return; val q = f.requestMetadata.searchQuery; app.scope.launch { runCatching { if (q != null) { if (q.isBlank()) app.continueListening() else songs("find:$q").firstOrNull()?.let { app.player.playRadio(it, "Search: $q") } } else { val from = f.mediaId.substringBefore('\n'); val id = f.mediaId.substringAfter('\n')
             when (from) { "sound" -> { app.library.sound { app.sound(id, it) }; session?.notifyChildrenChanged("sound", app.sounds().size, null); return@runCatching }
-                "do" -> { if (id == "station") myStation(app) else songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, if (id == "liked") "Liked songs" else "Downloads", shuffle = true) }; return@runCatching }; "mix" -> { songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, "1-wave", shuffle = true) }; return@runCatching } }
-            val t = songs(from); app.player.play(t, t.indexOfFirst { it.id == id }.coerceAtLeast(0), "1-wave") } } } }
+                "do" -> { if (id == "resume" || id == "station") app.continueListening() else songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, if (id == "liked") "Liked songs" else "Downloads", shuffle = true) }; return@runCatching }; "mix" -> { songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, "1-wave", shuffle = true) }; return@runCatching } }
+            val t = if (from == id) app.player.queue.value.tracks else songs(from); val index = t.indexOfFirst { it.id == id }; if (index >= 0) app.player.play(t, index, "1-wave") } } } }
         override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> { val q = app.player.queue.value; val t = q.current ?: return Futures.immediateFailedFuture(UnsupportedOperationException()); app.player.resume(); return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(SessionPlayer.item(app, t)), 0, app.player.positionMs)) }
     }
     companion object { val LIKE = SessionCommand("app.bbmplay.LIKE", Bundle.EMPTY); val STATION = SessionCommand("app.bbmplay.STATION", Bundle.EMPTY); val MIX = SessionCommand("app.bbmplay.MIX", Bundle.EMPTY); val AGAIN = SessionCommand("app.bbmplay.AGAIN", Bundle.EMPTY); val SOUND = SessionCommand("app.bbmplay.SOUND", Bundle.EMPTY) }
