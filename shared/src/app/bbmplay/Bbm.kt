@@ -21,6 +21,7 @@ enum class Form { Phone, Desk, Tv }
 
 /** What only the platform itself can do. */
 interface Platform {
+    fun localFlac(path: String): String? = File(path).takeIf { it.isAbsolute && it.isFile }?.inputStream()?.use { flacDetails(it) }
     val form: Form
     val version: String
     val dir: File
@@ -311,22 +312,45 @@ class Downloads(private val app: Bbm) {
     fun go(id: String) { set(id) { it.copy(at = At.Waiting, why = null) }; run() }
     fun first(id: String) { val i = jobs.indexOfFirst { it.track.id == id }; if (i > 0) { val j = jobs.removeAt(i); jobs.add(0, j); if (!j.busy) { jobs.lastOrNull { it.busy }?.let { x -> work.remove(x.track.id)?.cancel(); parts[x.track.id]?.halted = true; set(x.track.id) { it.copy(at = At.Waiting, speed = 0) } }; go(id) } } }
     fun pauseAll() { jobs.filter { it.open && it.at != At.Writing }.forEach { j -> work.remove(j.track.id)?.cancel(); parts[j.track.id]?.halted = true; set(j.track.id) { it.copy(at = At.Paused, speed = 0) } }; tell() }
-    fun retry() { jobs.toList().filter { !it.open }.forEach { j -> set(j.track.id) { it.copy(at = At.Waiting, why = null) } }; run() }
+    fun retry() { val failed = jobs.any { it.at == At.Failed }; jobs.toList().filter { if (failed) it.at == At.Failed else it.at == At.Paused }.forEach { j -> set(j.track.id) { it.copy(at = At.Waiting, why = null) } }; run() }
     private fun tell() = app.platform.loading(if (jobs.none { it.at != At.Failed }) null else { val j = jobs.firstOrNull { it.busy } ?: jobs.first { it.at != At.Failed }; Loading(left, j.track.title, share, speed, jobs.none { it.open }) })
     private fun run() { tell(); val s = app.library.data.value.settings
         if (s.downloadWifi && app.platform.metered()) { if (jobs.any { it.at == At.Waiting }) { if (!told) { told = true; app.say("Downloads wait for Wi-Fi") }; later?.cancel(); later = app.scope.launch { delay(15_000); run() } }; return }
         told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) } }
     private fun start(t: Track) { work[t.id] = app.scope.launch { try {
-        val s = if (t.source == Source.YouTube) Streams.choose(app.streams.options(t.id), app.library.data.value.settings.downloads) else app.streams.of(t)
+        val s = if (t.source == Source.YouTube) {
+            val options = app.streams.options(t.id).filterNot { it.hls }
+            if (options.isEmpty()) throw java.io.IOException("Only streaming is available for this track")
+            Streams.choose(options, app.library.data.value.settings.downloads)
+        } else app.streams.of(t)
         val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
         // The speed is what came in over the last few seconds, so that the number stands still enough to be read.
         val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
         val f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
         set(t.id) { it.copy(at = At.Writing, got = f.length(), total = f.length(), speed = 0) }
-        val at = app.platform.store(f, t, s.codec, app.library.data.value.settings.downloadPlace)
-        app.library.downloaded(Downloaded(t, at, f.length(), if (t.lossless) t.quality!! else s.codec, s.kbps, System.currentTimeMillis())); work.remove(t.id); leave(t.id); jobs.removeAll { it.track.id == t.id }; round++; fresh.remove(t.id); fresh.add(0, t.id); note()
-        if (jobs.none { it.open }) { done = t; app.platform.loaded(t, round); app.scope.launch { delay(2600); if (done === t) done = null }; if (jobs.isEmpty()) round = 0 }; run()
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { work.remove(t.id); leave(t.id); set(t.id) { it.copy(at = At.Failed, why = e.message ?: "Didn't work", speed = 0) }; app.say("“${t.title}” didn't arrive. Try again in Downloads"); run() } } }
+        val details = if (t.flac || s.codec.contains("FLAC", true)) withContext(Dispatchers.IO) {
+            f.inputStream().use { flacDetails(it) }
+        } else null
+        val track = if (details != null) t.copy(quality = details) else t
+        val at = app.platform.store(f, track, s.codec, app.library.data.value.settings.downloadPlace)
+        app.library.downloaded(Downloaded(track, at, f.length(), if (track.lossless) track.quality!! else s.codec, s.kbps, System.currentTimeMillis())); work.remove(t.id); leave(t.id); jobs.removeAll { it.track.id == t.id }; round++; fresh.remove(t.id); fresh.add(0, t.id); note()
+        if (jobs.isEmpty()) { done = t; app.platform.loaded(t, round); app.scope.launch { delay(2600); if (done === t) done = null }; if (jobs.isEmpty()) round = 0 }; run()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        val status = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpError>().firstOrNull()?.code
+        if (status in listOf(401, 403, 404, 410) && t.source == Source.YouTube) app.streams.forgetOptions(t.id)
+        work.remove(t.id)
+        leave(t.id)
+        val message = when (status) {
+            401, 403 -> "Access denied ($status). Check access before retrying."
+            404, 410 -> "Link unavailable. Retry to check for a new link."
+            429 -> "Too many requests. Try again later."
+            else -> if (status != null) "Download failed ($status)" else e.message ?: "Download failed"
+        }
+        set(t.id) { it.copy(at = At.Failed, why = message, speed = 0, got = 0, total = 0) }
+        if (jobs.none { it.open }) app.say("Check Downloads for unfinished songs")
+        run()
+    } } }
     fun delete(id: String) { app.library.data.value.downloads[id]?.let { app.platform.remove(it.file) }; app.library.forgetDownload(id) }
 }
 
