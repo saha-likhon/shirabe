@@ -67,7 +67,7 @@ object Radio {
     private fun station(s: kotlinx.serialization.json.JsonElement): Track? {
         val url = s["url_resolved"].str?.takeIf { it.startsWith("http") } ?: return null
         val codec = s["codec"].str?.takeIf { it.isNotBlank() && it != "UNKNOWN" }; val rate = s["bitrate"].long ?: 0
-        val q = when { codec == null -> null; codec.contains("FLAC", true) || (codec == "OGG" && rate > 500) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
+        val q = when { codec == null -> null; codec.equals("FLAC", true) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
         val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["language"].str?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
         return Track(url, s["name"].str?.trim()?.ifEmpty { null } ?: return null, listOf(Ref(place.joinToString(" • ").ifEmpty { "Radio" })), art = s["favicon"].str?.takeIf { it.startsWith("https") }, source = Source.Radio, quality = q)
     }
@@ -182,7 +182,10 @@ object Import {
 
     suspend fun read(link: String): Found {
         val input = link.trim().removePrefix("\uFEFF")
-        if (input.lineSequence().first().contains("Track Name", true) && input.contains(',')) {
+        val header = input.lineSequence().first().lowercase()
+        if ((header.contains("track name") || header.contains("track title") ||
+            (header.contains("artist") && (header.contains("title") || header.startsWith("name\t")))) &&
+            (header.contains(',') || header.contains('\t'))) {
             return Found("Imported songs", csv(input.lines()).filter { it.title.isNotBlank() }.take(MAX))
         }
         service(input)?.let { return from(it) }
@@ -350,6 +353,7 @@ object Import {
         fun w(x: kotlinx.serialization.json.JsonElement): Wanted { val i = x["more_info"]; return Wanted(clean(x["title"].str.orEmpty()), clean(i.at("artistMap", "primary_artists").list.mapNotNull { it["name"].str }.joinToString(", ").ifEmpty { i["music"].str.orEmpty() }), i["duration"].str?.toIntOrNull() ?: 0) }
         if (kind == "song") return d["songs"].list.map(::w).let { Found(it.firstOrNull()?.title.orEmpty(), it.take(1)) }; val out = d["list"].list.map(::w).toMutableList(); val all = d["list_count"].str?.toIntOrNull() ?: 0; var n = 2; while (out.size < all && n <= 50) { val x = ask(n++)["list"].list; if (x.isEmpty()) break; out += x.map(::w) }; return Found(clean(d["title"].str.orEmpty()).ifEmpty { "JioSaavn" }, out) }
     private fun csv(lines: List<String>): List<Wanted> {
+        val separator = if ('\t' in lines.first()) '\t' else ','
         fun cells(l: String): List<String> {
             val out = mutableListOf(StringBuilder())
             var quoted = false
@@ -359,13 +363,21 @@ object Import {
                 when {
                     ch == '"' && quoted && l.getOrNull(i) == '"' -> { out.last().append('"'); i++ }
                     ch == '"' -> quoted = !quoted
-                    ch == ',' && !quoted -> out.add(StringBuilder())
+                    ch == separator && !quoted -> out.add(StringBuilder())
                     else -> out.last().append(ch)
                 }
             }
             return out.map { it.toString() }
         }
-        val head = cells(lines[0]).map { it.lowercase() }; val t = head.indexOfFirst { "track name" in it }; val a = head.indexOfFirst { "artist name" in it }; val d = head.indexOfFirst { "duration" in it }
-        return lines.drop(1).map(::cells).filter { t in it.indices }.map { Wanted(it[t], it.getOrNull(a).orEmpty().replace(';', ','), ((it.getOrNull(d)?.toLongOrNull() ?: 0) / 1000).toInt()) }
+        val head = cells(lines[0]).map { it.trim().lowercase() }
+        val t = head.indexOfFirst { it in setOf("name", "track name", "track title", "title") }
+        val a = head.indexOfFirst { it in setOf("artist", "artists", "artist name", "artist name(s)", "artist names", "artist(s)") }
+        val d = head.indexOfFirst { "duration" in it || it == "time" }
+        return lines.asSequence().drop(1).map(::cells).filter { t in it.indices }.take(MAX).map {
+            val value = it.getOrNull(d)?.trim().orEmpty()
+            val seconds = if (':' in value) value.split(':').fold(0L) { total, part -> total * 60 + (part.toLongOrNull() ?: 0L) }
+                else (value.toLongOrNull() ?: 0L) / (if (head.getOrNull(d) == "time" || head.getOrNull(d)?.contains("seconds") == true) 1 else 1000)
+            Wanted(it[t].trim(), it.getOrNull(a).orEmpty().replace(';', ','), seconds.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+        }.toList()
     }
 }
