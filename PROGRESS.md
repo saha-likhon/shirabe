@@ -1,5 +1,30 @@
 # Shirabe progress
 
+## v1.1.0 test build (2026-12-28, versionCode 9, NOT released)
+Owner approved plan Dec 28: free/unofficial APIs OK, NO radio.
+- Lyrics: LRCLIB get -> LRCLIB search (scored) -> Lyrics.ovh plain;
+  title/artist cleaning; karaoke word highlight in LyricsScreen.
+- SponsorBlock auto-skip (sponsor/intro/outro/selfpromo/music_offtopic),
+  Settings toggle default ON; outro-to-end seeks next.
+- JioSaavn fallback stream (saavn.sumit.co primary, jiosaavn.com
+  DES-decrypt secondary; strict title/duration match) when InnerTube
+  fails: app resolve, queue restore, Android Auto, downloads.
+  Settings toggle default ON.
+- Download persistence: dataSync foreground service + notification,
+  pending_downloads.json resumed on next launch, sidecar total-bytes
+  meta prevents format splice on resume.
+- Crossfade 0-12s setting, default OFF. Honest label: best-effort
+  fade-out/fade-in volume dip (single Media3 player, no true overlap).
+  Gapless queue playback is ExoPlayer default.
+- More like this: Last.fm track.getSimilar with user-entered API key
+  (Settings > Playback & downloads, no key hardcoded); keyless
+  MusicBrainz -> ListenBrainz Labs similar as fallback. Results mapped
+  through InnerTube search, shown in Now Playing.
+- API live checks Dec 28 (curl): LRCLIB, Lyrics.ovh, SponsorBlock,
+  saavn.sumit.co, jiosaavn.com api.php all responded; MusicBrainz was
+  busy (graceful empty), ListenBrainz Labs endpoint exists.
+- Static/CI only, NOT phone-verified. Release only after owner test.
+
 ## v1.0.0 release (2026-12-27, versionCode 8)
 - Owner phone-tested run #115: online songs play (VISIONOS 0.1 +
   visitor rotation), Figma olive-lime UI, icon option 5, onboarding,

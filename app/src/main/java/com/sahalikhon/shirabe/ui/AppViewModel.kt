@@ -21,12 +21,14 @@ import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.ArtistPage
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.DownloadManager
+import com.sahalikhon.shirabe.data.JioSaavn
 import com.sahalikhon.shirabe.data.Lyrics
 import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Repo
 import com.sahalikhon.shirabe.data.SearchResults
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.Shelf
+import com.sahalikhon.shirabe.data.Similar
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.UpdateCheck
 import com.sahalikhon.shirabe.data.db.FollowedArtistEntity
@@ -451,6 +453,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _lyricsLoading = MutableStateFlow(false)
     val lyricsLoading: StateFlow<Boolean> = _lyricsLoading.asStateFlow()
 
+    // ---- "More like this" (Similar) ----
+    private val _similarSongs = MutableStateFlow<List<Song>>(emptyList())
+    val similarSongs: StateFlow<List<Song>> = _similarSongs.asStateFlow()
+    private val _similarLoading = MutableStateFlow(false)
+    val similarLoading: StateFlow<Boolean> = _similarLoading.asStateFlow()
+    private var similarJob: Job? = null
+
+    /** Song the current [similarSongs] belong to; cleared on track change. */
+    private var similarForSongId: String? = null
+
+    /** Bumped per lookup/clear so a superseded job touches no state. */
+    private var similarGeneration = 0
+
     private val _updateResult = MutableStateFlow<String?>(null)
     val updateResult: StateFlow<String?> = _updateResult.asStateFlow()
 
@@ -607,6 +622,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connectController()
         loadHome()
 
+        // Downloads interrupted by process death resume once per launch.
+        viewModelScope.launch {
+            val resumed = try {
+                DownloadManager.resumePending(getApplication(), innerTube, settings)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                0
+            }
+            if (resumed > 0) {
+                showMessage(
+                    if (resumed == 1) "Resumed 1 download"
+                    else "Resumed $resumed downloads",
+                )
+            }
+        }
+
         // Silent auto update check: at most once per 3 hours, and only
         // speaks up when a newer release than this build exists.
         viewModelScope.launch {
@@ -676,6 +708,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val current = c.currentMediaItem
             _currentSong.value = current?.let { songCache[it.mediaId] ?: it.toSongOrNull() }
+            clearSimilarIfSongChanged(_currentSong.value?.id)
             val d = c.duration
             _durationMs.value = if (d > 0) d else 0L
             _positionMs.value = c.currentPosition.coerceAtLeast(0)
@@ -713,7 +746,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return Uri.fromFile(File(path)).toString()
             }
         }
-        return when (
+        val resolved = when (
             val result = try {
                 innerTube.streamResult(
                     song.id,
@@ -740,6 +773,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             null -> null
         }
+        if (resolved != null) return resolved
+        // Backup source: audio only, never for device songs. When this
+        // also fails, lastStreamError above still drives the message.
+        if (!video && !song.isLocal && _prefs.value.jioSaavnFallback) {
+            return try {
+                JioSaavn.streamUrl(song)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return null
     }
 
     @Volatile private var lastStreamError: StreamError? = null
@@ -826,6 +872,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _videoMode.value = false
             _queue.value = listOf(tapped)
             _currentSong.value = tapped
+            clearSimilarIfSongChanged(tapped.id)
             _queueIndex.value = 0
             runCatching {
                 c.setMediaItem(mediaItem(tapped, uri))
@@ -1230,6 +1277,78 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- "More like this" ----
+    /** Drop similar results (and any in-flight lookup) on track change. */
+    private fun clearSimilarIfSongChanged(songId: String?) {
+        if (similarForSongId == null || similarForSongId == songId) return
+        similarGeneration++
+        similarJob?.cancel()
+        similarJob = null
+        similarForSongId = null
+        _similarSongs.value = emptyList()
+        _similarLoading.value = false
+    }
+
+    /**
+     * Similar tracks for the current song, mapped back to playable
+     * songs via search (first hit each, at most 10, sequential so a
+     * slow network does not fan out). A new call or a track change
+     * cancels the previous lookup.
+     */
+    fun loadSimilar() {
+        val song = _currentSong.value ?: return
+        similarJob?.cancel()
+        val generation = ++similarGeneration
+        similarForSongId = song.id
+        similarJob = viewModelScope.launch {
+            _similarLoading.value = true
+            _similarSongs.value = emptyList()
+            try {
+                val apiKey = _prefs.value.lastFmApiKey
+                val tracks = try {
+                    Similar.similar(song, apiKey)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val found = mutableListOf<Song>()
+                for (track in tracks.take(10)) {
+                    if (!isActive) return@launch
+                    val hit = try {
+                        innerTube.search("${track.title} ${track.artist}")
+                            .songs.firstOrNull()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (hit != null && hit.id != song.id &&
+                        found.none { it.id == hit.id }
+                    ) {
+                        found += hit
+                    }
+                }
+                if (!isActive) return@launch
+                cache(found)
+                _similarSongs.value = found
+                if (found.isEmpty()) {
+                    showMessage(
+                        if (apiKey.isBlank()) {
+                            "No similar songs found. Add a Last.fm API key in " +
+                                "Settings > Playback & downloads for better suggestions."
+                        } else {
+                            "No similar songs found for this track."
+                        },
+                    )
+                }
+            } finally {
+                // A superseded job must not clear the new job's spinner.
+                if (generation == similarGeneration) _similarLoading.value = false
+            }
+        }
+    }
+
     // ---- sign-in / update / backup ----
     fun saveCookie(cookie: String) {
         viewModelScope.launch {
@@ -1260,7 +1379,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Manual check fills [updateResult]; the silent auto check (init,
      * every 3h when enabled) only messages when a newer release than
-     * this build (1.0.0) exists. Either way the attempt is timestamped.
+     * this build (1.1.0) exists. Either way the attempt is timestamped.
      */
     fun checkUpdate(silent: Boolean = false) {
         viewModelScope.launch {
@@ -1268,7 +1387,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!silent) _updateResult.value = "Checking…"
             val latest = runCatching { UpdateCheck.latestRelease() }.getOrNull()
             if (silent) {
-                if (latest != null && isNewerVersion(latest.first, "1.0.0")) {
+                if (latest != null && isNewerVersion(latest.first, "1.1.0")) {
                     showMessage("Update available: ${latest.first}")
                 }
                 return@launch

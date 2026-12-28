@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.net.Uri
 import androidx.core.content.ContextCompat
@@ -33,7 +34,9 @@ import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.QueueStore
 import com.sahalikhon.shirabe.data.SavedQueue
 import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.JioSaavn
 import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.data.SponsorBlock
 import com.sahalikhon.shirabe.data.db.ShirabeDb
 import com.sahalikhon.shirabe.data.innertube.InnerTube
 import java.io.File
@@ -106,6 +109,24 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var screenReceiverRegistered = false
     @Volatile private var lastLockLaunchMs = 0L
     @Volatile private var floatingRunning = false
+
+    /**
+     * Latest settings snapshot, collected from DataStore in onCreate.
+     * The 500ms tick reads this, never DataStore. Defaults match the
+     * Prefs defaults until the first emission lands.
+     */
+    @Volatile private var cachedPrefs = Settings.Prefs()
+    /** Mirrors onIsPlayingChanged so the fast tick can skip its
+     *  main-thread hop entirely while paused. */
+    @Volatile private var playerPlaying = false
+    // SponsorBlock segments for the current item (empty = none/unknown).
+    @Volatile private var currentSegments: List<SponsorBlock.Segment> = emptyList()
+    @Volatile private var currentSegmentVideoId: String? = null
+    /** Start of the last segment we seeked out of (repeat-seek guard;
+     *  also lets a user seek back into that segment and hear it). */
+    @Volatile private var lastSkippedSegmentStart = -1.0
+    /** Crossfade fade-in start (elapsedRealtime ms), 0 = not fading in. */
+    @Volatile private var fadeInStartMs = 0L
 
     /**
      * Lock-screen player: when the screen turns off while music plays and
@@ -210,6 +231,23 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { periodicTick() }
             }
         }
+        // Cache prefs for the tick/transition paths (see cachedPrefs).
+        scope.launch {
+            runCatching {
+                Settings(this@PlaybackService).prefs.collect { cachedPrefs = it }
+            }
+        }
+        // Fast tick for SponsorBlock auto-skip + crossfade volume ramps.
+        // The player is only touched on the main thread, and only while
+        // playing.
+        scope.launch {
+            while (isActive) {
+                delay(500)
+                if (playerPlaying) {
+                    runCatching { withContext(Dispatchers.Main) { fastTick() } }
+                }
+            }
+        }
     }
 
     private suspend fun periodicTick() {
@@ -234,6 +272,135 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 syncFloatingVisualizer()
+    }
+
+    /**
+     * 500ms tick while playing: SponsorBlock auto-skip + crossfade.
+     * Main thread only (called via Dispatchers.Main).
+     *
+     * Crossfade is best-effort, honestly: one ExoPlayer cannot overlap
+     * two items, so this is a fade-out/fade-in volume dip (volume
+     * only — speed/pitch/EQ untouched), not a true crossfade. Volume
+     * is restored to 1f on pause, user seek, stop, and whenever
+     * crossfade is off, so it can never stay stuck low.
+     */
+    private fun fastTick() {
+        if (!::player.isInitialized || !player.isPlaying) return
+        val prefs = cachedPrefs
+        // --- SponsorBlock auto-skip ---
+        if (prefs.sponsorBlockEnabled && currentSegments.isNotEmpty() &&
+            currentSegmentVideoId == player.currentMediaItem?.mediaId
+        ) {
+            val positionSec = player.currentPosition / 1000.0
+            val durationSec = if (player.duration > 0) player.duration / 1000.0 else 0.0
+            val segment = currentSegments.firstOrNull {
+                positionSec >= it.startSec + 0.3 && positionSec <= it.endSec - 0.5
+            }
+            if (segment != null && segment.startSec != lastSkippedSegmentStart) {
+                lastSkippedSegmentStart = segment.startSec
+                if (durationSec > 0 && segment.endSec >= durationSec - 1.0) {
+                    // Outro runs to the very end: seeking there would
+                    // just end the item; go to the next one instead.
+                    if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+                } else {
+                    player.seekTo((segment.endSec * 1000).toLong() + 80)
+                }
+                return // position just jumped; crossfade math next tick
+            }
+        }
+        // --- Crossfade (fade-out / fade-in volume dip) ---
+        val crossfadeSec = prefs.crossfadeSec
+        if (crossfadeSec <= 0) {
+            fadeInStartMs = 0L
+            if (player.volume != 1f) player.volume = 1f
+            return
+        }
+        val durationMs = player.duration
+        val remainingSec = if (durationMs > 0) {
+            (durationMs - player.currentPosition) / 1000.0
+        } else {
+            Double.MAX_VALUE
+        }
+        if (player.hasNextMediaItem() &&
+            player.repeatMode != Player.REPEAT_MODE_ONE &&
+            remainingSec > 0 && remainingSec <= crossfadeSec
+        ) {
+            // Fade-out wins over any fade-in still running (short song).
+            fadeInStartMs = 0L
+            player.volume = (remainingSec / crossfadeSec).toFloat().coerceIn(0.05f, 1f)
+            return
+        }
+        val fadeInStart = fadeInStartMs
+        if (fadeInStart > 0L) {
+            val fraction = (SystemClock.elapsedRealtime() - fadeInStart) /
+                (crossfadeSec * 1000.0)
+            if (fraction >= 1.0) {
+                fadeInStartMs = 0L
+                player.volume = 1f
+            } else {
+                player.volume = (0.05 + 0.95 * fraction).toFloat().coerceIn(0.05f, 1f)
+            }
+            return
+        }
+        // Not fading either way (e.g. the user seeked back out of the
+        // outro): never leave the volume dipped.
+        if (player.volume != 1f) player.volume = 1f
+    }
+
+    /** Restore full volume and cancel any fade-in (pause/seek/stop). */
+    private fun resetVolume() {
+        fadeInStartMs = 0L
+        if (::player.isInitialized && player.volume != 1f) player.volume = 1f
+    }
+
+    /**
+     * New item: fetch its SponsorBlock segments and, for auto-advance
+     * or manual next/prev with crossfade on, start the fade-in dip.
+     * Playlist loads (first tap, queue restore) and repeat-one loops
+     * do not fade in. Main thread (player listener).
+     */
+    private fun onItemChanged(mediaItem: MediaItem?, reason: Int) {
+        lastSkippedSegmentStart = -1.0
+        currentSegments = emptyList()
+        val mediaId = mediaItem?.mediaId
+        currentSegmentVideoId = mediaId
+        if (cachedPrefs.crossfadeSec > 0 && player.playWhenReady &&
+            (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        ) {
+            fadeInStartMs = SystemClock.elapsedRealtime()
+            player.volume = 0.05f
+        } else {
+            resetVolume()
+        }
+        // SponsorBlock only knows YouTube ids; device songs are local:*.
+        if (mediaId.isNullOrBlank() || mediaId.startsWith("local:") ||
+            mediaId.length < 6 || !cachedPrefs.sponsorBlockEnabled
+        ) {
+            return
+        }
+        scope.launch {
+            val segments = runCatching { SponsorBlock.segments(mediaId) }
+                .getOrDefault(emptyList())
+            // Ignore a slow fetch if the user already moved on.
+            if (currentSegmentVideoId == mediaId) {
+                currentSegments = segments
+            }
+        }
+    }
+
+    /**
+     * JioSaavn stream fallback when InnerTube cannot resolve a song
+     * (queue restore + Android Auto). Null when disabled/unavailable.
+     * Reads prefs fresh: at cold start the cached snapshot may still
+     * be defaults while a restore is already resolving.
+     */
+    private suspend fun jioSaavnFallback(song: Song): String? {
+        if (song.isLocal) return null
+        val enabled = runCatching { Settings(this).current().jioSaavnFallback }
+            .getOrDefault(cachedPrefs.jioSaavnFallback)
+        if (!enabled) return null
+        return runCatching { JioSaavn.streamUrl(song) }.getOrNull()
     }
 
     /**
@@ -266,7 +433,7 @@ class PlaybackService : MediaLibraryService() {
                             } else {
                                 runCatching {
                                     innerTube.stream(song.id)?.playbackUri()
-                                }.getOrNull()
+                                }.getOrNull() ?: jioSaavnFallback(song)
                             }
                     }
                     // Resolve ONLY the start song first so widget/tile/BT
@@ -514,6 +681,7 @@ class PlaybackService : MediaLibraryService() {
             }
             ACTION_STOP -> {
                 persistQueue()
+                resetVolume()
                 player.stop()
                 PlayerState.clear()
                 refreshWidget()
@@ -559,6 +727,8 @@ class PlaybackService : MediaLibraryService() {
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playerPlaying = isPlaying
+            if (!isPlaying) resetVolume()
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
             syncFloatingVisualizer()
@@ -582,6 +752,15 @@ class PlaybackService : MediaLibraryService() {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            // User seek within the item: cancel any crossfade dip.
+            // (Item changes are handled in onMediaItemTransition; our
+            // own SponsorBlock seek also lands here and harmlessly
+            // re-asserts full volume before the next tick.)
+            if (reason == Player.DISCONTINUITY_REASON_SEEK &&
+                oldPosition.mediaItemIndex == newPosition.mediaItemIndex
+            ) {
+                resetVolume()
+            }
             persistQueue()
         }
 
@@ -596,6 +775,7 @@ class PlaybackService : MediaLibraryService() {
             )
             refreshWidget()
             persistQueue()
+            onItemChanged(mediaItem, reason)
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -747,7 +927,16 @@ class PlaybackService : MediaLibraryService() {
                             Uri.fromFile(File(path)).toString()
                         else -> runCatching {
                             innerTube.stream(item.mediaId)?.playbackUri()
-                        }.getOrNull()
+                        }.getOrNull() ?: jioSaavnFallback(
+                            // Auto items carry only the id + metadata.
+                            Song(
+                                id = item.mediaId,
+                                title = item.mediaMetadata.title?.toString() ?: "",
+                                artist = item.mediaMetadata.artist?.toString() ?: "",
+                                durationSec = ((item.mediaMetadata.durationMs ?: 0L) / 1000)
+                                    .toInt(),
+                            ),
+                        )
                     }
                     if (uri != null) {
                         resolved.add(

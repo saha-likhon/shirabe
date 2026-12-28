@@ -22,9 +22,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.ui.AppViewModel
+import kotlin.math.abs
 
 /**
  * Lyrics for the current song: synced lines auto-scroll and highlight with
@@ -84,13 +89,48 @@ fun LyricsScreen(vm: AppViewModel) {
                     item { Spacer(Modifier.height(24.dp)) }
                     itemsIndexed(lines) { index, line ->
                         val isCurrent = index == currentIndex
+                        // Neighbours fade with distance from the sung line.
+                        val distance = if (currentIndex < 0) 3
+                        else abs(index - currentIndex)
+                        val alpha = when (distance) {
+                            0 -> 1f
+                            1 -> 0.75f
+                            2 -> 0.55f
+                            else -> 0.4f
+                        }
+                        val primary = MaterialTheme.colorScheme.primary
+                        val dim = MaterialTheme.colorScheme.onSurfaceVariant
+                        val displayText = line.text.ifBlank { "♪" }
+                        // Karaoke: words of the current line light up in
+                        // step with how far playback is through the line
+                        // (position polls every 500 ms, so this advances
+                        // in small steps rather than smoothly).
+                        val text = if (isCurrent) {
+                            val nextTimeMs = lines.getOrNull(index + 1)?.timeMs
+                                ?: (line.timeMs + 4_000L)
+                            val spanMs = (nextTimeMs - line.timeMs).coerceAtLeast(1L)
+                            val fraction = ((positionMs - line.timeMs).toFloat() / spanMs)
+                                .coerceIn(0f, 1f)
+                            val words = displayText.split(' ')
+                            buildAnnotatedString {
+                                words.forEachIndexed { wordIndex, word ->
+                                    val sung = wordIndex < fraction * words.size
+                                    withStyle(
+                                        SpanStyle(color = if (sung) primary else dim),
+                                    ) { append(word) }
+                                    if (wordIndex < words.lastIndex) append(' ')
+                                }
+                            }
+                        } else {
+                            AnnotatedString(displayText)
+                        }
                         Text(
-                            text = line.text.ifBlank { "♪" },
+                            text = text,
                             style = if (isCurrent) MaterialTheme.typography.headlineSmall
                             else MaterialTheme.typography.titleMedium,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCurrent) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isCurrent) primary
+                            else dim.copy(alpha = alpha),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { vm.seekTo(line.timeMs) }
