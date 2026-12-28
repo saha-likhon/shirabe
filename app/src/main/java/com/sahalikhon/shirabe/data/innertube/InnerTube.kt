@@ -129,13 +129,11 @@ class InnerTube(
         if (shelves.isEmpty()) {
             // One continuation page, bounded (signed-out continuation is
             // often a dead end; never loop).
-            val token = findFirst(root, "sectionListRenderer")
-                ?.let { section ->
-                    ((section["continuations"] as? JsonArray)
-                        ?.firstOrNull() as? JsonObject)
-                        ?.get("nextContinuationData") as? JsonObject
-                        ?.get("continuation").str()
-                }
+            val section = findFirst(root, "sectionListRenderer")
+            val continuations = section?.get("continuations") as? JsonArray
+            val firstContinuation = continuations?.firstOrNull() as? JsonObject
+            val nextData = firstContinuation?.get("nextContinuationData") as? JsonObject
+            val token = nextData?.get("continuation").str()
             if (!token.isNullOrBlank()) {
                 post("browse", buildJsonObject { put("continuation", token) })
                     ?.let { shelves = parseShelves(it) }
