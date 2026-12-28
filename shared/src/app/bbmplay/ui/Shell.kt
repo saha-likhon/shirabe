@@ -84,7 +84,7 @@ fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, sta
                     if (!tv) UpdateCard(app, if (wide) if (this@BoxWithConstraints.maxWidth >= 1180.dp || low) 100.dp else 180.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (q.current != null && !low) 150.dp else 82.dp, !covered)
                     Spotlight(app)
                     CompositionLocalProvider(LocalHaze provides top, LocalPaint provides if (app.nav.open && q.current != null) staged(paint) else paint) { ProvideTextStyle(LocalTextStyle.current.copy(color = paint.text)) { MenuHost(menu, { sheets.removeLastOrNull() }) { sheets.clear() } } }
-                    Kiss(app, app.kissHeld)
+                    if (app.kissHeld) Kiss(app, true) else ReactionOverlay(app)
                     Island(app)
                 }
             }

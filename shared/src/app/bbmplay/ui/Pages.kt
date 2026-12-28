@@ -272,7 +272,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
                     val total = tracks.sumOf { it.seconds }; T(facts.ifEmpty { listOfNotNull("${tracks.size} songs".takeIf { tracks.isNotEmpty() }, if (total > 0) "${total / 60} minutes" else null).joinToString(" • ") }, Type.small, color = p.faint, lines = 2, align = ta); Spacer(Modifier.height(16.dp))
                     Row(Modifier.focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) { if (tracks.isNotEmpty()) { Pill("Play", Icons.Rounded.PlayArrow, true, true) { app.player.play(tracks, 0, c.title) }; RoundB(Icons.Rounded.Shuffle, "Shuffle", 48.dp, 23.dp, fill = p.high) { app.player.play(tracks, 0, c.title, shuffle = true) }
                         SaveButton(tracks) }
-                        if (own == null) { val k = d.saved.any { it.id == c.id }; RoundB(if (k) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (k) "Remove from your library" else "Keep in your library", 48.dp, 23.dp, if (k) p.accent else p.text, p.high) { app.library.keep(c.copy(art = art)) } } else RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 23.dp, fill = p.high) { d.playlists.firstOrNull { it.id == own }?.let { pl -> menu(Menu.Pick(pl.name, listOf("Rename", "Copy as text", "Delete"), -1) { i -> when (i) { 0 -> app.scope.launch { delay(250); menu(Menu.Name(pl)) }; 1 -> { app.platform.copy(pl.tracks.joinToString("\n") { "${it.artist} - ${it.title}" }); app.say("Copied") }; else -> { app.library.delete(own); app.nav.back() } } }) } } } } }
+                        if (own == null) { val k = d.saved.any { it.id == c.id }; RoundB(if (k) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (k) "Remove from your library" else "Keep in your library", 48.dp, 23.dp, if (k) p.accent else p.text, p.high) { app.library.keep(c.copy(art = art)) } } else RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 23.dp, fill = p.high) { d.playlists.firstOrNull { it.id == own }?.let { pl -> menu(Menu.Pick(pl.name, listOf("Rename", "Copy as text", "Export playlist", "Delete"), -1) { i -> when (i) { 0 -> app.scope.launch { delay(250); menu(Menu.Name(pl)) }; 1 -> { app.platform.copy(pl.tracks.joinToString("\n") { "${it.artist} - ${it.title}" }); app.say("Copied") }; 2 -> app.scope.launch { delay(250); menu(exportMenu(app, pl.name, pl.tracks)) }; 3 -> { app.library.delete(own); app.nav.back() }; else -> Unit } }) } } } } }
                 val pic = @Composable { picture?.invoke(size) ?: Art(art, Modifier.size(size).shadow(26.dp, RoundedCornerShape(26.dp), spotColor = Color.Black), RoundedCornerShape(26.dp), 900, icon(c.kind)) }
                 if (wide) Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 14.dp), verticalAlignment = Alignment.Bottom) { pic(); Spacer(Modifier.width(30.dp)); Box(Modifier.weight(1f)) { info(Alignment.Start) } } else Column(Modifier.fillMaxWidth().padding(horizontal = side()), horizontalAlignment = Alignment.CenterHorizontally) { pic(); Spacer(Modifier.height(20.dp)); info(Alignment.CenterHorizontally) }
                 if (finding) Field(find, "Find in this list", Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { find = it }
@@ -324,10 +324,10 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
         if (s.isEmpty() && (f != 0 || d.playlists.isEmpty())) item { Sorry(when (f) { 0 -> "Make your first playlist, or bring yours from another service"; 1 -> "Albums you keep appear here"; else -> "Artists you follow appear here" }, icon(when (f) { 0 -> Kind.Playlist; 1 -> Kind.Album; else -> Kind.Artist }), if (f == 0 && form != Form.Tv) "Bring my playlists" else null) { app.nav.go(Page.ImportPage()) } }
     } }
 @Composable
-fun MineList(what: String) { val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
+fun MineList(what: String) { val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
     val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to d.downloads.values.sortedByDescending { it.at }.map { it.track }; else -> "On this device" to app.own.orEmpty() }; var sort by remember { mutableIntStateOf(0) }; var q by remember { mutableStateOf("") }
     val shown = remember(l, sort, q) { l.filter { q.isBlank() || it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.name.orEmpty().contains(q, true) }.let { x -> when (sort) { 1 -> x.sortedBy { it.title.lowercase() }; 2 -> x.sortedBy { it.artist.lowercase() }; 3 -> x.sortedBy { it.album?.name.orEmpty().lowercase() }; else -> x } } }
-    Rows(contentPadding = pads()) { item { val sz = d.downloads.values.sumOf { it.size }; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
+    Rows(contentPadding = pads()) { item { val sz = d.downloads.values.sumOf { it.size }; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (l.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.Share, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, l)) }; if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
             if (l.isNotEmpty()) { BigPlay(shown, title, Modifier.padding(horizontal = side(), vertical = 10.dp)); if (l.size > 12 && LocalForm.current != Form.Tv) Field(q, "Find", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp)) { q = it }; Segments(listOf("Newest", "Title", "Artist", "Album"), sort, Modifier.padding(horizontal = side(), vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth()) { sort = it } } }
         if (what == "downloads") { val j = app.downloads.jobs; if (j.isNotEmpty()) { item { LoadHead(Modifier.widthIn(max = 900.dp).padding(horizontal = side(), vertical = 10.dp)) }; items(j.size, { "job:" + j[it].track.id }) { i -> Box(Modifier.animateItem().widthIn(max = 900.dp)) { LoadRow(j[i], side() - 8.dp, i == 0) } } }; item { PlaceRow(Modifier.widthIn(max = 900.dp).padding(horizontal = side() - 8.dp, vertical = 10.dp)) } }
         if (what == "own" && app.own == null) item { Busy() } else if (l.isEmpty() && app.downloads.jobs.isEmpty()) item { Sorry(when (what) { "liked" -> "Touch the heart on a song you love"; "downloads" -> "Songs you download play without a network"; else -> "No music files found on this device" }, Icons.Rounded.MusicOff, null) }
@@ -346,13 +346,133 @@ fun LookBack() { val app = LocalApp.current; val h by app.library.history.collec
             item { Heading("Your songs") }; val songs = l.songs.take(50).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art, source = if (x.id.length == 11) Source.YouTube else if ("archive.org" in x.id) Source.Archive else Source.File) }; items(songs.size) { i -> SongRow(songs[i], number = i + 1, sub = "${songs[i].artist} • ${l.songs[i].plays} times") { app.player.play(songs, i, "Your songs") } } } } }
 
 // ---- bringing playlists
+private fun exportMenu(app: Bbm, name: String, songs: List<Track>): Menu.Quick {
+    fun save(ext: String) {
+        app.scope.launch {
+            val content = withContext(Dispatchers.Default) {
+                val doc = PlaylistFiles.document(name, songs)
+                when (ext) {
+                    "json" -> PlaylistFiles.encode(doc)
+                    "csv" -> PlaylistFiles.csv(doc.songs)
+                    else -> songs.joinToString("\n") { it.artist + " - " + it.title }
+                }
+            }
+            val safe = name.filter { it.isLetterOrDigit() || it in " -_" }.take(70).trim()
+            app.platform.saveText("1-wave " + safe + "." + ext, content) { app.say(if (it) "Playlist saved" else "Not saved") }
+        }
+    }
+    return Menu.Quick("Export playlist", "Song details only", acts = listOf(
+        QuickAct(Icons.Rounded.FileDownload, "1-wave playlist", "JSON with YouTube Music IDs") { save("json") },
+        QuickAct(Icons.Rounded.Share, "CSV", "For spreadsheets and transfer tools") { save("csv") },
+        QuickAct(Icons.Rounded.List, "Text", "One artist and song per line") { save("txt") }
+    ))
+}
+
 @Composable
-fun ImportView(link: String) { val app = LocalApp.current; val p = paint; var text by remember { mutableStateOf(link) }; val sc = rememberCoroutineScope(); var note by remember { mutableStateOf<String?>(null) }; var done by remember { mutableFloatStateOf(-1f) }; var missed by remember { mutableStateOf<List<Import.Wanted>>(emptyList()) }
-    fun go() { sc.launch { note = "Reading…"; missed = emptyList(); try { val f = Import.read(text.trim()); if (f.card != null) { val c = YtMusic.collection(f.card); val all = c.tracks.toMutableList(); var n = c.next; while (n != null && all.size < 5000) { note = "${all.size} songs…"; val (t, m) = YtMusic.collectionMore(n); all += t; n = m.takeIf { t.isNotEmpty() } }; val pl = app.library.create(c.card.title, all); note = null; app.nav.back(); app.nav.go(Page.OwnList(pl.id)) } else {
-            val got = arrayOfNulls<Track>(f.wanted.size); var k = 0; done = 0f; f.wanted.indices.chunked(4).forEach { c -> coroutineScope { c.map { i -> launch { got[i] = runCatching { f.wanted[i].let { YtMusic.match(it.title, it.artist, it.seconds) } }.getOrNull() } } }; k += c.size; done = k.toFloat() / f.wanted.size; note = "“${f.name}”: found ${got.count { it != null }} of ${f.wanted.size}" }
-            val pl = app.library.create(f.name, got.filterNotNull()); missed = f.wanted.filterIndexed { i, _ -> got[i] == null }; done = -1f; note = "“${pl.name}” is in your library: ${pl.tracks.size} of ${f.wanted.size} songs"; if (missed.isEmpty()) { app.nav.back(); app.nav.go(Page.OwnList(pl.id)) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { done = -1f; note = plain(e) } } }
-    LaunchedEffect(Unit) { if (link.isNotEmpty()) go() }
-    Rows(contentPadding = pads()) { item { PageTop("Bring your music"); Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp)) { T("Paste the link of a public playlist or album from Spotify, Apple Music, Deezer, Tidal, JioSaavn or YouTube. A list of songs works as well, one “Artist - Song” on each line, or the CSV that other tools export.", Type.body, color = p.soft, lines = 8); Spacer(Modifier.height(16.dp)); Field(text, "Link or list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 6) { text = it }; Spacer(Modifier.height(14.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Bring it here", Icons.Rounded.FileDownload, true, true) { if (done < 0) go() }; Pill("From a file", Icons.Rounded.FileOpen, big = true) { app.platform.pickText { text = it; go() } } }; note?.let { Spacer(Modifier.height(18.dp)); T(it, Type.item, lines = 3) }; if (done >= 0) { Spacer(Modifier.height(12.dp)); Filling(done, "Looking for your songs", Modifier.fillMaxWidth()) }; if (missed.isNotEmpty()) { Spacer(Modifier.height(16.dp)); T("Not found:", Type.item); missed.take(50).forEach { T("${it.artist} - ${it.title}", Type.small, color = p.soft) } } } } } }
+fun ImportView(link: String) {
+    val app = LocalApp.current
+    val p = paint
+    var text by remember { mutableStateOf(link) }
+    val sc = rememberCoroutineScope()
+    var note by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var done by remember { mutableFloatStateOf(-1f) }
+    var missed by remember { mutableStateOf<List<Import.Wanted>>(emptyList()) }
+    var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    fun reset() { tracks = emptyList(); missed = emptyList(); note = "" }
+    fun go(raw: String) {
+        if (job != null) return
+        reset()
+        if (raw.isBlank()) { note = "Paste a playlist link or select a file"; return }
+        job = sc.launch(start = CoroutineStart.LAZY) {
+            note = "Reading playlist…"
+            try {
+                val (doc, found) = withContext(Dispatchers.IO) {
+                    val input = raw.trim().removePrefix("\uFEFF")
+                    val file = if (input.startsWith("{")) PlaylistFiles.read(input) else null
+                    file to if (file == null) Import.read(input) else Import.Found(file.name,
+                        file.songs.map { Import.Wanted(it.title, it.artist, it.seconds) })
+                }
+                val card = found.card
+                var extra = found.notice.orEmpty()
+                if (card != null) {
+                    val c = YtMusic.collection(card)
+                    name = c.card.title
+                    val all = c.tracks.toMutableList()
+                    val seen = mutableSetOf<String>()
+                    var n = c.next
+                    while (n != null && all.size < 5000 && seen.add(n)) {
+                        ensureActive()
+                        note = all.size.toString() + " songs found…"
+                        val (chunk, next) = YtMusic.collectionMore(n)
+                        all.addAll(chunk)
+                        n = next.takeIf { chunk.isNotEmpty() }
+                    }
+                    if (n != null || all.size > 5000) extra = "Only the first available songs are shown."
+                    tracks = all.take(5000)
+                } else {
+                    name = found.name
+                    val wanted = found.wanted.take(5000)
+                    val matches = mutableListOf<Track?>()
+                    for (batch in wanted.indices.chunked(4)) {
+                        ensureActive()
+                        note = "Matching " + (batch.last() + 1) + " of " + wanted.size
+                        done = matches.size.toFloat() / wanted.size
+                        matches.addAll(coroutineScope { batch.map { i -> async {
+                            val w = wanted[i]
+                            val id = doc?.songs?.get(i)?.video
+                            if (id != null) Track(id, w.title, listOf(Ref(w.artist)), art = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", seconds = w.seconds)
+                            else try { YtMusic.match(w.title, w.artist, w.seconds) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { null }
+                        } }.awaitAll() })
+                    }
+                    missed = wanted.filterIndexed { i, _ -> matches[i] == null }
+                    tracks = matches.filterNotNull()
+                }
+                note = (if (tracks.isEmpty()) "No matches. Try another link or file." else name + " · " + tracks.size + " matched") +
+                    (if (missed.isEmpty()) "" else " · " + missed.size + " unmatched") + "\n" + extra
+            } catch (e: CancellationException) { reset(); note = "Import cancelled"; throw e }
+            catch (e: Exception) { note = plain(e) }
+            finally { done = -1f; job = null }
+        }
+        job?.start()
+    }
+    LaunchedEffect(link) { if (link.isNotEmpty()) go(link) }
+    Rows(contentPadding = pads()) {
+        item {
+            PageTop("Import playlist")
+            Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("Use a public Spotify, Apple Music, Deezer, Tidal, YouTube Music or JioSaavn link. You can also open a 1-wave playlist, CSV or text list.", Type.body, color = p.soft, lines = 8)
+                if (job == null) {
+                    Field(text, "Playlist link or song list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 4) { reset(); text = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("Preview", Icons.Rounded.Link, true) { go(text) }
+                        Pill("Open file", Icons.Rounded.FileOpen) { app.platform.pickText { sc.launch { text = ""; go(it) } } }
+                    }
+                } else {
+                    if (done >= 0f) Filling(done, "Matching songs", Modifier.fillMaxWidth())
+                    Pill("Cancel", Icons.Rounded.Close) { job?.cancel() }
+                }
+                if (note.isNotBlank()) T(note.trim(), Type.item, lines = 8)
+                if (tracks.isNotEmpty()) {
+                    Pill("Save playlist", Icons.Rounded.Check, true, true) {
+                        val pl = app.library.create(name.ifBlank { "Imported songs" }, tracks)
+                        app.nav.back()
+                        app.nav.go(Page.OwnList(pl.id))
+                    }
+                }
+                if (missed.isNotEmpty()) Pill("Export unmatched", Icons.Rounded.FileDownload) {
+                    val csv = PlaylistFiles.csv(missed.map { PlaylistFiles.Item(it.title, it.artist, it.seconds) })
+                    app.platform.saveText("unmatched.csv", csv) { if (it) app.say("Saved") }
+                }
+            }
+        }
+        items(missed.size) { i -> T("Missing · " + missed[i].title + "  " + missed[i].artist, Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), color = p.soft) }
+        items(tracks.size) { i -> T((i+1).toString() + "   " + tracks[i].title + " · " + tracks[i].artist, Type.body, Modifier.padding(horizontal = side(), vertical = 8.dp), lines = 2) }
+    }
+}
 
 // ---- settings
 val Accents = listOf(null, 0xFFFF7A45, 0xFFFF4D6D, 0xFFE0368C, 0xFFA855F7, 0xFF5B6CFF, 0xFF1FA2FF, 0xFF14B8A6, 0xFF22B455, 0xFFE5B100)

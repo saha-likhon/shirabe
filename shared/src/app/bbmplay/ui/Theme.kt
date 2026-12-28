@@ -125,6 +125,16 @@ private fun lift(c: Color): Color { var x = c; repeat(24) { if (x.luminance() >=
 fun calm(c: Color, most: Float = 0.20f): Color { var x = c; repeat(24) { if (x.luminance() <= most) return x; x = lerp(x, Color.Black, 0.06f) }; return x }
 
 @Composable
+internal fun appTypeface(app: Bbm, family: AppFont): FontFamily = remember(app, family) {
+    when (family) {
+        AppFont.Wave -> FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) })
+        AppFont.Sans -> FontFamily.SansSerif
+        AppFont.Serif -> FontFamily.Serif
+        AppFont.Mono -> FontFamily.Monospace
+    }
+}
+
+@Composable
 fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, large: Float = 1f, content: @Composable () -> Unit) {
     // Only the settings: the library itself changes every few seconds.
     val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings)
@@ -135,7 +145,7 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else if (form == Form.Desk) 6 else 12
     LaunchedEffect(to) { if (c != to) { val from = c; if (steps > 1) delay(260); for (i in 1..steps) { val k = i / steps.toFloat(); c = List(4) { lerp(from[it], to[it], k) }; if (i < steps) delay(55) } } }; val (glow, second, deep, acc) = c
     val black = s.look == Look.Black; val p = remember(dark, black, form, glow, second, deep, acc) { paintOf(dark, black, form == Form.Tv, glow, second, deep, acc) }
-    val fonts = remember { FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) }) }
+    val fonts = appTypeface(app, s.appFont)
     // The same object while the colours are the same: a new one would paint the whole window anew.
     val scheme = remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }
     val base = LocalDensity.current
