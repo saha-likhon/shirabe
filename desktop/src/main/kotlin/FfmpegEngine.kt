@@ -73,7 +73,8 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         fun set(n: SoundSettings) { dsp.set(n); dsp.level = gainFor(p.track, n) }
         var measured = false
         /** The line broke before the song was over. */
-        val cut get() = entry?.complete == false && lengthMs - positionMs > 4000
+        val cut get() = error != null || (entry?.error != null && entry?.complete == false) ||
+            (!p.stream.local && !s.skipSilence && lengthMs - positionMs > 4000)
         /** Enough has arrived to go on without another stop. */
         fun hasMore() = pipe.size >= 3 || over || !worker.isAlive
         val positionMs get() = startMs + (frames * 1000.0 / rate * speed).toLong()
@@ -104,6 +105,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     any = true; pipe.put(b); if (pipe.size >= 6) ready = true
                 }
                 // Pulled to the very end there is nothing left to read, and nothing wrong.
+                if (any && !stop && pr.waitFor() != 0 && !stop) error = "The decoder stopped before the end"
                 if (!any && !stop && (startMs == 0L || lengthMs - startMs > 1500 || entry?.error != null)) error = entry?.error?.let { if (it is HttpError) "YouTube stopped sending this song" else it.message } ?: "This sound can't be read"
             } catch (_: InterruptedException) {} catch (e: Throwable) { if (!stop) error = e.message ?: "This song can't be played" }
             if (!stop) runCatching { pipe.put(end) }; ready = true
@@ -161,7 +163,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     var got = v.take(b, 0, n, 1f, 1f)
                     if (v.over) {
                         val measuredEnd = v
-                        if (v.cut || v.p.track.live) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.entry?.error?.message ?: "The connection broke off") } }
+                        if (v.cut || v.p.track.live) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.error ?: v.entry?.error?.message ?: "The connection broke off") } }
                         else if (a != null && a.error == null) { got += a.take(b, got, n - got, 1f, 1f); now = a; after = null; measuredEnd.close(); tell = { listener?.advanced() } }
                         else { now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
                     } else if (got == 0) { v.ready = false; if (!v.over) { lock.wait(5); v.ready = v.hasMore() }; return@synchronized }
