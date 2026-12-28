@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.sahalikhon.shirabe"
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.1.0"
 
     defaultConfig {
