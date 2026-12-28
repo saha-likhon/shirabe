@@ -696,3 +696,12 @@ still the ground truth for every item.
   turned off in Settings."); stats disclosure removed from
   onboarding entirely (card + toggle); full clear disclosure +
   default-on toggle remain in Settings > Anonymous stats.
+
+### Paste-link download stall fix (2026-12-28 phone bug)
+- Root cause: single plain GET to googlevideo throttled to a drip
+  (stuck Downloading 1%); UI rememberCoroutineScope could also
+  cancel downloads when leaving Tools/Search.
+- Fix: 1 MiB chunked Range transfer, 20s read timeout, 3 attempts
+  with fresh stream URL + resume, detached manager/link scopes,
+  Failed reason + Retry button, share-text URL extraction,
+  related->search->bare-ID link resolution fallback.

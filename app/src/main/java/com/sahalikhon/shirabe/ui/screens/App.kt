@@ -2252,7 +2252,15 @@ fun DownloadsScreen(vm: AppViewModel) {
                                     onClick = {
                                         vm.resumeDownload(item.songId, item.title)
                                     },
-                                ) { Text("Resume") }
+                                ) {
+                                    Text(
+                                        if (item.state.startsWith("Failed")) {
+                                            "Retry"
+                                        } else {
+                                            "Resume"
+                                        },
+                                    )
+                                }
                             }
                             TextButton(onClick = { DownloadManager.cancel(context, item.songId) }) {
                                 Text("Cancel")
