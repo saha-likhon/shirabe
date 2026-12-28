@@ -325,241 +325,473 @@ async function handleSummary(request, env) {
 
 // ------------------------------------------------------------- dashboard
 // Single self-contained page: no external CDN, fonts, or images.
-// All API data is rendered via textContent / createElement (never
-// innerHTML), so song titles/artists cannot inject markup (XSS-safe).
+// Tommy redesign (2026-12-28). API data rendered with esc() escaping
+// on every interpolated value, so titles/artists cannot inject markup.
 // The password lives only in sessionStorage.
 
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Shirabe Stats</title>
+<title>Shirabe Admin</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #10110F; color: #F4F5EF;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  h1 .accent { color: #D7FA77; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  .sub { color: #A9ADA0; font-size: 13px; margin-bottom: 20px; }
-  .card { background: #20221E; border: 1px solid #2E312A; border-radius: 14px; padding: 16px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
-  .stat .label { color: #A9ADA0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-  .stat .value { font-size: 30px; font-weight: 700; margin-top: 4px; color: #D7FA77; }
-  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #2E312A; vertical-align: top; }
-  th { color: #A9ADA0; font-weight: 600; }
-  td.num, th.num { text-align: right; white-space: nowrap; }
-  .muted { color: #A9ADA0; }
-  .legend { font-size: 12px; color: #A9ADA0; margin-top: 8px; }
-  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 12px; }
-  #login { max-width: 360px; margin: 12vh auto 0; }
-  input[type="password"] { width: 100%; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid #2E312A; background: #10110F; color: #F4F5EF; font-size: 15px; }
-  button { background: #D7FA77; color: #10110F; border: 0; border-radius: 10px;
-    padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
-  button.ghost { background: transparent; color: #A9ADA0; border: 1px solid #2E312A; font-weight: 600; }
-  #login button { width: 100%; margin-top: 12px; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .error { color: #FF9D8A; font-size: 13px; min-height: 18px; margin-top: 10px; }
-  [hidden] { display: none !important; }
+:root{
+  --bg:#10110F; --surface:#20221E; --surface2:#262822; --lime:#D7FA77;
+  --text:#F4F5EF; --muted:#ADB0A7; --border:#30332B; --danger:#FF8A7A;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+h1,h2,h3,.stat-value,.brand{font-family:"Plus Jakarta Sans",Inter,-apple-system,sans-serif}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+.hidden{display:none!important}
+
+/* ---------- Login ---------- */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:36px 30px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.brand-mark{width:40px;height:40px;border-radius:12px;background:var(--lime);color:#10110F;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.brand-name{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.brand-sub{color:var(--muted);font-size:13px;margin-bottom:28px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+.field input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;color:var(--text);padding:13px 14px;font-size:15px;outline:none}
+.field input:focus{border-color:var(--lime)}
+.btn-primary{width:100%;margin-top:18px;background:var(--lime);color:#10110F;border:none;border-radius:12px;padding:13px;font-weight:700;font-size:15px}
+.btn-primary:disabled{opacity:.55;cursor:wait}
+.login-error{margin-top:14px;color:var(--danger);font-size:13px;min-height:16px}
+
+/* ---------- Layout ---------- */
+.topbar{position:sticky;top:0;z-index:10;background:rgba(16,17,15,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.topbar-inner{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{margin:0;flex:1}
+.topbar .brand-mark{width:34px;height:34px;font-size:17px;border-radius:10px}
+.topbar .brand-name{font-size:18px}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600}
+.btn-ghost:hover{border-color:var(--lime);color:var(--lime)}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 48px}
+.page-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:20px}
+.page-head h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.page-head .updated{color:var(--muted);font-size:13px}
+.banner{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);padding:16px 18px;color:var(--muted);font-size:14px;margin-bottom:20px}
+.banner.error{border-color:var(--danger);color:var(--danger)}
+
+/* ---------- Stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.stat-label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+.stat-value{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.stat-sub{font-size:13px;color:var(--muted);margin-top:6px}
+.stat.accent .stat-value{color:var(--lime)}
+
+/* ---------- Panels ---------- */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.panel-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
+.panel-head h2{font-size:17px;font-weight:700;flex:1}
+.panel-head .hint{color:var(--muted);font-size:12px}
+.seg{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
+.seg button{background:transparent;border:none;color:var(--muted);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600}
+.seg button.active{background:var(--lime);color:#10110F}
+.chart-box{position:relative}
+canvas#chart{width:100%;height:240px;display:block}
+.chart-tip{position:absolute;pointer-events:none;background:#0B0C0A;border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.5;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:2}
+.chart-tip b{color:var(--lime)}
+.grid2{display:grid;grid-template-columns:1fr;gap:16px}
+.grid2 .panel{margin-bottom:0}
+.grid2-wrap{display:grid;gap:16px;margin-bottom:16px}
+
+/* ---------- Lists ---------- */
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:none}
+.rank{width:24px;height:24px;border-radius:8px;background:var(--surface2);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.row:first-child .rank{background:var(--lime);color:#10110F}
+.row-main{min-width:0}
+.row-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.bar{height:5px;background:var(--bg);border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lime);border-radius:3px}
+.row-num{text-align:right}
+.row-num .n{font-size:15px;font-weight:700}
+.row-num .u{font-size:11px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;padding:14px 0;text-align:center}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 20px 32px}
+
+@media(min-width:720px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .grid2{grid-template-columns:1fr 1fr}
+  canvas#chart{height:280px}
+  .page-head h1{font-size:30px}
+}
+@media(min-width:1024px){
+  .stats{grid-template-columns:repeat(5,1fr)}
+  .stat-value{font-size:32px}
+}
 </style>
 </head>
 <body>
-<main>
-  <section id="login" class="card">
-    <h1>Shirabe <span class="accent">Stats</span></h1>
-    <p class="sub">Admin password required.</p>
-    <input type="password" id="password" placeholder="Password" autocomplete="current-password">
-    <button id="loginBtn" type="button">View stats</button>
-    <p class="error" id="loginError"></p>
-  </section>
 
-  <section id="dash" hidden>
-    <div class="row">
-      <div>
-        <h1>Shirabe <span class="accent">Stats</span></h1>
-        <p class="sub" id="updatedAt">Day boundaries are UTC.</p>
+<!-- Login -->
+<section id="loginView" class="login-wrap">
+  <form class="login-card" id="loginForm">
+    <div class="brand"><div class="brand-mark">S</div><div class="brand-name">Shirabe</div></div>
+    <p class="brand-sub">Admin dashboard — sign in to view listening stats.</p>
+    <div class="field">
+      <label for="password">Admin password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn-primary" id="loginBtn" type="submit">Sign in</button>
+    <p class="login-error" id="loginError" role="alert"></p>
+  </form>
+</section>
+
+<!-- Dashboard -->
+<div id="dashView" class="hidden">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><div class="brand-mark">S</div><div class="brand-name">Shirabe Admin</div></div>
+      <button class="btn-ghost" id="refreshBtn" type="button">Refresh</button>
+      <button class="btn-ghost" id="logoutBtn" type="button">Log out</button>
+    </div>
+  </header>
+  <main>
+    <div class="page-head">
+      <h1>Overview</h1>
+      <span class="updated" id="updatedAt"></span>
+    </div>
+    <div class="banner hidden" id="banner"></div>
+
+    <section class="stats" id="stats"></section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Last 30 days</h2>
+        <span class="hint">UTC days</span>
+        <div class="seg" id="metricSeg">
+          <button type="button" data-metric="plays" class="active">Plays</button>
+          <button type="button" data-metric="users">Users</button>
+          <button type="button" data-metric="listeningSec">Listening</button>
+        </div>
       </div>
-      <div>
-        <button class="ghost" id="refreshBtn" type="button">Refresh</button>
-        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      <div class="chart-box">
+        <canvas id="chart"></canvas>
+        <div class="chart-tip" id="chartTip"></div>
+      </div>
+    </section>
+
+    <div class="grid2-wrap">
+      <div class="grid2">
+        <section class="panel">
+          <div class="panel-head"><h2>Top songs</h2><span class="hint">by plays</span></div>
+          <div class="rows" id="topSongs"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>Top artists</h2><span class="hint">by plays</span></div>
+          <div class="rows" id="topArtists"></div>
+        </section>
+      </div>
+      <div class="grid2">
+        <section class="panel">
+          <div class="panel-head"><h2>Countries</h2><span class="hint">users</span></div>
+          <div class="rows" id="countries"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>App versions</h2><span class="hint">users</span></div>
+          <div class="rows" id="versions"></div>
+        </section>
       </div>
     </div>
-    <div class="grid" id="cards"></div>
-    <div class="card">
-      <h2>Last 30 days</h2>
-      <div id="chart"></div>
-      <p class="legend">Bars per UTC day, each series scaled to its own maximum.
-        <span class="swatch" style="background:#D7FA77"></span>plays
-        <span class="swatch" style="background:#F4F5EF"></span>users</p>
-    </div>
-    <div class="cols">
-      <div class="card"><h2>Top songs</h2><div id="topSongs"></div></div>
-      <div class="card"><h2>Top artists</h2><div id="topArtists"></div></div>
-      <div class="card"><h2>Countries</h2><div id="countries"></div></div>
-      <div class="card"><h2>App versions</h2><div id="versions"></div></div>
-    </div>
-  </section>
-</main>
+  </main>
+  <footer>Shirabe stats · data from /api/summary</footer>
+</div>
+
 <script>
-(function () {
-  'use strict';
-  var KEY = 'shirabeStatsPassword';
-  var loginEl = document.getElementById('login');
-  var dashEl = document.getElementById('dash');
-  var pwEl = document.getElementById('password');
-  var errEl = document.getElementById('loginError');
+(function(){
+  "use strict";
+  var KEY = "shirabe_admin_pw";
+  var state = { data:null, metric:"plays" };
 
-  function el(tag, text, className) {
-    var node = document.createElement(tag);
-    if (text !== undefined && text !== null) node.textContent = String(text);
-    if (className) node.className = className;
-    return node;
+  var $ = function(id){ return document.getElementById(id); };
+  var loginView=$("loginView"), dashView=$("dashView"), banner=$("banner");
+
+  function fmt(n){
+    n = Number(n)||0;
+    return n.toLocaleString("en-US");
   }
-  function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
-  function hours(sec) { return (Number(sec || 0) / 3600).toFixed(1) + ' h'; }
-
-  function statCard(label, value) {
-    var card = el('div', null, 'card stat');
-    card.appendChild(el('div', label, 'label'));
-    card.appendChild(el('div', value, 'value'));
-    return card;
+  function fmtHours(sec){
+    var h = (Number(sec)||0)/3600;
+    if(h >= 100) return fmt(Math.round(h));
+    if(h >= 10) return h.toFixed(1);
+    return h.toFixed(2).replace(/0+$/,"").replace(/\.$/,"");
   }
-
-  function renderChart(daily) {
-    var host = document.getElementById('chart');
-    host.textContent = '';
-    var W = 1000, H = 220, PAD = 8;
-    var maxPlays = 1, maxUsers = 1;
-    daily.forEach(function (d) {
-      if (d.plays > maxPlays) maxPlays = d.plays;
-      if (d.users > maxUsers) maxUsers = d.users;
+  function fmtDur(sec){
+    sec = Number(sec)||0;
+    if(sec < 3600) return Math.round(sec/60) + " min";
+    return fmtHours(sec) + " h";
+  }
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
     });
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    svg.setAttribute('width', '100%');
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Daily plays and users, last 30 days');
-    var slot = (W - PAD * 2) / Math.max(daily.length, 1);
-    var barW = Math.max(2, slot / 2 - 2);
-    daily.forEach(function (d, i) {
-      var x = PAD + i * slot;
-      [['plays', maxPlays, '#D7FA77', 0], ['users', maxUsers, '#F4F5EF', barW + 2]].forEach(function (s) {
-        var h = Math.round((d[s[0]] / s[1]) * (H - 30));
-        var rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', String(x + s[3]));
-        rect.setAttribute('y', String(H - 18 - h));
-        rect.setAttribute('width', String(barW));
-        rect.setAttribute('height', String(Math.max(h, d[s[0]] > 0 ? 2 : 0)));
-        rect.setAttribute('rx', '2');
-        rect.setAttribute('fill', s[2]);
-        var tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        tip.textContent = d.day + ' — plays ' + d.plays + ', users ' + d.users +
-          ', listening ' + hours(d.listeningSec);
-        rect.appendChild(tip);
-        svg.appendChild(rect);
-      });
-      if (i % 5 === 0 || i === daily.length - 1) {
-        var label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        label.setAttribute('x', String(x));
-        label.setAttribute('y', String(H - 4));
-        label.setAttribute('fill', '#A9ADA0');
-        label.setAttribute('font-size', '11');
-        label.textContent = d.day.slice(5);
-        svg.appendChild(label);
-      }
+  }
+  function showBanner(msg,isError){
+    banner.textContent = msg;
+    banner.className = "banner" + (isError ? " error" : "");
+  }
+  function hideBanner(){ banner.className = "banner hidden"; }
+
+  function fetchSummary(pw){
+    return fetch("/api/summary",{
+      headers:{ "Authorization":"Bearer " + pw },
+      cache:"no-store"
+    }).then(function(res){
+      if(res.status === 401){ var e=new Error("unauthorized"); e.code=401; throw e; }
+      if(!res.ok) throw new Error("Request failed (" + res.status + ")");
+      return res.json();
     });
-    host.appendChild(svg);
   }
 
-  function renderTable(hostId, headers, rows) {
-    var host = document.getElementById(hostId);
-    host.textContent = '';
-    if (!rows.length) { host.appendChild(el('p', 'No data yet.', 'muted')); return; }
-    var table = el('table');
-    var thead = el('thead'); var hrow = el('tr');
-    headers.forEach(function (h) { hrow.appendChild(el('th', h.label, h.num ? 'num' : '')); });
-    thead.appendChild(hrow); table.appendChild(thead);
-    var tbody = el('tbody');
-    rows.forEach(function (row) {
-      var tr = el('tr');
-      row.forEach(function (cell, i) { tr.appendChild(el('td', cell, headers[i].num ? 'num' : '')); });
-      tbody.appendChild(tr);
-    });
-    table.appendChild(tbody);
-    host.appendChild(table);
+  function enterDashboard(pw,data){
+    sessionStorage.setItem(KEY,pw);
+    state.data = data;
+    loginView.classList.add("hidden");
+    dashView.classList.remove("hidden");
+    render();
   }
-
-  function render(data) {
-    var cards = document.getElementById('cards');
-    cards.textContent = '';
-    cards.appendChild(statCard('Total users', fmt(data.totalUsers)));
-    cards.appendChild(statCard('Active today (UTC)', fmt(data.activeToday)));
-    cards.appendChild(statCard('Plays today', fmt(data.playsToday)));
-    cards.appendChild(statCard('Total plays', fmt(data.totalPlays)));
-    cards.appendChild(statCard('Total listening', hours(data.totalListeningSec)));
-    document.getElementById('updatedAt').textContent =
-      'Day boundaries are UTC. Updated ' + new Date().toLocaleTimeString() + '.';
-    renderChart(data.daily || []);
-    renderTable('topSongs',
-      [{ label: 'Song' }, { label: 'Artist' }, { label: 'Plays', num: true }, { label: 'Listening', num: true }],
-      (data.topSongs || []).map(function (s) {
-        return [s.title || s.songId || '(untitled)', s.artist || '—', fmt(s.plays), hours(s.listeningSec)];
-      }));
-    renderTable('topArtists',
-      [{ label: 'Artist' }, { label: 'Plays', num: true }, { label: 'Listening', num: true }],
-      (data.topArtists || []).map(function (a) { return [a.artist, fmt(a.plays), hours(a.listeningSec)]; }));
-    renderTable('countries',
-      [{ label: 'Country' }, { label: 'Users', num: true }],
-      (data.countries || []).map(function (c) { return [c.country, fmt(c.users)]; }));
-    renderTable('versions',
-      [{ label: 'Version' }, { label: 'Users', num: true }],
-      (data.versions || []).map(function (v) { return [v.version, fmt(v.users)]; }));
-  }
-
-  function load(password) {
-    errEl.textContent = '';
-    return fetch('/api/summary', { headers: { 'Authorization': 'Bearer ' + password } })
-      .then(function (res) {
-        if (res.status === 401) throw new Error('Wrong password.');
-        if (res.status === 503) throw new Error('Admin password is not configured on the server.');
-        if (!res.ok) throw new Error('Request failed (' + res.status + ').');
-        return res.json();
-      })
-      .then(function (data) {
-        sessionStorage.setItem(KEY, password);
-        loginEl.hidden = true;
-        dashEl.hidden = false;
-        render(data);
-      })
-      .catch(function (e) {
-        sessionStorage.removeItem(KEY);
-        loginEl.hidden = false;
-        dashEl.hidden = true;
-        errEl.textContent = e.message || 'Could not load stats.';
-      });
-  }
-
-  document.getElementById('loginBtn').addEventListener('click', function () { load(pwEl.value); });
-  pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(pwEl.value); });
-  document.getElementById('refreshBtn').addEventListener('click', function () {
-    var pw = sessionStorage.getItem(KEY);
-    if (pw) load(pw);
-  });
-  document.getElementById('logoutBtn').addEventListener('click', function () {
+  function logout(){
     sessionStorage.removeItem(KEY);
-    pwEl.value = '';
-    dashEl.hidden = true;
-    loginEl.hidden = false;
+    state.data = null;
+    dashView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    $("password").value = "";
+  }
+
+  $("loginForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var pw = $("password").value;
+    var btn = $("loginBtn"), err = $("loginError");
+    err.textContent = "";
+    btn.disabled = true; btn.textContent = "Signing in…";
+    fetchSummary(pw).then(function(data){
+      enterDashboard(pw,data);
+    }).catch(function(e){
+      err.textContent = e.code===401 ? "Wrong password. Try again." : "Could not reach the server. Try again.";
+    }).finally(function(){
+      btn.disabled = false; btn.textContent = "Sign in";
+    });
   });
 
+  $("logoutBtn").addEventListener("click",logout);
+  $("refreshBtn").addEventListener("click",function(){
+    var pw = sessionStorage.getItem(KEY);
+    if(!pw){ logout(); return; }
+    var btn = $("refreshBtn");
+    btn.disabled = true; btn.textContent = "Refreshing…";
+    fetchSummary(pw).then(function(data){
+      state.data = data; hideBanner(); render();
+    }).catch(function(e){
+      if(e.code===401){ logout(); $("loginError").textContent = "Session expired. Sign in again."; }
+      else showBanner("Refresh failed — showing the last loaded data.",true);
+    }).finally(function(){
+      btn.disabled = false; btn.textContent = "Refresh";
+    });
+  });
+
+  $("metricSeg").addEventListener("click",function(ev){
+    var b = ev.target.closest("button[data-metric]");
+    if(!b) return;
+    state.metric = b.dataset.metric;
+    Array.prototype.forEach.call(this.children,function(x){
+      x.classList.toggle("active", x===b);
+    });
+    drawChart();
+  });
+
+  function statCard(label,value,sub,accent){
+    return '<div class="stat'+(accent?" accent":"")+'">' +
+      '<div class="stat-label">'+esc(label)+'</div>' +
+      '<div class="stat-value">'+esc(value)+'</div>' +
+      (sub ? '<div class="stat-sub">'+esc(sub)+'</div>' : "") +
+      "</div>";
+  }
+
+  function renderStats(d){
+    var avgPerUser = d.totalUsers ? (d.totalPlays/d.totalUsers) : 0;
+    $("stats").innerHTML =
+      statCard("Total users", fmt(d.totalUsers), fmt(d.activeToday)+" active today", true) +
+      statCard("Active today", fmt(d.activeToday),
+        d.totalUsers ? Math.round(100*d.activeToday/d.totalUsers)+"% of all users" : "") +
+      statCard("Plays today", fmt(d.playsToday), "") +
+      statCard("Total plays", fmt(d.totalPlays),
+        avgPerUser ? avgPerUser.toFixed(1)+" per user" : "") +
+      statCard("Listening time", fmtHours(d.totalListeningSec)+" h", "all time");
+  }
+
+  function renderRows(el,items,main,sub,num,unit){
+    if(!items || !items.length){
+      el.innerHTML = '<p class="empty">No data yet.</p>';
+      return;
+    }
+    var max = Math.max.apply(null, items.map(function(x){ return Number(x._bar)||0; })) || 1;
+    el.innerHTML = items.map(function(x,i){
+      var pct = Math.max(2, Math.round(100*(Number(x._bar)||0)/max));
+      return '<div class="row">' +
+        '<div class="rank">'+(i+1)+"</div>" +
+        '<div class="row-main">' +
+          '<div class="row-title">'+esc(main(x))+"</div>" +
+          (sub(x) ? '<div class="row-sub">'+esc(sub(x))+"</div>" : "") +
+          '<div class="bar"><i style="width:'+pct+'%"></i></div>' +
+        "</div>" +
+        '<div class="row-num"><div class="n">'+esc(num(x))+'</div><div class="u">'+esc(unit)+"</div></div>" +
+      "</div>";
+    }).join("");
+  }
+
+  function renderLists(d){
+    renderRows($("topSongs"),
+      (d.topSongs||[]).map(function(s){ s._bar=s.plays; return s; }),
+      function(s){ return s.title || s.songId || "Unknown song"; },
+      function(s){ return (s.artist||"") + (s.listeningSec ? " · " + fmtDur(s.listeningSec) : ""); },
+      function(s){ return fmt(s.plays); }, "plays");
+
+    renderRows($("topArtists"),
+      (d.topArtists||[]).map(function(a){ a._bar=a.plays; return a; }),
+      function(a){ return a.artist || "Unknown artist"; },
+      function(a){ return a.listeningSec ? fmtDur(a.listeningSec)+" listened" : ""; },
+      function(a){ return fmt(a.plays); }, "plays");
+
+    var totalCountry = (d.countries||[]).reduce(function(t,c){ return t+(Number(c.users)||0); },0);
+    renderRows($("countries"),
+      (d.countries||[]).map(function(c){ c._bar=c.users; return c; }),
+      function(c){ return c.country || "Unknown"; },
+      function(c){ return totalCountry ? Math.round(100*c.users/totalCountry)+"% of users" : ""; },
+      function(c){ return fmt(c.users); }, "users");
+
+    var totalVersion = (d.versions||[]).reduce(function(t,v){ return t+(Number(v.users)||0); },0);
+    renderRows($("versions"),
+      (d.versions||[]).map(function(v){ v._bar=v.users; return v; }),
+      function(v){ return "v" + (v.version || "?"); },
+      function(v){ return totalVersion ? Math.round(100*v.users/totalVersion)+"% of users" : ""; },
+      function(v){ return fmt(v.users); }, "users");
+  }
+
+  /* ---------- Chart ---------- */
+  var chartGeom = null;
+  function metricValue(day){
+    var v = Number(day[state.metric])||0;
+    return state.metric==="listeningSec" ? v/3600 : v;
+  }
+  function metricLabel(v){
+    return state.metric==="listeningSec" ? fmtHours(v*3600)+" h" : fmt(Math.round(v));
+  }
+  function drawChart(){
+    var canvas = $("chart");
+    if(!canvas || !state.data) return;
+    var daily = state.data.daily || [];
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+
+    var padL=44, padR=10, padT=14, padB=28;
+    var plotW = w-padL-padR, plotH = h-padT-padB;
+    var values = daily.map(metricValue);
+    var max = Math.max.apply(null, values.concat([0]));
+    max = max>0 ? max*1.15 : 1;
+
+    ctx.font = "11px Inter, sans-serif";
+    ctx.textBaseline = "middle";
+    for(var g=0; g<=3; g++){
+      var gy = padT + plotH - (plotH*g/3);
+      ctx.strokeStyle = "#30332B"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL,gy); ctx.lineTo(w-padR,gy); ctx.stroke();
+      ctx.fillStyle = "#ADB0A7"; ctx.textAlign = "right";
+      ctx.fillText(metricLabel(max*g/3), padL-8, gy);
+    }
+    if(!daily.length){
+      ctx.fillStyle = "#ADB0A7"; ctx.textAlign = "center";
+      ctx.fillText("No daily data yet.", w/2, h/2);
+      chartGeom = null;
+      return;
+    }
+    var step = daily.length>1 ? plotW/(daily.length-1) : plotW;
+    var pts = values.map(function(v,i){
+      return { x: padL + step*i, y: padT + plotH - (plotH*v/max), day:daily[i], v:v };
+    });
+    chartGeom = { pts:pts, padL:padL, step:step };
+
+    /* area */
+    ctx.beginPath();
+    pts.forEach(function(p,i){ i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); });
+    ctx.lineTo(pts[pts.length-1].x, padT+plotH);
+    ctx.lineTo(pts[0].x, padT+plotH);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(215,250,119,.14)";
+    ctx.fill();
+    /* line */
+    ctx.beginPath();
+    pts.forEach(function(p,i){ i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); });
+    ctx.strokeStyle = "#D7FA77"; ctx.lineWidth = 2.5; ctx.lineJoin="round"; ctx.stroke();
+    /* last point */
+    var last = pts[pts.length-1];
+    ctx.beginPath(); ctx.arc(last.x,last.y,4,0,Math.PI*2);
+    ctx.fillStyle = "#D7FA77"; ctx.fill();
+    ctx.strokeStyle = "#10110F"; ctx.lineWidth = 2; ctx.stroke();
+    /* x labels: first, middle, last */
+    ctx.fillStyle = "#ADB0A7";
+    [0, Math.floor((daily.length-1)/2), daily.length-1].forEach(function(i,idx){
+      ctx.textAlign = idx===0 ? "left" : (idx===2 ? "right" : "center");
+      ctx.fillText(String(daily[i].day||"").slice(5), pts[i].x, h-12);
+    });
+  }
+
+  function chartHover(ev){
+    var tip = $("chartTip");
+    if(!chartGeom){ tip.style.opacity = 0; return; }
+    var rect = $("chart").getBoundingClientRect();
+    var x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    var i = Math.round((x - chartGeom.padL) / (chartGeom.step || 1));
+    i = Math.max(0, Math.min(chartGeom.pts.length-1, i));
+    var p = chartGeom.pts[i], d = p.day;
+    tip.innerHTML = "<b>"+esc(d.day)+"</b><br>" +
+      "Plays: "+fmt(d.plays)+"<br>Users: "+fmt(d.users)+
+      "<br>Listening: "+fmtDur(d.listeningSec);
+    tip.style.opacity = 1;
+    var tx = Math.min(Math.max(p.x-50,0), rect.width-130);
+    tip.style.left = tx+"px";
+    tip.style.top = Math.max(p.y-96,0)+"px";
+  }
+  $("chart").addEventListener("mousemove",chartHover);
+  $("chart").addEventListener("touchmove",chartHover,{passive:true});
+  $("chart").addEventListener("mouseleave",function(){ $("chartTip").style.opacity = 0; });
+
+  var resizeTimer;
+  window.addEventListener("resize",function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawChart,120);
+  });
+
+  function render(){
+    var d = state.data || {};
+    $("updatedAt").textContent = "Updated " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    renderStats(d);
+    renderLists(d);
+    drawChart();
+  }
+
+  /* Restore session */
   var saved = sessionStorage.getItem(KEY);
-  if (saved) load(saved);
+  if(saved){
+    fetchSummary(saved).then(function(data){
+      enterDashboard(saved,data);
+    }).catch(function(){
+      sessionStorage.removeItem(KEY);
+    });
+  }
 })();
 </script>
 </body>
