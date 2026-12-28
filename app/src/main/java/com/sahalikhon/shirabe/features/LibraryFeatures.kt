@@ -36,7 +36,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
@@ -377,8 +377,17 @@ object ShirabeBackup {
         put("anonymousStats", p.anonymousStats)
         put("musicSourceChoice", p.musicSourceChoice.name)
         put("signInCardDismissed", p.signInCardDismissed)
+        put("volumeNormalization", p.volumeNormalization)
+        put("normalizationTargetDb", p.normalizationTargetDb)
+        put("sleepFadeOut", p.sleepFadeOut)
+        put("pauseOnHeadphoneUnplug", p.pauseOnHeadphoneUnplug)
+        put("resumeOnHeadphonePlug", p.resumeOnHeadphonePlug)
+        put("personalizedAutoplay", p.personalizedAutoplay)
+        put("musicHaptics", p.musicHaptics)
+        put("musicHapticsIntensity", p.musicHapticsIntensity)
+        put("resumeLongSongs", p.resumeLongSongs)
         // Excluded on purpose: cookie, accountName, visitorData,
-        // lastFmApiKey, statsInstallId, libraryFolders,
+        // lastFmApiKey, bandsintownAppId, statsInstallId,
         // onboardingFolderUri, onboardingAccepted, timestamps.
     }
 
@@ -394,30 +403,30 @@ object ShirabeBackup {
     ): Summary? {
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }
             .getOrNull() ?: return null
-        if (root["app"]?.jsonPrimitive?.contentOrNull != "shirabe") return null
+        if ((root["app"] as? JsonPrimitive)?.contentOrNull != "shirabe") return null
         val dao = ShirabeDb.get(context).dao()
         val warnings = mutableListOf<String>()
 
         fun parseSong(obj: JsonObject): SongEntity? {
-            val id = obj["id"]?.jsonPrimitive?.contentOrNull
+            val id = (obj["id"] as? JsonPrimitive)?.contentOrNull
                 ?.takeIf { it.isNotBlank() } ?: return null
-            val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return null
-            val liked = obj["liked"]?.jsonPrimitive?.booleanOrNull
-                ?: (obj["liked"]?.jsonPrimitive?.contentOrNull == "true")
+            val title = (obj["title"] as? JsonPrimitive)?.contentOrNull ?: return null
+            val liked = (obj["liked"] as? JsonPrimitive)?.booleanOrNull
+                ?: ((obj["liked"] as? JsonPrimitive)?.contentOrNull == "true")
             return SongEntity(
                 id = id,
                 title = title,
-                artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "",
-                artistId = obj["artistId"]?.jsonPrimitive?.contentOrNull,
-                album = obj["album"]?.jsonPrimitive?.contentOrNull,
-                albumId = obj["albumId"]?.jsonPrimitive?.contentOrNull,
-                durationSec = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: 0,
-                artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+                artist = (obj["artist"] as? JsonPrimitive)?.contentOrNull ?: "",
+                artistId = (obj["artistId"] as? JsonPrimitive)?.contentOrNull,
+                album = (obj["album"] as? JsonPrimitive)?.contentOrNull,
+                albumId = (obj["albumId"] as? JsonPrimitive)?.contentOrNull,
+                durationSec = (obj["durationSec"] as? JsonPrimitive)?.intOrNull ?: 0,
+                artworkUrl = (obj["artworkUrl"] as? JsonPrimitive)?.contentOrNull,
                 liked = liked,
-                likedAt = obj["likedAt"]?.jsonPrimitive?.longOrNull
+                likedAt = (obj["likedAt"] as? JsonPrimitive)?.longOrNull
                     ?: if (liked) System.currentTimeMillis() else 0L,
-                lastPlayedAt = obj["lastPlayedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
-                playCount = obj["playCount"]?.jsonPrimitive?.intOrNull ?: 0,
+                lastPlayedAt = (obj["lastPlayedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
+                playCount = (obj["playCount"] as? JsonPrimitive)?.intOrNull ?: 0,
             )
         }
 
@@ -461,7 +470,7 @@ object ShirabeBackup {
         var playlistsSkipped = 0
         (root["playlists"] as? JsonArray).orEmpty().forEach { element ->
             val obj = element as? JsonObject ?: return@forEach
-            val name = obj["name"]?.jsonPrimitive?.contentOrNull
+            val name = (obj["name"] as? JsonPrimitive)?.contentOrNull
                 ?.takeIf { it.isNotBlank() } ?: return@forEach
             val songs = (obj["songs"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonObject)?.let { song -> parseSong(song) } }
@@ -474,8 +483,8 @@ object ShirabeBackup {
             val playlistId = dao.insertPlaylist(
                 PlaylistEntity(
                     name = name,
-                    description = obj["description"]?.jsonPrimitive?.contentOrNull ?: "",
-                    createdAt = obj["createdAt"]?.jsonPrimitive?.longOrNull
+                    description = (obj["description"] as? JsonPrimitive)?.contentOrNull ?: "",
+                    createdAt = (obj["createdAt"] as? JsonPrimitive)?.longOrNull
                         ?: System.currentTimeMillis(),
                 ),
             )
@@ -489,15 +498,15 @@ object ShirabeBackup {
         var albumCount = 0
         (root["albums"] as? JsonArray).orEmpty().forEach { element ->
             val obj = element as? JsonObject ?: return@forEach
-            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+            val id = (obj["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
             dao.saveAlbum(
                 SavedAlbumEntity(
                     id = id,
-                    title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "",
-                    artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "",
-                    year = obj["year"]?.jsonPrimitive?.contentOrNull,
-                    artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
-                    savedAt = obj["savedAt"]?.jsonPrimitive?.longOrNull
+                    title = (obj["title"] as? JsonPrimitive)?.contentOrNull ?: "",
+                    artist = (obj["artist"] as? JsonPrimitive)?.contentOrNull ?: "",
+                    year = (obj["year"] as? JsonPrimitive)?.contentOrNull,
+                    artworkUrl = (obj["artworkUrl"] as? JsonPrimitive)?.contentOrNull,
+                    savedAt = (obj["savedAt"] as? JsonPrimitive)?.longOrNull
                         ?: System.currentTimeMillis(),
                 ),
             )
@@ -507,13 +516,13 @@ object ShirabeBackup {
         var artistCount = 0
         (root["artists"] as? JsonArray).orEmpty().forEach { element ->
             val obj = element as? JsonObject ?: return@forEach
-            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+            val id = (obj["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
             dao.followArtist(
                 FollowedArtistEntity(
                     id = id,
-                    name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "",
-                    artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
-                    followedAt = obj["followedAt"]?.jsonPrimitive?.longOrNull
+                    name = (obj["name"] as? JsonPrimitive)?.contentOrNull ?: "",
+                    artworkUrl = (obj["artworkUrl"] as? JsonPrimitive)?.contentOrNull,
+                    followedAt = (obj["followedAt"] as? JsonPrimitive)?.longOrNull
                         ?: System.currentTimeMillis(),
                 ),
             )
@@ -548,10 +557,10 @@ object ShirabeBackup {
     }
 
     private suspend fun applySettings(settings: Settings, obj: JsonObject) {
-        fun bool(key: String) = obj[key]?.jsonPrimitive?.booleanOrNull
-        fun int(key: String) = obj[key]?.jsonPrimitive?.intOrNull
-        fun float(key: String) = obj[key]?.jsonPrimitive?.floatOrNull
-        fun string(key: String) = obj[key]?.jsonPrimitive?.contentOrNull
+        fun bool(key: String) = (obj[key] as? JsonPrimitive)?.booleanOrNull
+        fun int(key: String) = (obj[key] as? JsonPrimitive)?.intOrNull
+        fun float(key: String) = (obj[key] as? JsonPrimitive)?.floatOrNull
+        fun string(key: String) = (obj[key] as? JsonPrimitive)?.contentOrNull
 
         string("themeMode")?.let {
             runCatching { ThemeMode.valueOf(it) }.getOrNull()
@@ -602,6 +611,27 @@ object ShirabeBackup {
                 ?.let { value -> settings.setMusicSourceChoice(value) }
         }
         bool("signInCardDismissed")?.let { settings.setSignInCardDismissed(it) }
+        bool("volumeNormalization")?.let {
+            settings.setVolumeNormalization(it)
+        }
+        float("normalizationTargetDb")?.let {
+            settings.setNormalizationTargetDb(it)
+        }
+        bool("sleepFadeOut")?.let { settings.setSleepFadeOut(it) }
+        bool("pauseOnHeadphoneUnplug")?.let {
+            settings.setPauseOnHeadphoneUnplug(it)
+        }
+        bool("resumeOnHeadphonePlug")?.let {
+            settings.setResumeOnHeadphonePlug(it)
+        }
+        bool("personalizedAutoplay")?.let {
+            settings.setPersonalizedAutoplay(it)
+        }
+        bool("musicHaptics")?.let { settings.setMusicHaptics(it) }
+        int("musicHapticsIntensity")?.let {
+            settings.setMusicHapticsIntensity(it)
+        }
+        bool("resumeLongSongs")?.let { settings.setResumeLongSongs(it) }
     }
 
     /** Write the backup to a user-picked document (CreateDocument). */

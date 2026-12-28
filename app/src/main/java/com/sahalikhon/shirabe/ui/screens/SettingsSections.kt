@@ -99,6 +99,7 @@ import com.sahalikhon.shirabe.features.DynamicColorToggle
 import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
+import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.sin
@@ -377,12 +378,15 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     SettingsBodyText(stringResource(R.string.amoled_desc))
 
     Spacer(Modifier.height(8.dp))
-    // UiFeatures toggle: its stored override drives the theme at
-    // once; onChanged mirrors the value into DataStore so both
-    // records agree. In AMOLED the wallpaper accents sit on true
-    // black surfaces.
+    // Single store: the DataStore pref drives theme and widget.
+    // In AMOLED the wallpaper accents sit on true black surfaces.
+    val appearanceContext = LocalContext.current
+    LaunchedEffect(prefs.dynamicColor) {
+        // Widget palette follows the same toggle.
+        ShirabeWidgetProvider.updateAll(appearanceContext)
+    }
     DynamicColorToggle(
-        fallbackEnabled = prefs.dynamicColor,
+        enabled = prefs.dynamicColor,
         onChanged = { v -> vm.updateSettings { it.setDynamicColor(v) } },
     )
     if (prefs.themeMode == ThemeMode.AMOLED) {
@@ -1018,6 +1022,32 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
             vm.updateSettings { it.setVolumeNormalization(v) }
         },
     )
+    if (prefs.volumeNormalization) {
+        var targetDb by remember(prefs.normalizationTargetDb) {
+            mutableFloatStateOf(prefs.normalizationTargetDb)
+        }
+        SettingsLabel(
+            "Normalization target: ${targetDb.toInt()} LUFS",
+        )
+        Slider(
+            value = targetDb,
+            onValueChange = { targetDb = it },
+            onValueChangeFinished = {
+                vm.updateSettings {
+                    it.setNormalizationTargetDb(
+                        targetDb.toInt().toFloat(),
+                    )
+                }
+            },
+            valueRange = -23f..-8f,
+            steps = 14,
+        )
+        SettingsBodyText(
+            "Louder target (-8) raises quiet songs more; quieter " +
+                "target (-23) leaves more headroom. -14 is the " +
+                "usual streaming level.",
+        )
+    }
     SettingsSwitchRow(
         title = "Sleep timer fade-out",
         description = "Fade the volume down over the last seconds " +
@@ -1031,14 +1061,26 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
             "Bluetooth output disconnects.",
         checked = prefs.pauseOnHeadphoneUnplug,
         onCheckedChange = { v ->
-            vm.updateSettings { it.setPauseOnHeadphoneUnplug(v) }
+            vm.updateSettings { settings ->
+                settings.setPauseOnHeadphoneUnplug(v)
+                // Resume depends on the unplug pause: turning pause
+                // off turns resume off too, never a dead toggle.
+                if (!v) settings.setResumeOnHeadphonePlug(false)
+            }
         },
     )
     SettingsSwitchRow(
         title = "Resume when headphones reconnect",
-        description = "Resume after a headphone-unplug pause when " +
-            "the output reconnects.",
-        checked = prefs.resumeOnHeadphonePlug,
+        description = if (prefs.pauseOnHeadphoneUnplug) {
+            "Resume after a headphone-unplug pause when " +
+                "the output reconnects."
+        } else {
+            "Needs \"Pause when headphones unplug\" above: " +
+                "there is no unplug pause to resume from without it."
+        },
+        checked = prefs.resumeOnHeadphonePlug &&
+            prefs.pauseOnHeadphoneUnplug,
+        enabled = prefs.pauseOnHeadphoneUnplug,
         onCheckedChange = { v ->
             vm.updateSettings { it.setResumeOnHeadphonePlug(v) }
         },
@@ -1130,6 +1172,38 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         keyboardActions = KeyboardActions(
             onDone = {
                 vm.updateSettings { it.setLastFmApiKey(lastFmKey.trim()) }
+            },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    // Bandsintown app ID: same debounced-save pattern as Last.fm.
+    // Blank = artist pages show honest "Find concerts" links only.
+    var bandsintownId by remember(prefs.bandsintownAppId) {
+        mutableStateOf(prefs.bandsintownAppId)
+    }
+    LaunchedEffect(bandsintownId) {
+        if (bandsintownId.trim() != prefs.bandsintownAppId) {
+            delay(800)
+            vm.updateSettings { it.setBandsintownAppId(bandsintownId) }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    OutlinedTextField(
+        value = bandsintownId,
+        onValueChange = { bandsintownId = it },
+        label = { Text("Bandsintown app ID (optional)") },
+        supportingText = {
+            Text(
+                "For concert listings on artist pages. Without " +
+                    "one, artist pages show Find concerts links.",
+            )
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                vm.updateSettings { it.setBandsintownAppId(bandsintownId) }
             },
         ),
         modifier = Modifier.fillMaxWidth(),

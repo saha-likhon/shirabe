@@ -46,6 +46,7 @@ import com.sahalikhon.shirabe.features.DuplicateFinder
 import com.sahalikhon.shirabe.features.DuplicateGroup
 import com.sahalikhon.shirabe.features.DuplicateReviewList
 import com.sahalikhon.shirabe.features.FolderBrowse
+import com.sahalikhon.shirabe.features.hasDeviceMusicPermission
 import com.sahalikhon.shirabe.features.FolderBrowseList
 import com.sahalikhon.shirabe.features.LinkDownloads
 import com.sahalikhon.shirabe.features.LocalMetadata
@@ -222,9 +223,12 @@ fun ToolsScreen(vm: AppViewModel) {
                 M3u8.exportToUri(context, uri, songs, "Shirabe Library")
             }.getOrDefault(false)
             busyLabel = null
-            status = if (ok) {
-                "Exported ${songs.size} songs as an M3U8 playlist."
-            } else {
+            status = when {
+                songs.isEmpty() ->
+                    "Nothing to export: your library is empty."
+                ok ->
+                    "Exported ${songs.size} songs as an M3U8 playlist."
+                else ->
                 "Playlist export failed. Try another location."
             }
         }
@@ -284,9 +288,15 @@ fun ToolsScreen(vm: AppViewModel) {
         smartPlaylists = runCatching { SmartPlaylists.load(context) }
             .getOrDefault(emptyList())
         smartLoading = false
+        foldersLoading = false
+    }
+    // Folder browse includes SAF-folder songs (vm.deviceSongs) as
+    // extraSongs, and reloads when that list arrives/changes.
+    LaunchedEffect(deviceSongs) {
         foldersLoading = true
-        folders = runCatching { FolderBrowse.load(context) }
-            .getOrDefault(emptyList())
+        folders = runCatching {
+            FolderBrowse.load(context, extraSongs = deviceSongs)
+        }.getOrDefault(emptyList())
         foldersLoading = false
     }
 
@@ -390,8 +400,31 @@ fun ToolsScreen(vm: AppViewModel) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             Spacer(Modifier.height(8.dp))
+            var duplicateMessage by remember {
+                mutableStateOf<String?>(null)
+            }
+            if (duplicateMessage != null) {
+                Text(
+                    duplicateMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             Button(
                 onClick = {
+                    if (!hasDeviceMusicPermission(context)) {
+                        // Without audio access a scan would find
+                        // nothing and falsely report "no duplicates".
+                        duplicateMessage =
+                            "Allow audio access in Library first: " +
+                                "without it Shirabe cannot see songs " +
+                                "on this device to compare."
+                        duplicateGroups = null
+                        return@Button
+                    }
+                    duplicateMessage = null
                     duplicateScanning = true
                     scope.launch {
                         duplicateGroups = runCatching {
@@ -460,7 +493,17 @@ fun ToolsScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = { m3u8ExportLauncher.launch("shirabe-library.m3u8") },
+                    onClick = {
+                        if (exportableSongs().isEmpty()) {
+                            status = "Nothing to export yet: your " +
+                                "library is empty, so no playlist " +
+                                "file was created."
+                        } else {
+                            m3u8ExportLauncher.launch(
+                                "shirabe-library.m3u8",
+                            )
+                        }
+                    },
                 ) { Text("Export M3U8") }
                 OutlinedButton(
                     onClick = {
@@ -570,6 +613,11 @@ fun ToolsScreen(vm: AppViewModel) {
             Spacer(Modifier.height(24.dp))
             LyricsProviderPrioritySection(
                 modifier = Modifier.padding(horizontal = 16.dp),
+                // Reordering refetches the current song at once
+                // instead of silently keeping cached lyrics.
+                onPriorityChanged = {
+                    vm.loadLyrics(forceRefresh = true)
+                },
             )
         }
     }

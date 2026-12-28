@@ -140,7 +140,7 @@ InnerTube protocol against YouTube Music. No ads, no personal tracking. Anonymou
 Library data stays on your device, and the sign-in cookie, settings,
 queue, database and crash log are excluded from Android backups.
 
-Network contacts (nothing else, no ads or trackers):
+Network contacts (no ads; anonymous stats disclosed below):
 
 - **YouTube Music / InnerTube** — search, home, album/artist pages,
   streaming; a random visitor ID, and your sign-in cookie only if
@@ -155,6 +155,20 @@ Network contacts (nothing else, no ads or trackers):
 - **GitHub Releases** — update check (at most once every 3 hours
   while the app is used; nothing downloads or installs itself).
 - **Album-art image servers** — artwork thumbnails.
+- **Shirabe anonymous stats server**
+  (`shirabe-stats.sahalikhon-official.workers.dev`) — anonymous
+  listening stats (random install ID, song title/artist, play
+  counts and listening time, app/Android version, country from
+  locale; never name, email or phone). On by default, disclosed
+  in Settings, and can be turned off there anytime; plays while
+  it is off are never uploaded later.
+- **Lyrics translation** (Google Translate unofficial endpoint,
+  MyMemory fallback) — lyric lines, only when you turn
+  translation/romanization on in the lyrics screen.
+- **Concert search links** (Bandsintown / Songkick / Setlist.fm)
+  — opened in your browser from artist pages; listings inside
+  the app only if you add your own Bandsintown app ID in
+  Settings.
 
 ## Disclaimer
 

@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.features
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -273,56 +274,68 @@ fun FolderBrowseList(
         modifier = modifier,
         contentPadding = PaddingValues(vertical = 8.dp),
     ) {
-        items(folders, key = { it.path }) { folder ->
+        // Flattened lazy items: expanded folder songs are their own
+        // lazy rows, so a folder with thousands of songs does not
+        // compose every row at once.
+        folders.forEach { folder ->
             val expanded = expandedPath == folder.path
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        expandedPath = if (expanded) null else folder.path
+            item(key = "folder:" + folder.path) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            expandedPath =
+                                if (expanded) null else folder.path
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = folder.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${folder.path} · " +
+                                "${folder.songs.size} songs · " +
+                                formatDuration(folder.totalDurationSec),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Folder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = folder.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${folder.path} · ${folder.songs.size} songs · " +
-                            formatDuration(folder.totalDurationSec),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    TextButton(onClick = { onPlayFolder(folder) }) {
+                        Text("Play")
+                    }
+                    Icon(
+                        imageVector = if (expanded) {
+                            Icons.Filled.ExpandLess
+                        } else {
+                            Icons.Filled.ExpandMore
+                        },
+                        contentDescription =
+                            if (expanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { onPlayFolder(folder) }) {
-                    Text("Play")
-                }
-                Icon(
-                    imageVector = if (expanded) {
-                        Icons.Filled.ExpandLess
-                    } else {
-                        Icons.Filled.ExpandMore
-                    },
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             if (expanded) {
-                folder.songs.forEach { song ->
+                items(
+                    folder.songs,
+                    key = { song -> folder.path + "|" + song.id },
+                ) { song ->
                     SongRow(
                         title = song.title,
                         subtitle = song.artist,
@@ -330,10 +343,12 @@ fun FolderBrowseList(
                         onClick = { onSongClick(song) },
                     )
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                item(key = "divider:" + folder.path) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
             }
         }
     }
@@ -443,13 +458,18 @@ fun MetadataEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = albumArtist,
-                    onValueChange = { albumArtist = it },
-                    label = { Text("Album artist") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // MediaStore ALBUM_ARTIST exists only on Android
+                // 11+ (API 30); below that the field could not be
+                // saved, so hide it instead of silently dropping it.
+                if (Build.VERSION.SDK_INT >= 30) {
+                    OutlinedTextField(
+                        value = albumArtist,
+                        onValueChange = { albumArtist = it },
+                        label = { Text("Album artist") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = year,

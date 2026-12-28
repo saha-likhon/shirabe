@@ -21,6 +21,7 @@ import com.sahalikhon.shirabe.data.LyricLine
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -138,12 +139,43 @@ class LyricsTranslator(context: Context) {
         readCache(cleaned, targetLang, sourceLang)?.let { return it }
 
         val unique = cleaned.filter { it.isNotEmpty() }.distinct()
+        // Detect the source language up front (one gtx probe, reused
+        // as that line's result) so the MyMemory fallback can be
+        // given a real source language when gtx later fails/429s.
+        // Without this, sourceLang="auto" made MyMemory unreachable.
+        var detectedFromProbe: String? = null
+        var probeResult: Pair<String, LineResult?>? = null
+        if (sourceLang == "auto") {
+            val probeLine = unique.firstOrNull {
+                needsNetwork(it, targetLang)
+            }
+            if (probeLine != null) {
+                val probed = withContext(Dispatchers.IO) {
+                    gtx(probeLine, targetLang, sourceLang)
+                }
+                if (probed != null) {
+                    detectedFromProbe = probed.sourceLang
+                    probeResult = probeLine to probed
+                }
+            }
+        }
+        val fallbackSource = sourceLang.takeIf { it != "auto" }
+            ?: detectedFromProbe
         val results = coroutineScope {
             val gate = Semaphore(MAX_CONCURRENT)
             unique.map { line ->
                 async(Dispatchers.IO) {
                     gate.withPermit {
-                        line to translateLine(line, targetLang, sourceLang)
+                        line to if (probeResult?.first == line) {
+                            probeResult.second
+                        } else {
+                            translateLine(
+                                line,
+                                targetLang,
+                                sourceLang,
+                                fallbackSource,
+                            )
+                        }
                     }
                 }
             }.awaitAll().toMap()
@@ -185,6 +217,7 @@ class LyricsTranslator(context: Context) {
         line: String,
         targetLang: String,
         sourceLang: String,
+        detectedSource: String? = null,
     ): LineResult? {
         if (!needsNetwork(line, targetLang)) {
             return LineResult(translated = line, romanized = null, sourceLang = null)
@@ -193,7 +226,9 @@ class LyricsTranslator(context: Context) {
         // One polite retry: the endpoint rate-limits bursts with 429.
         delay(RETRY_DELAY_MS)
         gtx(line, targetLang, sourceLang)?.let { return it }
-        val knownSource = sourceLang.takeIf { it != "auto" } ?: return null
+        val knownSource = sourceLang.takeIf { it != "auto" }
+            ?: detectedSource?.takeIf { it.isNotBlank() }
+            ?: return null
         return myMemory(line, targetLang, knownSource)
     }
 
@@ -208,7 +243,7 @@ class LyricsTranslator(context: Context) {
         line: String,
         targetLang: String,
         sourceLang: String,
-    ): LineResult? = runCatching {
+    ): LineResult? = try {
         val url = "https://translate.googleapis.com/translate_a/single"
             .toHttpUrl().newBuilder()
             .addQueryParameter("client", "gtx")
@@ -218,58 +253,73 @@ class LyricsTranslator(context: Context) {
             .addQueryParameter("dt", "rm")
             .addQueryParameter("q", line)
             .build()
-        val body = getBody(url.toString()) ?: return@runCatching null
+        val body = getBody(url.toString()) ?: return null
         // Shape: [[["translated","original",...],
         //          [null,null,null,"romanization"]], null, "bn", ...]
         val root = json.parseToJsonElement(body) as? JsonArray
-            ?: return@runCatching null
+            ?: return null
         val segments = root.getOrNull(0) as? JsonArray
-            ?: return@runCatching null
+            ?: return null
         val translated = StringBuilder()
         val romanized = StringBuilder()
         segments.forEach { segment ->
             val parts = segment as? JsonArray ?: return@forEach
             (parts.getOrNull(0) as? JsonPrimitive)?.contentOrNull
                 ?.let { translated.append(it) }
-            (parts.getOrNull(3) as? JsonPrimitive)?.contentOrNull
-                ?.let { romanized.append(it) }
+            // Romanization segment is [null,null,null,"..."] in
+            // most responses, but some languages put the reading
+            // at index 2; accept either (never index 0/1, which
+            // are translated/original text).
+            val reading = (parts.getOrNull(3) as? JsonPrimitive)
+                ?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: (parts.getOrNull(2) as? JsonPrimitive)
+                    ?.contentOrNull?.takeIf { it.isNotBlank() }
+            reading?.let { romanized.append(it) }
         }
         val translatedText = translated.toString().trim()
-            .takeIf { it.isNotEmpty() } ?: return@runCatching null
+            .takeIf { it.isNotEmpty() } ?: return null
         LineResult(
             translated = translatedText,
             romanized = romanized.toString().trim()
                 .takeIf { it.isNotEmpty() && !it.equals(line, ignoreCase = true) },
             sourceLang = (root.getOrNull(2) as? JsonPrimitive)?.contentOrNull,
         )
-    }.getOrNull()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
 
     private fun myMemory(
         line: String,
         targetLang: String,
         sourceLang: String,
-    ): LineResult? = runCatching {
+    ): LineResult? = try {
         val url = "https://api.mymemory.translated.net/get"
             .toHttpUrl().newBuilder()
             .addQueryParameter("q", line)
             .addQueryParameter("langpair", "$sourceLang|$targetLang")
             .build()
-        val body = getBody(url.toString()) ?: return@runCatching null
+        val body = getBody(url.toString()) ?: return null
         val obj = json.parseToJsonElement(body).jsonObject
         val status = (obj["responseStatus"] as? JsonPrimitive)
             ?.contentOrNull?.toIntOrNull()
-        if (status != 200) return@runCatching null
+        if (status != 200) return null
         val text = ((obj["responseData"] as? JsonObject)
             ?.get("translatedText") as? JsonPrimitive)?.contentOrNull
-            ?.trim()?.takeIf { it.isNotEmpty() } ?: return@runCatching null
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         // Quota exhaustion is reported inside translatedText itself.
         if (text.contains("MYMEMORY WARNING", ignoreCase = true) ||
             text.contains("USED ALL AVAILABLE FREE", ignoreCase = true)
         ) {
-            return@runCatching null
+            return null
         }
         LineResult(translated = text, romanized = null, sourceLang = sourceLang)
-    }.getOrNull()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
 
     private fun getBody(url: String): String? {
         val request = Request.Builder()
@@ -326,7 +376,8 @@ class LyricsTranslator(context: Context) {
                 targetLang = targetLang,
                 fromCache = true,
             )
-        }.getOrNull()
+        }.onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
     }
 
     private suspend fun writeCache(

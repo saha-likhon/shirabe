@@ -1,5 +1,59 @@
 # Shirabe progress
 
+## v1.1.0 re-test fixes (2026-12-28, version 1.1.0 / code 10, NOT released)
+Counted 19/19 re-test items addressed in code; static/CI only,
+NOT phone-verified, no release published.
+- [x] 1. Concert: honest "Find concerts" links, no false
+  "No concert listings found" when unconfigured; Bandsintown
+  app ID field in Settings > Playback & downloads, stored in
+  settings and passed to ConcertRepo.
+- [x] 2. Tablet: AdaptiveTwoPane wired at expanded width
+  (>=840dp): current screen + embedded Now Playing detail pane,
+  mini-player hidden in two-pane.
+- [x] 3. Backup: export/import the 9 new settings
+  (normalization, target dB, sleep fade, headphone x2, autoplay,
+  haptics x2, resume-long); safe JsonPrimitive casts on import.
+- [x] 4. Translation: stale translation cleared/gated on song
+  change, CancellationException rethrown, gtx romanization read
+  at index 2 or 3, MyMemory fallback receives detected source
+  language (gtx probe).
+- [x] 5. Collection export: playlist path uses the created SAF
+  document's actual display name, null/wildcard mime falls back
+  to extension mime, downloaded extension sniffed from actual
+  format magic bytes (not always .m4a).
+- [x] 6. Lyrics providers: Refresh button in Lyrics screen
+  (force-refresh) and provider reorder refetches current song.
+- [x] 7. Dynamic color: single DataStore store, SharedPreferences
+  override removed, so backup restore works.
+- [x] 8. M3 Expressive: heroShape on Now Playing artwork,
+  pillShape on chips/transport, springSpec play-button scale.
+- [x] 9. Onboarding network card + README network list name the
+  anonymous stats server honestly; "Nothing else/no trackers"
+  claim removed (stats disclosed, Settings toggle, no onboarding
+  toggle).
+- [x] 10. Downloads: unknown-length (no Content-Length) streams
+  are no longer marked complete unless a known total was fully
+  written; truncated partials stay for resume/retry.
+- [x] 11. Widget respects the Dynamic color toggle (same
+  DataStore pref; repaint on toggle).
+- [x] 12. Headphone resume depends on unplug-pause: resume
+  toggle disabled with explanation when pause is off, and
+  turning pause off turns resume off.
+- [x] 13. Sleep fade reads its toggle every tick; turning it
+  off mid-fade restores volume immediately.
+- [x] 14. Duplicate finder: permission message instead of a
+  false "no duplicates", grouping runs on IO thread.
+- [x] 15. Folder browse passes vm.deviceSongs as extraSongs
+  (reloads when they change) and expanded songs are lazy items.
+- [x] 16. Lyrics share card: font shrinks for long/wrapped
+  lines and card height grows to fit, no footer overlap.
+- [x] 17. Metadata edit: album-artist field hidden below
+  Android 11 (API 30), where it cannot be saved.
+- [x] 18. M3U export: empty library gives an honest message
+  and creates no file.
+- [x] 19. Normalization target slider (-23..-8 LUFS) in
+  Settings when normalization is on.
+
 ## v1.1.0 test build (2026-12-28, versionCode 9, NOT released)
 Owner approved plan Dec 28: free/unofficial APIs OK, NO radio.
 - Lyrics: LRCLIB get -> LRCLIB search (scored) -> Lyrics.ovh plain;

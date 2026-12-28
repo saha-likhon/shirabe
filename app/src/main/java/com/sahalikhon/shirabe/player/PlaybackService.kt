@@ -614,23 +614,35 @@ class PlaybackService : MediaLibraryService() {
         val deadline = SystemClock.elapsedRealtime() + totalMs
         sleepEndsAtElapsedMs = deadline
         sleepJob = scope.launch {
-            val fadeMs = SleepFade.fadeDurationMs(
-                totalMs,
-                cachedPrefs.sleepFadeOut,
-            )
-            // Sleep until the fade window, then tick the factor down.
-            val untilFadeMs = totalMs - fadeMs
-            if (untilFadeMs > 0L) delay(untilFadeMs)
+            // The fade toggle is read on every tick, so turning it
+            // on/off during the timer takes effect immediately
+            // (off mid-fade restores full volume at once).
             while (true) {
                 val remainingMs = deadline - SystemClock.elapsedRealtime()
                 if (remainingMs <= 0L) break
-                if (fadeMs > 0L) {
-                    withContext(Dispatchers.Main) {
-                        sleepFactor = SleepFade.factor(remainingMs, fadeMs)
+                val fadeMs = SleepFade.fadeDurationMs(
+                    totalMs,
+                    cachedPrefs.sleepFadeOut,
+                )
+                val inFade = fadeMs > 0L && remainingMs <= fadeMs
+                withContext(Dispatchers.Main) {
+                    val factor = if (inFade) {
+                        SleepFade.factor(remainingMs, fadeMs)
+                    } else {
+                        1f
+                    }
+                    if (factor != sleepFactor) {
+                        sleepFactor = factor
                         applyVolume()
                     }
                 }
-                delay(minOf(200L, remainingMs))
+                // Fine ticks inside the fade, coarse outside it.
+                delay(
+                    minOf(
+                        if (inFade) 200L else 1_000L,
+                        remainingMs,
+                    ),
+                )
             }
             withContext(Dispatchers.Main) {
                         sleepEndsAtElapsedMs = 0L

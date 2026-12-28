@@ -108,6 +108,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -128,7 +129,9 @@ import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
 import com.sahalikhon.shirabe.features.AdaptiveContent
+import com.sahalikhon.shirabe.features.AdaptiveTwoPane
 import com.sahalikhon.shirabe.features.ConcertInfoSection
+import com.sahalikhon.shirabe.features.ConcertRepo
 import com.sahalikhon.shirabe.features.LinkDownloads
 import com.sahalikhon.shirabe.features.PasteLinkBar
 import com.sahalikhon.shirabe.features.PlayingIndicator
@@ -211,6 +214,10 @@ fun ShirabeRoot(vm: AppViewModel) {
     BackHandler(enabled = canGoBack) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
+    // Tablet / expanded width (>= 840dp): list/detail two-pane with
+    // Now Playing as the detail pane beside the current screen.
+    val expandedWidth = LocalConfiguration.current.screenWidthDp >= 840
+    val twoPane = expandedWidth && showChrome && currentSong != null
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
@@ -227,7 +234,7 @@ fun ShirabeRoot(vm: AppViewModel) {
             bottomBar = {
                 if (showChrome) {
                     Column {
-                        if (currentSong != null) {
+                        if (currentSong != null && !twoPane) {
                             BottomVisualizer(prefs, rootIsPlaying)
                             MiniPlayer(vm)
                         }
@@ -268,6 +275,16 @@ fun ShirabeRoot(vm: AppViewModel) {
                     .fillMaxSize()
                     .padding(padding),
             ) {
+              if (twoPane) {
+                AdaptiveTwoPane(
+                    modifier = Modifier.fillMaxSize(),
+                    primaryWeight = 0.55f,
+                    primary = { ScreenContent(vm, screen) },
+                    secondary = {
+                        NowPlayingScreen(vm, embedded = true)
+                    },
+                )
+              } else {
               AdaptiveContent(Modifier.fillMaxSize()) {
                 when (val s = screen) {
                     Screen.Home -> HomeScreen(vm)
@@ -287,8 +304,31 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.Tools -> ToolsScreen(vm)
                 }
               }
+              }
             }
         }
+}
+
+/** The routed screen, shared by single-pane and tablet two-pane. */
+@Composable
+private fun ScreenContent(vm: AppViewModel, screen: Screen) {
+    when (val s = screen) {
+        Screen.Home -> HomeScreen(vm)
+        Screen.Search -> SearchScreen(vm)
+        Screen.Library -> LibraryScreen(vm)
+        Screen.Playlists -> PlaylistsScreen(vm)
+        is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
+        is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
+        is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
+        Screen.NowPlaying -> NowPlayingScreen(vm)
+        Screen.Lyrics -> LyricsScreen(vm)
+        Screen.Equalizer -> EqualizerScreen(vm)
+        Screen.Settings -> SettingsScreen(vm)
+        Screen.SignIn -> SignInScreen(vm)
+        Screen.Downloads -> DownloadsScreen(vm)
+        Screen.Stats -> StatsScreen(vm)
+        Screen.Tools -> ToolsScreen(vm)
+    }
 }
 
 @Composable
@@ -2038,6 +2078,7 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
 
 @Composable
 fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
+    val prefs by vm.prefs.collectAsState()
     val page by vm.artistPage.collectAsState()
     val followed by vm.followedArtists.collectAsState()
     val isFollowing = followed.any { it.id == artistId }
@@ -2108,6 +2149,13 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
             item {
                 ConcertInfoSection(
                     artistName = current.artist.name,
+                    // User-supplied Bandsintown app ID from Settings;
+                    // blank = honest browser links only.
+                    repo = remember(prefs.bandsintownAppId) {
+                        ConcertRepo(
+                            bandsintownAppId = prefs.bandsintownAppId,
+                        )
+                    },
                     showFallbackLinks = true,
                     modifier = Modifier.padding(
                         horizontal = 16.dp,

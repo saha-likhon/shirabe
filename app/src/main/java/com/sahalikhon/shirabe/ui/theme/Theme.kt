@@ -19,7 +19,6 @@ import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.features.isDynamicColorAvailable
-import com.sahalikhon.shirabe.features.rememberDynamicColorEnabled
 
 /**
  * Approved Figma Make design (2026-12-27): near-black olive surfaces,
@@ -140,12 +139,11 @@ fun ShirabeTheme(
         ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
     val context = LocalContext.current
-    // Dynamic color is opt-in (olive-lime is the default identity).
-    // The UiFeatures toggle's SharedPreferences override wins once the
-    // user has touched it; until then the DataStore pref applies, so
-    // existing opt-ins survive the upgrade. API 31+ only: below that
-    // Material You does not exist and the Figma scheme is used.
-    val dynamicColor = rememberDynamicColorEnabled(fallback = prefs.dynamicColor)
+    // Dynamic color is opt-in (olive-lime is the default identity)
+    // and has a single store: the DataStore pref. API 31+ only:
+    // below that Material You does not exist and the Figma scheme
+    // is used.
+    val dynamicColor = prefs.dynamicColor
     var scheme = when {
         dynamicColor && isDynamicColorAvailable() ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

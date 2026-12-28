@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +79,7 @@ import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.features.PlayingIndicator
+import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.features.WaveformSeekBar
 import com.sahalikhon.shirabe.features.rememberWaveformPeaks
 import com.sahalikhon.shirabe.ui.AppViewModel
@@ -92,7 +95,7 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlayingScreen(vm: AppViewModel) {
+fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
     val song by vm.currentSong.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
     val shuffle by vm.shuffle.collectAsState()
@@ -119,7 +122,9 @@ fun NowPlayingScreen(vm: AppViewModel) {
         TopAppBar(
             title = { Text(stringResource(R.string.now_playing)) },
             navigationIcon = {
-                IconButton(onClick = { vm.back() }) {
+                // In the tablet two-pane layout this is a side pane,
+                // not a pushed screen: no back arrow.
+                if (!embedded) IconButton(onClick = { vm.back() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
@@ -365,7 +370,8 @@ fun NowPlayingScreen(vm: AppViewModel) {
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(12.dp)),
+                                // M3 Expressive hero silhouette.
+                                .clip(ShirabeExpressive.heroShape),
                         )
                     }
                 }
@@ -423,6 +429,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
+                    shape = ShirabeExpressive.pillShape,
                     selected = showQueue,
                     onClick = {
                         showQueue = !showQueue
@@ -431,6 +438,7 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     label = { Text(stringResource(R.string.up_next, queue.size)) },
                 )
                 FilterChip(
+                    shape = ShirabeExpressive.pillShape,
                     selected = showSimilar,
                     onClick = {
                         if (showSimilar) {
@@ -444,15 +452,18 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     label = { Text(stringResource(R.string.more_like_this)) },
                 )
                 AssistChip(
+                    shape = ShirabeExpressive.pillShape,
                     onClick = { vm.seekBy(-10_000L) },
                     label = { Text("-10s") },
                 )
                 AssistChip(
+                    shape = ShirabeExpressive.pillShape,
                     onClick = { vm.seekBy(10_000L) },
                     label = { Text("+10s") },
                 )
                 Box {
                     FilterChip(
+                        shape = ShirabeExpressive.pillShape,
                         selected = speed != 1f,
                         onClick = { speedMenu = true },
                         label = {
@@ -473,10 +484,12 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     }
                 }
                 AssistChip(
+                    shape = ShirabeExpressive.pillShape,
                     onClick = { vm.setPitch(pitch - 1) },
                     label = { Text("${stringResource(R.string.pitch_label)} -") },
                 )
                 FilterChip(
+                    shape = ShirabeExpressive.pillShape,
                     selected = pitch != 0,
                     onClick = { vm.setPitch(0) },
                     label = {
@@ -487,10 +500,12 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     },
                 )
                 AssistChip(
+                    shape = ShirabeExpressive.pillShape,
                     onClick = { vm.setPitch(pitch + 1) },
                     label = { Text("${stringResource(R.string.pitch_label)} +") },
                 )
                 FilterChip(
+                    shape = ShirabeExpressive.pillShape,
                     selected = reverse,
                     onClick = { vm.setReverse(!reverse) },
                     label = { Text(stringResource(R.string.reverse)) },
@@ -519,7 +534,18 @@ fun NowPlayingScreen(vm: AppViewModel) {
                         modifier = Modifier.size(36.dp),
                     )
                 }
-                FilledIconButton(onClick = { vm.togglePlay() }, modifier = Modifier.size(72.dp)) {
+                val playScale by animateFloatAsState(
+                    targetValue = if (isPlaying) 1f else 0.92f,
+                    animationSpec = ShirabeExpressive.springSpec(),
+                    label = "playButtonScale",
+                )
+                FilledIconButton(
+                    onClick = { vm.togglePlay() },
+                    shape = ShirabeExpressive.pillShape,
+                    modifier = Modifier
+                        .size(72.dp)
+                        .scale(playScale),
+                ) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",

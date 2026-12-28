@@ -119,7 +119,8 @@ fun LyricsProviderPrioritySection(
         Text(
             "Providers are tried top to bottom. The first synced " +
                 "lyrics win; plain-text results are kept only as a " +
-                "fallback. Changes apply to the next lyrics fetch.",
+                "fallback. Changing the order refetches the " +
+                "current song's lyrics right away.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
