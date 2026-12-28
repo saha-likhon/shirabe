@@ -79,55 +79,44 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
-// TEMP DIAGNOSTIC (remove after CI green): surface compiler errors as
-// GitHub annotations because run logs are not readable from here.
-gradle.taskGraph.afterTask {
-    val failure = state.failure
-    if (failure != null) {
-        fun esc(s: String): String =
-            s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-        var e: Throwable? = failure
-        var depth = 0
-        while (e != null && depth < 6) {
-            println(
-                "::error title=diag-$name-$depth::" +
-                    esc(e.toString().take(900)),
-            )
-            e = e.cause
-            depth++
-        }
-        val home = System.getProperty("user.home")
-        val candidates = listOf(
-            java.io.File(home, ".gradle/daemon"),
-            java.io.File(home, ".kotlin/daemon"),
-            layout.buildDirectory.get().asFile,
-        )
-        var printed = 0
-        candidates.forEach { dir ->
-            if (!dir.exists()) return@forEach
-            dir.walkTopDown().maxDepth(5)
-                .filter { it.isFile && it.name.endsWith(".log") }
-                .sortedByDescending { it.lastModified() }
-                .take(3)
-                .forEach { f ->
-                    runCatching {
-                        f.readLines()
-                            .filter {
-                                it.startsWith("e: ") || it.contains("error:")
-                            }
-                            .takeLast(30)
-                            .forEach { line ->
-                                if (printed < 40) {
-                                    println(
-                                        "::error title=diaglog::" +
-                                            esc(line.take(900)),
-                                    )
-                                    printed++
-                                }
-                            }
-                    }
-                }
-        }
-        println("::error title=diag-done::printed=$printed task=$name")
+// TEMP DIAGNOSTIC (remove after CI green)
+println("::error title=diag-config::configuration reached")
+gradle.buildFinished {
+    fun esc(s: String): String =
+        s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    val failure = this.failure
+    println("::error title=diag-finished::failure=" + esc(failure.toString().take(500)))
+    var e: Throwable? = failure
+    var depth = 0
+    while (e != null && depth < 6) {
+        println("::error title=diag-cause-$depth::" + esc(e.toString().take(900)))
+        e = e.cause
+        depth++
     }
+    val home = System.getProperty("user.home")
+    var printed = 0
+    listOf(
+        java.io.File(home, ".gradle/daemon"),
+        java.io.File(home, ".kotlin/daemon"),
+    ).forEach { dir ->
+        if (!dir.exists()) return@forEach
+        dir.walkTopDown().maxDepth(3)
+            .filter { it.isFile && it.name.endsWith(".log") }
+            .sortedByDescending { it.lastModified() }
+            .take(2)
+            .forEach { f ->
+                runCatching {
+                    f.readLines()
+                        .filter { it.startsWith("e: ") }
+                        .takeLast(25)
+                        .forEach { line ->
+                            if (printed < 40) {
+                                println("::error title=diaglog::" + esc(line.take(900)))
+                                printed++
+                            }
+                        }
+                }
+            }
+    }
+    println("::error title=diag-done::printed=$printed")
 }
