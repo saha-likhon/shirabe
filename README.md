@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 1.0.8 · Developed by Aakash Sharma</p>
+Version 2.0.0 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 1.0.8
+## Download 1-wave 2.0.0
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-1.0.8-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-1.0.8-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-1.0.8-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-1.0.8-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-1.0.8-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-1.0.8-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v1.0.8/1-wave-1.0.8-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.0-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-2.0.0-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.0-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-2.0.0-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.0-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-2.0.0-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -21,20 +21,20 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 1.0.8 on Android
+### 1-wave 2.0.0 on Android
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-107.jpg" width="100%" alt="1-wave 1.0.8 Android Home, Good afternoon, My station"></td>
-<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-107.jpg" width="100%" alt="1-wave 1.0.8 Android player"></td>
+<td width="50%" valign="top" align="center"><strong>Home</strong><br><br><img src="docs/images/android-home-107.jpg" width="100%" alt="1-wave 2.0.0 Android Home, Good afternoon, My station"></td>
+<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-107.jpg" width="100%" alt="1-wave 2.0.0 Android player"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave 1.0.8 floating search"></td>
-<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-keyboard-107.jpg" width="100%" alt="1-wave 1.0.8 search with keyboard"></td>
+<td width="50%" valign="top" align="center"><strong>Floating search</strong><br><br><img src="docs/images/android-search-107.jpg" width="100%" alt="1-wave 2.0.0 floating search"></td>
+<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-keyboard-107.jpg" width="100%" alt="1-wave 2.0.0 search with keyboard"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-107.jpg" width="100%" alt="1-wave 1.0.8 Android Settings"></td>
-<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About version 1.0.8, designed and developed by Aakash Sharma"></td>
+<td width="50%" valign="top" align="center"><strong>Settings</strong><br><br><img src="docs/images/android-settings-107.jpg" width="100%" alt="1-wave 2.0.0 Android Settings"></td>
+<td width="50%" valign="top" align="center"><strong>About</strong><br><br><img src="docs/images/android-about-107.jpg" width="100%" alt="1-wave Premium About, version 1.0.7 shown, designed and developed by Aakash Sharma"></td>
 </tr>
 </table>
 
@@ -51,15 +51,15 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 1.0.8
+## What's new in 2.0.0
 
-Easier TV controls and smoother desktop playback. Install over 1.0.7 to keep your library, playlists and settings.
+A new Home, improved navigation and Windows stability. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
-- **Android TV:** Back reaches the mini player, Up returns to the list, and selecting the song title reopens the full player.
-- **Windows and Linux:** open the full player from the mini bar, scroll Settings with the mouse wheel, and enjoy lighter playback on low-memory systems.
-- **Playback:** larger phone controls, refreshed search, sharper lock-screen artwork and lyrics hidden until you open them.
-- **Updates:** Android notifications open the update screen, with progress, download speed and resume.
-
+- **Home and Settings:** larger artwork, clearer section titles and colour-coded controls. Tap your weekly listening stats to explore your history.
+- **Navigation and search:** adapt to compact screens and wide desktops, with the floating bar highlighting your current tab and Search a tap away.
+- **Android TV:** improved remote focus and mini-player controls.
+- **Windows:** remembers a working graphics mode across updates and handles audio devices disconnecting more gracefully.
+- **Lyrics:** retry temporary failures and keep available text if synced lyrics cannot be found.
 
 ## Music from everywhere
 
