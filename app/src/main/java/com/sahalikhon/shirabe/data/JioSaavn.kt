@@ -36,8 +36,8 @@ import okhttp3.Request
  */
 object JioSaavn {
 
-    private const val MAX_DURATION_DIFF_SEC = 12
-    private const val MIN_MATCH_SCORE = 70
+    private const val MAX_DURATION_DIFF_SEC = 6
+    private const val MIN_MATCH_SCORE = 100
 
     // The direct jiosaavn.com API only answers browser-looking clients.
     private const val BROWSER_USER_AGENT =
@@ -69,8 +69,14 @@ object JioSaavn {
         val artist = cleanArtist(song.artist)
         return try {
             withContext(Dispatchers.IO) {
-                bestMatch(searchPrimary(title, artist), song, title, artist)
-                    ?: bestMatch(searchDirect(title, artist), song, title, artist)
+                // Probe candidates best-first: a URL that does not
+                // answer with audio content is not a stream.
+                val ranked = rankedMatches(
+                    searchPrimary(title, artist), song, title, artist,
+                ) + rankedMatches(
+                    searchDirect(title, artist), song, title, artist,
+                )
+                ranked.firstOrNull { probeAudioUrl(it) }
             }
         } catch (error: CancellationException) {
             throw error
@@ -203,19 +209,42 @@ object JioSaavn {
 
     // ---- Matching -----------------------------------------------------
 
-    private fun bestMatch(
+    private fun rankedMatches(
         candidates: List<Candidate>,
         song: Song,
         cleanTitle: String,
         cleanArtist: String,
-    ): String? = candidates
+    ): List<String> = candidates
         .mapNotNull { candidate ->
             matchScore(candidate, song, cleanTitle, cleanArtist)
                 ?.let { score -> score to candidate }
         }
         .filter { it.first >= MIN_MATCH_SCORE }
-        .maxByOrNull { it.first }
-        ?.second?.streamUrl
+        .sortedByDescending { it.first }
+        .map { it.second.streamUrl }
+        .distinct()
+
+    /** Ranged GET: must answer 200/206 with an audio content type. */
+    private fun probeAudioUrl(url: String): Boolean {
+        if (!url.startsWith("https://")) return false
+        return runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Range", "bytes=0-1023")
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (response.code != 200 && response.code != 206) {
+                    return@use false
+                }
+                val type = response.header("Content-Type")
+                    ?.substringBefore(';')?.trim()?.lowercase()
+                    .orEmpty()
+                type.startsWith("audio/") || type == "application/octet-stream" ||
+                    type == "video/mp4" || type == "application/mp4"
+            }
+        }.getOrDefault(false)
+    }
 
     /** Null = reject outright; otherwise higher is a better match. */
     private fun matchScore(
@@ -252,21 +281,36 @@ object JioSaavn {
 
         var score = titleScore
 
-        // Duration: a known, disagreeing duration means a different
-        // cut/version, however good the title looks.
-        if (song.durationSec > 0 && candidate.durationSec > 0) {
+        // Strict: when the wanted duration is known, the candidate
+        // must report a duration and agree closely. An unknown or
+        // disagreeing duration is a different cut until proven else.
+        if (song.durationSec > 0) {
+            if (candidate.durationSec <= 0) return null
             val diff = kotlin.math.abs(song.durationSec - candidate.durationSec)
             if (diff > MAX_DURATION_DIFF_SEC) return null
             score += (MAX_DURATION_DIFF_SEC - diff).coerceAtLeast(0)
         }
 
-        // Artist: overlap is a strong confirm; a clearly different
-        // artist (same title, someone else's song) sinks the match
-        // below the acceptance line. Unknown on either side is neutral.
+        // Strict artist: both known and no overlap = someone else's
+        // song with the same title. Reject outright, never score down.
         val wantedArtist = artistTokens(cleanArtist)
         val foundArtist = artistTokens(cleanArtist(candidate.artist))
-        if (wantedArtist.isNotEmpty() && foundArtist.isNotEmpty()) {
-            score += if (wantedArtist.intersect(foundArtist).isNotEmpty()) 30 else -45
+        val artistOverlaps = wantedArtist.isNotEmpty() &&
+            foundArtist.isNotEmpty() &&
+            wantedArtist.intersect(foundArtist).isNotEmpty()
+        if (wantedArtist.isNotEmpty() && foundArtist.isNotEmpty() &&
+            !artistOverlaps
+        ) {
+            return null
+        }
+        if (artistOverlaps) score += 30
+
+        // A non-exact title needs both confirmations (artist overlap
+        // and a verified duration) before it can be trusted.
+        if (wantedTitle != foundTitle &&
+            !(artistOverlaps && song.durationSec > 0)
+        ) {
+            return null
         }
 
         return score

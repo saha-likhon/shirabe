@@ -30,9 +30,10 @@ import kotlinx.coroutines.launch
  * Floating visualizer: the bottom FFT wave as a touch-through overlay
  * locked to the bottom of the screen over other apps.
  *
- * Basic by design: prefs (style/colour/size/speed) are read once when the
- * service starts, so changing them in Settings takes effect on the next
- * start, not live. Levels come from [VisualizerBus] (player PCM, no mic).
+ * Prefs (style/colour/size/speed) are collected live, so changing
+ * them in Settings updates the overlay (and its height) at once;
+ * turning the feature off stops the service. Levels come from
+ * [VisualizerBus] (player PCM, no mic).
  * Needs SYSTEM_ALERT_WINDOW in the manifest plus the user's overlay
  * permission; without the permission the service stops itself.
  */
@@ -63,24 +64,50 @@ class FloatingVisualizerService : Service() {
         }
         if (overlayView != null) return START_NOT_STICKY
 
-        // Read prefs once, then attach the overlay on the main thread.
+        // Collect prefs live: attach on first emission, then follow
+        // style/colour/size/speed changes without a restart.
         scope.launch {
-            val prefs = runCatching { Settings(applicationContext).current() }
-                .getOrDefault(Settings.Prefs())
-            if (destroyed) return@launch
-            if (!prefs.floatingVisualizer || !prefs.visualizerEnabled ||
-                !PlayerState.isPlaying.value
-            ) {
-                stopSelf()
-                return@launch
+            runCatching {
+                Settings(applicationContext).prefs.collect { prefs ->
+                    if (destroyed) return@collect
+                    if (!prefs.floatingVisualizer ||
+                        !prefs.visualizerEnabled
+                    ) {
+                        stopSelf()
+                        return@collect
+                    }
+                    if (!AndroidSettings
+                            .canDrawOverlays(this@FloatingVisualizerService)
+                    ) {
+                        stopSelf()
+                        return@collect
+                    }
+                    val view = overlayView
+                    if (view == null) {
+                        if (PlayerState.isPlaying.value) attachOverlay(prefs)
+                    } else {
+                        view.prefs = prefs
+                        updateOverlayHeight(prefs)
+                        view.invalidate()
+                    }
+                }
             }
-            if (!AndroidSettings.canDrawOverlays(this@FloatingVisualizerService)) {
-                stopSelf()
-                return@launch
-            }
-            attachOverlay(prefs)
         }
         return START_NOT_STICKY
+    }
+
+    private fun updateOverlayHeight(prefs: Settings.Prefs) {
+        val view = overlayView ?: return
+        val wm = windowManager ?: return
+        val heightDp = (BASE_HEIGHT_DP * prefs.visualizerSizePct / 100)
+            .coerceIn(24, 220)
+        val heightPx = (heightDp * resources.displayMetrics.density).toInt()
+        val params = view.layoutParams as? WindowManager.LayoutParams
+            ?: return
+        if (params.height != heightPx) {
+            params.height = heightPx
+            runCatching { wm.updateViewLayout(view, params) }
+        }
     }
 
     private fun attachOverlay(prefs: Settings.Prefs) {
@@ -170,7 +197,7 @@ class FloatingVisualizerService : Service() {
      */
     private class FloatingVisualizerView(
         context: Context,
-        private val prefs: Settings.Prefs,
+        var prefs: Settings.Prefs,
     ) : View(context) {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }

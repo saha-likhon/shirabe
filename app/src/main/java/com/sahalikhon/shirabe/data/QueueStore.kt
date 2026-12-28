@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -45,6 +47,11 @@ data class SavedQueue(
  */
 class QueueStore(private val context: Context) {
 
+    // Single writer: save/savePosition/clear from the service's many
+    // callbacks are serialized, so an older snapshot can never land
+    // after (and overwrite) a newer one.
+    private val writeMutex = Mutex()
+
     private object Keys {
         val queueJson = stringPreferencesKey("queue_json")
         val index = intPreferencesKey("queue_index")
@@ -53,7 +60,9 @@ class QueueStore(private val context: Context) {
         val repeatMode = intPreferencesKey("queue_repeat_mode")
     }
 
-    suspend fun save(queue: SavedQueue) {
+    suspend fun save(queue: SavedQueue) = writeMutex.withLock { saveLocked(queue) }
+
+    private suspend fun saveLocked(queue: SavedQueue) {
         val json = buildJsonArray {
             queue.songs.forEach { song ->
                 add(
@@ -84,16 +93,20 @@ class QueueStore(private val context: Context) {
 
     /** Position-only update (cheap, called on pause / periodically). */
     suspend fun savePosition(index: Int, positionMs: Long) {
+        writeMutex.withLock {
         runCatching {
             context.queueDataStore.edit { prefs ->
                 prefs[Keys.index] = index
                 prefs[Keys.positionMs] = positionMs
             }
         }
+        }
     }
 
     suspend fun clear() {
-        runCatching { context.queueDataStore.edit { it.clear() } }
+        writeMutex.withLock {
+            runCatching { context.queueDataStore.edit { it.clear() } }
+        }
     }
 
     suspend fun load(): SavedQueue? {
@@ -119,7 +132,9 @@ class QueueStore(private val context: Context) {
                     album = obj["album"]?.jsonPrimitive?.contentOrNull,
                     albumId = obj["albumId"]?.jsonPrimitive?.contentOrNull,
                     durationSec = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: 0,
-                    artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+                    artworkUrl = httpsOnlyUrl(
+                        obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+                    ),
                     localUri = obj["localUri"]?.jsonPrimitive?.contentOrNull,
                 )
             }

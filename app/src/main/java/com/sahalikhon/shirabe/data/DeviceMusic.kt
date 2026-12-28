@@ -162,6 +162,12 @@ object DeviceMusic {
             columns += MediaStore.Audio.Media.DATA
         }
         val folderPaths = folderPaths(prefs)
+        // Selected-folders-only (or Folders source) with no folder
+        // actually chosen/decodable must show NOTHING (plus the UI
+        // prompt), never silently fall back to the whole library.
+        val folderFilterActive = prefs.selectedFoldersOnly ||
+            prefs.librarySource == LibrarySource.FOLDERS
+        if (folderFilterActive && folderPaths.isEmpty()) return emptyList()
         val songs = mutableListOf<Song>()
         context.contentResolver.query(
             audio,

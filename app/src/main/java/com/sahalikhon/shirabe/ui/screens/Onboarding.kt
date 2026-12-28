@@ -34,9 +34,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,9 +72,10 @@ private val termCards = listOf(
             "they play happily with no connection at all. There is also " +
             "an optional Online section (YouTube Music) for discovering " +
             "more — that part needs internet, and it works signed-out " +
-            "as a guest. Beyond that, Shirabe only goes online when you " +
-            "ask it to, for things like fetching lyrics or checking for " +
-            "an update. There are no ads and no personal tracking. " +
+            "as a guest. Some features also contact other services " +
+            "automatically while you use them (the full list is in " +
+            "the \"Who Shirabe talks to online\" card below). " +
+            "There are no ads and no personal tracking. " +
             "Anonymous usage stats are on by default (see below) " +
             "and can be turned off anytime in Settings. Signing in " +
             "to YouTube Music is entirely your call: it may go against " +
@@ -85,9 +88,10 @@ private val termCards = listOf(
         "Shirabe reads the audio files that already live on your " +
             "phone, purely so it can list them and play them back to " +
             "you. Your songs, playlists, favorites and settings stay " +
-            "on this device. The only thing that ever leaves is " +
-            "the anonymous usage stats described below, and only " +
-            "while that setting is on.",
+            "on this device. What leaves the phone is only what the " +
+            "cards below describe: requests to the online services " +
+            "you use, and the anonymous usage stats while that " +
+            "setting is on.",
     ),
     TermCard(
         Icons.Filled.MusicNote,
@@ -111,13 +115,36 @@ private val termCards = listOf(
         Icons.Filled.BarChart,
         "Anonymous stats, on by default",
         "To help improve Shirabe, anonymous usage stats are on " +
-            "by default: a random install ID, play counts, " +
-            "listening time, song title and artist, app version, " +
-            "country and Android version. Never your name, email " +
-            "or phone. You can turn this off anytime in " +
-            "Settings > Anonymous stats, and reset the random ID " +
-            "there too. Your own listening stats stay on this " +
-            "phone either way.",
+            "by default. Each play sends: a random install ID, a " +
+            "random event ID, the song ID (device songs send the " +
+            "word \"local\" instead), the song title and artist " +
+            "— including for songs stored on your phone — the " +
+            "exact date and time playback started, how many " +
+            "seconds you listened, the app version, your Android " +
+            "version, and your country (from your phone's locale " +
+            "setting). Never your name, email, phone number, or " +
+            "file paths. You can turn this off below or anytime " +
+            "in Settings > Anonymous stats: turning it off " +
+            "deletes anything not yet sent, plays made while it " +
+            "is off are never uploaded later, and resetting the " +
+            "random ID there also deletes the unsent queue. Your " +
+            "own listening stats stay on this phone either way.",
+    ),
+    TermCard(
+        Icons.Filled.CloudOff,
+        "Who Shirabe talks to online",
+        "YouTube Music (search, home, streaming; a random visitor " +
+            "ID, and your sign-in cookie only if you sign in — it " +
+            "stays on this phone). JioSaavn fallback (song title " +
+            "and artist, when a stream fails; can be turned off). " +
+            "SponsorBlock (the video ID, to skip sponsor segments; " +
+            "can be turned off). LRCLIB and Lyrics.ovh (song " +
+            "title and artist, for lyrics). MusicBrainz and " +
+            "ListenBrainz (title and artist, for similar songs), " +
+            "and Last.fm only if you add your own API key. " +
+            "GitHub (update check). The anonymous stats server " +
+            "(only while stats are on). Album-art image servers. " +
+            "Nothing else, and no ads or trackers.",
     ),
     TermCard(
         Icons.Filled.Info,
@@ -235,10 +262,16 @@ fun OnboardingScreen(vm: AppViewModel) {
         }
     }
 
-    LazyColumn(
+    val prefs by vm.prefs.collectAsState()
+    Column(
         Modifier
             .fillMaxSize()
-            .systemBarsPadding()
+            .systemBarsPadding(),
+    ) {
+    LazyColumn(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
             .padding(horizontal = 20.dp),
     ) {
         item {
@@ -251,18 +284,38 @@ fun OnboardingScreen(vm: AppViewModel) {
                 )
                 Spacer(Modifier.height(24.dp))
                 TermsCards()
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { step = 1 },
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        "Sounds good — start listening",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    Row(
+                        Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Anonymous usage stats",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "On by default, as described above. " +
+                                    "Turn it off here or anytime in " +
+                                    "Settings > Anonymous stats.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme
+                                    .colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = prefs.anonymousStats,
+                            onCheckedChange = { vm.setAnonymousStats(it) },
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -382,5 +435,34 @@ fun OnboardingScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(36.dp))
         }
+    }
+    // Sticky bottom action: always reachable without scrolling
+    // through every card first.
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        if (step == 0) {
+            Button(
+                onClick = { step = 1 },
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            ) {
+                Text(
+                    "Sounds good — start listening",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        } else {
+            TextButton(
+                onClick = { vm.completeOnboarding(MusicSourceChoice.SKIPPED) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    "Skip for now",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
     }
 }

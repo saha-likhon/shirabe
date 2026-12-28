@@ -2,7 +2,6 @@ package com.sahalikhon.shirabe
 
 import android.Manifest
 import android.content.Intent
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -17,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import com.sahalikhon.shirabe.data.CrashLog
+import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.screens.ShirabeRoot
@@ -45,13 +45,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        resetLauncherIcon()
+        // Theme-flash mitigation: read the saved theme synchronously
+        // (bounded) so the first frame is not the default theme.
+        val initialPrefs = runCatching {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(300) {
+                    Settings(applicationContext).current()
+                }
+            }
+        }.getOrNull()
         setContent {
             val vm: AppViewModel = viewModelRef
             val prefs by vm.prefs.collectAsState()
+            val prefsLoaded by vm.prefsLoaded.collectAsState()
+            val themePrefs = if (prefsLoaded) prefs else initialPrefs ?: prefs
             // English-only (Bengali removed 2026-12-27): no locale wrapper,
             // so LocalContext remains this Activity for launcher-result walks.
-            ShirabeTheme(prefs = prefs) {
+            ShirabeTheme(prefs = themePrefs) {
                 ShirabeRoot(vm)
             }
         }
@@ -64,29 +74,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         runCatching { handleIntent(intent) }
-    }
-
-    /**
-     * Companion/launcher-icon picker removed (2026-12-27): restore the
-     * default launcher component in case a companion-coloured alias was
-     * enabled by an older build. Aliases stay in the manifest (disabled)
-     * so an upgraded install never loses its launcher entry.
-     */
-    private fun resetLauncherIcon() {
-        runCatching {
-            packageManager.setComponentEnabledSetting(
-                ComponentName(this, packageName + ".MainActivity"),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-            listOf("Mint", "Lavender", "Starlight", "Rose").forEach { name ->
-                packageManager.setComponentEnabledSetting(
-                    ComponentName(this, packageName + ".MainActivity" + name),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
-            }
-        }
     }
 
     private fun handleIntent(intent: Intent?) {

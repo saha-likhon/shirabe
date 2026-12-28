@@ -48,7 +48,7 @@
     <string name="about">About</string>
     <string name="about_tagline">Your melody, your way — free and open source.</string>
     <string name="about_license">Shirabe is free software licensed under the GNU General Public License v3.0 (GPL-3.0). You may use, study, share and modify it under the terms of that license. It comes with no warranty.</string>
-    <string name="about_credits">Credits: Metrolist and Hibiki (GPL-3.0)</string>
+    <string name="about_credits">Credits: Metrolist and Hibiki (GPL-3.0). InnerTube request/response shapes adapted from InnerTubeX (GPL-3.0); download approach informed by yt-dlp (Unlicense).</string>
     <string name="home_empty">Nothing here yet — search for a song to start listening.</string>
     <string name="retry">Retry</string>
     <string name="nav_online">Online</string>
@@ -125,7 +125,7 @@
     <string name="add_folder">Add folder</string>
     <string name="remove_folder">Remove</string>
     <string name="auto_update_check">Automatic update check</string>
-    <string name="auto_update_desc">Check GitHub every 3 hours and notify when a new version is available.</string>
+    <string name="auto_update_desc">While you use the app, check GitHub at most once every 3 hours and show a message if a new version exists. Nothing is downloaded or installed automatically.</string>
     <string name="current_version">Current version: %1$s</string>
     <string name="last_checked">Last checked %1$s</string>
     <string name="never_checked">Not checked yet</string>
@@ -141,8 +141,8 @@
     <string name="crash_log_share">Share</string>
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_copied">Crash log copied</string>
-    <string name="about_body">Shirabe (調べ) means a melody or tune. It is a free Android music player for streaming online songs, building your own library and playlists, downloading tracks for offline listening, synced lyrics, a studio-style equalizer and a visualizer that moves with your music — no ads and no personal tracking, just your songs. Anonymous usage stats (plays, listening time) are on by default and can be turned off anytime in Settings. Internet is used only to stream music, fetch lyrics when you ask, check GitHub for updates, and for the optional Online (YouTube Music) section, where you can sign in with your Google account in-app.</string>
-    <string name="eq_subtitle">Studio equalizer · always active</string>
+    <string name="about_body">Shirabe (調べ) means a melody or tune. It is a free Android music player for streaming online songs, building your own library and playlists, downloading tracks for offline listening, synced lyrics, a studio-style equalizer and a visualizer that moves with your music — no ads and no personal tracking, just your songs. Anonymous usage stats are on by default: each play sends a random install ID, a random event ID, the song ID (device songs send "local"), song title and artist including device songs, the exact start date and time, seconds listened, app and Android version, and country from your locale. Turn them off anytime in Settings; unsent events are deleted and plays made while off are never uploaded. Online services contacted: YouTube Music (search/home/streaming, optional sign-in cookie stays on-device), JioSaavn fallback and SponsorBlock (both can be turned off), LRCLIB/Lyrics.ovh for lyrics, MusicBrainz/ListenBrainz for similar songs (Last.fm only with your own key), GitHub for update checks, the stats server while stats are on, and album-art servers.</string>
+    <string name="eq_subtitle">Studio equalizer · applies while the switch is on</string>
     <string name="presets">Presets</string>
     <string name="export_preset">Export preset</string>
     <string name="import_preset">Import preset</string>
@@ -153,7 +153,7 @@
     <string name="save">Save</string>
     <string name="effects">Effects</string>
     <string name="preamp">Preamp</string>
-    <string name="preamp_desc">Input gain before the EQ, -12 to +12 dB. Negative gives boosted bands headroom.</string>
+    <string name="preamp_desc">Input gain before the EQ, -12 to +12 dB. Negative really attenuates the signal, giving boosted bands headroom.</string>
     <string name="bass_boost">Bass boost</string>
     <string name="bass_boost_desc">Extra low-end weight, up to +8 dB</string>
     <string name="virtualizer">Virtualizer</string>
@@ -161,7 +161,7 @@
     <string name="loudness">Loudness</string>
     <string name="loudness_desc">Overall gain with limiting, up to +10 dB</string>
     <string name="eq_tip">Tip: drag a dot on the curve, or move any effect, and it becomes Custom.</string>
-    <string name="widget_desc">Add the Shirabe widget from your home-screen widget picker to control playback without opening the app.</string>
+    <string name="widget_desc">Add the Shirabe widget to control playback without opening the app. Use the button below, or your home-screen widget picker.</string>
     <string name="account_sub">YouTube Music sign-in</string>
     <string name="backup_sub">Export / import library JSON</string>
     <string name="playback_sub">Wi-Fi downloads and more</string>
@@ -198,8 +198,8 @@
     <string name="anonymous_stats">Anonymous stats</string>
     <string name="anonymous_stats_sub">Help improve Shirabe, no personal data</string>
     <string name="anonymous_stats_toggle">Share anonymous usage stats</string>
-    <string name="anonymous_stats_desc">On by default. Sends only a random install ID, play counts, listening time, song title and artist, app version, country and Android version. Never your name, email or phone. Turn it off anytime — Your Stats on this phone keep working either way.</string>
+    <string name="anonymous_stats_desc">On by default. Each play sends a random install ID, a random event ID, the song ID (device songs send the word "local"), the song title and artist — including songs stored on your phone — the exact date and time playback started, seconds listened, app version, Android version, and country from your phone locale. Never your name, email, phone number or file paths. Turn it off anytime: unsent events are deleted, plays made while off are never uploaded later, and Your Stats on this phone keep working either way.</string>
     <string name="stats_reset_id">Reset anonymous ID</string>
-    <string name="stats_reset_id_desc">Generate a fresh random ID so past and future stats cannot be linked.</string>
+    <string name="stats_reset_id_desc">Generate a fresh random ID so past and future stats cannot be linked. This also deletes any unsent events.</string>
     <string name="stats_id_reset_done">Anonymous ID reset</string>
 </resources>

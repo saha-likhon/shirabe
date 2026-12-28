@@ -2,6 +2,8 @@ package com.sahalikhon.shirabe.data
 
 import android.content.Context
 import android.os.Build
+import androidx.room.withTransaction
+import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.data.db.PlayEventEntity
 import com.sahalikhon.shirabe.data.db.ShirabeDb
 import java.util.Locale
@@ -9,6 +11,8 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -21,12 +25,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /**
  * Anonymous usage stats.
  *
- * On by default, clearly disclosed in onboarding and Settings, and
- * can be turned off anytime (Settings > Anonymous stats). What is
- * sent: a random install ID generated on this device (resettable in
- * Settings), play counts, listening seconds, song title/artist/id,
- * app version, country (from the device locale, never GPS) and
- * Android version. Never name, email, phone or device identifiers.
+ * On by default, clearly disclosed in onboarding (with a toggle
+ * there) and Settings, and can be turned off anytime. FULLY honest
+ * payload, per play event: a random install ID generated on this
+ * device (resettable in Settings), a random per-event UUID (retry
+ * idempotency), the song ID (YouTube video ID, or the literal marker
+ * "local" for device songs), the song title and artist — including
+ * for songs stored on this phone — the exact start time (startedAt,
+ * epoch ms), and listened seconds. Per request also: app version,
+ * Android version, and country from the device locale (never GPS).
+ * Never name, email, phone or hardware identifiers. Turning the
+ * toggle off (or resetting the ID) purges the queued unsent events,
+ * and plays while it is off are marked never-send at record time, so
+ * off-period listening is never uploaded later.
  *
  * Sending is batched and throttled, queued in the local play_events
  * table while offline, and dropped after repeated failures. It must
@@ -54,8 +65,14 @@ class StatsSender(context: Context) {
      * estimate: playCount x duration).
      */
     suspend fun seedIfNeeded() {
+        sendMutex.withLock {
         runCatching {
-            if (dao.playEventCount() > 0) return
+            if (settings.current().statsSeeded) return
+            val db = ShirabeDb.get(appContext)
+            // One transaction: a crash mid-seed cannot leave a partial
+            // seed that the count check would then treat as complete.
+            db.withTransaction {
+            if (dao.playEventCount() > 0) return@withTransaction
             dao.songsWithPlayCount().forEach { song ->
                 dao.insertPlayEvent(
                     PlayEventEntity(
@@ -76,6 +93,26 @@ class StatsSender(context: Context) {
                     ),
                 )
             }
+            }
+            settings.setStatsSeeded(true)
+        }
+        }
+    }
+
+    /** Toggle-off / ID-reset: queued events must never upload. */
+    suspend fun purgeQueue() {
+        sendMutex.withLock {
+            runCatching { dao.purgeUnsentPlayEvents() }
+        }
+    }
+
+    /** Reset the install ID and purge the queue under the old ID. */
+    suspend fun resetInstallId() {
+        sendMutex.withLock {
+            runCatching {
+                dao.purgeUnsentPlayEvents()
+                settings.setStatsInstallId("")
+            }
         }
     }
 
@@ -85,13 +122,29 @@ class StatsSender(context: Context) {
      * [force] skips the throttle, never the toggle.
      */
     suspend fun maybeSend(force: Boolean = false) {
+        // One sender at a time across every StatsSender instance
+        // (ViewModel + service), so batches cannot double-send.
+        sendMutex.withLock { maybeSendLocked(force) }
+    }
+
+    private suspend fun maybeSendLocked(force: Boolean) {
         try {
             val prefs = settings.current()
             if (!prefs.anonymousStats) return
             val now = System.currentTimeMillis()
             if (!force && now - prefs.statsLastSentMs < THROTTLE_MS) return
 
-            val events = dao.unsentPlayEvents(BATCH_LIMIT)
+            // Rows from before event UUIDs existed get one now, and it
+            // is persisted before sending so retries reuse it.
+            val events = dao.unsentPlayEvents(BATCH_LIMIT).map { event ->
+                if (event.eventUuid.isNotBlank()) {
+                    event
+                } else {
+                    val uuid = UUID.randomUUID().toString()
+                    dao.setPlayEventUuid(event.id, uuid)
+                    event.copy(eventUuid = uuid)
+                }
+            }
             if (events.isEmpty()) {
                 settings.setStatsLastSentMs(now)
                 return
@@ -117,6 +170,7 @@ class StatsSender(context: Context) {
                         events.forEach { event ->
                             add(
                                 buildJsonObject {
+                                    put("eventUuid", event.eventUuid)
                                     // Local ids are MediaStore ids:
                                     // meaningless off-device, send a
                                     // generic marker instead.
@@ -170,13 +224,11 @@ class StatsSender(context: Context) {
         }
     }
 
-    private fun appVersion(): String = runCatching {
-        @Suppress("DEPRECATION")
-        appContext.packageManager
-            .getPackageInfo(appContext.packageName, 0).versionName ?: ""
-    }.getOrDefault("")
+    private fun appVersion(): String = BuildConfig.VERSION_NAME
 
     private companion object {
+        /** Shared by all instances: send/purge/seed are serialized. */
+        val sendMutex = Mutex()
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         const val BATCH_LIMIT = 200
         const val MAX_ATTEMPTS = 5

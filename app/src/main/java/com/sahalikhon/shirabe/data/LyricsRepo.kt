@@ -296,6 +296,8 @@ class LyricsRepo(private val dao: ShirabeDao) {
     }.getOrDefault(emptyList())
 
     private companion object {
-        const val USER_AGENT = "Shirabe/1.1.0 (https://github.com/saha-likhon/shirabe)"
+        val USER_AGENT =
+            "Shirabe/${com.sahalikhon.shirabe.BuildConfig.VERSION_NAME} " +
+                "(https://github.com/saha-likhon/shirabe)"
     }
 }

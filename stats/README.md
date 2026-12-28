@@ -7,9 +7,11 @@ app-version breakdowns.
 
 ## Privacy
 
-- Anonymous only: a random per-install ID, app/Android version, country
-  code, and song play events (song ID, title, artist, start time, seconds
-  listened).
+- Anonymous only: a random per-install ID, a random per-event UUID
+  (idempotency key), app/Android version, country code (from the
+  phone locale), and song play events (song ID — `local` for device
+  songs — title and artist including device songs, exact start
+  timestamp, seconds listened).
 - No IP addresses, names, or email addresses are read, logged, or stored
   anywhere in this code.
 - The summary API and dashboard are protected by an admin password kept as
@@ -35,6 +37,7 @@ Health check → `{ "ok": true, "service": "shirabe-stats" }`
   "country": "BD",
   "events": [
     {
+      "eventUuid": "9b1d...-....-............",
       "songId": "abc123",
       "title": "Song title",
       "artist": "Artist",
@@ -52,10 +55,18 @@ Health check → `{ "ok": true, "service": "shirabe-stats" }`
   within the last 90 days and at most 1 day in the future, otherwise that
   event is rejected (not clamped). `title`/`artist` are truncated to 200
   chars, `songId` to 100.
+- `eventUuid`: optional idempotency key (8–64 chars,
+  `[A-Za-z0-9_-]`). Retried batches with the same UUIDs insert
+  nothing twice: `events.event_uuid` has a partial unique index,
+  ingest uses `INSERT OR IGNORE`, and the `song_plays` aggregate is
+  maintained by an `AFTER INSERT` trigger so ignored rows never
+  double-count. Duplicates inside one batch are dropped too. The
+  Worker lazily applies this migration (column/index/trigger) on
+  first ingest, so redeploying the Worker upgrades the live D1.
 - Rate limit: max 30 requests per `installId` per UTC hour (D1 counter
   table, shared across Worker isolates). Over the limit → `429`.
 - Response: `{ "ok": true, "accepted": N }` where `N` is the number of
-  events accepted from the batch.
+  events actually inserted (retries of known UUIDs count as 0).
 
 ### `GET /api/summary`
 

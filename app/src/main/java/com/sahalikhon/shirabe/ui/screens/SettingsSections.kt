@@ -300,6 +300,7 @@ private fun SettingsSwitchRow(
     title: String,
     description: String?,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -319,7 +320,11 @@ private fun SettingsSwitchRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
     }
 }
 
@@ -364,8 +369,13 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     Spacer(Modifier.height(8.dp))
     SettingsSwitchRow(
         title = stringResource(R.string.dynamic_color),
-        description = stringResource(R.string.dynamic_color_desc),
+        description = if (prefs.themeMode == ThemeMode.AMOLED) {
+            "Not applied in AMOLED theme (pure black stays pure black)"
+        } else {
+            stringResource(R.string.dynamic_color_desc)
+        },
         checked = prefs.dynamicColor,
+        enabled = prefs.themeMode != ThemeMode.AMOLED,
         onCheckedChange = { v -> vm.updateSettings { it.setDynamicColor(v) } },
     )
     SettingsSwitchRow(
@@ -516,8 +526,30 @@ private fun LockScreenSection(vm: AppViewModel, prefs: Settings.Prefs) {
 
 @Composable
 private fun WidgetsSection() {
+    val context = LocalContext.current
     Spacer(Modifier.height(8.dp))
     SettingsBodyText(stringResource(R.string.widget_desc))
+    Spacer(Modifier.height(12.dp))
+    val widgetManager = remember {
+        android.appwidget.AppWidgetManager.getInstance(context)
+    }
+    if (widgetManager.isRequestPinAppWidgetSupported) {
+        OutlinedButton(onClick = {
+            runCatching {
+                widgetManager.requestPinAppWidget(
+                    android.content.ComponentName(
+                        context,
+                        com.sahalikhon.shirabe.widget
+                            .ShirabeWidgetProvider::class.java,
+                    ),
+                    null,
+                    null,
+                )
+            }
+        }) {
+            Text("Add widget to home screen")
+        }
+    }
 }
 
 @Composable
@@ -583,9 +615,19 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
     }
     Spacer(Modifier.height(8.dp))
 
+    if (prefs.musicSourceChoice == MusicSourceChoice.FOLDER) {
+        // Folder mode ignores the source filter below: hide the
+        // dead controls instead of letting them do nothing.
+        SettingsBodyText(
+            "Folder mode is on, so the source filter below does " +
+                "not apply. Choose \"Allow all audio\" above to use it.",
+        )
+        Spacer(Modifier.height(8.dp))
+    }
     SettingsLabel(stringResource(R.string.library_folders))
     SettingsBodyText(stringResource(R.string.library_folders_desc))
     Spacer(Modifier.height(8.dp))
+    if (prefs.musicSourceChoice != MusicSourceChoice.FOLDER) {
     SettingsChipRows(
         options = listOf(
             LibrarySource.ALL to stringResource(R.string.all),
@@ -604,6 +646,7 @@ private fun LibrarySection(vm: AppViewModel, prefs: Settings.Prefs) {
         checked = prefs.selectedFoldersOnly,
         onCheckedChange = { v -> vm.updateSettingsAndRescan { it.setSelectedFoldersOnly(v) } },
     )
+    }
 
     SettingsLabel(stringResource(R.string.chosen_folders))
     if (folders.isEmpty()) {
@@ -683,7 +726,7 @@ private fun UpdatesSection(vm: AppViewModel, prefs: Settings.Prefs) {
         onCheckedChange = { v -> vm.updateSettings { it.setAutoUpdateCheck(v) } },
     )
     Spacer(Modifier.height(8.dp))
-    SettingsBodyText(stringResource(R.string.current_version, "1.1.0"))
+    SettingsBodyText(stringResource(R.string.current_version, BuildConfig.VERSION_NAME))
     Spacer(Modifier.height(4.dp))
     SettingsBodyText(
         if (prefs.lastUpdateCheckMs > 0L) {
@@ -737,7 +780,7 @@ private fun AboutSection() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            stringResource(R.string.about_version, "1.1.0"),
+            stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1034,7 +1077,9 @@ private fun StatsSection(vm: AppViewModel, prefs: Settings.Prefs) {
         title = stringResource(R.string.anonymous_stats_toggle),
         description = stringResource(R.string.anonymous_stats_desc),
         checked = prefs.anonymousStats,
-        onCheckedChange = { v -> vm.updateSettings { it.setAnonymousStats(v) } },
+        // Turning off also purges the unsent queue; plays made
+        // while off are never uploaded later.
+        onCheckedChange = { v -> vm.setAnonymousStats(v) },
     )
     Spacer(Modifier.height(16.dp))
     OutlinedButton(onClick = { vm.go(Screen.Stats) }) {
@@ -1046,7 +1091,9 @@ private fun StatsSection(vm: AppViewModel, prefs: Settings.Prefs) {
     var resetDone by remember { mutableStateOf(false) }
     OutlinedButton(
         onClick = {
-            vm.updateSettings { it.setStatsInstallId("") }
+            // Also purges the unsent queue, so old events cannot
+            // be re-linked to the new ID.
+            vm.resetStatsInstallId()
             resetDone = true
         },
     ) {

@@ -1,14 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ backup / device-transfer rules. The settings DataStore
-     holds the YouTube sign-in cookie, so it must never leave the device. -->
+<!-- Android 12+ backup / device-transfer rules. Settings (sign-in cookie), queue, home cache,
+     database (library/stats), crash log and pending downloads
+     must never leave the device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/shirabe_settings.preferences_pb" />
+        <exclude domain="file" path="datastore/shirabe_queue.preferences_pb" />
+        <exclude domain="file" path="datastore/shirabe_home.preferences_pb" />
+        <exclude domain="database" path="shirabe.db" />
+        <exclude domain="database" path="shirabe.db-journal" />
+        <exclude domain="database" path="shirabe.db-wal" />
+        <exclude domain="database" path="shirabe.db-shm" />
+        <exclude domain="file" path="pending_downloads.json" />
+        <exclude domain="file" path="crash.log" />
+        <exclude domain="sharedpref" path="service_token.xml" />
         <exclude domain="root" path="app_webview" />
         <exclude domain="file" path="downloads" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/shirabe_settings.preferences_pb" />
+        <exclude domain="file" path="datastore/shirabe_queue.preferences_pb" />
+        <exclude domain="file" path="datastore/shirabe_home.preferences_pb" />
+        <exclude domain="database" path="shirabe.db" />
+        <exclude domain="database" path="shirabe.db-journal" />
+        <exclude domain="database" path="shirabe.db-wal" />
+        <exclude domain="database" path="shirabe.db-shm" />
+        <exclude domain="file" path="pending_downloads.json" />
+        <exclude domain="file" path="crash.log" />
+        <exclude domain="sharedpref" path="service_token.xml" />
         <exclude domain="root" path="app_webview" />
         <exclude domain="file" path="downloads" />
     </device-transfer>

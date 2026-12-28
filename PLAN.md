@@ -5,16 +5,24 @@
 - Package: `com.sahalikhon.shirabe`
 - Stack: Kotlin, Jetpack Compose, Material 3, Media3 (ExoPlayer + MediaSession), MVVM
 - License: GPL-3.0 (see `LICENSE`)
-- Reference: [Hibiki](https://github.com/paradox1905006/Hibiki) is used as a **feature reference only**.
-  All Shirabe code, text, and design are written from scratch — nothing is copied from Hibiki.
-- Principles: no account, no ads, no tracking/analytics. Library, playlists, liked songs,
+- References/credits: [Hibiki](https://github.com/paradox1905006/Hibiki),
+  Metrolist and InnerTubeX (all GPL-3.0) — player-chain, parsing and
+  InnerTube patterns adapted under GPL-3.0 and credited in README;
+  download/stream approach informed by yt-dlp (Unlicense).
+- Principles: no account required, no ads, no personal tracking.
+  Anonymous usage stats are on by default with full disclosure in
+  onboarding/Settings and an off switch anytime (see README Privacy
+  for the exact payload). Library, playlists, liked songs,
   downloads, settings, and listening history stay on the device.
 
 Features are built **in the order below**.
 
-**Status (2026-12-27):** all steps below are implemented in code (v1.0.0).
-CI compilation and phone testing are still pending — nothing is called
-"working" until the GitHub Actions build passes and Saha tests on his phone.
+**Status (2026-12-28):** v1.0.0 released 2026-12-27. v1.1.0 is a
+test build (not released) adding lyrics/similar/SponsorBlock/
+JioSaavn fallback, download persistence, crossfade/gapless and the
+disclosed anonymous stats above, plus the QA fixes listed in
+PROGRESS.md. Nothing is called "working" until the GitHub Actions
+build passes and Saha tests on his phone.
 
 ---
 
@@ -32,7 +40,8 @@ CI compilation and phone testing are still pending — nothing is called
 ## Step 2 — Music source: our own InnerTube client ✅ decided
 
 Source decided by Saha (2026-12-27): **our own InnerTube client** for YouTube Music,
-written from scratch for Shirabe (no code copied from Hibiki or any other app).
+written for Shirabe, with request/response shapes adapted from
+InnerTubeX (GPL-3.0, credited in README).
 
 - InnerTube client: search, home/browse, album/artist pages, song metadata,
   stream URL resolution (player endpoint), related/autoplay queue

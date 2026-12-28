@@ -376,9 +376,7 @@ fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
 }
 
 @Composable
-fun LoadingOrError(vm: AppViewModel) {
-    val loading by vm.loading.collectAsState()
-    val error by vm.error.collectAsState()
+fun LoadingOrError(loading: Boolean, error: String?) {
     if (loading) {
         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -623,12 +621,19 @@ fun ArtistCard(vm: AppViewModel, artist: ArtistItem) {
 }
 
 @Composable
-fun SectionTitle(text: String) {
+fun SectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        modifier = modifier.padding(
+            start = horizontalPadding, end = horizontalPadding,
+            top = 20.dp, bottom = 8.dp,
+        ),
     )
 }
 
@@ -642,7 +647,9 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(shelf.albums, key = { it.id }) { AlbumCard(vm, it) }
+            itemsIndexed(
+                shelf.albums, key = { index, a -> "$index-${a.id}" },
+            ) { _, album -> AlbumCard(vm, album) }
         }
     }
     if (shelf.artists.isNotEmpty()) {
@@ -650,7 +657,9 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(shelf.artists, key = { it.id }) { ArtistCard(vm, it) }
+            itemsIndexed(
+                shelf.artists, key = { index, a -> "$index-${a.id}" },
+            ) { _, artist -> ArtistCard(vm, artist) }
         }
     }
     shelf.songs.forEachIndexed { index, song ->
@@ -707,7 +716,7 @@ fun HomeScreen(vm: AppViewModel) {
     val history by vm.history.collectAsState()
     val homeLoading by vm.homeLoading.collectAsState()
     val prefs by vm.prefs.collectAsState()
-    var guestDismissed by rememberSaveable { mutableStateOf(false) }
+    val guestDismissed = prefs.signInCardDismissed
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
@@ -742,7 +751,8 @@ fun HomeScreen(vm: AppViewModel) {
                 )
             }
         }
-        LoadingOrError(vm)
+        val homeError by vm.homeError.collectAsState()
+        LoadingOrError(loading = false, error = homeError)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Card(
@@ -797,7 +807,10 @@ fun HomeScreen(vm: AppViewModel) {
                         leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
                     )
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { vm.loadHome() }) {
+                    IconButton(
+                        onClick = { vm.loadHome() },
+                        enabled = !homeLoading,
+                    ) {
                         Icon(
                             Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.refresh),
@@ -863,7 +876,13 @@ fun HomeScreen(vm: AppViewModel) {
                                 Button(onClick = { vm.go(Screen.SignIn) }) {
                                     Text(stringResource(R.string.sign_in))
                                 }
-                                TextButton(onClick = { guestDismissed = true }) {
+                                TextButton(
+                                    onClick = {
+                                        vm.updateSettings {
+                                            it.setSignInCardDismissed(true)
+                                        }
+                                    },
+                                ) {
                                     Text(stringResource(R.string.browse_as_guest))
                                 }
                             }
@@ -874,12 +893,16 @@ fun HomeScreen(vm: AppViewModel) {
             if (history.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.recent)) }
                 val recent = history.take(10).map { it.toSong() }
-                itemsIndexed(recent, key = { _, s -> "recent-" + s.id }) { index, song ->
+                itemsIndexed(
+                    recent, key = { index, s -> "recent-$index-${s.id}" },
+                ) { index, song ->
                     SongRow(vm, song, onClick = { vm.playSongs(recent, index) })
                 }
             }
-            shelves.forEach { shelf ->
-                item(key = "shelf-" + shelf.title) { ShelfSection(vm, shelf) }
+            shelves.forEachIndexed { shelfIndex, shelf ->
+                item(key = "shelf-$shelfIndex-" + shelf.title) {
+                    ShelfSection(vm, shelf)
+                }
             }
             if (homeLoading && shelves.isEmpty() && history.isEmpty()) {
                 item { HomeSkeleton() }
@@ -916,7 +939,9 @@ fun SearchScreen(vm: AppViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val results by vm.searchResults.collectAsState()
     val suggestions by vm.suggestions.collectAsState()
-    val loading by vm.loading.collectAsState()
+    val loading by vm.searchLoading.collectAsState()
+    val searchError by vm.searchError.collectAsState()
+    val searchedQuery by vm.searchedQuery.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -929,7 +954,7 @@ fun SearchScreen(vm: AppViewModel) {
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = ""; vm.suggest("") }) {
+                    IconButton(onClick = { query = ""; vm.clearSearch() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Clear")
                     }
                 }
@@ -947,7 +972,10 @@ fun SearchScreen(vm: AppViewModel) {
         )
         if (suggestions.isNotEmpty()) {
             LazyColumn {
-                items(suggestions) { suggestion ->
+                itemsIndexed(
+                    suggestions,
+                    key = { index, s -> "$index-$s" },
+                ) { _, suggestion ->
                     ListItem(
                         modifier = Modifier.clickable {
                             query = suggestion
@@ -960,7 +988,7 @@ fun SearchScreen(vm: AppViewModel) {
             }
             return@Column
         }
-        LoadingOrError(vm)
+        LoadingOrError(loading = loading, error = searchError)
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.songs)) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.albums)) })
@@ -972,7 +1000,9 @@ fun SearchScreen(vm: AppViewModel) {
                 1 -> results.albums.isEmpty()
                 else -> results.artists.isEmpty()
             }
-            if (tabEmpty && query.isNotBlank() && !loading) {
+            if (tabEmpty && searchedQuery.isNotBlank() && !loading &&
+                searchError == null
+            ) {
                 item {
                     Column(
                         Modifier
@@ -980,19 +1010,26 @@ fun SearchScreen(vm: AppViewModel) {
                             .padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("No results for \"$query\"")
+                        Text("No results for \"$searchedQuery\"")
                         Spacer(Modifier.height(12.dp))
-                        OutlinedButton(onClick = { vm.search(query) }) {
+                        OutlinedButton(
+                            onClick = { vm.search(searchedQuery) },
+                            enabled = !loading,
+                        ) {
                             Text(stringResource(R.string.retry))
                         }
                     }
                 }
             }
             when (tab) {
-                0 -> itemsIndexed(results.songs, key = { _, s -> s.id }) { index, song ->
+                0 -> itemsIndexed(
+                    results.songs, key = { index, s -> "$index-${s.id}" },
+                ) { index, song ->
                     SongRow(vm, song, onClick = { vm.playSongs(results.songs, index) })
                 }
-                1 -> items(results.albums, key = { it.id }) { album ->
+                1 -> itemsIndexed(
+                    results.albums, key = { index, a -> "$index-${a.id}" },
+                ) { _, album ->
                     ListItem(
                         modifier = Modifier.clickable { vm.openAlbum(album.id) },
                         leadingContent = {
@@ -1019,7 +1056,9 @@ fun SearchScreen(vm: AppViewModel) {
                         },
                     )
                 }
-                else -> items(results.artists, key = { it.id }) { artist ->
+                else -> itemsIndexed(
+                    results.artists, key = { index, a -> "$index-${a.id}" },
+                ) { _, artist ->
                     ListItem(
                         modifier = Modifier.clickable { vm.openArtist(artist.id) },
                         leadingContent = {
@@ -1072,8 +1111,10 @@ fun LibraryScreen(vm: AppViewModel) {
     }
     // Per-visit only: a denial must not suppress asking again on the
     // next Library visit (that hid phone songs for good).
-    var permissionDenied by remember { mutableStateOf(false) }
-    var askedThisVisit by remember { mutableStateOf(false) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    // Ask once per activity session (saveable across rotation and
+    // tab switches), never on every Library visit.
+    var askedThisVisit by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -1412,10 +1453,35 @@ fun LibraryScreen(vm: AppViewModel) {
                     }
                 }
             }
-            itemsIndexed(songs, key = { _, s -> "lib-" + s.id }) { index, song ->
+            itemsIndexed(
+                songs, key = { index, s -> "lib-$index-${s.id}" },
+            ) { index, song ->
                 SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
             }
-            if (songs.isEmpty()) {
+            val noFoldersChosen = source == 1 &&
+                (prefs.selectedFoldersOnly ||
+                    prefs.librarySource ==
+                    com.sahalikhon.shirabe.data.LibrarySource.FOLDERS) &&
+                prefs.libraryFolders.lines().none { it.isNotBlank() } &&
+                prefs.onboardingFolderUri.isBlank()
+            if (noFoldersChosen) {
+                item {
+                    Column(
+                        Modifier.padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            "No folders chosen yet. Pick a folder in " +
+                                "Settings > Library to see its songs here.",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = { vm.go(Screen.Settings) }) {
+                            Text(stringResource(R.string.nav_settings))
+                        }
+                    }
+                }
+            }
+            if (songs.isEmpty() && !noFoldersChosen) {
                 item {
                     Column(
                         Modifier.padding(32.dp),
@@ -1476,7 +1542,10 @@ fun LibraryScreen(vm: AppViewModel) {
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(savedAlbums, key = { it.id }) { album ->
+                        itemsIndexed(
+                            savedAlbums,
+                            key = { index, a -> "$index-${a.id}" },
+                        ) { _, album ->
                             AlbumCard(
                                 vm,
                                 AlbumItem(album.id, album.title, album.artist, album.year, album.artworkUrl),
@@ -1492,7 +1561,10 @@ fun LibraryScreen(vm: AppViewModel) {
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(followed, key = { it.id }) { artist ->
+                        itemsIndexed(
+                            followed,
+                            key = { index, a -> "$index-${a.id}" },
+                        ) { _, artist ->
                             ArtistCard(vm, ArtistItem(artist.id, artist.name, artist.artworkUrl))
                         }
                     }
@@ -1658,7 +1730,9 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
             )
         }
         LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+            itemsIndexed(
+                songs, key = { index, s -> "$index-${s.id}" },
+            ) { index, song ->
                 if (editMode) {
                     ListItem(
                         leadingContent = {
@@ -1723,13 +1797,15 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
     val savedAlbums by vm.savedAlbums.collectAsState()
     val saved = savedAlbums.any { it.id == albumId }
 
+    val albumLoading by vm.albumLoading.collectAsState()
+    val albumError by vm.albumError.collectAsState()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(page?.album?.title ?: "Album", vm)
-        LoadingOrError(vm)
+        LoadingOrError(loading = albumLoading, error = albumError)
         val current = page
         if (current == null) {
-            val loadError by vm.error.collectAsState()
-            val loadingNow by vm.loading.collectAsState()
+            val loadError = albumError
+            val loadingNow = albumLoading
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (loadError != null && !loadingNow) {
                     Button(onClick = { vm.openAlbum(albumId, navigate = false) }) {
@@ -1790,7 +1866,18 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
                     }
                 }
             }
-            itemsIndexed(current.songs, key = { _, s -> s.id }) { index, song ->
+            if (current.songs.isEmpty() && !albumLoading) {
+                item {
+                    Text(
+                        "No songs found for this album.",
+                        modifier = Modifier.padding(32.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            itemsIndexed(
+                current.songs, key = { index, s -> "$index-${s.id}" },
+            ) { index, song ->
                 SongRow(vm, song, onClick = { vm.playSongs(current.songs, index) })
             }
             item { Spacer(Modifier.height(24.dp)) }
@@ -1804,13 +1891,15 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
     val followed by vm.followedArtists.collectAsState()
     val isFollowing = followed.any { it.id == artistId }
 
+    val artistLoading by vm.artistLoading.collectAsState()
+    val artistError by vm.artistError.collectAsState()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(page?.artist?.name ?: "Artist", vm)
-        LoadingOrError(vm)
+        LoadingOrError(loading = artistLoading, error = artistError)
         val current = page
         if (current == null) {
-            val loadError by vm.error.collectAsState()
-            val loadingNow by vm.loading.collectAsState()
+            val loadError = artistError
+            val loadingNow = artistLoading
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (loadError != null && !loadingNow) {
                     Button(onClick = { vm.openArtist(artistId, navigate = false) }) {
@@ -1865,9 +1954,22 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
                     }
                 }
             }
+            if (current.topSongs.isEmpty() && current.albums.isEmpty() &&
+                !artistLoading
+            ) {
+                item {
+                    Text(
+                        "No songs or albums found for this artist.",
+                        modifier = Modifier.padding(32.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (current.topSongs.isNotEmpty()) {
                 item { SectionTitle("Top songs") }
-                itemsIndexed(current.topSongs, key = { _, s -> s.id }) { index, song ->
+                itemsIndexed(
+                    current.topSongs, key = { index, s -> "$index-${s.id}" },
+                ) { index, song ->
                     SongRow(vm, song, onClick = { vm.playSongs(current.topSongs, index) })
                 }
             }
@@ -1878,7 +1980,9 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(current.albums, key = { it.id }) { AlbumCard(vm, it) }
+                        itemsIndexed(
+                        current.albums, key = { index, a -> "$index-${a.id}" },
+                    ) { _, album -> AlbumCard(vm, album) }
                     }
                 }
             }
@@ -1897,6 +2001,7 @@ fun DownloadsScreen(vm: AppViewModel) {
         storageBytes = runCatching { DownloadManager.storageUsed(context) }.getOrDefault(0L)
     }
     val songs = downloaded.map { it.toSong() }
+    var deleteTarget by remember { mutableStateOf<Song?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(stringResource(R.string.downloads), vm)
@@ -1920,14 +2025,25 @@ fun DownloadsScreen(vm: AppViewModel) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (item.state == "Downloading") {
-                                TextButton(onClick = { DownloadManager.pause(item.songId) }) {
-                                    Text("Pause")
-                                }
-                            } else {
-                                TextButton(onClick = { vm.resumeDownload(item.songId, item.title) }) {
-                                    Text("Resume")
-                                }
+                            when (item.state) {
+                                "Downloading" -> TextButton(
+                                    onClick = {
+                                        DownloadManager.pause(item.songId)
+                                    },
+                                ) { Text("Pause") }
+                                // Waiting resumes by itself on Wi-Fi;
+                                // a Resume button would only re-queue.
+                                "Waiting for Wi-Fi" -> Text(
+                                    "Auto-resume on Wi-Fi",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme
+                                        .colorScheme.onSurfaceVariant,
+                                )
+                                else -> TextButton(
+                                    onClick = {
+                                        vm.resumeDownload(item.songId, item.title)
+                                    },
+                                ) { Text("Resume") }
                             }
                             TextButton(onClick = { DownloadManager.cancel(context, item.songId) }) {
                                 Text("Cancel")
@@ -1942,12 +2058,14 @@ fun DownloadsScreen(vm: AppViewModel) {
             }
             if (songs.isNotEmpty()) {
                 item { SectionTitle("Downloaded") }
-                itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                itemsIndexed(
+                    songs, key = { index, s -> "$index-${s.id}" },
+                ) { index, song ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
                         }
-                        IconButton(onClick = { vm.deleteDownload(song) }) {
+                        IconButton(onClick = { deleteTarget = song }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete download")
                         }
                     }
@@ -1962,6 +2080,29 @@ fun DownloadsScreen(vm: AppViewModel) {
                 }
             }
         }
+    }
+    deleteTarget?.let { song ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete download?") },
+            text = {
+                Text(
+                    "\"${song.title}\" will be removed from this phone. " +
+                        "You can download it again later.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteDownload(song)
+                    deleteTarget = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 

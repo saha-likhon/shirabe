@@ -14,6 +14,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Update
 import com.sahalikhon.shirabe.data.Song
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "songs")
@@ -107,6 +108,9 @@ data class PlayEventEntity(
     val sent: Boolean = false,
     val seeded: Boolean = false,
     val attempts: Int = 0,
+    /** Client-generated idempotency key, sent with the event so a
+     *  retried upload can never double-count on the server. */
+    val eventUuid: String = UUID.randomUUID().toString(),
 )
 
 data class TopSongRow(
@@ -264,6 +268,14 @@ interface ShirabeDao {
     @Query("UPDATE play_events SET attempts = attempts + 1 WHERE id IN (:ids)")
     suspend fun bumpPlayEventAttempts(ids: List<Long>)
 
+    @Query("UPDATE play_events SET eventUuid = :uuid WHERE id = :id")
+    suspend fun setPlayEventUuid(id: Long, uuid: String)
+
+    /** Purge the upload queue (stats turned off / ID reset): rows stay
+     *  for local Your Stats but are marked sent, so they never upload. */
+    @Query("UPDATE play_events SET sent = 1 WHERE sent = 0 AND seeded = 0")
+    suspend fun purgeUnsentPlayEvents()
+
     /** Give up on events the server keeps rejecting / never accepts. */
     @Query("UPDATE play_events SET sent = 1 WHERE sent = 0 AND attempts >= :maxAttempts")
     suspend fun dropStalePlayEvents(maxAttempts: Int)
@@ -295,7 +307,7 @@ interface ShirabeDao {
         SavedAlbumEntity::class, FollowedArtistEntity::class, LyricsEntity::class,
         PlayEventEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class ShirabeDb : RoomDatabase() {
@@ -307,7 +319,7 @@ abstract class ShirabeDb : RoomDatabase() {
         fun get(context: Context): ShirabeDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, ShirabeDb::class.java, "shirabe.db",
-            ).addMigrations(MIGRATION_1_2)
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 // Destructive fallback only for unknown future paths;
                 // 1 -> 2 above preserves library, likes and downloads.
                 .fallbackToDestructiveMigration().build().also { instance = it }
@@ -326,6 +338,16 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                 "`listenedSec` INTEGER NOT NULL, `plays` INTEGER NOT NULL, " +
                 "`finalized` INTEGER NOT NULL, `sent` INTEGER NOT NULL, " +
                 "`seeded` INTEGER NOT NULL, `attempts` INTEGER NOT NULL)",
+        )
+    }
+}
+
+/** v3: play_events.eventUuid idempotency key. Additive only. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `eventUuid` " +
+                "TEXT NOT NULL DEFAULT ''",
         )
     }
 }

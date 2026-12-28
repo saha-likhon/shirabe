@@ -35,13 +35,14 @@ import com.sahalikhon.shirabe.ui.AppViewModel
 fun StatsScreen(vm: AppViewModel) {
     val stats by vm.playStats.collectAsState()
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(stringResource(R.string.your_stats), vm)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
         Text(
             stringResource(R.string.your_stats),
             style = MaterialTheme.typography.headlineMedium,
@@ -104,7 +105,11 @@ fun StatsScreen(vm: AppViewModel) {
         }
 
         if (stats.topSongs.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.stats_top_songs))
+            // Parent column already pads 16dp: no double padding.
+            SectionTitle(
+                stringResource(R.string.stats_top_songs),
+                horizontalPadding = 0.dp,
+            )
             stats.topSongs.forEachIndexed { index, song ->
                 StatRow(
                     rank = index + 1,
@@ -119,7 +124,10 @@ fun StatsScreen(vm: AppViewModel) {
         }
 
         if (stats.topArtists.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.stats_top_artists))
+            SectionTitle(
+                stringResource(R.string.stats_top_artists),
+                horizontalPadding = 0.dp,
+            )
             stats.topArtists.forEachIndexed { index, artist ->
                 StatRow(
                     rank = index + 1,
@@ -134,6 +142,7 @@ fun StatsScreen(vm: AppViewModel) {
         }
 
         Spacer(Modifier.height(32.dp))
+        }
     }
 }
 
@@ -178,6 +187,10 @@ private fun StatRow(rank: Int, title: String, subtitle: String, trailing: String
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
+            // Fixed rank column so titles align for 1..10.
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .fillMaxWidth(0.08f),
         )
         Column(Modifier.weight(1f)) {
             Text(

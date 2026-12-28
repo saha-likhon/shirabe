@@ -1,7 +1,12 @@
 // Shirabe stats backend — Cloudflare Worker (module syntax) + D1.
 //
-// Privacy: anonymous install IDs and song-play events only. This code
-// never reads, logs, or stores IP addresses, names, or email addresses.
+// Privacy: anonymous install IDs and song-play events only. Each
+// event carries a random install ID, a random per-event UUID
+// (idempotency key), song ID ("local" for device songs), song title
+// and artist (including device songs), the exact start timestamp,
+// and listened seconds, plus app/Android version and locale country.
+// This code never reads, logs, or stores IP addresses, names, or
+// email addresses.
 // All SQL uses prepared statements with bound parameters.
 //
 // Day boundaries are UTC everywhere (events.day, daily series,
@@ -51,9 +56,55 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+// ------------------------------------------------------------ migration
+// Idempotency migration, applied lazily once per isolate so a plain
+// Worker redeploy upgrades the live D1 database in place: an
+// event_uuid column, a partial unique index on it, and a trigger
+// that maintains song_plays only for rows actually inserted (so
+// INSERT OR IGNORE retries cannot double-count the aggregate).
+let migrationPromise = null;
+function ensureMigrated(env) {
+  if (!migrationPromise) {
+    migrationPromise = (async () => {
+      try {
+        await env.DB.prepare(
+          'ALTER TABLE events ADD COLUMN event_uuid TEXT'
+        ).run();
+      } catch {
+        // Column already exists.
+      }
+      await env.DB.batch([
+        env.DB.prepare(
+          `CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_uuid
+           ON events (event_uuid)
+           WHERE event_uuid IS NOT NULL AND event_uuid <> ''`
+        ),
+        env.DB.prepare(
+          `CREATE TRIGGER IF NOT EXISTS trg_events_song_plays
+           AFTER INSERT ON events BEGIN
+             INSERT INTO song_plays
+               (song_id, title, artist, plays, listening_sec, last_played)
+             VALUES (NEW.song_id, NEW.title, NEW.artist, 1,
+                     NEW.listened_sec, NEW.started_at)
+             ON CONFLICT (song_id, title, artist) DO UPDATE SET
+               plays = plays + 1,
+               listening_sec = listening_sec + excluded.listening_sec,
+               last_played = MAX(last_played, excluded.last_played);
+           END`
+        ),
+      ]);
+    })().catch((err) => {
+      migrationPromise = null;
+      throw err;
+    });
+  }
+  return migrationPromise;
+}
+
 // ------------------------------------------------------------ POST events
 
 async function handleEvents(request, env) {
+  await ensureMigrated(env);
   const contentLength = Number(request.headers.get('Content-Length') || 0);
   if (contentLength > MAX_BODY_BYTES) {
     return json({ ok: false, error: 'body_too_large' }, 413);
@@ -105,6 +156,7 @@ async function handleEvents(request, env) {
   const earliest = now - 90 * DAY_MS;
   const latest = now + DAY_MS;
   const accepted = [];
+  const seenUuids = new Set();
   for (const ev of body.events) {
     if (!ev || typeof ev !== 'object') continue;
     const songId = str(ev.songId, 100);
@@ -115,7 +167,19 @@ async function handleEvents(request, env) {
     if (typeof ev.startedAt !== 'number' || !Number.isFinite(ev.startedAt)) continue;
     const startedAt = Math.trunc(ev.startedAt);
     if (startedAt < earliest || startedAt > latest) continue; // reject, don't clamp
-    accepted.push({ songId, title, artist, startedAt, listenedSec: ev.listenedSec });
+    // Idempotency key: a UUID-ish token. Invalid/missing keys are
+    // stored as NULL (legacy clients), valid ones dedupe retries.
+    let eventUuid = null;
+    if (typeof ev.eventUuid === 'string' &&
+        /^[A-Za-z0-9_-]{8,64}$/.test(ev.eventUuid)) {
+      eventUuid = ev.eventUuid;
+      if (seenUuids.has(eventUuid)) continue; // duplicate in batch
+      seenUuids.add(eventUuid);
+    }
+    accepted.push({
+      songId, title, artist, startedAt,
+      listenedSec: ev.listenedSec, eventUuid,
+    });
   }
 
   const statements = [
@@ -131,29 +195,34 @@ async function handleEvents(request, env) {
   ];
 
   for (const ev of accepted) {
+    // INSERT OR IGNORE + the song_plays trigger: a retried batch
+    // (same event UUIDs) inserts nothing and counts nothing twice.
     statements.push(
       env.DB.prepare(
-        `INSERT INTO events (install_id, song_id, title, artist, started_at, listened_sec, day)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
-      ).bind(installId, ev.songId, ev.title, ev.artist, ev.startedAt, ev.listenedSec, utcDay(ev.startedAt)),
-      env.DB.prepare(
-        `INSERT INTO song_plays (song_id, title, artist, plays, listening_sec, last_played)
-         VALUES (?1, ?2, ?3, 1, ?4, ?5)
-         ON CONFLICT (song_id, title, artist) DO UPDATE SET
-           plays = plays + 1,
-           listening_sec = listening_sec + excluded.listening_sec,
-           last_played = MAX(last_played, excluded.last_played)`
-      ).bind(ev.songId, ev.title, ev.artist, ev.listenedSec, ev.startedAt)
+        `INSERT OR IGNORE INTO events
+           (install_id, song_id, title, artist, started_at,
+            listened_sec, day, event_uuid)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+      ).bind(
+        installId, ev.songId, ev.title, ev.artist, ev.startedAt,
+        ev.listenedSec, utcDay(ev.startedAt), ev.eventUuid,
+      )
     );
   }
 
-  // Chunk batches so a full 200-event request (401 statements) stays
-  // well within D1 batch limits.
+  // Chunk batches so a full 200-event request stays well within
+  // D1 batch limits. `accepted` counts rows actually inserted
+  // (statement 0 is the installs upsert, skipped here).
+  let inserted = 0;
   for (let i = 0; i < statements.length; i += 100) {
-    await env.DB.batch(statements.slice(i, i + 100));
+    const results = await env.DB.batch(statements.slice(i, i + 100));
+    results.forEach((result, index) => {
+      if (i + index === 0) return;
+      inserted += result?.meta?.changes ?? 0;
+    });
   }
 
-  return json({ ok: true, accepted: accepted.length });
+  return json({ ok: true, accepted: inserted });
 }
 
 // ----------------------------------------------------------- GET summary

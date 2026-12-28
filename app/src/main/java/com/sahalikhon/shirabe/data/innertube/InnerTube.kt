@@ -10,6 +10,7 @@ import com.sahalikhon.shirabe.data.Song
 import android.content.Context
 import android.util.Log
 import com.sahalikhon.shirabe.data.StreamInfo
+import com.sahalikhon.shirabe.data.httpsOnlyUrl
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -29,8 +30,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -58,6 +57,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
  */
 /** Why stream resolution failed, so the UI can say something useful. */
 enum class StreamError { NETWORK, UNPLAYABLE, CIPHERED_ONLY, NO_FORMAT }
+
+/** Transport/HTTP failure, distinct from a successful-but-empty
+ *  response: the UI must say "you're offline", not "no results". */
+class OfflineException(message: String = "Network unavailable") :
+    Exception(message)
+
+/** Safe string read: any non-primitive shape yields null, never throws. */
+private fun JsonElement?.str(): String? =
+    (this as? JsonPrimitive)?.contentOrNull
 
 /** Typed stream-resolution result (success carries the playable stream). */
 sealed interface StreamResult {
@@ -94,9 +102,11 @@ class InnerTube(
      */
     suspend fun home(): List<Shelf> {
         if (cachedVisitorData.isBlank()) refreshVisitorData()
-        val shelves = browseShelves("FEmusic_home").toMutableList()
+        val (homeShelves, homeFailed) = browseShelves("FEmusic_home")
+        val shelves = homeShelves.toMutableList()
         if (shelves.sumOf { it.songs.size } == 0) {
-            val charts = browseShelves("FEmusic_charts")
+            val (charts, chartsFailed) = browseShelves("FEmusic_charts")
+            if (homeFailed && chartsFailed) throw OfflineException()
             val known = shelves.map { it.title }.toSet()
             shelves.addAll(charts.filter { it.title !in known })
         }
@@ -109,9 +119,12 @@ class InnerTube(
         return shelves
     }
 
-    private suspend fun browseShelves(browseId: String): List<Shelf> {
+    /** Shelves + whether the request itself failed (offline/HTTP). */
+    private suspend fun browseShelves(
+        browseId: String,
+    ): Pair<List<Shelf>, Boolean> {
         val root = post("browse", buildJsonObject { put("browseId", browseId) })
-            ?: return emptyList()
+            ?: return emptyList<Shelf>() to true
         var shelves = parseShelves(root)
         if (shelves.isEmpty()) {
             // One continuation page, bounded (signed-out continuation is
@@ -120,24 +133,24 @@ class InnerTube(
                 ?.let { section ->
                     ((section["continuations"] as? JsonArray)
                         ?.firstOrNull() as? JsonObject)
-                        ?.get("nextContinuationData")?.jsonObject
-                        ?.get("continuation")?.jsonPrimitive?.contentOrNull
+                        ?.get("nextContinuationData") as? JsonObject
+                        ?.get("continuation").str()
                 }
             if (!token.isNullOrBlank()) {
                 post("browse", buildJsonObject { put("continuation", token) })
                     ?.let { shelves = parseShelves(it) }
             }
         }
-        return shelves
+        return shelves to false
     }
 
     private fun parseShelves(root: JsonObject): List<Shelf> {
         val shelves = mutableListOf<Shelf>()
         walk(root) { obj ->
-            val shelf = obj["musicCarouselShelfRenderer"]?.jsonObject
-                ?: obj["musicImmersiveCarouselShelfRenderer"]?.jsonObject
-                ?: obj["musicShelfRenderer"]?.jsonObject
-                ?: obj["musicCardShelfRenderer"]?.jsonObject
+            val shelf = obj["musicCarouselShelfRenderer"] as? JsonObject
+                ?: obj["musicImmersiveCarouselShelfRenderer"] as? JsonObject
+                ?: obj["musicShelfRenderer"] as? JsonObject
+                ?: obj["musicCardShelfRenderer"] as? JsonObject
                 ?: return@walk
             val title = shelf["header"]?.let { runsText(findFirst(it, "title")) }
                 ?: runsText(shelf["title"])
@@ -180,16 +193,21 @@ class InnerTube(
      */
     suspend fun search(query: String): SearchResults {
         if (query.isBlank()) return SearchResults()
-        val (songs, albums, artists) = coroutineScope {
-            val s = async { searchFiltered(query, PARAM_SONGS).first }
-            val a = async { searchFiltered(query, PARAM_ALBUMS).second }
-            val r = async { searchFiltered(query, PARAM_ARTISTS).third }
-            Triple(s.await(), a.await(), r.await())
+        val filtered = coroutineScope {
+            val s = async { searchFiltered(query, PARAM_SONGS) }
+            val a = async { searchFiltered(query, PARAM_ALBUMS) }
+            val r = async { searchFiltered(query, PARAM_ARTISTS) }
+            listOf(s.await(), a.await(), r.await())
         }
+        val songs = filtered[0].first.first
+        val albums = filtered[1].first.second
+        val artists = filtered[2].first.third
         if (songs.isNotEmpty() && albums.isNotEmpty() && artists.isNotEmpty()) {
             return SearchResults(songs, albums, artists)
         }
-        val all = searchFiltered(query, null)
+        val (all, allFailed) = searchFiltered(query, null)
+        // Every request failed: offline, not "no results".
+        if (allFailed && filtered.all { it.second }) throw OfflineException()
         return SearchResults(
             songs = songs.ifEmpty { all.first },
             albums = albums.ifEmpty { all.second },
@@ -200,14 +218,16 @@ class InnerTube(
     private suspend fun searchFiltered(
         query: String,
         params: String?,
-    ): Triple<List<Song>, List<AlbumItem>, List<ArtistItem>> {
+    ): Pair<Triple<List<Song>, List<AlbumItem>, List<ArtistItem>>, Boolean> {
         val root = post(
             "search",
             buildJsonObject {
                 put("query", query)
                 if (params != null) put("params", params)
             },
-        ) ?: return Triple(emptyList(), emptyList(), emptyList())
+        ) ?: return Triple(
+            emptyList<Song>(), emptyList<AlbumItem>(), emptyList<ArtistItem>(),
+        ) to true
         val songs = mutableListOf<Song>()
         val albums = mutableListOf<AlbumItem>()
         val artists = mutableListOf<ArtistItem>()
@@ -232,7 +252,7 @@ class InnerTube(
             songs.distinctBy { it.id },
             albums.distinctBy { it.id },
             artists.distinctBy { it.id },
-        )
+        ) to false
     }
 
     suspend fun suggestions(query: String): List<String> {
@@ -243,7 +263,7 @@ class InnerTube(
         ) ?: return emptyList()
         val out = mutableListOf<String>()
         walk(root) { obj ->
-            val renderer = obj["searchSuggestionRenderer"]?.jsonObject ?: return@walk
+            val renderer = obj["searchSuggestionRenderer"] as? JsonObject ?: return@walk
             runsText(renderer["suggestion"])?.let { out.add(it) }
         }
         return out.distinct()
@@ -251,7 +271,7 @@ class InnerTube(
 
     suspend fun album(browseId: String): AlbumPage {
         val root = post("browse", buildJsonObject { put("browseId", browseId) })
-            ?: return AlbumPage(AlbumItem(browseId, "Album", ""), emptyList())
+            ?: throw OfflineException()
         val songs = mutableListOf<Song>()
         walk(root) { item -> parseListItem(item)?.let { songs.add(it) } }
         val header = findFirst(root, "musicDetailHeaderRenderer")
@@ -272,7 +292,7 @@ class InnerTube(
 
     suspend fun artist(browseId: String): ArtistPage {
         val root = post("browse", buildJsonObject { put("browseId", browseId) })
-            ?: return ArtistPage(ArtistItem(browseId, "Artist"), emptyList(), emptyList())
+            ?: throw OfflineException()
         val header = findFirst(root, "musicImmersiveHeaderRenderer")
             ?: findFirst(root, "musicVisualHeaderRenderer")
             ?: findFirst(root, "musicDetailHeaderRenderer")
@@ -303,8 +323,8 @@ class InnerTube(
         ) ?: return emptyList()
         val songs = mutableListOf<Song>()
         walk(root) { obj ->
-            val renderer = obj["playlistPanelVideoRenderer"]?.jsonObject ?: return@walk
-            val id = renderer["videoId"]?.jsonPrimitive?.contentOrNull ?: return@walk
+            val renderer = obj["playlistPanelVideoRenderer"] as? JsonObject ?: return@walk
+            val id = renderer["videoId"].str() ?: return@walk
             val title = runsText(renderer["title"]) ?: return@walk
             val byline = runsText(renderer["longBylineText"]) ?: ""
             songs.add(
@@ -364,7 +384,7 @@ class InnerTube(
             if (result is StreamResult.Success) {
                 streamCache[key] = CachedStream(
                     result.info,
-                    System.currentTimeMillis() + expiryMs(result.info.url),
+                    System.currentTimeMillis() + expiryMs(result.info),
                 )
             }
             return result
@@ -385,7 +405,7 @@ class InnerTube(
                     }
                     streamCache[key] = CachedStream(
                         result.info,
-                        now + expiryMs(result.info.url),
+                        now + expiryMs(result.info),
                     )
                     failureCache.remove(key)
                 }
@@ -445,7 +465,19 @@ class InnerTube(
             var tries = 0
             while (tries < 2) {
                 tries++
-                when (val outcome = streamWithClient(videoId, video, client, visitorOverride)) {
+                // Per-client isolation: a parse/shape crash in one
+                // client must fail that client, not the whole chain.
+                val outcome = try {
+                    streamWithClient(videoId, video, client, visitorOverride)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    ClientOutcome.Failed(
+                        StreamError.NO_FORMAT,
+                        "client error: ${error.javaClass.simpleName}",
+                    )
+                }
+                when (outcome) {
                     is ClientOutcome.Ok -> {
                         Log.i(TAG, "stream $videoId via $label")
                         return outcome.info
@@ -487,10 +519,10 @@ class InnerTube(
         // Metrolist/InnerTubeX's primary signed-out profile.
         attempt(CLIENT_VISIONOS_01)?.let { return StreamResult.Success(it) }
         attempt(CLIENT_VISIONOS)?.let { return StreamResult.Success(it) }
-        if (reasons.any {
-                it.contains("LOGIN_REQUIRED") || it.contains("UNPLAYABLE")
-            }
-        ) {
+        // Rotate the visitor ONLY on a bot-check refusal. Other
+        // failures (unplayable, ciphered, network) say nothing about
+        // the visitor, and rotating then just burns a good one.
+        if (reasons.any { it.contains("LOGIN_REQUIRED") }) {
             // Visitor-cohort refusal: about one visitor in four is
             // refused by a tokenless client. Rotate through fresh
             // sw.js_data visitors (up to 3); keep an accepted one.
@@ -506,9 +538,14 @@ class InnerTube(
                     return StreamResult.Success(info)
                 }
             }
-            val fresh = refreshVisitorData(force = true)
-            if (fresh.isNotBlank()) {
-                attempt(CLIENT_VISIONOS, "VISIONOS(retry)")?.let {
+            val fresh = refreshVisitorData(force = true, persist = false)
+            if (fresh.isNotBlank() && fresh != cachedVisitorData) {
+                attempt(
+                    CLIENT_VISIONOS, "VISIONOS(retry)", visitorOverride = fresh,
+                )?.let {
+                    // Only an accepted visitor replaces the stored one.
+                    cachedVisitorData = fresh
+                    runCatching { visitorDataSave(fresh) }
                     return StreamResult.Success(it)
                 }
             }
@@ -555,15 +592,29 @@ class InnerTube(
     private val failureCache = ConcurrentHashMap<String, Pair<StreamResult.Failure, Long>>()
     private val inFlight = mutableMapOf<String, Deferred<StreamResult>>()
 
-    /** Stream URLs carry an `expire` epoch; refresh a bit before it. */
-    private fun expiryMs(url: String): Long {
+    /**
+     * How long a resolved stream may be cached. HLS manifests carry
+     * short-lived segment URLs, so they get a short TTL whatever the
+     * manifest URL claims. Direct URLs carry an `expire` epoch (query
+     * or path); an already-expired URL is never cached (0), and the
+     * safety margin keeps a cached URL from dying mid-song.
+     */
+    private fun expiryMs(info: StreamInfo): Long {
+        val url = info.url
+        if (url.contains(".m3u8") || url.contains("manifest/hls") ||
+            info.mimeType?.contains("mpegURL") == true
+        ) {
+            return 5 * 60 * 1000L
+        }
         val expireSec = Regex("[?&]expire=(\\d+)").find(url)
             ?.groupValues?.get(1)?.toLongOrNull()
+            ?: Regex("/expire/(\\d+)").find(url)
+                ?.groupValues?.get(1)?.toLongOrNull()
         if (expireSec != null) {
-            val until = expireSec * 1000 - System.currentTimeMillis() - 60_000
-            if (until > 0) return until.coerceAtMost(30 * 60 * 1000L)
+            val until = expireSec * 1000 - System.currentTimeMillis() - 120_000
+            return if (until > 0) until.coerceAtMost(30 * 60 * 1000L) else 0L
         }
-        return 30 * 60 * 1000L
+        return 15 * 60 * 1000L
     }
 
     @Volatile private var cachedVisitorData: String = ""
@@ -608,7 +659,7 @@ class InnerTube(
                         ?.getOrNull(2) as? JsonArray)
                         ?.getOrNull(0) as? JsonArray)
                         ?.getOrNull(0) as? JsonArray)
-                        ?.getOrNull(13) as? JsonPrimitive)?.contentOrNull
+                        ?.getOrNull(13().str()
                     if (!vd.isNullOrBlank() && vd !in out && vd != cachedVisitorData) {
                         out.add(java.net.URLDecoder.decode(vd, "UTF-8"))
                     }
@@ -617,7 +668,10 @@ class InnerTube(
             out
         }
 
-    private suspend fun refreshVisitorData(force: Boolean = false): String {
+    private suspend fun refreshVisitorData(
+        force: Boolean = false,
+        persist: Boolean = true,
+    ): String {
         if (!force && cachedVisitorData.isNotBlank()) return cachedVisitorData
         if (!force) {
             // Reuse one persisted visitorData across launches; rotating
@@ -656,9 +710,9 @@ class InnerTube(
                 ).execute().use { response ->
                     if (!response.isSuccessful) null else response.body?.string()
                 }?.let { text ->
-                    (json.parseToJsonElement(text).jsonObject["responseContext"]
-                        as? JsonObject)?.get("visitorData")
-                        ?.jsonPrimitive?.contentOrNull
+                    ((json.parseToJsonElement(text) as? JsonObject)
+                        ?.get("responseContext") as? JsonObject)
+                        ?.get("visitorData").str()
                 }
                 val vd = fromEndpoint?.takeIf { it.isNotBlank() } ?: run {
                     val html = client.newCall(
@@ -673,11 +727,11 @@ class InnerTube(
                 java.net.URLDecoder.decode(vd, "UTF-8")
             }.getOrDefault("")
         }
-        if (fresh.isNotBlank()) {
+        if (fresh.isNotBlank() && persist) {
             cachedVisitorData = fresh
             runCatching { visitorDataSave(fresh) }
         }
-        return cachedVisitorData
+        return if (persist) cachedVisitorData else fresh
     }
 
     @Volatile private var cachedPlayerJsUrl: String = ""
@@ -756,16 +810,16 @@ class InnerTube(
                 ClientOutcome.Failed(StreamError.NO_FORMAT, "HTTP $httpCode")
             }
         }
-        val playability = root["playabilityStatus"]?.jsonObject
-        val status = playability?.get("status")?.jsonPrimitive?.contentOrNull
+        val playability = root["playabilityStatus"] as? JsonObject
+        val status = playability?.get("status").str()
         if (status != null && status != "OK") {
-            val reason = playability?.get("reason")?.jsonPrimitive?.contentOrNull
+            val reason = playability?.get("reason").str()
             return ClientOutcome.Failed(
                 StreamError.UNPLAYABLE,
                 if (reason.isNullOrBlank()) status else "$status ($reason)",
             )
         }
-        val streaming = root["streamingData"]?.jsonObject
+        val streaming = root["streamingData"] as? JsonObject
             ?: return ClientOutcome.Failed(StreamError.NO_FORMAT, "no streamingData")
 
         data class Format(
@@ -777,22 +831,22 @@ class InnerTube(
         var sawCiphered = false
         fun formats(key: String): List<Format> =
             (streaming[key] as? JsonArray).orEmpty().mapNotNull { el ->
-                val f = el.jsonObject
-                val cipher = f["signatureCipher"]?.jsonPrimitive?.contentOrNull
-                    ?: f["cipher"]?.jsonPrimitive?.contentOrNull
-                val url = f["url"]?.jsonPrimitive?.contentOrNull
+                val f = el as? JsonObject ?: return@mapNotNull null
+                val cipher = f["signatureCipher"].str()
+                    ?: f["cipher"].str()
+                val url = httpsOnlyUrl(f["url"].str())
                 if (url == null && cipher == null) return@mapNotNull null
                 if (cipher != null) sawCiphered = true
-                val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: ""
+                val mime = f["mimeType"].str() ?: ""
                 Format(
                     url = url ?: "",
                     cipher = cipher,
                     mime = mime,
-                    bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
-                    height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
+                    bitrate = f["bitrate"].str()?.toIntOrNull() ?: 0,
+                    height = f["height"].str()?.toIntOrNull() ?: 0,
                     hasAudio = mime.startsWith("audio") || f["audioQuality"] != null,
                     hasVideo = mime.startsWith("video"),
-                    itag = f["itag"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0,
+                    itag = f["itag"].str()?.toIntOrNull() ?: 0,
                 )
             }
 
@@ -823,7 +877,7 @@ class InnerTube(
         if (candidates.isEmpty()) {
             // SABR-only adaptive formats can still come with an HLS
             // manifest (WEB Safari) that ExoPlayer plays directly.
-            val hls = streaming["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
+            val hls = httpsOnlyUrl(streaming["hlsManifestUrl"].str())
             if (!hls.isNullOrBlank() && probeStream(hls, client.userAgent) == null) {
                 return ClientOutcome.Ok(
                     StreamInfo(
@@ -870,7 +924,7 @@ class InnerTube(
         }
         // Candidates existed but every probe was rejected; the same
         // response may still carry a playable HLS manifest.
-        val hls = streaming["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
+        val hls = httpsOnlyUrl(streaming["hlsManifestUrl"].str())
         if (!hls.isNullOrBlank() && probeStream(hls, client.userAgent) == null) {
             return ClientOutcome.Ok(
                 StreamInfo(
@@ -924,8 +978,10 @@ class InnerTube(
         }
         val solvedSig = solutions.signatures[sigChallenge] ?: return null
         val sep = if (url.contains("?")) "&" else "?"
-        return url + sep + sigParam + "=" +
-            java.net.URLEncoder.encode(solvedSig, "UTF-8")
+        return httpsOnlyUrl(
+            url + sep + sigParam + "=" +
+                java.net.URLEncoder.encode(solvedSig, "UTF-8"),
+        )
     }
 
     /**
@@ -936,6 +992,7 @@ class InnerTube(
      */
     private suspend fun probeStream(url: String, userAgent: String): String? =
         withContext(Dispatchers.IO) {
+            if (!url.startsWith("https://")) return@withContext "non-https URL"
             runCatching {
                 val probeClient = http.newBuilder()
                     .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
@@ -1100,18 +1157,21 @@ class InnerTube(
                 if (!response.isSuccessful) return@runCatching null to response.code
                 val text = response.body?.string()
                     ?: return@runCatching null to response.code
-                val parsed = json.parseToJsonElement(text).jsonObject
-                // Bootstrap/refresh the guest session from any response.
-                (parsed["responseContext"] as? JsonObject)
-                    ?.get("visitorData")?.jsonPrimitive?.contentOrNull
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let {
-                        val decoded = java.net.URLDecoder.decode(it, "UTF-8")
-                        if (decoded != cachedVisitorData) {
+                val parsed = json.parseToJsonElement(text) as? JsonObject
+                    ?: return@runCatching null to response.code
+                // Bootstrap the guest session only when we have none:
+                // a responseContext visitor must never overwrite a
+                // stored visitor that already works.
+                if (cachedVisitorData.isBlank()) {
+                    (parsed["responseContext"] as? JsonObject)
+                        ?.get("visitorData").str()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let {
+                            val decoded = java.net.URLDecoder.decode(it, "UTF-8")
                             cachedVisitorData = decoded
                             scope.launch { runCatching { visitorDataSave(decoded) } }
                         }
-                    }
+                }
                 parsed to response.code
             }
         }.getOrElse {
@@ -1156,10 +1216,10 @@ class InnerTube(
     /** Text from a {"runs":[{"text":...}]} or {"simpleText":...} node. */
     private fun runsText(element: JsonElement?): String? {
         val obj = element as? JsonObject ?: return null
-        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        obj["simpleText"].str()?.let { return it }
         val runs = obj["runs"] as? JsonArray ?: return null
         val text = runs.joinToString("") {
-            (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull ?: ""
+            (it as? JsonObject)?.get("text").str() ?: ""
         }
         return text.ifBlank { null }
     }
@@ -1174,7 +1234,7 @@ class InnerTube(
         walk(element) { obj ->
             val thumbs = obj["thumbnails"] as? JsonArray ?: return@walk
             val last = thumbs.lastOrNull() as? JsonObject ?: return@walk
-            last["url"]?.jsonPrimitive?.contentOrNull?.let { url ->
+            httpsOnlyUrl(last["url"].str())?.let { url ->
                 if (best == null) best = upscale(url)
             }
         }
@@ -1197,10 +1257,10 @@ class InnerTube(
     private fun browseIdOf(run: JsonObject): Pair<String, String?>? {
         val endpoint = (run["navigationEndpoint"] as? JsonObject)
             ?.get("browseEndpoint") as? JsonObject ?: return null
-        val browseId = endpoint["browseId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val browseId = endpoint["browseId"].str() ?: return null
         val pageType = ((endpoint["browseEndpointContextSupportedConfigs"] as? JsonObject)
             ?.get("browseEndpointContextMusicConfig") as? JsonObject)
-            ?.get("pageType")?.jsonPrimitive?.contentOrNull
+            ?.get("pageType").str()
         return browseId to pageType
     }
 
@@ -1208,7 +1268,7 @@ class InnerTube(
     private fun parseListItem(obj: JsonObject): Song? {
         val renderer = obj["musicResponsiveListItemRenderer"] as? JsonObject ?: return null
         val videoId = ((renderer["playlistItemData"] as? JsonObject)
-            ?.get("videoId")?.jsonPrimitive?.contentOrNull)
+            ?.get("videoId").str())
             ?: findVideoId(renderer) ?: return null
         val columns = (renderer["flexColumns"] as? JsonArray).orEmpty()
             .mapNotNull { col ->
@@ -1223,7 +1283,7 @@ class InnerTube(
         var duration = 0
         columns.drop(1).forEach { column ->
             runs(column).forEach { run ->
-                val text = run["text"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+                val text = run["text"].str() ?: return@forEach
                 if (text == " • " || text == "•") return@forEach
                 val browse = browseIdOf(run)
                 when {
@@ -1262,7 +1322,7 @@ class InnerTube(
         walk(element) { obj ->
             if (found == null) {
                 val watch = obj["watchEndpoint"] as? JsonObject
-                watch?.get("videoId")?.jsonPrimitive?.contentOrNull?.let { found = it }
+                watch?.get("videoId").str()?.let { found = it }
             }
         }
         return found
@@ -1278,15 +1338,15 @@ class InnerTube(
         val renderer = obj["musicResponsiveListItemRenderer"] as? JsonObject ?: return null
         // Song rows are parseListItem's job.
         val hasVideo = ((renderer["playlistItemData"] as? JsonObject)
-            ?.get("videoId")?.jsonPrimitive?.contentOrNull) != null ||
+            ?.get("videoId").str()) != null ||
             findVideoId(renderer) != null
         if (hasVideo) return null
         val endpoint = (renderer["navigationEndpoint"] as? JsonObject)
             ?.get("browseEndpoint") as? JsonObject ?: return null
-        val browseId = endpoint["browseId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val browseId = endpoint["browseId"].str() ?: return null
         val pageType = ((endpoint["browseEndpointContextSupportedConfigs"] as? JsonObject)
             ?.get("browseEndpointContextMusicConfig") as? JsonObject)
-            ?.get("pageType")?.jsonPrimitive?.contentOrNull
+            ?.get("pageType").str()
         val columns = (renderer["flexColumns"] as? JsonArray).orEmpty()
             .mapNotNull { col ->
                 ((col as? JsonObject)?.get("musicResponsiveListItemFlexColumnRenderer")
@@ -1328,9 +1388,9 @@ class InnerTube(
         val artwork = thumbnailUrl(renderer)
         val navigation = renderer["navigationEndpoint"] as? JsonObject
         val watchId = (navigation?.get("watchEndpoint") as? JsonObject)
-            ?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?.get("videoId").str()
             ?: (renderer["playlistItemData"] as? JsonObject)
-                ?.get("videoId")?.jsonPrimitive?.contentOrNull
+                ?.get("videoId").str()
         if (!watchId.isNullOrBlank()) {
             val artist = subtitle.split("•").map { it.trim() }
                 .firstOrNull { it != "Song" && it != "Video" } ?: ""
@@ -1341,10 +1401,10 @@ class InnerTube(
             )
         }
         val endpoint = navigation?.get("browseEndpoint") as? JsonObject ?: return null
-        val browseId = endpoint["browseId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val browseId = endpoint["browseId"].str() ?: return null
         val pageType = ((endpoint["browseEndpointContextSupportedConfigs"] as? JsonObject)
             ?.get("browseEndpointContextMusicConfig") as? JsonObject)
-            ?.get("pageType")?.jsonPrimitive?.contentOrNull
+            ?.get("pageType").str()
         return when {
             pageType == "MUSIC_PAGE_TYPE_ARTIST" || browseId.startsWith("UC") ->
                 Triple(null, ArtistItem(browseId, title, artwork), null)

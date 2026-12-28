@@ -26,6 +26,21 @@ import kotlinx.coroutines.flow.asStateFlow
  * Surfaces that show the wave call [acquireSurface]/[releaseSurface];
  * analysis only runs while at least one surface is visible.
  */
+/** Negative-preamp attenuation applied in the PCM chain (the
+ *  LoudnessEnhancer cannot go below 0 mB). 1f = unity. */
+object PreampGain {
+    @Volatile var linear: Float = 1f
+        private set
+
+    fun setDb(db: Float, enabled: Boolean) {
+        linear = if (!enabled || db >= 0f) {
+            1f
+        } else {
+            Math.pow(10.0, db / 20.0).toFloat().coerceIn(0.05f, 1f)
+        }
+    }
+}
+
 object VisualizerBus {
     const val BAR_COUNT = 32
 
@@ -67,6 +82,23 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private var encoding = C.ENCODING_PCM_16BIT
     private var lastPublishMs = 0L
     private val smoothed = FloatArray(VisualizerBus.BAR_COUNT)
+    // Analysis runs on a worker thread, never the audio thread:
+    // queueInput only copies mono samples into a reused snapshot.
+    private val worker = java.util.concurrent.Executors
+        .newSingleThreadExecutor { runnable ->
+            Thread(runnable, "shirabe-fft").apply { isDaemon = true }
+        }
+    private val analysisBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val snapshot = FloatArray(MAX_FRAMES)
+    @Volatile private var snapshotFrames = 0
+    @Volatile private var snapshotSampleRate = 44100
+    // Double-buffered publish arrays: reused, no per-frame allocation,
+    // and the StateFlow reference still changes every publish.
+    private val publishBuffers = arrayOf(
+        FloatArray(VisualizerBus.BAR_COUNT),
+        FloatArray(VisualizerBus.BAR_COUNT),
+    )
+    private var publishIndex = 0
     // Preallocated analysis buffers: no per-frame allocation on the
     // audio thread (allocation churn there showed up as laggy bars).
     private val samples = FloatArray(MAX_FRAMES)
@@ -90,12 +122,39 @@ class FftAudioProcessor : BaseAudioProcessor() {
         if (VisualizerBus.hasSurface()) {
             // Visualizer analysis must never break the audio path.
             runCatching {
-                analyse(inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN))
+                extractSnapshot(
+                    inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN),
+                )
             }
         }
         val output = replaceOutputBuffer(remaining)
         output.put(inputBuffer)
         output.flip()
+        // Real negative-preamp attenuation in the PCM chain.
+        val gain = PreampGain.linear
+        if (gain < 1f) {
+            runCatching { applyGain(output, gain) }
+            output.rewind()
+        }
+    }
+
+    private fun applyGain(buffer: ByteBuffer, gain: Float) {
+        buffer.order(ByteOrder.LITTLE_ENDIAN)
+        if (encoding == C.ENCODING_PCM_FLOAT) {
+            var i = 0
+            while (i + 4 <= buffer.limit()) {
+                buffer.putFloat(i, buffer.getFloat(i) * gain)
+                i += 4
+            }
+        } else {
+            var i = 0
+            while (i + 2 <= buffer.limit()) {
+                val value = (buffer.getShort(i) * gain).toInt()
+                    .coerceIn(-32768, 32767)
+                buffer.putShort(i, value.toShort())
+                i += 2
+            }
+        }
     }
 
     override fun onQueueEndOfStream() {
@@ -113,7 +172,7 @@ class FftAudioProcessor : BaseAudioProcessor() {
         VisualizerBus.clear()
     }
 
-    private fun analyse(buffer: ByteBuffer) {
+    private fun extractSnapshot(buffer: ByteBuffer) {
         val now = System.currentTimeMillis()
         if (now - lastPublishMs < 16) return // ~60 fps cap
         lastPublishMs = now
@@ -149,34 +208,53 @@ class FftAudioProcessor : BaseAudioProcessor() {
             samples[i] = (sum / channelCount) * window[i]
         }
 
+        // Hand the snapshot to the worker; drop frames while it is
+        // busy instead of queueing stale analysis.
+        if (!analysisBusy.compareAndSet(false, true)) return
+        System.arraycopy(samples, 0, snapshot, 0, frames)
+        snapshotFrames = frames
+        snapshotSampleRate = sampleRate
+        worker.execute {
+            try {
+                computeBars()
+            } catch (_: Exception) {
+                // Analysis is best-effort.
+            } finally {
+                analysisBusy.set(false)
+            }
+        }
+    }
+
+    private fun computeBars() {
+        val frames = snapshotFrames
+        if (frames < 128) return
+        val rate = snapshotSampleRate
         val bars = VisualizerBus.BAR_COUNT
         val minFreq = 40.0
-        val maxFreq = min(12000.0, sampleRate / 2.0)
-        val result = FloatArray(bars)
+        val maxFreq = min(12000.0, rate / 2.0)
+        publishIndex = 1 - publishIndex
+        val result = publishBuffers[publishIndex]
         for (band in 0 until bars) {
             val f0 = minFreq * Math.pow(maxFreq / minFreq, band.toDouble() / bars)
             val f1 = minFreq * Math.pow(maxFreq / minFreq, (band + 1).toDouble() / bars)
             val freq = sqrt(f0 * f1)
-            // Goertzel recurrence: DFT-bin magnitude without per-sample trig.
-            val omega = 2.0 * PI * freq / sampleRate
+            val omega = 2.0 * PI * freq / rate
             val coeff = 2.0 * cos(omega)
             var s1 = 0.0
             var s2 = 0.0
             for (i in 0 until frames) {
-                val s0 = samples[i] + coeff * s1 - s2
+                val s0 = snapshot[i] + coeff * s1 - s2
                 s2 = s1
                 s1 = s0
             }
             val power = s1 * s1 + s2 * s2 - coeff * s1 * s2
             var magnitude = sqrt(max(0.0, power)) / frames
-            // Treble is naturally quieter; tilt compensation lifts it.
             magnitude *= min(6.0, Math.pow(freq / 120.0, 0.45))
             val logged = ln(1.0 + magnitude * 900.0) / ln(901.0)
             val level = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
-            // Fast attack, slower release.
             smoothed[band] = if (level > smoothed[band]) {
-                level // instant attack: peaks land on the beat
+                level
             } else {
                 smoothed[band] + (level - smoothed[band]) * 0.55f
             }

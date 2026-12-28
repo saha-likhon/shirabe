@@ -30,12 +30,17 @@ object SponsorBlock {
         val category: String,
     )
 
-    private const val USER_AGENT = "Shirabe/1.1.0 (https://github.com/saha-likhon/shirabe)"
+    private val USER_AGENT =
+        "Shirabe/${com.sahalikhon.shirabe.BuildConfig.VERSION_NAME} " +
+            "(https://github.com/saha-likhon/shirabe)"
     private const val MAX_CACHED_VIDEOS = 100
 
     // Categories worth skipping in a music player. "music_offtopic" is
     // the non-music part of a music video; pure "interaction"/"preview"
     // etc. are deliberately left alone.
+    private val CATEGORIES = setOf(
+        "sponsor", "intro", "outro", "selfpromo", "music_offtopic",
+    )
     private val CATEGORIES_JSON =
         """["sponsor","intro","outro","selfpromo","music_offtopic"]"""
 
@@ -107,8 +112,10 @@ object SponsorBlock {
         val start = (range[0] as? JsonPrimitive)?.doubleOrNull ?: return null
         val end = (range[1] as? JsonPrimitive)?.doubleOrNull ?: return null
         if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) return null
+        // Whitelist on our side too: never skip a category we did
+        // not ask for, whatever the API returns.
         val category = (obj["category"] as? JsonPrimitive)?.contentOrNull
-            ?.takeIf { it.isNotBlank() } ?: return null
+            ?.takeIf { it in CATEGORIES } ?: return null
         return Segment(startSec = start, endSec = end, category = category)
     }
 }

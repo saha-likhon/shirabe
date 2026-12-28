@@ -5,9 +5,11 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.RemoteViews
+import com.sahalikhon.shirabe.MainActivity
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.player.PlaybackService
 import com.sahalikhon.shirabe.player.PlayerState
@@ -73,6 +75,19 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             R.id.widget_prev,
             servicePendingIntent(context, PlaybackService.ACTION_PREV, REQUEST_PREV),
         )
+        // Tapping the widget body (not the buttons) opens the app.
+        val openIntent = PendingIntent.getActivity(
+            context, REQUEST_OPEN,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openIntent)
+        views.setOnClickPendingIntent(R.id.widget_art, openIntent)
+        views.setOnClickPendingIntent(R.id.widget_title, openIntent)
+        views.setOnClickPendingIntent(R.id.widget_artist, openIntent)
         return views
     }
 
@@ -101,16 +116,53 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         val url = PlayerState.artworkUrl.value ?: return
+        // HTTPS only: artwork URLs are sanitised upstream, and the
+        // widget refuses anything else rather than fetching cleartext.
+        if (!url.startsWith("https://")) return
         if (url == cachedArtworkUrl && cachedArtwork != null) return
         if (url == loadingArtworkUrl) return
         loadingArtworkUrl = url
         val appContext = context.applicationContext
         thread(name = "shirabe-widget-art") {
             val bitmap = runCatching {
-                URL(url).openStream().use { BitmapFactory.decodeStream(it) }
+                // Sampled decode at widget size with a byte cap: a
+                // full-size decode risks the RemoteViews bitmap limit.
+                val connection = URL(url).openConnection()
+                    as java.net.HttpURLConnection
+                connection.connectTimeout = 4000
+                connection.readTimeout = 4000
+                connection.instanceFollowRedirects = false
+                val bytes = connection.inputStream.use { input ->
+                    val buffer = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read <= 0) break
+                        total += read
+                        if (total > 2 * 1024 * 1024) return@runCatching null
+                        buffer.write(chunk, 0, read)
+                    }
+                    buffer.toByteArray()
+                }
+                val bounds = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 160 &&
+                    bounds.outHeight / (sample * 2) >= 160
+                ) {
+                    sample *= 2
+                }
+                BitmapFactory.decodeByteArray(
+                    bytes, 0, bytes.size,
+                    BitmapFactory.Options().apply { inSampleSize = sample },
+                )
             }.getOrNull()
             if (loadingArtworkUrl == url) loadingArtworkUrl = null
             if (bitmap != null && PlayerState.artworkUrl.value == url) {
+                cachedArtwork?.takeIf { it !== bitmap }?.recycle()
                 cachedArtworkUrl = url
                 cachedArtwork = bitmap
                 runCatching {
@@ -127,6 +179,7 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val REQUEST_TOGGLE = 2001
         private const val REQUEST_NEXT = 2002
+        private const val REQUEST_OPEN = 2004
         private const val REQUEST_PREV = 2003
 
         @Volatile private var cachedArtworkUrl: String? = null
