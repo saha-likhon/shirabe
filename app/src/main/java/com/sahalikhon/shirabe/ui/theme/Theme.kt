@@ -1,12 +1,9 @@
 package com.sahalikhon.shirabe.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -17,10 +14,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
+import com.sahalikhon.shirabe.features.ShirabeExpressive
+import com.sahalikhon.shirabe.features.isDynamicColorAvailable
+import com.sahalikhon.shirabe.features.rememberDynamicColorEnabled
 
 /**
  * Approved Figma Make design (2026-12-27): near-black olive surfaces,
@@ -141,13 +140,26 @@ fun ShirabeTheme(
         ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
     val context = LocalContext.current
+    // Dynamic color is opt-in (olive-lime is the default identity).
+    // The UiFeatures toggle's SharedPreferences override wins once the
+    // user has touched it; until then the DataStore pref applies, so
+    // existing opt-ins survive the upgrade. API 31+ only: below that
+    // Material You does not exist and the Figma scheme is used.
+    val dynamicColor = rememberDynamicColorEnabled(fallback = prefs.dynamicColor)
     var scheme = when {
-        prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamicColor && isDynamicColorAvailable() ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         else -> figmaScheme(dark)
     }
     if (prefs.themeMode == ThemeMode.AMOLED) {
-        scheme = figmaScheme(dark = true).asAmoled()
+        // True-black background either way; with dynamic color on, the
+        // wallpaper accents survive on top of the black surfaces
+        // instead of the toggle appearing to do nothing in AMOLED.
+        scheme = if (dynamicColor && isDynamicColorAvailable()) {
+            dynamicDarkColorScheme(context).asAmoled()
+        } else {
+            figmaScheme(dark = true).asAmoled()
+        }
     }
 
     // System bars follow the theme: without this the nav bar stayed
@@ -172,13 +184,9 @@ fun ShirabeTheme(
     MaterialTheme(
         colorScheme = scheme,
         typography = ShirabeTypography,
-        shapes = Shapes(
-            extraSmall = RoundedCornerShape(8.dp),
-            small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(20.dp),
-            extraLarge = RoundedCornerShape(28.dp),
-        ),
+        // Material 3 Expressive shape tokens (identity radii kept,
+        // extra-large a touch rounder); see ShirabeExpressive.
+        shapes = ShirabeExpressive.shapes,
         content = content,
     )
 }

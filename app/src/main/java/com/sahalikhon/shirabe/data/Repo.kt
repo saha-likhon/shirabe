@@ -39,7 +39,7 @@ class Repo(context: Context) {
             runCatching { settings.setVisitorData(vd) }
         },
     )
-    val lyricsRepo = LyricsRepo(dao)
+    val lyricsRepo = LyricsRepo(dao, appContext)
     val homeCache = HomeCache(appContext)
 
     suspend fun recordPlay(song: Song) {

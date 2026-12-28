@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
@@ -98,6 +99,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
@@ -124,9 +126,14 @@ import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
+import com.sahalikhon.shirabe.features.AdaptiveContent
+import com.sahalikhon.shirabe.features.ConcertInfoSection
+import com.sahalikhon.shirabe.features.LinkDownloads
+import com.sahalikhon.shirabe.features.PasteLinkBar
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
 import java.util.Calendar
+import kotlinx.coroutines.launch
 
 fun formatDuration(sec: Int): String {
     if (sec <= 0) return ""
@@ -237,7 +244,8 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 selected = screen is Screen.Library ||
                                     screen is Screen.Playlists ||
                                     screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads || screen is Screen.Stats,
+                                    screen is Screen.Downloads || screen is Screen.Stats ||
+                                    screen is Screen.Tools,
                                 onClick = { vm.goRoot(Screen.Library) },
                                 icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_library)) },
@@ -258,6 +266,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                     .fillMaxSize()
                     .padding(padding),
             ) {
+              AdaptiveContent(Modifier.fillMaxSize()) {
                 when (val s = screen) {
                     Screen.Home -> HomeScreen(vm)
                     Screen.Search -> SearchScreen(vm)
@@ -273,7 +282,9 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.SignIn -> SignInScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Stats -> StatsScreen(vm)
+                    Screen.Tools -> ToolsScreen(vm)
                 }
+              }
             }
         }
 }
@@ -942,6 +953,10 @@ fun SearchScreen(vm: AppViewModel) {
     val loading by vm.searchLoading.collectAsState()
     val searchError by vm.searchError.collectAsState()
     val searchedQuery by vm.searchedQuery.collectAsState()
+    val searchContext = LocalContext.current
+    val searchScope = rememberCoroutineScope()
+    var linkBusy by remember { mutableStateOf(false) }
+    var linkStatus by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -969,6 +984,33 @@ fun SearchScreen(vm: AppViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
+        )
+        PasteLinkBar(
+            busy = linkBusy,
+            statusMessage = linkStatus,
+            onDownloadLink = { input ->
+                linkBusy = true
+                linkStatus = "Opening link..."
+                searchScope.launch {
+                    val result = runCatching {
+                        LinkDownloads.downloadFromLink(
+                            context = searchContext,
+                            input = input,
+                            innerTube = vm.repo.innerTube,
+                            settings = vm.repo.settings,
+                            onProgress = { done, total, title ->
+                                if (title.isNotBlank()) {
+                                    linkStatus =
+                                        "Downloading ${done + 1} of $total: $title"
+                                }
+                            },
+                        )
+                    }.getOrNull()
+                    linkBusy = false
+                    linkStatus = result?.message
+                        ?: "Download failed. Check your connection and try again."
+                }
+            },
         )
         if (suggestions.isNotEmpty()) {
             LazyColumn {
@@ -1510,12 +1552,14 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             item {
-                Row(
+                LazyRow(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        .padding(top = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                  item {
                     AssistChip(
                         onClick = { vm.go(Screen.Playlists) },
                         label = { Text(stringResource(R.string.playlists)) },
@@ -1523,16 +1567,28 @@ fun LibraryScreen(vm: AppViewModel) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null)
                         },
                     )
+                  }
+                  item {
                     AssistChip(
                         onClick = { vm.go(Screen.Downloads) },
                         label = { Text(stringResource(R.string.downloads)) },
                         leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
                     )
+                  }
+                  item {
                     AssistChip(
                         onClick = { vm.go(Screen.Stats) },
                         label = { Text(stringResource(R.string.your_stats)) },
                         leadingIcon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
                     )
+                  }
+                  item {
+                    AssistChip(
+                        onClick = { vm.go(Screen.Tools) },
+                        label = { Text("Tools") },
+                        leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                    )
+                  }
                 }
             }
             if (savedAlbums.isNotEmpty()) {
@@ -1793,6 +1849,10 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
 
 @Composable
 fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
+    val albumContext = LocalContext.current
+    val albumScope = rememberCoroutineScope()
+    var albumDownloadBusy by remember { mutableStateOf(false) }
+    var albumDownloadStatus by remember { mutableStateOf<String?>(null) }
     val page by vm.albumPage.collectAsState()
     val savedAlbums by vm.savedAlbums.collectAsState()
     val saved = savedAlbums.any { it.id == albumId }
@@ -1863,6 +1923,50 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
                             Spacer(Modifier.width(6.dp))
                             Text(if (saved) "Saved" else "Save album")
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        enabled = current.songs.isNotEmpty() && !albumDownloadBusy,
+                        onClick = {
+                            albumDownloadBusy = true
+                            albumDownloadStatus = "Downloading album..."
+                            albumScope.launch {
+                                val result = runCatching {
+                                    LinkDownloads.downloadAlbum(
+                                        context = albumContext,
+                                        browseId = albumId,
+                                        innerTube = vm.repo.innerTube,
+                                        settings = vm.repo.settings,
+                                        onProgress = { done, total, title ->
+                                            if (title.isNotBlank()) {
+                                                albumDownloadStatus =
+                                                    "Downloading ${done + 1} " +
+                                                    "of $total: $title"
+                                            }
+                                        },
+                                    )
+                                }.getOrNull()
+                                albumDownloadBusy = false
+                                albumDownloadStatus = result?.message
+                                    ?: "Album download failed. " +
+                                    "Check your connection and try again."
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (albumDownloadBusy) "Downloading..."
+                            else "Download album",
+                        )
+                    }
+                    albumDownloadStatus?.let { statusText ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -1953,6 +2057,16 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
                         }
                     }
                 }
+            }
+            item {
+                ConcertInfoSection(
+                    artistName = current.artist.name,
+                    showFallbackLinks = true,
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = 8.dp,
+                    ),
+                )
             }
             if (current.topSongs.isEmpty() && current.albums.isEmpty() &&
                 !artistLoading

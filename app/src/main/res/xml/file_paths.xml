@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider paths for share cards (lyrics / Rewind PNGs).
+     Cards are rendered into cacheDir/shared_cards; the files and
+     external Pictures entries keep the provider useful if a future
+     card is written there instead. Nothing else is exposed. -->
+<paths>
+    <cache-path
+        name="shared_cards"
+        path="shared_cards/" />
+    <files-path
+        name="shared_files"
+        path="shared_cards/" />
+    <external-files-path
+        name="shared_pictures"
+        path="Pictures/Shirabe/" />
+</paths>

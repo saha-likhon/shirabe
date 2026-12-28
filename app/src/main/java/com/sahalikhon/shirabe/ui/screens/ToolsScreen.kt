@@ -1,0 +1,616 @@
+package com.sahalikhon.shirabe.ui.screens
+
+import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.features.CollectionExport
+import com.sahalikhon.shirabe.features.DuplicateFinder
+import com.sahalikhon.shirabe.features.DuplicateGroup
+import com.sahalikhon.shirabe.features.DuplicateReviewList
+import com.sahalikhon.shirabe.features.FolderBrowse
+import com.sahalikhon.shirabe.features.FolderBrowseList
+import com.sahalikhon.shirabe.features.LinkDownloads
+import com.sahalikhon.shirabe.features.LocalMetadata
+import com.sahalikhon.shirabe.features.LocalMetadataEditor
+import com.sahalikhon.shirabe.features.LyricsProviderPrioritySection
+import com.sahalikhon.shirabe.features.M3u8
+import com.sahalikhon.shirabe.features.MetadataEditDialog
+import com.sahalikhon.shirabe.features.MusicFolder
+import com.sahalikhon.shirabe.features.PasteLinkBar
+import com.sahalikhon.shirabe.features.RewindRecapSection
+import com.sahalikhon.shirabe.features.ShirabeBackup
+import com.sahalikhon.shirabe.features.SmartPlaylist
+import com.sahalikhon.shirabe.features.SmartPlaylists
+import com.sahalikhon.shirabe.features.SmartPlaylistsSection
+import com.sahalikhon.shirabe.ui.AppViewModel
+import kotlinx.coroutines.launch
+
+/**
+ * Tools hub (Library > Tools): paste-a-link download, smart playlists,
+ * folder browse, duplicate review, backup/restore, M3U8 import/export,
+ * collection export, Rewind, lyrics provider priority and local
+ * metadata editing. All heavy work runs in [rememberCoroutineScope]
+ * jobs; results are reported in-line, never silently dropped.
+ */
+@Composable
+fun ToolsScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val deviceSongs by vm.deviceSongs.collectAsState()
+    val liked by vm.liked.collectAsState()
+    val history by vm.history.collectAsState()
+    val downloaded by vm.downloaded.collectAsState()
+
+    var linkBusy by remember { mutableStateOf(false) }
+    var linkStatus by remember { mutableStateOf<String?>(null) }
+
+    var smartPlaylists by remember { mutableStateOf<List<SmartPlaylist>>(emptyList()) }
+    var smartLoading by remember { mutableStateOf(true) }
+
+    var folders by remember { mutableStateOf<List<MusicFolder>>(emptyList()) }
+    var foldersLoading by remember { mutableStateOf(true) }
+
+    var duplicateGroups by remember { mutableStateOf<List<DuplicateGroup>?>(null) }
+    var duplicateScanning by remember { mutableStateOf(false) }
+
+    var status by remember { mutableStateOf<String?>(null) }
+    var busyLabel by remember { mutableStateOf<String?>(null) }
+
+    // Metadata editing state (picker -> dialog -> optional consent).
+    var editQuery by remember { mutableStateOf("") }
+    var editSong by remember { mutableStateOf<Song?>(null) }
+    var editInitial by remember { mutableStateOf<LocalMetadata?>(null) }
+    var editSaving by remember { mutableStateOf(false) }
+    var editResult by remember { mutableStateOf<String?>(null) }
+    var pendingEdit by remember { mutableStateOf<Pair<Song, LocalMetadata>?>(null) }
+    var consentSender by remember {
+        mutableStateOf<android.content.IntentSender?>(null)
+    }
+
+    fun saveMetadata(song: Song, metadata: LocalMetadata) {
+        editSaving = true
+        scope.launch {
+            val result = runCatching {
+                LocalMetadataEditor.write(context, song, metadata)
+            }.getOrNull()
+            editSaving = false
+            when {
+                result == null -> editResult = "Edit failed. Please try again."
+                result.consentIntentSender != null -> {
+                    // Android wants the user's consent for this file;
+                    // remember the edit and retry after RESULT_OK.
+                    pendingEdit = song to metadata
+                    editResult = result.message
+                    consentSender = result.consentIntentSender
+                }
+                else -> {
+                    editResult = result.message
+                    if (result.updated) vm.scanDeviceSongs(force = true)
+                }
+            }
+        }
+    }
+
+    val consentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { activityResult ->
+        val pending = pendingEdit
+        pendingEdit = null
+        if (activityResult.resultCode == Activity.RESULT_OK && pending != null) {
+            saveMetadata(pending.first, pending.second)
+        } else if (pending != null) {
+            editResult = "Permission was not granted, so the edit was not saved."
+        }
+    }
+
+    // When a consent sender arrives, launch it straight away.
+    LaunchedEffect(consentSender) {
+        val sender = consentSender ?: return@LaunchedEffect
+        consentSender = null
+        runCatching {
+            consentLauncher.launch(IntentSenderRequest.Builder(sender).build())
+        }.onFailure {
+            editResult = "Android could not show the permission request."
+            pendingEdit = null
+        }
+    }
+
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ShirabeBackup.MIME_TYPE),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busyLabel = "Exporting backup..."
+        scope.launch {
+            val ok = runCatching { ShirabeBackup.exportToUri(context, uri) }
+                .getOrDefault(false)
+            busyLabel = null
+            status = if (ok) {
+                "Backup exported. It holds your library, playlists and " +
+                    "settings (no sign-in cookie)."
+            } else {
+                "Backup export failed. Try another location."
+            }
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busyLabel = "Importing backup..."
+        scope.launch {
+            val summary = runCatching {
+                ShirabeBackup.importFromUri(context, uri)
+            }.getOrNull()
+            busyLabel = null
+            status = if (summary == null) {
+                "That file could not be read as a Shirabe backup."
+            } else {
+                buildString {
+                    append(
+                        "Backup merged: ${summary.songs} songs, " +
+                            "${summary.favorites} favorites, " +
+                            "${summary.playlists} playlists, " +
+                            "${summary.albums} albums, " +
+                            "${summary.artists} artists.",
+                    )
+                    if (summary.playlistsSkippedAsDuplicates > 0) {
+                        append(
+                            " ${summary.playlistsSkippedAsDuplicates} " +
+                                "duplicate playlists skipped.",
+                        )
+                    }
+                    if (summary.settingsApplied) append(" Settings applied.")
+                    summary.warnings.forEach { append(" $it") }
+                }
+            }
+        }
+    }
+
+    // Songs an M3U8 / collection export can carry: device songs plus
+    // the library (liked, history, downloaded), de-duplicated.
+    fun exportableSongs(): List<Song> =
+        (deviceSongs + liked.map { it.toSong() } +
+            history.map { it.toSong() } + downloaded.map { it.toSong() })
+            .distinctBy { it.id }
+
+    val m3u8ExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(M3u8.MIME_TYPE),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val songs = exportableSongs()
+        busyLabel = "Exporting playlist..."
+        scope.launch {
+            val ok = runCatching {
+                M3u8.exportToUri(context, uri, songs, "Shirabe Library")
+            }.getOrDefault(false)
+            busyLabel = null
+            status = if (ok) {
+                "Exported ${songs.size} songs as an M3U8 playlist."
+            } else {
+                "Playlist export failed. Try another location."
+            }
+        }
+    }
+    val m3u8ImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busyLabel = "Importing playlist..."
+        scope.launch {
+            val result = runCatching {
+                M3u8.importFromUri(context, uri, "Imported playlist")
+            }.getOrNull()
+            busyLabel = null
+            status = result?.message
+                ?: "That playlist file could not be imported."
+        }
+    }
+
+    val collectionExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        val songs = exportableSongs()
+        val downloadPaths = downloaded.associate { it.id to it.downloadPath }
+        busyLabel = "Copying collection..."
+        scope.launch {
+            val result = runCatching {
+                CollectionExport.exportToTree(
+                    context = context,
+                    treeUri = uri,
+                    songs = songs,
+                    downloadPathFor = { song -> downloadPaths[song.id] },
+                    onProgress = { done, total, title ->
+                        if (title.isNotBlank()) {
+                            busyLabel = "Copying $done of $total: $title"
+                        }
+                    },
+                )
+            }.getOrNull()
+            busyLabel = null
+            status = result?.message
+                ?: "Collection export failed. Try another folder."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        vm.scanDeviceSongs()
+        smartLoading = true
+        smartPlaylists = runCatching { SmartPlaylists.load(context) }
+            .getOrDefault(emptyList())
+        smartLoading = false
+        foldersLoading = true
+        folders = runCatching { FolderBrowse.load(context) }
+            .getOrDefault(emptyList())
+        foldersLoading = false
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("Tools", vm)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 32.dp),
+        ) {
+            if (busyLabel != null || status != null) {
+                Card(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (busyLabel != null) CircularProgressIndicator()
+                        Text(
+                            busyLabel ?: status.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
+            ToolsSectionTitle("Download from a link")
+            PasteLinkBar(
+                busy = linkBusy,
+                statusMessage = linkStatus,
+                onDownloadLink = { input ->
+                    linkBusy = true
+                    linkStatus = "Opening link..."
+                    scope.launch {
+                        val result = runCatching {
+                            LinkDownloads.downloadFromLink(
+                                context = context,
+                                input = input,
+                                innerTube = vm.repo.innerTube,
+                                settings = vm.repo.settings,
+                                onProgress = { done, total, title ->
+                                    if (title.isNotBlank()) {
+                                        linkStatus =
+                                            "Downloading ${done + 1} of $total: $title"
+                                    }
+                                },
+                            )
+                        }.getOrNull()
+                        linkBusy = false
+                        linkStatus = result?.message
+                            ?: "Download failed. Check your connection and try again."
+                    }
+                },
+            )
+
+            ToolsSectionTitle("Smart playlists")
+            if (smartLoading) {
+                ToolsLoadingRow("Loading smart playlists...")
+            } else {
+                SmartPlaylistsSection(
+                    playlists = smartPlaylists,
+                    onPlaylistClick = { playlist ->
+                        if (playlist.songs.isEmpty()) {
+                            status = "\"${playlist.title}\" is empty for now."
+                        } else {
+                            vm.playSongs(playlist.songs, 0)
+                        }
+                    },
+                )
+            }
+
+            ToolsSectionTitle("Folders on this device")
+            if (foldersLoading) {
+                ToolsLoadingRow("Loading folders...")
+            } else {
+                // FolderBrowseList is a LazyColumn: give it a bounded
+                // height inside this scrolling hub.
+                FolderBrowseList(
+                    folders = folders,
+                    modifier = Modifier.height(420.dp),
+                    onSongClick = { song -> vm.playSongs(listOf(song), 0) },
+                    onPlayFolder = { folder ->
+                        if (folder.songs.isNotEmpty()) {
+                            vm.playSongs(folder.songs, 0)
+                        }
+                    },
+                )
+            }
+
+            ToolsSectionTitle("Duplicate songs")
+            Text(
+                "Find copies of the same song on this device. Review " +
+                    "only: Shirabe never deletes anything here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    duplicateScanning = true
+                    scope.launch {
+                        duplicateGroups = runCatching {
+                            DuplicateFinder.scan(context)
+                        }.getOrDefault(emptyList())
+                        duplicateScanning = false
+                    }
+                },
+                enabled = !duplicateScanning,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    when {
+                        duplicateScanning -> "Scanning..."
+                        duplicateGroups == null -> "Scan for duplicates"
+                        else -> "Scan again"
+                    },
+                )
+            }
+            val groups = duplicateGroups
+            if (groups != null) {
+                DuplicateReviewList(
+                    groups = groups,
+                    modifier = Modifier.height(420.dp),
+                    onSongClick = { song -> vm.playSongs(listOf(song), 0) },
+                )
+            }
+
+            ToolsSectionTitle("Backup and restore")
+            Text(
+                "Export your library, playlists and settings to a JSON " +
+                    "file, or merge a backup back in. Importing never " +
+                    "deletes what is already here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = {
+                        backupExportLauncher.launch(ShirabeBackup.SUGGESTED_FILE_NAME)
+                    },
+                ) { Text("Export backup") }
+                OutlinedButton(
+                    onClick = {
+                        backupImportLauncher.launch(arrayOf("application/json", "*/*"))
+                    },
+                ) { Text("Import backup") }
+            }
+
+            ToolsSectionTitle("Playlists (M3U8)")
+            Text(
+                "Export your library as an M3U8 playlist other players " +
+                    "can open, or import one as a new playlist.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = { m3u8ExportLauncher.launch("shirabe-library.m3u8") },
+                ) { Text("Export M3U8") }
+                OutlinedButton(
+                    onClick = {
+                        m3u8ImportLauncher.launch(
+                            arrayOf(M3u8.MIME_TYPE, "audio/mpegurl", "*/*"),
+                        )
+                    },
+                ) { Text("Import M3U8") }
+            }
+
+            ToolsSectionTitle("Export collection to a folder")
+            Text(
+                "Copy device and downloaded songs into Artist/Album " +
+                    "folders you pick, with a playlist file, ready to " +
+                    "move to another phone or computer.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { collectionExportLauncher.launch(null) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) { Text("Choose folder and export") }
+
+            ToolsSectionTitle("Edit song details")
+            Text(
+                "Pick a song from this device to edit its title, " +
+                    "artist and album in the device library.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = editQuery,
+                onValueChange = { editQuery = it },
+                label = { Text("Search device songs") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+            val editableSongs = deviceSongs
+                .filter { LocalMetadataEditor.isEditable(it) }
+                .filter { song ->
+                    editQuery.isBlank() ||
+                        song.title.contains(editQuery, ignoreCase = true) ||
+                        song.artist.contains(editQuery, ignoreCase = true)
+                }
+            if (editableSongs.isEmpty()) {
+                Text(
+                    "No editable device songs found. Allow audio " +
+                        "access in Library first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                LazyColumn(Modifier.height(300.dp)) {
+                    items(editableSongs.take(200), key = { it.id }) { song ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    editResult = null
+                                    scope.launch {
+                                        editInitial = runCatching {
+                                            LocalMetadataEditor.read(context, song)
+                                        }.getOrNull() ?: LocalMetadata(
+                                            title = song.title,
+                                            artist = song.artist,
+                                            album = song.album.orEmpty(),
+                                        )
+                                        editSong = song
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            RewindRecapSection(
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(Modifier.height(24.dp))
+            LyricsProviderPrioritySection(
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+
+    val songToEdit = editSong
+    val initial = editInitial
+    if (songToEdit != null && initial != null) {
+        MetadataEditDialog(
+            song = songToEdit,
+            initial = initial,
+            onDismiss = {
+                editSong = null
+                editInitial = null
+                editResult = null
+                pendingEdit = null
+            },
+            onSave = { metadata -> saveMetadata(songToEdit, metadata) },
+            saving = editSaving,
+            resultMessage = editResult,
+        )
+    }
+}
+
+@Composable
+private fun ToolsSectionTitle(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun ToolsLoadingRow(label: String) {
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator()
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}

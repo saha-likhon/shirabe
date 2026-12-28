@@ -10,15 +10,13 @@ A free, open-source music player for Android.
 Stream online, play the songs already on your phone, shape the sound —
 in one fast app. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
 
-Shirabe (しらべ, "melody") is a free and open-source music player app for Android, built in Bangladesh. It brings online streaming and your offline music library together in one fast, clean app — with synced lyrics, a studio equalizer, a live visualizer, offline downloads, playlists, a home-screen widget and lock-screen controls. There are no ads and no personal tracking, sign-in is optional, and everything works signed-out. If you are looking for a free Android music app with lyrics and an equalizer that respects your privacy, Shirabe is made for you.
-
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
-[![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
+[![Android 7.0–16](https://img.shields.io/badge/Android-7.0%20to%2016-brightgreen.svg)](#requirements)
 [![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
-[![Website](https://img.shields.io/badge/Website-getshirabe.asf.run-d7fa77.svg)](https://getshirabe.asf.run/)
+[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
 
-### [🌐 Website](https://getshirabe.asf.run/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
+### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
 
 </div>
 
@@ -45,11 +43,11 @@ Shirabe (しらべ, "melody") is a free and open-source music player app for And
 
 | Online | Library | Equalizer |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/online.png" width="220" alt="Shirabe online music home screen" /> | <img src="docs/screenshots/library.png" width="220" alt="Shirabe offline music library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Shirabe studio equalizer" /> |
+| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> |
 
 | Settings | Appearance | About |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/settings.png" width="220" alt="Shirabe settings screen" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Shirabe appearance and themes" /> | <img src="docs/screenshots/about.png" width="220" alt="About Shirabe music player" /> |
+| <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Appearance" /> | <img src="docs/screenshots/about.png" width="220" alt="About" /> |
 
 ## Features
 
@@ -90,9 +88,9 @@ Shirabe (しらべ, "melody") is a free and open-source music player app for And
 ## Download
 
 **[⬇️ Download Shirabe v1.0.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk)**
-(Android 8.0–16) — or browse
+(Android 7.0–16) — or browse
 [all releases](https://github.com/saha-likhon/shirabe/releases) and the
-[website](https://getshirabe.asf.run/).
+[website](https://saha-likhon.github.io/shirabe/).
 
 Install: open the APK on your phone (allow installing from your
 browser/files app if asked), then choose where your songs come from.
@@ -101,14 +99,14 @@ debug APK in GitHub Actions (`shirabe-debug-apk` artifact).
 
 ## Requirements
 
-- **Android 8.0 (API 26) to Android 16 (API 36)**
+- **Android 7.0 (API 24) to Android 16 (API 36)**
 - Package: `com.sahalikhon.shirabe`
 - Version: **1.0.0**
 
 ## Build
 
 Requirements: JDK 17 and the Android SDK (platform 37 to compile,
-build-tools 36.1.0). The app itself runs on Android 8.0–16.
+build-tools 36.1.0). The app itself runs on Android 7.0–16.
 
 ```bash
 git clone https://github.com/saha-likhon/shirabe.git
