@@ -50,7 +50,7 @@ class BbmApplication : Application() {
     /** What the app's own icon offers when it is held. */
     private fun shortcuts() { val m = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
         fun one(id: String, name: String, icon: Int, put: Intent.() -> Unit) = android.content.pm.ShortcutInfo.Builder(this, id).setShortLabel(name).setIcon(android.graphics.drawable.Icon.createWithResource(this, icon)).setIntent(Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java).apply(put)).build()
-        m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("station", "My station", R.drawable.short_station) { putExtra("go", "station") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
+        m.dynamicShortcuts = listOf(one("search", "Search", R.drawable.short_search) { putExtra("go", "search") }, one("resume", "Resume playback", R.drawable.short_station) { putExtra("go", "resume") }, one("liked", "Liked songs", R.drawable.short_heart) { putExtra("go", "liked") }, one("downloads", "Downloads", R.drawable.short_load) { putExtra("downloads", true) }).take(m.maxShortcutCountPerActivity) }
     private fun getProcessName2() = if (Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
     private var controller: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
     /** Session, notification and service go, in this order: otherwise Media3 calls a service to the front that is just leaving, and Android ends the app for it. */
@@ -85,6 +85,21 @@ class MainActivity : ComponentActivity() {
         // Drawn large again, the song itself is there and not the page behind it. Closed with the cross, the activity has stopped already and stays where it was.
         if (!on && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && app.player.queue.value.current != null) { app.nav.shut?.takeIf { app.nav.menu }?.invoke(); app.nav.spot = false; app.nav.open = true }; small = on }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (Build.VERSION.SDK_INT < 31 && droid.floats && app.library.data.value.settings.autoFloat && app.player.state.value.playing) float(false) }
+    private val connectCar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        (application as BbmApplication).car.bluetoothMode(granted)
+        if (!granted) app.say("Bluetooth access declined. You can use manual car mode.")
+    }
+    fun enableCarAudio() {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            connectCar.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else (application as BbmApplication).car.bluetoothMode(true)
+    }
+    override fun onResume() {
+        super.onResume()
+        (application as BbmApplication).car.look()
+    }
+
     private val notes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     /** Not every television is as quick as its memory promises. When a quarter of the pictures takes twice its time, what lies behind the player is painted more simply. The start itself doesn't count. */
     private fun watch() { val from = android.os.SystemClock.uptimeMillis() + 10_000; var n = 0; var late = 0; val each = 1_000_000_000L / ((if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)?.refreshRate ?: 60f).coerceAtLeast(24f).toLong()
@@ -122,9 +137,9 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION") private fun swift() { runCatching { val d = windowManager.defaultDisplay; val m = d.mode; d.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.maxByOrNull { it.refreshRate }?.takeIf { !BuildConfig.TV && it.refreshRate > m.refreshRate + 1 }?.let { best -> window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId } } } }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); swift() }
     private fun read(i: Intent?) { i ?: return; if (i.getBooleanExtra("player", false)) app.nav.show(); if (i.getBooleanExtra("update", false)) { i.removeExtra("update"); Lookout.quiet(this); app.nav.open = false; app.nav.spot = false; app.scope.launch { app.updates.look(false); if (app.updates.found == null) app.updates.note?.let(app::say) } }; if (i.getBooleanExtra("downloads", false)) app.nav.go(Page.Mine2("downloads"))
-        when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station" -> app.scope.launch { myStation(app) }; "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
+        when (i.getStringExtra("go")) { "search" -> { app.nav.open = false; app.nav.spot = true }; "station", "resume" -> app.continueListening(); "liked" -> app.nav.go(Page.Mine2("liked")) }; i.removeExtra("go")
         val t = if (i.action == Intent.ACTION_VIEW) i.dataString else if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT) else null; if (t != null && !app.link(t)) app.say("This link can't be opened here")
-        if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) myStation(app) else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
+        if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) app.continueListening() else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStart() { super.onStart(); (application as BbmApplication).curtain.open() }
     override fun onUserInteraction() { super.onUserInteraction(); (application as BbmApplication).curtain.rise() }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
@@ -138,7 +153,17 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable private fun StateFlow<LibraryData>.collectAsStateIn(): LibraryData { val s = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(value) }; androidx.compose.runtime.LaunchedEffect(this) { collect { s.value = it } }; return s.value }
 
 /** Phones, tablets and televisions. */
-class Droid(private val c: Context) : Platform {
+class Droid(private val c: Context) : Platform, CarOptions {
+    private val carMode get() = (c.applicationContext as BbmApplication).car
+    override val carStatus get() = carMode.status
+    override val manualCar get() = carMode.manual
+    override val bluetoothCar get() = carMode.bluetooth
+    override val supportsCarAudio get() = Build.VERSION.SDK_INT >= 28 &&
+        c.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+    override fun useManualCar(on: Boolean) = carMode.manualMode(on)
+    override fun useBluetoothCar(on: Boolean) {
+        if (on) activity?.enableCarAudio() else carMode.bluetoothMode(false)
+    }
     var activity: MainActivity? = null
     override val form = if (BuildConfig.TV) Form.Tv else Form.Phone
     override val version: String = BuildConfig.VERSION_NAME
