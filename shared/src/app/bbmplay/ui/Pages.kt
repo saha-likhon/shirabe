@@ -116,10 +116,10 @@ private fun HomeFeed(market: String) {
                 RoundB(Icons.Rounded.Refresh, "Refresh Home") { home.again() }
                 if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
         item { ContinueCard() }
-        if (d.saved.isNotEmpty() || d.playlists.isNotEmpty() || d.liked.isNotEmpty()) item { QuickGrid(d) }
+        if (d.saved.isNotEmpty() || d.playlists.isNotEmpty() || d.liked.isNotEmpty() || d.downloads.isNotEmpty()) item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
-            if (d.recent.isNotEmpty()) item { ShelfView(Shelf("Play it again", d.recent.take(24).map { Song(it) })) }
+            if (d.recent.isNotEmpty()) item { if (form == Form.Phone) RecentCovers(d.recent) else ShelfView(Shelf("Play it again", d.recent.take(24).map { Song(it) })) }
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
             if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
             if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
@@ -143,6 +143,51 @@ private fun HomeFeed(market: String) {
 }
 
 /** The queue is restored before playback starts. Never start audio just by opening Home. */
+@Composable
+private fun RecentCovers(recent: List<Track>) {
+    val app = LocalApp.current
+    val menu = LocalMenu.current
+    val picks = remember(recent) { recent.asSequence().distinctBy { it.id }.take(16).toList() }
+    val state = rememberLazyListState()
+    val snap = rememberSnapFlingBehavior(state)
+    val p = paint
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = side()), verticalAlignment = Alignment.CenterVertically) {
+            T("Play it again", Type.head, Modifier.weight(1f))
+            T((state.firstVisibleItemIndex + 1).coerceAtMost(picks.size).toString() + " / " + picks.size, Type.tag, color = p.soft)
+        }
+        Spacer(Modifier.height(12.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val w = ((maxWidth - side() * 2 - 14.dp) / 2).coerceIn(116.dp, 188.dp)
+            LazyRow(state = state, flingBehavior = snap, contentPadding = PaddingValues(horizontal = side()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(picks.size, key = { picks[it].id }) { i ->
+                    val track = picks[i]
+                    val sh = RoundedCornerShape(20.dp)
+                    Column(Modifier.width(w).tap(sh, label = track.title, hold = { menu(Menu.ForSong(track)) }) {
+                        app.player.play(picks, i, "Play it again")
+                    }) {
+                        Box(Modifier.fillMaxWidth().height(w - 10.dp), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.size(w * 0.76f).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(p.soft, p.panel, p.accent, p.panel)))
+                                .border(1.dp, p.line, CircleShape))
+                            Art(track.art, Modifier.align(Alignment.CenterStart).size(w - 10.dp)
+                                .border(1.dp, p.line, sh), sh, 448)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                T(track.title, Type.item)
+                                T(track.artist, Type.small, color = p.soft)
+                            }
+                            RoundB(Icons.Rounded.MoreHoriz, "More", 44.dp, 21.dp) { menu(Menu.ForSong(track)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ContinueCard() {
     val app = LocalApp.current
@@ -199,7 +244,7 @@ private fun QuickGrid(d: LibraryData) {
     class Q(val title: String, val art: String?, val icon: ImageVector, val hold: (() -> Unit)? = null, val go: () -> Unit); val menu = LocalMenu.current
     val l = buildList { if (d.liked.isNotEmpty()) add(Q("Liked songs", null, Icons.Rounded.Favorite, { menu(listMenu(app, "Liked songs", d.liked)) }) { app.nav.go(Page.Mine2("liked")) }); if (d.downloads.isNotEmpty()) add(Q("Downloads", null, Icons.Rounded.DownloadDone, { menu(listMenu(app, "Downloads", d.downloads.values.map { it.track })) }) { app.nav.go(Page.Mine2("downloads")) }); d.playlists.take(3).forEach { p -> add(Q(p.name, p.tracks.firstOrNull()?.art, Icons.AutoMirrored.Rounded.QueueMusic, { menu(listMenu(app, p.name, p.tracks, p, menu)) }) { app.nav.go(Page.OwnList(p.id)) }) }; d.saved.take(8).forEach { c -> add(Q(c.title, c.art, icon(c.kind), { menu(Menu.ForCard(c)) }) { app.open(c) }) } }.take(8)
     BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 700.dp) 4 else if (maxWidth < 250.dp) 1 else 2
-        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(9.dp)) { l.take(if (l.size >= n) l.size / n * n else l.size).chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { r.forEach { q ->
+        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(9.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { r.forEach { q ->
             Row(Modifier.weight(1f).height(58.dp).tap(RoundedCornerShape(16.dp), hold = q.hold, onClick = q.go).clip(RoundedCornerShape(20.dp)).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, RoundedCornerShape(20.dp)).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) { if (q.art == null) Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(paint.accent.copy(0.18f)), contentAlignment = Alignment.Center) { Ic(q.icon, 22.dp, paint.accent) } else Art(q.art, Modifier.size(42.dp), RoundedCornerShape(12.dp), 200, q.icon); T(q.title, Type.item.copy(fontSize = 13.5.sp, lineHeight = 17.sp), Modifier.padding(horizontal = 12.dp), lines = 2) } }
             repeat(n - r.size) { Spacer(Modifier.weight(1f)) } } } } }
 }
@@ -325,9 +370,13 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
     } }
 @Composable
 fun MineList(what: String) { val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
-    val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by remember { mutableIntStateOf(0) }; var q by remember { mutableStateOf("") }
+    val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by rememberSaveable(what) { mutableIntStateOf(0) }; var q by rememberSaveable(what) { mutableStateOf("") }
     val shown = remember(l, sort, q) { (if (q.isBlank()) l else l.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.name.orEmpty().contains(q, true) }).let { x -> when (sort) { 1 -> x.sortedBy { it.title.lowercase() }; 2 -> x.sortedBy { it.artist.lowercase() }; 3 -> x.sortedBy { it.album?.name.orEmpty().lowercase() }; else -> x } } }
-    Rows(contentPadding = pads()) { item { val sz = if (what == "downloads") remember(d.downloads) { d.downloads.values.sumOf { it.size } } else 0L; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (l.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, l)) }; if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
+    Rows(Modifier.fillMaxSize().sweep { step ->
+        val next = sort + step
+        if (next in 0..3 && l.isNotEmpty()) { sort = next; true }
+        else if (step < 0) app.nav.back() else false
+    }, contentPadding = pads()) { item { val sz = if (what == "downloads") remember(d.downloads) { d.downloads.values.sumOf { it.size } } else 0L; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (l.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, l)) }; if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
             if (l.isNotEmpty()) { BigPlay(shown, title, Modifier.padding(horizontal = side(), vertical = 10.dp)); if (l.size > 12 && LocalForm.current != Form.Tv) Field(q, "Find", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp)) { q = it }; Segments(listOf("Newest", "Title", "Artist", "Album"), sort, Modifier.padding(horizontal = side(), vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth()) { sort = it } } }
         if (what == "downloads") { val j = app.downloads.jobs; if (j.isNotEmpty()) { item { LoadHead(Modifier.widthIn(max = 900.dp).padding(horizontal = side(), vertical = 10.dp)) }; items(j.size, { "job:" + j[it].track.id }) { i -> Box(Modifier.animateItem().widthIn(max = 900.dp)) { LoadRow(j[i], side() - 8.dp, i == 0) } } }; item { PlaceRow(Modifier.widthIn(max = 900.dp).padding(horizontal = side() - 8.dp, vertical = 10.dp)) } }
         if (what == "own" && app.own == null) item { Busy() } else if (l.isEmpty() && app.downloads.jobs.isEmpty()) item { Sorry(when (what) { "liked" -> "Touch the heart on a song you love"; "downloads" -> "Songs you download play without a network"; else -> "No music files found on this device" }, Icons.Rounded.MusicOff, null) }
@@ -444,7 +493,7 @@ fun ImportView(link: String) {
         item {
             PageTop("Import playlist")
             Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                T("Use a public Spotify, Apple Music, Deezer, Tidal, YouTube Music or JioSaavn link. You can also open a 1-wave playlist, CSV or text list.", Type.body, color = p.soft, lines = 8)
+                T("Use a public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana or JioSaavn link. You can also open a 1-wave playlist, CSV or text list.", Type.body, color = p.soft, lines = 8)
                 if (job == null) {
                     Field(text, "Playlist link or song list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 4) { reset(); text = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

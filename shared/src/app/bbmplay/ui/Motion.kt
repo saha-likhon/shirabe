@@ -87,8 +87,47 @@ class Stretch(private val a: State<Float>, private val b: State<Float>) { val fr
     Glider(items.size, chosen, modifier.height(height).clip(CircleShape).background(p.text.copy(if (p.dark) 0.08f else 0.07f)).padding(3.dp), radius = height * 0.5f - 3.dp, name = { items[it] }, onPick = onPick) { i, c -> T(items[i], Type.item.copy(fontSize = 13.5.sp), Modifier.padding(horizontal = 6.dp), c) } }
 
 /** A sweep of the hand across a page: [go] gets 1 for the next one and -1 for the one before, and says whether there is one. What scrolls sideways by itself keeps its own movement, and the page gives way a little under the finger. */
-fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = composed { if (LocalForm.current != Form.Phone) return@composed this; val now by rememberUpdatedState(go); val app = LocalApp.current; val sc = rememberCoroutineScope(); val x = remember { Animatable(0f) }
-    pointerInput(steps) { var sum = 0f; var t0 = 0L; detectHorizontalDragGestures(onDragStart = { sum = 0f; t0 = System.nanoTime() }, onDragCancel = { sc.launch { x.animateTo(0f, Springs.settle) } }, onDragEnd = { val quick = abs(sum) / density / ((System.nanoTime() - t0) / 1e9f).coerceAtLeast(0.02f) > 420f; if ((abs(sum) > 84.dp.toPx() || quick && abs(sum) > 26.dp.toPx()) && now(if (sum < 0) 1 else -1)) { app.platform.tick(); sc.launch { x.snapTo(if (steps) (if (sum < 0) 1 else -1) * 30.dp.toPx() else 0f); x.animateTo(0f, Springs.settle) } } else sc.launch { x.animateTo(0f, Springs.settle) } }) { c, d -> c.consume(); sum += d; sc.launch { x.snapTo(sum * 0.22f) } } }.graphicsLayer { translationX = x.value } }
+fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = composed {
+    if (LocalForm.current != Form.Phone) return@composed this
+    val now by rememberUpdatedState(go)
+    val app = LocalApp.current
+    val still = LocalStill.current
+    val sc = rememberCoroutineScope()
+    val offset = remember(still) { mutableFloatStateOf(0f) }
+    pointerInput(steps, still) {
+        var sum = 0f
+        var start = 0L
+        var settling: Job? = null
+        fun settle(from: Float) {
+            settling?.cancel()
+            if (still) return
+            settling = sc.launch {
+                animate(from, 0f, animationSpec = Springs.settle) { v, _ -> offset.floatValue = v }
+            }
+        }
+        detectHorizontalDragGestures(
+            onDragStart = {
+                settling?.cancel()
+                sum = 0f
+                start = System.nanoTime()
+            },
+            onDragCancel = { settle(offset.floatValue) },
+            onDragEnd = {
+                val distance = abs(sum) / density
+                val speed = distance / ((System.nanoTime() - start) / 1e9f).coerceAtLeast(0.02f)
+                val direction = if (sum < 0) 1 else -1
+                val threshold = (size.width / density * 0.16f).coerceIn(36f, 64f)
+                val hit = (distance >= threshold || distance >= 22f && speed > 380f) && now(direction)
+                if (hit) app.platform.tick()
+                settle(if (hit && steps) direction * 22.dp.toPx() else offset.floatValue)
+            }
+        ) { c, delta ->
+            c.consume()
+            sum += delta
+            if (!still) offset.floatValue = (sum * 0.24f).coerceIn(-40.dp.toPx(), 40.dp.toPx())
+        }
+    }.graphicsLayer { translationX = offset.floatValue }
+}
 
 /** Text whose digits roll over, like those of a counter. Nothing else in it moves. */
 @Composable fun Rolling(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) { val still = LocalStill.current; val st = style.copy(fontFeatureSettings = "tnum")
