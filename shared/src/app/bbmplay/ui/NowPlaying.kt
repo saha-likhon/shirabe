@@ -373,6 +373,10 @@ internal fun AppVolume(modifier: Modifier = Modifier) {
             }
             StepButton("+", "Increase app volume by one percent", 1)
         }
+        if (!data.sound.exact) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Night 5%", Icons.Rounded.Bedtime, percent == 5) { app.player.volume(0.05f) }
+            Pill("Mute", Icons.AutoMirrored.Rounded.VolumeOff, percent == 0) { app.player.volume(0f) }
+        }
         T(if (data.sound.exact) "Exact USB output may bypass app volume. Use the DAC controls."
             else "Only affects 1-wave. Use − and + for quiet listening.",
             Type.small, Modifier.padding(horizontal = 12.dp), color = p.soft, lines = 3)
