@@ -67,6 +67,11 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private var encoding = C.ENCODING_PCM_16BIT
     private var lastPublishMs = 0L
     private val smoothed = FloatArray(VisualizerBus.BAR_COUNT)
+    // Preallocated analysis buffers: no per-frame allocation on the
+    // audio thread (allocation churn there showed up as laggy bars).
+    private val samples = FloatArray(MAX_FRAMES)
+    private var window = FloatArray(0)
+    private var windowFrames = 0
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRate = inputAudioFormat.sampleRate.coerceIn(8000, 192000)
@@ -110,18 +115,26 @@ class FftAudioProcessor : BaseAudioProcessor() {
 
     private fun analyse(buffer: ByteBuffer) {
         val now = System.currentTimeMillis()
-        if (now - lastPublishMs < 33) return // ~30 fps
+        if (now - lastPublishMs < 16) return // ~60 fps cap
         lastPublishMs = now
 
         val bytesPerSample = if (encoding == C.ENCODING_PCM_FLOAT) 4 else 2
         val bytesPerFrame = channelCount * bytesPerSample
         val availableFrames = buffer.remaining() / bytesPerFrame
         if (availableFrames < 128) return
-        val frames = min(1024, availableFrames)
+        // 512 frames (~12 ms at 44.1 kHz): shorter window = bars
+        // track transients instead of smearing them (laggy feel).
+        val frames = min(MAX_FRAMES, availableFrames)
         val startFrame = max(0, availableFrames - frames)
         buffer.position(buffer.position() + startFrame * bytesPerFrame)
 
-        val samples = FloatArray(frames)
+        if (windowFrames != frames) {
+            // Hann window against spectral leakage, cached per size.
+            window = FloatArray(frames) { i ->
+                0.5f - 0.5f * cos(2.0 * PI * i / max(1, frames - 1)).toFloat()
+            }
+            windowFrames = frames
+        }
         for (i in 0 until frames) {
             var sum = 0f
             for (ch in 0 until channelCount) {
@@ -133,9 +146,7 @@ class FftAudioProcessor : BaseAudioProcessor() {
                     }
                 }
             }
-            // Hann window against spectral leakage.
-            val window = 0.5f - 0.5f * cos(2.0 * PI * i / max(1, frames - 1)).toFloat()
-            samples[i] = (sum / channelCount) * window
+            samples[i] = (sum / channelCount) * window[i]
         }
 
         val bars = VisualizerBus.BAR_COUNT
@@ -151,8 +162,8 @@ class FftAudioProcessor : BaseAudioProcessor() {
             val coeff = 2.0 * cos(omega)
             var s1 = 0.0
             var s2 = 0.0
-            for (sample in samples) {
-                val s0 = sample + coeff * s1 - s2
+            for (i in 0 until frames) {
+                val s0 = samples[i] + coeff * s1 - s2
                 s2 = s1
                 s1 = s0
             }
@@ -165,12 +176,16 @@ class FftAudioProcessor : BaseAudioProcessor() {
                 .toFloat().takeIf { it.isFinite() } ?: 0f
             // Fast attack, slower release.
             smoothed[band] = if (level > smoothed[band]) {
-                smoothed[band] + (level - smoothed[band]) * 0.85f
+                level // instant attack: peaks land on the beat
             } else {
-                smoothed[band] + (level - smoothed[band]) * 0.35f
+                smoothed[band] + (level - smoothed[band]) * 0.55f
             }
             result[band] = smoothed[band].coerceIn(0f, 1f)
         }
         VisualizerBus.publish(result)
+    }
+
+    private companion object {
+        const val MAX_FRAMES = 512
     }
 }

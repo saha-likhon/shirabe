@@ -30,6 +30,9 @@ import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Similar
 import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.data.StatsSender
+import com.sahalikhon.shirabe.data.db.TopArtistRow
+import com.sahalikhon.shirabe.data.db.TopSongRow
 import com.sahalikhon.shirabe.data.UpdateCheck
 import com.sahalikhon.shirabe.data.db.FollowedArtistEntity
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
@@ -46,6 +49,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +70,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object SignIn : Screen
     data object Downloads : Screen
+    data object Stats : Screen
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -388,6 +393,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _followedArtists = MutableStateFlow<List<FollowedArtistEntity>>(emptyList())
     val followedArtists: StateFlow<List<FollowedArtistEntity>> = _followedArtists.asStateFlow()
 
+    /** Your Stats, computed locally from play_events. */
+    data class PlayStats(
+        val totalPlays: Int = 0,
+        val totalListenedSec: Long = 0,
+        val weekPlays: Int = 0,
+        val weekListenedSec: Long = 0,
+        val monthPlays: Int = 0,
+        val monthListenedSec: Long = 0,
+        val topSongs: List<TopSongRow> = emptyList(),
+        val topArtists: List<TopArtistRow> = emptyList(),
+    )
+
+    private val _playStats = MutableStateFlow(PlayStats())
+    val playStats: StateFlow<PlayStats> = _playStats.asStateFlow()
+
     fun playlistSongs(id: Long): Flow<List<SongEntity>> =
         dao.playlistSongs(id).catch { error ->
             if (error is CancellationException) throw error
@@ -618,6 +638,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         collectSafely(dao.playlists()) { _playlists.value = it }
         collectSafely(dao.savedAlbums()) { _savedAlbums.value = it }
         collectSafely(dao.followedArtists()) { _followedArtists.value = it }
+
+        // Your Stats aggregates (local only). Week/month windows are
+        // rolling 7/30 days from launch, labelled as such in the UI.
+        val nowMs = System.currentTimeMillis()
+        val weekAgo = nowMs - 7L * 24 * 60 * 60_000L
+        val monthAgo = nowMs - 30L * 24 * 60 * 60_000L
+        collectSafely(
+            combine(
+                dao.totalPlays(), dao.totalListenedSec(),
+                dao.playsSince(weekAgo), dao.listenedSince(weekAgo),
+                dao.playsSince(monthAgo), dao.listenedSince(monthAgo),
+                dao.topSongs(10), dao.topArtists(10),
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                PlayStats(
+                    totalPlays = values[0] as Int,
+                    totalListenedSec = values[1] as Long,
+                    weekPlays = values[2] as Int,
+                    weekListenedSec = values[3] as Long,
+                    monthPlays = values[4] as Int,
+                    monthListenedSec = values[5] as Long,
+                    topSongs = values[6] as List<TopSongRow>,
+                    topArtists = values[7] as List<TopArtistRow>,
+                )
+            },
+        ) { _playStats.value = it }
+
+        // Seed local stats from pre-stats history once, then flush
+        // queued anonymous events (throttled + toggle-aware inside).
+        viewModelScope.launch {
+            runCatching {
+                val sender = StatsSender(getApplication())
+                sender.seedIfNeeded()
+                sender.maybeSend()
+            }
+        }
 
         connectController()
         loadHome()

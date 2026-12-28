@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
@@ -236,7 +237,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 selected = screen is Screen.Library ||
                                     screen is Screen.Playlists ||
                                     screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads,
+                                    screen is Screen.Downloads || screen is Screen.Stats,
                                 onClick = { vm.goRoot(Screen.Library) },
                                 icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_library)) },
@@ -271,6 +272,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.SignIn -> SignInScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
+                    Screen.Stats -> StatsScreen(vm)
                 }
             }
         }
@@ -1459,6 +1461,11 @@ fun LibraryScreen(vm: AppViewModel) {
                         onClick = { vm.go(Screen.Downloads) },
                         label = { Text(stringResource(R.string.downloads)) },
                         leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    )
+                    AssistChip(
+                        onClick = { vm.go(Screen.Stats) },
+                        label = { Text(stringResource(R.string.your_stats)) },
+                        leadingIcon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
                     )
                 }
             }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -71,7 +72,9 @@ private val termCards = listOf(
             "more — that part needs internet, and it works signed-out " +
             "as a guest. Beyond that, Shirabe only goes online when you " +
             "ask it to, for things like fetching lyrics or checking for " +
-            "an update. There are no ads and no tracking. Signing in " +
+            "an update. There are no ads and no personal tracking. " +
+            "Anonymous usage stats are on by default (see below) " +
+            "and can be turned off anytime in Settings. Signing in " +
             "to YouTube Music is entirely your call: it may go against " +
             "YouTube's Terms of Service, so the choice — and the risk — " +
             "is yours alone.",
@@ -82,7 +85,9 @@ private val termCards = listOf(
         "Shirabe reads the audio files that already live on your " +
             "phone, purely so it can list them and play them back to " +
             "you. Your songs, playlists, favorites and settings stay " +
-            "on this device. Nothing is uploaded anywhere.",
+            "on this device. The only thing that ever leaves is " +
+            "the anonymous usage stats described below, and only " +
+            "while that setting is on.",
     ),
     TermCard(
         Icons.Filled.MusicNote,
@@ -101,6 +106,18 @@ private val termCards = listOf(
             "audio pipeline, right here on your phone. A word of care: " +
             "very loud volume and extreme bass boosts can damage your " +
             "ears or your speaker. Enjoy it, but listen kindly.",
+    ),
+    TermCard(
+        Icons.Filled.BarChart,
+        "Anonymous stats, on by default",
+        "To help improve Shirabe, anonymous usage stats are on " +
+            "by default: a random install ID, play counts, " +
+            "listening time, song title and artist, app version, " +
+            "country and Android version. Never your name, email " +
+            "or phone. You can turn this off anytime in " +
+            "Settings > Anonymous stats, and reset the random ID " +
+            "there too. Your own listening stats stay on this " +
+            "phone either way.",
     ),
     TermCard(
         Icons.Filled.Info,

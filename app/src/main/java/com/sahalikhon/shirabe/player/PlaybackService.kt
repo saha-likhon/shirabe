@@ -37,6 +37,8 @@ import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.JioSaavn
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.SponsorBlock
+import com.sahalikhon.shirabe.data.StatsSender
+import com.sahalikhon.shirabe.data.db.PlayEventEntity
 import com.sahalikhon.shirabe.data.db.ShirabeDb
 import com.sahalikhon.shirabe.data.innertube.InnerTube
 import java.io.File
@@ -52,6 +54,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Background playback: ExoPlayer behind a MediaLibrarySession.
@@ -127,6 +131,23 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var lastSkippedSegmentStart = -1.0
     /** Crossfade fade-in start (elapsedRealtime ms), 0 = not fading in. */
     @Volatile private var fadeInStartMs = 0L
+
+    // ---- play-event tracking (Your Stats + anonymous stats) ----
+    // Current item being listened to; listened time only accumulates
+    // while actually playing (fast tick). A checkpoint row is written
+    // after a few seconds so process death loses little; the row is
+    // finalized on track change / end. All DB writes are serialized
+    // through statsMutex and are best-effort: stats must never break
+    // playback.
+    private val statsMutex = Mutex()
+    private val statsSender by lazy { StatsSender(this) }
+    @Volatile private var statsSongId: String? = null
+    @Volatile private var statsTitle: String = ""
+    @Volatile private var statsArtist: String = ""
+    @Volatile private var statsStartedAtMs: Long = 0L
+    @Volatile private var statsListenedMs: Long = 0L
+    @Volatile private var statsLastTickMs: Long = 0L
+    @Volatile private var statsEventRowId: Long = 0L
 
     /**
      * Lock-screen player: when the screen turns off while music plays and
@@ -272,6 +293,10 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 syncFloatingVisualizer()
+                checkpointStats()
+                // Throttled inside (1h, toggle-aware); hourly while
+                // the service lives, plus app start in the ViewModel.
+                runCatching { statsSender.maybeSend() }
     }
 
     /**
@@ -286,6 +311,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun fastTick() {
         if (!::player.isInitialized || !player.isPlaying) return
+        accumulateStatsTick()
         val prefs = cachedPrefs
         // --- SponsorBlock auto-skip ---
         if (prefs.sponsorBlockEnabled && currentSegments.isNotEmpty() &&
@@ -360,6 +386,7 @@ class PlaybackService : MediaLibraryService() {
      * do not fade in. Main thread (player listener).
      */
     private fun onItemChanged(mediaItem: MediaItem?, reason: Int) {
+        onStatsItemChanged(mediaItem, reason)
         lastSkippedSegmentStart = -1.0
         currentSegments = emptyList()
         val mediaId = mediaItem?.mediaId
@@ -697,6 +724,108 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+
+    // -- play-event tracking helpers -----------------------------------
+
+    private fun accumulateStatsTick() {
+        if (statsSongId == null) return
+        val now = SystemClock.elapsedRealtime()
+        val last = statsLastTickMs
+        statsLastTickMs = now
+        if (last > 0L) {
+            // Cap the delta: a stalled tick must not invent listening.
+            statsListenedMs += (now - last).coerceIn(0L, 2_000L)
+        }
+    }
+
+    private fun onStatsItemChanged(mediaItem: MediaItem?, reason: Int) {
+        // Playlist rebuilds (queue restore/edit) are not new plays of
+        // the same item; a repeat-one restart is.
+        val newId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
+            newId == statsSongId
+        ) {
+            return
+        }
+        finalizeStatsEvent()
+        statsSongId = newId
+        statsTitle = mediaItem?.mediaMetadata?.title?.toString() ?: ""
+        statsArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
+        statsStartedAtMs = System.currentTimeMillis()
+        statsListenedMs = 0L
+        statsLastTickMs = 0L
+        statsEventRowId = 0L
+    }
+
+    /** Write/update the checkpoint row once real listening happened. */
+    private fun checkpointStats() {
+        val songId = statsSongId ?: return
+        val listenedSec = (statsListenedMs / 1000L).toInt()
+        if (listenedSec < 3) return
+        val title = statsTitle
+        val artist = statsArtist
+        val startedAt = statsStartedAtMs
+        scope.launch {
+            statsMutex.withLock {
+                runCatching {
+                    val dao = ShirabeDb.get(this@PlaybackService).dao()
+                    if (statsEventRowId == 0L && statsSongId == songId) {
+                        statsEventRowId = dao.insertPlayEvent(
+                            PlayEventEntity(
+                                songId = songId,
+                                title = title,
+                                artist = artist,
+                                startedAt = startedAt,
+                                listenedSec = listenedSec,
+                            ),
+                        )
+                    } else if (statsEventRowId != 0L) {
+                        dao.updatePlayEventListened(statsEventRowId, listenedSec)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun finalizeStatsEvent() {
+        val songId = statsSongId ?: return
+        val listenedSec = (statsListenedMs / 1000L).toInt()
+        val rowId = statsEventRowId
+        val title = statsTitle
+        val artist = statsArtist
+        val startedAt = statsStartedAtMs
+        // Clear first so a second call (end + destroy) is a no-op.
+        statsSongId = null
+        statsEventRowId = 0L
+        statsListenedMs = 0L
+        statsLastTickMs = 0L
+        if (listenedSec < 3 && rowId == 0L) return // skipped instantly
+        scope.launch {
+            statsMutex.withLock {
+                runCatching {
+                    val dao = ShirabeDb.get(this@PlaybackService).dao()
+                    if (rowId != 0L) {
+                        dao.finalizePlayEvent(rowId, listenedSec)
+                    } else {
+                        dao.insertPlayEvent(
+                            PlayEventEntity(
+                                songId = songId,
+                                title = title,
+                                artist = artist,
+                                startedAt = startedAt,
+                                listenedSec = listenedSec,
+                                finalized = true,
+                            ),
+                        )
+                    }
+                }
+            }
+            // A finished song is a good moment to flush the queue
+            // (throttled + toggle-aware inside).
+            runCatching { statsSender.maybeSend() }
+        }
+    }
+
     private fun registerScreenReceiverOnce() {
         if (screenReceiverRegistered) return
         runCatching {
@@ -711,6 +840,7 @@ class PlaybackService : MediaLibraryService() {
             screenReceiverRegistered = false
         }
         runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
+        finalizeStatsEvent()
         scope.cancel()
         runCatching { AudioEffects.release() }
         mediaSession?.run {
@@ -733,6 +863,10 @@ class PlaybackService : MediaLibraryService() {
             refreshWidget()
             syncFloatingVisualizer()
             if (!isPlaying) persistQueue()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) finalizeStatsEvent()
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {

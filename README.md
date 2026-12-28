@@ -8,7 +8,8 @@
 
 A free, open-source music player for Android.
 Stream online, play the songs already on your phone, shape the sound —
-in one fast, private app with no ads and no tracking.
+in one fast app with no ads and no personal tracking. Anonymous
+usage stats are on by default and can be turned off anytime in Settings.
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
 [![Android 8.0–16](https://img.shields.io/badge/Android-8.0%20to%2016-brightgreen.svg)](#requirements)
@@ -35,9 +36,11 @@ in one fast, private app with no ads and no tracking.
   optional floating overlay.
 - ⬇️ **Offline downloads** with progress, pause/resume and a
   Wi-Fi-only option.
-- 🔒 **Private by design** — no ads, no analytics, no tracking. Your
-  library, playlists, likes, downloads and history stay on your device.
-  Sign-in is optional; the app works fully signed-out.
+- 🔒 **No ads, no personal tracking** — anonymous usage stats (plays,
+  listening time) are on by default, disclosed in onboarding and
+  Settings, and can be turned off anytime in Settings. Your library,
+  playlists, likes and downloads stay on your device. Sign-in is
+  optional; the app works fully signed-out.
 
 ## Screenshots
 
@@ -136,11 +139,16 @@ See [PLAN.md](PLAN.md) for the feature plan and
 ## Privacy
 
 Shirabe does not host or distribute any music. Streaming uses the
-InnerTube protocol against YouTube Music. There are no ads, analytics
-or trackers; library data stays on your device, and the sign-in cookie
-is excluded from Android backups. The only network contacts are
-YouTube Music (streaming/search), LRCLIB (lyrics) and, if the update
-check is enabled, GitHub Releases.
+InnerTube protocol against YouTube Music. There are no ads and no
+personal tracking. Anonymous usage stats are on by default — clearly
+disclosed in onboarding and Settings — and can be turned off anytime
+in Settings. When on, they send a random install ID, play counts,
+listening time, song title/artist, app version, country and Android
+version; never your name, email or phone number. Library data stays
+on your device, and the sign-in cookie is excluded from Android
+backups. Network contacts are YouTube Music (streaming/search),
+LRCLIB (lyrics), GitHub Releases (if the update check is enabled)
+and, unless you turn them off, the anonymous usage stats above.
 
 ## Disclaimer
 

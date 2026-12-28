@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +26,9 @@ import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
 import com.sahalikhon.shirabe.player.VisualizerBus
 import kotlin.math.pow
+
+/** Shared idle levels; avoids allocating in the draw block. */
+private val EMPTY_LEVELS = FloatArray(VisualizerBus.BAR_COUNT) { 0.04f }
 
 /** Height (dp) of the bottom wave at 100% size. */
 const val VISUALIZER_BASE_DP = 88
@@ -46,14 +50,17 @@ fun BottomVisualizer(
     // Hidden while idle/paused: an always-on row of green dots above
     // the mini-player looked broken when nothing was playing.
     if (!prefs.visualizerEnabled || !isPlaying) return
-    val magnitudes by VisualizerBus.levels.collectAsState()
+    // State object (not delegated value): levels are read inside the
+    // Canvas draw block, so 60 fps publishes redraw only the wave
+    // instead of recomposing this whole subtree every frame.
+    val magnitudesState = VisualizerBus.levels.collectAsState()
     DisposableEffect(Unit) {
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
     }
     val heightDp = (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
     VisualizerCanvas(
-        magnitudes = magnitudes,
+        magnitudesState = magnitudesState,
         style = prefs.visualizerStyle,
         colorMode = prefs.visualizerColorMode,
         speedPct = prefs.visualizerSpeedPct,
@@ -66,13 +73,18 @@ fun BottomVisualizer(
 /** Shared canvas for in-app / preview waves. */
 @Composable
 fun VisualizerCanvas(
-    magnitudes: FloatArray,
+    magnitudesState: androidx.compose.runtime.State<FloatArray>,
     style: VisualizerStyle,
     colorMode: VisualizerColorMode,
     speedPct: Int,
     modifier: Modifier = Modifier,
 ) {
     val baseColor = MaterialTheme.colorScheme.primary
+    // Exponent depends only on the speed setting: compute once, not
+    // per frame. Faster = punchier peaks.
+    val exponent = remember(speedPct) {
+        1.4f - (speedPct.coerceIn(50, 200) - 50) / 150f * 0.8f
+    }
     val transition = rememberInfiniteTransition(label = "vizRgb")
     val hueShift by transition.animateFloat(
         initialValue = 0f,
@@ -87,10 +99,9 @@ fun VisualizerCanvas(
         label = "vizHue",
     )
     Canvas(modifier) {
-        val values = if (magnitudes.isEmpty()) FloatArray(VisualizerBus.BAR_COUNT) { 0.04f }
-        else magnitudes
-        // Speed shapes response: faster = punchier peaks.
-        val exponent = 1.4f - (speedPct.coerceIn(50, 200) - 50) / 150f * 0.8f
+        // Draw-phase read: invalidates only this Canvas on publish.
+        val magnitudes = magnitudesState.value
+        val values = if (magnitudes.isEmpty()) EMPTY_LEVELS else magnitudes
         val slot = size.width / values.size
         values.forEachIndexed { index, raw ->
             val level = raw.coerceIn(0f, 1f).pow(exponent)

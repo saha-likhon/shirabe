@@ -72,6 +72,14 @@ class Settings(private val context: Context) {
         val jioSaavnFallback: Boolean = true,
         val crossfadeSec: Int = 0, // 0..12, 0 = off
         val lastFmApiKey: String = "",
+        // Anonymous usage stats: ON by default, clearly disclosed in
+        // onboarding + Settings, can be turned off anytime. Only a
+        // random install ID, play counts, listening time, song
+        // title/artist, app version, country and Android version are
+        // ever sent — never name, email or phone.
+        val anonymousStats: Boolean = true,
+        val statsInstallId: String = "",
+        val statsLastSentMs: Long = 0L,
     )
 
     private object Keys {
@@ -111,6 +119,9 @@ class Settings(private val context: Context) {
         val jioSaavnFallback = booleanPreferencesKey("jiosaavn_fallback")
         val crossfadeSec = intPreferencesKey("crossfade_sec")
         val lastFmApiKey = stringPreferencesKey("lastfm_api_key")
+        val anonymousStats = booleanPreferencesKey("anonymous_stats")
+        val statsInstallId = stringPreferencesKey("stats_install_id")
+        val statsLastSentMs = longPreferencesKey("stats_last_sent_ms")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -155,6 +166,9 @@ class Settings(private val context: Context) {
             jioSaavnFallback = p[Keys.jioSaavnFallback] ?: true,
             crossfadeSec = (p[Keys.crossfadeSec] ?: 0).coerceIn(0, 12),
             lastFmApiKey = p[Keys.lastFmApiKey] ?: "",
+            anonymousStats = p[Keys.anonymousStats] ?: true,
+            statsInstallId = p[Keys.statsInstallId] ?: "",
+            statsLastSentMs = p[Keys.statsLastSentMs] ?: 0L,
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -204,6 +218,9 @@ class Settings(private val context: Context) {
     suspend fun setJioSaavnFallback(v: Boolean) = edit { it[Keys.jioSaavnFallback] = v }
     suspend fun setCrossfadeSec(v: Int) = edit { it[Keys.crossfadeSec] = v.coerceIn(0, 12) }
     suspend fun setLastFmApiKey(v: String) = edit { it[Keys.lastFmApiKey] = v.trim() }
+    suspend fun setAnonymousStats(v: Boolean) = edit { it[Keys.anonymousStats] = v }
+    suspend fun setStatsInstallId(v: String) = edit { it[Keys.statsInstallId] = v }
+    suspend fun setStatsLastSentMs(v: Long) = edit { it[Keys.statsLastSentMs] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

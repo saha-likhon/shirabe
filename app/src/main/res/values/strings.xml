@@ -66,7 +66,7 @@
     <string name="favorites">Favorites</string>
     <string name="device">Device</string>
     <string name="device_permission_title">Songs on your phone</string>
-    <string name="device_permission_body">Allow access to your music so Shirabe can show and play songs stored on this device, offline. Nothing is uploaded.</string>
+    <string name="device_permission_body">Allow access to your music so Shirabe can show and play songs stored on this device, offline. Your music files are never uploaded.</string>
     <string name="device_permission_grant">Allow access</string>
     <string name="device_empty">No songs found here yet. If your music is on this phone, tap Rescan — or choose a folder in Settings &gt; Library.</string>
     <string name="device_scanning">Scanning your music…</string>
@@ -141,7 +141,7 @@
     <string name="crash_log_share">Share</string>
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_copied">Crash log copied</string>
-    <string name="about_body">Shirabe (調べ) means a melody or tune. It is a free Android music player for streaming online songs, building your own library and playlists, downloading tracks for offline listening, synced lyrics, a studio-style equalizer and a visualizer that moves with your music — no ads, no tracking, just your songs. Internet is used only to stream music, fetch lyrics when you ask, check GitHub for updates, and for the optional Online (YouTube Music) section, where you can sign in with your Google account in-app.</string>
+    <string name="about_body">Shirabe (調べ) means a melody or tune. It is a free Android music player for streaming online songs, building your own library and playlists, downloading tracks for offline listening, synced lyrics, a studio-style equalizer and a visualizer that moves with your music — no ads and no personal tracking, just your songs. Anonymous usage stats (plays, listening time) are on by default and can be turned off anytime in Settings. Internet is used only to stream music, fetch lyrics when you ask, check GitHub for updates, and for the optional Online (YouTube Music) section, where you can sign in with your Google account in-app.</string>
     <string name="eq_subtitle">Studio equalizer · always active</string>
     <string name="presets">Presets</string>
     <string name="export_preset">Export preset</string>
@@ -184,4 +184,22 @@
     <string name="more_like_this">More like this</string>
     <string name="finding_similar">Finding similar songs…</string>
     <string name="no_similar_songs">No similar songs found.</string>
+    <string name="your_stats">Your Stats</string>
+    <string name="your_stats_sub">Your listening, counted on this phone.</string>
+    <string name="stats_total_plays">Total plays</string>
+    <string name="stats_listening_time">Listening time</string>
+    <string name="stats_last_7_days">Last 7 days</string>
+    <string name="stats_last_30_days">Last 30 days</string>
+    <string name="stats_plays_and_time">%1$d plays · %2$s</string>
+    <string name="stats_plays_count">%1$d plays</string>
+    <string name="stats_top_songs">Top songs</string>
+    <string name="stats_top_artists">Top artists</string>
+    <string name="stats_empty">Play a song and your stats will start growing here.</string>
+    <string name="anonymous_stats">Anonymous stats</string>
+    <string name="anonymous_stats_sub">Help improve Shirabe, no personal data</string>
+    <string name="anonymous_stats_toggle">Share anonymous usage stats</string>
+    <string name="anonymous_stats_desc">On by default. Sends only a random install ID, play counts, listening time, song title and artist, app version, country and Android version. Never your name, email or phone. Turn it off anytime — Your Stats on this phone keep working either way.</string>
+    <string name="stats_reset_id">Reset anonymous ID</string>
+    <string name="stats_reset_id_desc">Generate a fresh random ID so past and future stats cannot be linked.</string>
+    <string name="stats_id_reset_done">Anonymous ID reset</string>
 </resources>
