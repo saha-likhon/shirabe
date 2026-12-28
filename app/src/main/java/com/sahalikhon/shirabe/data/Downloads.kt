@@ -568,6 +568,18 @@ object DownloadManager {
         }
     }
 
+    /** Persist a whole queue up front (album/playlist): every track
+     *  survives process death / leaving the page, not just the first. */
+    fun enqueuePending(context: Context, songs: List<Song>) {
+        appContext = context.applicationContext
+        songs.forEach { song ->
+            addPending(context, song)
+            if (_progress.value[song.id] == null) {
+                setProgress(song.id, 0, "Queued", song.title)
+            }
+        }
+    }
+
     private fun addPending(context: Context, song: Song) {
         synchronized(pendingLock) {
             val current = readPending(context)

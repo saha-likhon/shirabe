@@ -1234,10 +1234,15 @@ object LinkDownloads {
         settings: Settings,
         onProgress: (done: Int, total: Int, currentTitle: String) -> Unit = { _, _, _ -> },
     ): Result {
-        val online = songs.filter { !it.isLocal }
+        val online = songs.filter { !it.isLocal }.distinctBy { it.id }
+        // Persist the WHOLE queue before the first transfer: album
+        // downloads used to lose every track after the first when
+        // the page/process went away mid-queue.
+        DownloadManager.enqueuePending(context, online)
         var downloaded = 0
         var queued = 0
         val failed = mutableListOf<String>()
+        val failedSongs = mutableListOf<Song>()
         online.forEachIndexed { index, song ->
             onProgress(index, online.size, song.title)
             val ok = try {
@@ -1251,7 +1256,22 @@ object LinkDownloads {
                 ok -> downloaded++
                 DownloadManager.progress.value[song.id]?.state
                     ?.contains("Wi-Fi") == true -> queued++
-                else -> failed += song.title
+                else -> { failed += song.title; failedSongs += song }
+            }
+        }
+        // One full retry pass for failed tracks (fresh stream URLs),
+        // so a single stall never drops a track from the album.
+        if (failedSongs.isNotEmpty()) {
+            val retry = failedSongs.toList()
+            failed.clear(); failedSongs.clear()
+            retry.forEach { song ->
+                onProgress(online.size - retry.size, online.size, song.title)
+                val ok = try {
+                    DownloadManager.download(context, song, innerTube, settings)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) { false }
+                if (ok) downloaded++ else failed += song.title
             }
         }
         onProgress(online.size, online.size, "")
