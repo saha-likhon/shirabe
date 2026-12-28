@@ -92,19 +92,31 @@ val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 /** Haze on skiko does not shrink the blur along with the picture: what is asked for there comes out wider by one over the scale. */
 private val skiko = System.getProperty("java.vm.name") != "Dalvik"
 /** Frosted glass in two weights: bars, and [strong] for sheets. What lies behind melts, its colours grow a little richer, and its brightness is held where words stay readable. [lift] is the height it floats at. On a TV, and when glass is off, it is a plain pane. */
+// A cached edge reflection can also be used inside the backdrop source without sampling itself.
+fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val edge = Brush.linearGradient(0f to Color.White.copy(if (dark) .65f else .98f),
+        .30f to Color.White.copy(.22f), .62f to Color.White.copy(.09f), 1f to Color.White.copy(.52f))
+    val sheen = Brush.verticalGradient(0f to Color.White.copy(if (dark) .19f else .52f),
+        .16f to Color.White.copy(.035f), .62f to Color.Transparent, 1f to Color.White.copy(.08f))
+    val stroke = Stroke(2.4.dp.toPx())
+    onDrawWithContent {
+        drawOutline(outline, sheen)
+        drawContent()
+        drawOutline(outline, edge, style = stroke)
+    }
+}
+
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
     val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
-    val a = if (p.pure) (if (strong) 0.62f else 0.45f) else if (p.dark) (if (strong) 0.70f else 0.60f) else if (strong) 0.68f else 0.48f
+    val a = if (p.pure) (if (strong) 0.62f else 0.46f) else if (p.dark) (if (strong) 0.70f else 0.49f) else if (strong) 0.68f else 0.48f
     // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
     val tints = remember(tint, a, p.dark) { listOf(if (p.dark) HazeTint(Color(0xFF333333), BlendMode.ColorDodge) else HazeTint(Color(0xFFCCCCCC), BlendMode.ColorBurn), if (p.dark) HazeTint(Color(0xFF757575), BlendMode.Darken) else HazeTint(Color(0xFFB3B3B3), BlendMode.Lighten), HazeTint(tint.copy(alpha = a))) }
     // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
     val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 60.dp else 48.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.025f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(lerp(tint, p.glow, if (p.pure) 0f else 0.05f))
-    // One soft sheen of the same depth on every pane, small or large.
-    m.drawWithCache { val b = Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.07f else 0.40f), Color.Transparent), 0f, minOf(size.height, 72.dp.toPx())); onDrawBehind { drawRect(b) } }
-        // Light on the rim: bright above on the left, a second gleam below on the right.
-        .border(1.dp, Brush.linearGradient(0f to Color.White.copy(if (p.dark) 0.42f else 0.95f), 0.32f to Color.White.copy(if (p.dark) 0.12f else 0.50f), 0.68f to Color.White.copy(if (p.dark) 0.06f else 0.30f), 1f to Color.White.copy(if (p.dark) 0.22f else 0.65f)), shape)
+    m.reflectiveRim(shape, p.dark)
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
@@ -219,7 +231,8 @@ fun ShelfView(s: Shelf, tile: Dp = tile(), more: (() -> Unit)? = null) { val app
 
 @Composable
 fun Field(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector? = Icons.Rounded.Search, lines: Int = 1, secret: Boolean = false, focus: FocusRequester? = null, action: ImeAction = ImeAction.Search, end: (@Composable () -> Unit)? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) { val p = paint; var on by remember { mutableStateOf(false) }
-    Row(modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(p.high.part(0.9f)).border(1.5.dp, if (on) p.accent else p.line, RoundedCornerShape(18.dp)).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    val fieldShape = RoundedCornerShape(if (lines == 1) 28.dp else 18.dp)
+    Row(modifier.heightIn(min = 52.dp).clip(fieldShape).background(p.high.part(0.82f)).reflectiveRim(fieldShape, p.dark).border(1.5.dp, if (on) p.accent else p.line, fieldShape).padding(start = 17.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, 22.dp, p.soft); Spacer(Modifier.width(12.dp)) }
         BasicTextField(value, onChange, Modifier.weight(1f).padding(vertical = 14.dp).then(if (focus != null) Modifier.focusRequester(focus) else Modifier).onFocusChanged { on = it.isFocused }.semantics { contentDescription = hint }.onPreviewKeyEvent { if (it.key == Key.Enter && lines == 1) { if (it.type == KeyEventType.KeyDown) onDone(); true } else false }, singleLine = lines == 1, maxLines = lines, textStyle = LocalTextStyle.current.merge(Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)).copy(color = p.text), cursorBrush = SolidColor(p.accent),
             visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None, keyboardOptions = KeyboardOptions(imeAction = if (lines == 1) action else ImeAction.Default), keyboardActions = KeyboardActions { onDone() }, decorationBox = { f -> Box { if (value.isEmpty()) T(hint, Type.item.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium), color = p.faint); f() } })
