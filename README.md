@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 2.0.0 · Developed by Aakash Sharma</p>
+Version 2.0.2 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 2.0.0
+## Download 1-wave 2.0.2
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.0-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-2.0.0-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.0-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-2.0.0-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.0-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-2.0.0-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.0/1-wave-2.0.0-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.2-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-2.0.2-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.2-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-2.0.2-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.2-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-2.0.2-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.2/1-wave-2.0.2-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -51,7 +51,7 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 2.0.0
+## What's new in 2.0.2
 
 A new Home, improved navigation and Windows stability. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
