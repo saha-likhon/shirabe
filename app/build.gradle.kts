@@ -94,35 +94,5 @@ gradle.taskGraph.afterTask {
             e = e.cause
             depth++
         }
-        val home = System.getProperty("user.home")
-        var printed = 0
-        val dirs = listOf(
-            java.io.File(home, ".gradle/daemon"),
-            java.io.File(home, ".kotlin/daemon"),
-        )
-        for (dir in dirs) {
-            val versions = dir.listFiles() ?: continue
-            for (version in versions) {
-                val logs = version.listFiles() ?: continue
-                for (file in logs) {
-                    if (!file.name.endsWith(".log")) continue
-                    val lines = runCatching { file.readLines() }
-                        .getOrDefault(emptyList())
-                    for (line in lines) {
-                        if (line.startsWith("e: ") && printed < 40) {
-                            println(
-                                "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
-                                    line.replace("\n", "%0A").take(800),
-                            )
-                            printed++
-                        }
-                    }
-                }
-            }
-        }
-        println(
-            "::error file=app/build.gradle.kts,line=1,title=diag-done::printed=" +
-                printed + " task=" + name,
-        )
     }
 }
