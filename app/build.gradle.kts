@@ -80,16 +80,16 @@ dependencies {
 }
 
 // TEMP DIAGNOSTIC (remove after CI green)
-gradle.addListener(
-    object : org.gradle.api.logging.StandardOutputListener {
-        override fun onOutput(output: CharSequence?) {
-            val text = output.toString()
-            if (text.contains("e: ") || text.contains("error:")) {
-                println(
-                    "::error file=app/build.gradle.kts,line=1,title=diagout::" +
-                        text.replace("\n", "%0A").take(800),
-                )
-            }
-        }
-    },
-)
+gradle.taskGraph.afterTask {
+    val f = state.failure
+    if (f != null) {
+        val home: String = System.getProperty("user.home")
+        val dir = java.io.File(home, ".kotlin/daemon")
+        val names: Array<String>? = dir.list()
+        println(
+            "::error file=app/build.gradle.kts,line=1,title=diag-home::home=" +
+                home + " exists=" + dir.exists() +
+                " names=" + names?.joinToString(","),
+        )
+    }
+}
