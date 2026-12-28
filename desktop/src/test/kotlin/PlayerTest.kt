@@ -18,8 +18,37 @@ class PlayerTest {
         val p = Player(e, s, Library(dir, CoroutineScope(Dispatchers.IO)), { t, _ -> gate.await(); Stream("/x/${t.id}", "FLAC") }); f(p, e) { gate.complete(Unit); gate = CompletableDeferred() }; s.cancel(); dir.deleteRecursively(); Unit }
     private suspend fun settle() = delay(60)
 
+    @Test fun prematureEndRetriesSameSongThenWaitsForUser() = with { p, e, open ->
+        p.play(listOf(a, b)); settle(); open(); settle()
+        e.at = 41_000; e.on = false; p.ended(); settle(); open(); settle()
+        assertEquals("a" to 41_000L, e.got.last())
+        e.at = 41_100; e.on = false; p.ended(); settle()
+        assertEquals(0, p.queue.value.index)
+        assertEquals(41_100L, p.positionMs)
+        assertNotNull(p.state.value.error)
+        p.next(); settle(); open(); settle()
+        assertEquals("b" to 0L, e.got.last())
+    }
+
+    @Test fun aResetPlaybackClockCannotAdvanceTheQueue() = with { p, e, open ->
+        p.play(listOf(a,b)); settle(); open(); settle()
+        p.seek(47_000); e.at = 0; e.on = false; p.ended(); settle(); open(); settle()
+        assertEquals("a" to 47_000L, e.got.last())
+        e.at = 200_000; e.on = false; p.ended(); settle(); open(); settle()
+        assertEquals("b" to 0L, e.got.last())
+    }
+
+    @Test fun shortNetworkResponseIsNotTheTrackLength() {
+        val song = a.copy(source = Source.YouTube)
+        assertTrue(song.interrupted(34_000, 34_000))
+        assertFalse(song.interrupted(199_500, 200_000))
+        assertTrue(song.copy(source = Source.Radio).interrupted(200_000, 200_000))
+        assertEquals("Mera Yaar", LyricsFinder.clean("Mera Yaar (From \"Lekh\")"))
+        assertNull(LyricsFinder.textLyrics("<html>Unavailable</html>", "test"))
+        assertEquals(2, LyricsFinder.textLyrics("first\nsecond", "test")?.lines?.size)
+    }
     @Test fun showsTheNewSongWhileItLoads() = with { p, e, open -> p.play(listOf(a, b)); settle(); open(); settle(); e.at = 150_000; p.next(); settle(); assertEquals(0L, p.positionMs); assertEquals(100_000L, p.durationMs); assertEquals(0L, p.bufferedMs); open(); settle(); assertEquals("b" to 0L, e.got.last()); assertEquals(200_000L, p.durationMs) }
-    @Test fun atTheEndItCanBePlayedAgain() = with { p, e, open -> p.play(listOf(a.copy(source = Source.YouTube))); settle(); open(); settle(); e.on = false; p.ended(); settle(); assertFalse(p.state.value.playing); p.resume(); settle(); open(); settle(); assertEquals(2, e.got.size) }
+    @Test fun atTheEndItCanBePlayedAgain() = with { p, e, open -> p.play(listOf(a.copy(source = Source.YouTube))); settle(); open(); settle(); e.at = 200_000; e.on = false; p.ended(); settle(); assertFalse(p.state.value.playing); p.resume(); settle(); open(); settle(); assertEquals(2, e.got.size) }
     @Test fun pauseWhileLoadingKeepsThePlace() = with { p, e, open -> p.play(listOf(a)); settle(); p.seek(70_000); p.pause(); assertEquals(70_000L, p.positionMs); assertFalse(p.state.value.playing); p.resume(); settle(); assertEquals(70_000L, p.positionMs); open(); settle(); assertEquals("a" to 70_000L, e.got.last()); assertTrue(p.state.value.playing) }
     @Test fun aTapOnTheBarWhileLoadingCounts() = with { p, e, open -> p.play(listOf(a, b)); settle(); p.seek(42_000); open(); settle(); assertEquals("a" to 42_000L, e.got.single()) }
 }

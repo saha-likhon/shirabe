@@ -62,6 +62,19 @@ class WalkTest {
         bar("Home", "Library"); assertEquals(Page.Mine, app.nav.tab); bar("Library", "Home"); assertEquals("back to where the bar began", Page.Home, app.nav.tab); bar("Home", "Explore"); assertEquals(Page.Explore, app.nav.tab); bar("Explore", "Home"); assertEquals(Page.Home, app.nav.tab)
         page(true); assertEquals(Page.Explore, app.nav.tab); page(false); assertEquals(Page.Home, app.nav.tab)
         rule.runOnUiThread { app.nav.go(Page.SettingsPage) }; pass(900); rule.onNodeWithText("Appearance").performClick(); pass(900); assertEquals("Look", app.nav.part); snap("look"); page(false, 0.5f); assertEquals("", app.nav.part); assertEquals(Page.SettingsPage, app.nav.current.page); page(false, 0.5f); assertEquals(Page.Home, app.nav.current.page)
+        rule.runOnUiThread {
+            app.library.like(Track("swipe-a", "Azure"))
+            app.library.like(Track("swipe-b", "Blue"))
+            app.nav.go(Page.Mine2("liked"))
+        }
+        pass(900)
+        rule.onNodeWithContentDescription("Newest").assertIsSelected()
+        page(true, 0.55f)
+        rule.onNodeWithContentDescription("Title").assertIsSelected()
+        page(false, 0.55f)
+        rule.onNodeWithContentDescription("Newest").assertIsSelected()
+        page(false, 0.55f)
+        assertEquals(Page.Home, app.nav.current.page)
         rule.runOnUiThread { app.nav.go(Page.Studio) }; pass(900); val was = app.nav.studio; page(true, 0.25f); assertEquals(was + 1, app.nav.studio); page(false, 0.09f); assertEquals(was, app.nav.studio) }
     /** The locked phone shows the song, its keys work, and there is no way from there into the app. No words are sung there unless asked for. */
     @Test fun theLockedScreen() { Assume.assumeTrue(app.platform.form == Form.Phone); assertFalse(app.library.data.value.settings.lockLyrics); assertFalse(app.library.data.value.settings.playerLyrics); org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java))

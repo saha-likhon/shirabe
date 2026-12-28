@@ -146,7 +146,79 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
         // While a hand is on the record it says where the song would be.
         val h = hand.value; AnimatedVisibility(h != null, Modifier.align(Alignment.TopCenter).padding(top = side * 0.12f), enter = fadeIn() + scaleIn(Springs.settle, 0.8f), exit = fadeOut()) { var last by remember { mutableFloatStateOf(0f) }; if (h != null) last = h; Box(Modifier.clip(CircleShape).background(Color.Black.copy(0.72f)).padding(horizontal = 16.dp, vertical = 8.dp)) { Rolling(time(last.toLong()), Type.head, Color.White) } } } } }
 
-@Composable fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) { val app = LocalApp.current; AnimatedContent(t, modifier, contentKey = { it.id }, transitionSpec = { (fadeIn(tween(260, 80)) + slideInVertically(spring(0.85f, 300f)) { it / 4 }) togetherWith (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 5 }) using null }, label = "title") { x -> Column { T(x.title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp), modifier = Modifier.basicMarquee(iterations = if (LocalStill.current) 0 else 2)); Names(x, Type.item.copy(fontSize = if (big) 17.sp else 14.5.sp), Modifier.padding(top = if (big) 5.dp else 2.dp), plate = LocalForm.current == Form.Tv, most = 2) } } }
+private val fromFilm = Regex("""(?i)\s*[\[(]\s*from\s+["“'‘]?(.+?)["”'’]?\s*[\])]""")
+private val soundtrack = Regex("""(?i)\s*[-–:(\[]\s*(?:original\s+)?(?:motion picture|film|movie)\s+soundtrack[\])]?\s*$""")
+
+internal fun playerCredits(t: Track): Pair<String, String?> {
+    if (t.live || t.source == Source.Archive) return t.title to null
+    val album = t.album?.name.orEmpty().trim()
+    val match = fromFilm.find(t.title)
+    val movie = (match ?: fromFilm.find(album))?.groupValues?.get(1)?.trim()
+        ?: album.takeIf { soundtrack.containsMatchIn(it) }?.replace(soundtrack, "")?.trim()
+    val title = match?.let { t.title.removeRange(it.range).trim() }.orEmpty()
+    return title.ifBlank { t.title } to movie?.takeIf { it.isNotBlank() }
+}
+
+@Composable
+private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit) {
+    val shape = RoundedCornerShape(15.dp)
+    Row(Modifier.widthIn(max = if (big) 260.dp else 192.dp)
+        .tap(shape, label = "Open $kind, $name", onClick = action)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(.16f), Color.White.copy(.075f))), shape)
+        .border(1.dp, Color.White.copy(.19f), shape)
+        .heightIn(min = 46.dp).padding(horizontal = 11.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f, false)) {
+            T(kind.uppercase(), Type.small.copy(fontSize = 10.sp, lineHeight = 13.sp,
+                letterSpacing = 1.sp, fontWeight = FontWeight.Medium), color = Color.White.copy(.76f))
+            T(name, Type.item.copy(fontWeight = FontWeight.SemiBold, fontSize = if (big) 17.sp else 14.sp,
+                lineHeight = if (big) 21.sp else 18.sp), Modifier.basicMarquee(iterations = if (LocalStill.current) 0 else 2), Color.White)
+        }
+        Spacer(Modifier.width(5.dp))
+        Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 16.dp, Color.White.copy(.8f))
+    }
+}
+
+@Composable
+fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
+    val nav = LocalApp.current.nav
+    AnimatedContent(t, modifier, contentKey = { it.id }, transitionSpec = {
+        (fadeIn(tween(260, 80)) + slideInVertically(spring(0.85f, 300f)) { it / 4 }) togetherWith
+            (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 5 }) using null
+    }, label = "title") { x ->
+        val (title, film) = remember(x) { playerCredits(x) }
+        val album = x.album?.takeIf { it.name.isNotBlank() }
+        val artists = remember(x) { x.artists.filter { it.name.isNotBlank() } }
+        fun collection(movie: Boolean) {
+            val id = album?.id
+            if (album != null && !id.isNullOrBlank() && (!movie || album.name.equals(film, true) || (soundtrack.containsMatchIn(album.name) && album.name.contains(film.orEmpty(), true)))) {
+                val kind = if (x.source == Source.Archive) Kind.Concert else Kind.Album
+                nav.go(Page.Opened(Card(kind, if (x.source == Source.Server) "server:$id" else id, album.name, art = x.art)))
+            } else {
+                nav.close()
+                nav.side = null
+                nav.ask = if (movie) "$film movie songs" else album?.name.orEmpty() + " album " + artists.firstOrNull()?.name.orEmpty()
+                nav.spot = true
+            }
+        }
+        Column {
+            T(title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp),
+                modifier = Modifier.basicMarquee(iterations = if (LocalStill.current) 0 else 2))
+            if (x.live) Names(x)
+            else if (artists.isNotEmpty() || film != null || album != null) key(x.id) {
+                LazyRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)) {
+                    artists.firstOrNull()?.let { a -> item { Credit("Artist", a.name, big) { nav.artist(a) } } }
+                    if (film != null) item { Credit("Movie", film, big) { collection(true) } }
+                    if (album != null && !album.name.equals(film, true)) item {
+                        Credit(if (x.source == Source.Archive) "Concert" else "Album", album.name, big) { collection(false) }
+                    }
+                    artists.drop(1).forEach { a -> item { Credit("Artist", a.name, big) { nav.artist(a) } } }
+                }
+            }
+        }
+    }
+}
 
 /** "OPUS 48 kHz", or a badge when the sound is lossless. Touch it for the studio. */
 @Composable fun SoundLine(t: Track) { val app = LocalApp.current; val s by app.player.state.collectAsState(); val d by app.library.data.collectAsState(); val menu = LocalMenu.current; val why = s.error
@@ -168,7 +240,7 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
                 val top = (maxHeight * 0.27f).coerceAtLeast(if (foreign && !plain) 60.dp else 18.dp)
                 LaunchedEffect(at, ly, hands, st) { if (at in ly.lines.indices) { delay(((if (tv) 8000L else 3500L) - (System.currentTimeMillis() - hands)).coerceIn(0L, 8000L)); val v = st.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }; if (v != null) st.animateScrollBy(v.offset.toFloat(), spring(dampingRatio = 0.92f, stiffness = 90f)) else st.scrollToItem(at) } }
                 val zoom = size * d.settings.lyricsSize.coerceIn(0.6f, 2f)
-                LazyColumn(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.10f to Color.Black, 0.80f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }.grab(st), st, PaddingValues(top = if (ly.synced) top else if (foreign) 84.dp else 40.dp, bottom = if (ly.synced) maxHeight * 0.70f else 44.dp)) {
+                LazyColumn(Modifier.fillMaxSize().padding(top = if (foreign && !plain && maxHeight > 170.dp) 48.dp else 0.dp).clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.10f to Color.Black, 0.80f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) }.grab(st), st, PaddingValues(top = if (ly.synced) top else if (foreign) 84.dp else 40.dp, bottom = if (ly.synced) maxHeight * 0.70f else 44.dp)) {
                     items(ly.lines.size) { i -> val line = ly.lines[i]; val far = if (at < 0) 0 else abs(i - at); val on = i == at || !ly.synced
                         val a = animateFloatAsState(if (!ly.synced) 0.95f else if (on) 1f else (0.73f - far * 0.055f).coerceAtLeast(0.48f), tween(380), label = "a"); val z = animateFloatAsState(if (on) 1f else 0.95f, spring(dampingRatio = 0.75f, stiffness = 200f), label = "z")
                         Box(Modifier.fillMaxWidth().padding(horizontal = (pad - 10.dp).coerceAtLeast(0.dp)).then(if (tv) Modifier.onFocusChanged { if (it.isFocused) hands = System.currentTimeMillis() } else Modifier).then(if (ly.synced) Modifier.tap(RoundedCornerShape(16.dp), sink = 0.97f) { hands = 0; app.player.seek((line.start - off).coerceAtLeast(0)); app.player.resume() } else if (tv && line.text.isNotEmpty()) Modifier.tap(RoundedCornerShape(16.dp), sink = 1f, role = null) { } else Modifier).padding(horizontal = 10.dp, vertical = if (ly.synced) (zoom * 0.23f).dp else 3.dp).graphicsLayer { alpha = a.value; scaleX = z.value; scaleY = z.value; transformOrigin = TransformOrigin(0f, 0.5f) }) {

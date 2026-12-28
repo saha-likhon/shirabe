@@ -74,7 +74,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         var measured = false
         /** The line broke before the song was over. */
         val cut get() = error != null || (entry?.error != null && entry?.complete == false) ||
-            (!p.stream.local && !s.skipSilence && lengthMs - positionMs > 4000)
+            (!s.skipSilence && p.track.interrupted(positionMs, lengthMs))
         /** Enough has arrived to go on without another stop. */
         fun hasMore() = pipe.size >= 3 || over || !worker.isAlive
         val positionMs get() = startMs + (frames * 1000.0 / rate * speed).toLong()
@@ -144,20 +144,21 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         while (alive) {
             // The player hears it when the sound begins or runs dry: nobody else would tell it that the waiting is over. A gap of a blink is not worth a word.
             if (!waiting) { dry = 0L; if (said) { said = false; listener?.changed() } } else { val t = System.nanoTime(); if (dry == 0L) dry = t; if (!said && t - dry > 250_000_000) { said = true; listener?.changed() } }
-            var tell: (() -> Unit)? = null; var o: Output? = null; var ask: Triple<Voice, Int, Int>? = null
+            var serial = 0L; var tell: (() -> Unit)? = null; var o: Output? = null; var ask: Triple<Voice, Int, Int>? = null
             synchronized(lock) {
+                serial = loadSerial
                 val v = now
                 if (v == null || (!on && gainNow == 0f) || !v.ready) { if (v == null || !on) withOutput { it.hold(true) }; lock.wait(if (v != null && on) 8 else 200); return@synchronized }
                 if (v.error != null && v.positionMs <= v.startMs) { val p = v.p; val m = v.error!!; broke = v.startMs; now = null; on = false; v.close(); tell = { listener?.failed(p.track, m) }; return@synchronized }
                 b.fill(0f)
-                val fade = if (v.p.track.live) 0L else sound.crossfade * 1000L; val left = v.lengthMs - v.positionMs; val f = fading; val a = after
+                val fade = if (v.p.track.live) 0L else sound.crossfade * 1000L; val left = v.p.track.expectedEnd(v.lengthMs) - v.positionMs; val f = fading; val a = after
                 var g = 1f; val loud = on // the last piece of the last song keeps its level
                 if (f != null) {
                     val total = max(1f, fade * rate / 1000f); val x0 = (fadeAt / total).coerceIn(0f, 1f); fadeAt += n; val x1 = (fadeAt / total).coerceIn(0f, 1f)
                     f.take(b, 0, n, cos(x0 * PI / 2).toFloat(), cos(x1 * PI / 2).toFloat()); v.take(b, 0, n, sin(x0 * PI / 2).toFloat(), sin(x1 * PI / 2).toFloat())
                     if (x1 >= 1f || f.over) { f.close(); fading = null }
                     g = 1f
-                } else if (fade > 0 && a != null && a.ready && a.error == null && v.lengthMs > fade * 3 && left in 1..fade) {
+                } else if (on && fade > 0 && a != null && a.ready && a.error == null && v.lengthMs > fade * 3 && left in 1..fade) {
                     fading = v; now = a; after = null; fadeAt = 0f; tell = { listener?.advanced() }; return@synchronized
                 } else {
                     var got = v.take(b, 0, n, 1f, 1f)
@@ -165,7 +166,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                         val measuredEnd = v
                         if (v.cut || v.p.track.live) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.error ?: v.entry?.error?.message ?: "The connection broke off") } }
                         else if (a != null && a.error == null) { got += a.take(b, got, n - got, 1f, 1f); now = a; after = null; measuredEnd.close(); tell = { listener?.advanced() } }
-                        else { now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
+                        else { broke = v.positionMs; now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
                     } else if (got == 0) { v.ready = false; if (!v.over) { lock.wait(5); v.ready = v.hasMore() }; return@synchronized }
                 }
                 val to = if (loud) gain * g else 0f; val g0 = gainNow; val step = 1f / 12f; gainNow = if (to > g0) min(to, g0 + step) else max(to, g0 - step)
@@ -175,7 +176,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
             ask?.let { (v, r, bits) -> o = opened(v, r, bits) }
             // Unplugged: the next round opens whatever the computer plays through now.
             o?.let { x -> try { x.hold(false); Meter.feed(b, n, rate); x.write(b, n) } catch (_: Exception) { synchronized(lock) { if (out === x) out = null }; runCatching { x.close() }; Thread.sleep(200) } }
-            tell?.invoke()
+            if (serial == loadSerial) tell?.invoke()
         }
     }
     /** Opening the speakers can take a moment: outside the lock, so that the window never waits for it. */
@@ -216,6 +217,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
     private var fadeAt = 0f; /** Whether the player was told that the song is still on its way. */ @Volatile private var said = false; private var dry = 0L
     private fun voice(p: Playable, ms: Long) = Voice(p, ms, sound)
     override fun load(p: Playable?, startMs: Long, play: Boolean) = synchronized(lock) {
+        loadSerial++
         // The next song has been decoding since the last one began: when it is chosen by hand it is simply let in.
         val waiting = after?.takeIf { a -> p != null && startMs == 0L && a.p.track.id == p.track.id && a.p.stream == p.stream && a.error == null }; if (waiting != null) after = null
         now?.close(); after?.close(); fading?.close(); after = null; fading = null; wanted = null; broke = 0L; gainNow = 0f; withOutput { it.flush() }
@@ -225,6 +227,7 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
         val same = r == rate && sound.pure == wasPure; if (!same || out == null) { discardOutput(); rate = r; wasPure = sound.pure }
         now = waiting?.takeIf { same } ?: run { waiting?.close(); p?.let { voice(it, startMs) } }; on = play && p != null; said = true; lock.notifyAll()
     }
+    @Volatile private var loadSerial = 0L
     private var wasPure = false; /** Where the song stood when it failed. */ @Volatile private var broke = 0L
     private fun probe(p: Playable): Int? = if (!p.stream.local) null else runCatching { val pr = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", p.stream.url).redirectErrorStream(true).start(); Regex("Audio:.*?(\\d+) Hz").find(pr.inputStream.bufferedReader().readText())?.groupValues?.get(1)?.toInt() }.getOrNull()
     override fun next(p: Playable?) = synchronized(lock) { after?.close(); after = p?.let { voice(it, 0) }; wanted = p }

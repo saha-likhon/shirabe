@@ -170,12 +170,13 @@ private const val EDGE = 0.15f
 private fun PhoneShell(app: Bbm) {
     val haze = LocalHaze.current!!; val q by app.player.queue.collectAsState(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val p = paint; val low = LocalLow.current
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
+    val compactSettings = low || app.nav.current.page == Page.SettingsPage
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !low) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
+        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + 74.dp + if (song && !compactSettings) 72.dp else 0.dp) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
             // Whatever runs under the clock melts away before it gets there.
             val bare by animateFloatAsState(if (app.nav.bare || !app.nav.under) 0f else 1f, tween(180), label = "bare"); Box(Modifier.fillMaxWidth().height(head + 16.dp).graphicsLayer { alpha = bare }.background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
-            Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = low && song) { _, one -> MiniPlayer(app, one) } }
+            Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = compactSettings && song) { _, one -> MiniPlayer(app, one) } }
         }
     }
 }
@@ -207,7 +208,7 @@ private fun TabBar(app: Bbm, m: State<Float>, l: List<Tab>, names: Boolean, open
     Box(Modifier.fillMaxSize().glass(CircleShape, lift = 12.dp)) {
         if (!closed) Glider(l.size, at, Modifier.fillMaxSize().graphicsLayer { alpha = (1 - m.value * 2f).coerceIn(0f, 1f) }.padding(5.dp), name = { l[it].name }, onPick = { app.nav.go(l[it].page) }, onHold = { i -> if (i < 3) menu(more(app, i, menu)) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Sign(l[i].page == Page.SettingsPage, i == at, 22.dp, c) { Ic(l[i].icon, 22.dp, c) }; if (names) Spacer(Modifier.height(2.dp)); if (names) T(l[i].name, Type.tag.copy(letterSpacing = 0.sp), color = c) } }
         else Box(Modifier.fillMaxSize().graphicsLayer { alpha = (m.value * 2f - 1f).coerceIn(0f, 1f) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Enter && e.changes.first().type == PointerType.Mouse) open() } } }.tap(CircleShape, sink = 0.9f, label = "Pages") { app.platform.tick()
-            if (low) {
+            if (low || app.nav.current.page == Page.SettingsPage) {
                 // When there is room for only one button, show every destination.
                 val destinations = tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio),
                     Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings))
@@ -223,13 +224,23 @@ private fun more(app: Bbm, i: Int, menu: (Menu?) -> Unit): Menu { val d = app.li
 /** The song at the foot of the page. Sweep sideways for the next one, upwards for the player. */
 @Composable
 private fun MiniPlayer(app: Bbm, small: Boolean) {
-    val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val t = q.current ?: return; val p = paint; val menu = LocalMenu.current; val sc = rememberCoroutineScope(); val x = remember { Animatable(0f) }; val sh = CircleShape; val pos = rememberPosition(500)
+    val q by app.player.queue.collectAsState(); val s by app.player.state.collectAsState(); val t = q.current ?: return; val p = paint; val menu = LocalMenu.current; val sh = CircleShape; val pos = rememberPosition(500)
     Box(Modifier.fillMaxSize().origin().tap(sh, sink = 0.98f, hold = { menu(Menu.ForSong(t, playing = true)) }, label = "Open the player") { app.nav.show() }
-        .pointerInput(Unit) { detectVerticalDragGestures { _, d -> if (d < -14) app.nav.show() } }
-        .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { sc.launch { val v = x.value; if (abs(v) > 70.dp.toPx()) { app.platform.tick(); x.animateTo(if (v < 0) -size.width.toFloat() else size.width.toFloat(), tween(120)); if (v < 0) app.player.next() else app.player.previous(); x.snapTo(if (v < 0) size.width * 0.5f else -size.width * 0.5f) }; x.animateTo(0f, Springs.settle) } }, onDragCancel = { sc.launch { x.animateTo(0f) } }) { c, d -> c.consume(); sc.launch { x.snapTo(x.value + d * 0.8f) } } }.glass(sh, lift = 12.dp)) {
+        .pointerInput(t.id) {
+            var rise = 0f
+            detectVerticalDragGestures(onDragStart = { rise = 0f },
+                onDragEnd = { if (rise >= 30.dp.toPx()) app.nav.show() }) { c, dy ->
+                c.consume()
+                rise -= dy
+            }
+        }
+        .sweep { step ->
+            if (step > 0) app.player.next() else app.player.previous()
+            true
+        }.glass(sh, lift = 12.dp)) {
         val dur = app.player.durationMs
         Row(Modifier.fillMaxSize().padding(start = 7.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).graphicsLayer { translationX = x.value; alpha = 1f - (abs(x.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // The song's way round its own picture.
                 Box(Modifier.size(if (small) 50.dp else 54.dp).drawBehind { val w = 2.5.dp.toPx(); val v = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f; val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w); drawArc(p.text.copy(0.14f), 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360f * v, false, o, z, style = Stroke(w, cap = StrokeCap.Round)) }, contentAlignment = Alignment.Center) { Art(t.art, Modifier.size(if (small) 42.dp else 46.dp).origin(true), CircleShape, 320, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote) }
                 Spacer(Modifier.width(11.dp)); Column { T(t.title, Type.item.copy(fontSize = if (small) 16.sp else 17.sp)); val e = s.error; if (e != null) T(e, Type.small, color = p.accent) else T(t.artist, Type.small, color = paint.soft) } }
@@ -249,7 +260,22 @@ private fun WideShell(app: Bbm) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora()
             Row(Modifier.fillMaxSize().padding(start = l, end = r)) {
                 CompositionLocalProvider(LocalHead provides head + if (low) 0.dp else 8.dp, LocalFoot provides lift) { Pages(app, Modifier.weight(1f).fillMaxHeight().nestedScroll(fold)) }
-                AnimatedVisibility(room, enter = expandHorizontally(spring(0.9f, 320f)) + fadeIn(), exit = shrinkHorizontally(spring(1f, 420f)) + fadeOut()) { val t = q.current; Box(Modifier.width(380.dp).fillMaxHeight().padding(top = head + m, bottom = lift + m, end = m).clip(RoundedCornerShape(28.dp)).then(if (side == "lyrics") Modifier else Modifier.background(p.panel.part(0.7f)).border(1.dp, p.line, RoundedCornerShape(28.dp)))) { if (t != null) { if (side == "queue") QueueView(Modifier.padding(top = 10.dp)) else { Fluid(rememberTones(t.art)); OnStage { LyricsView(t, size = 24f) } } } } }
+                AnimatedVisibility(room, enter = expandHorizontally(spring(0.9f, 320f)) + fadeIn(), exit = shrinkHorizontally(spring(1f, 420f)) + fadeOut()) { val t = q.current; Box(Modifier.width(380.dp).fillMaxHeight().padding(top = head + m, bottom = lift + m, end = m).clip(RoundedCornerShape(28.dp)).then(if (side == "lyrics") Modifier else Modifier.background(p.panel.part(0.7f)).border(1.dp, p.line, RoundedCornerShape(28.dp)))) { if (t != null) { if (side == "queue") QueueView(Modifier.padding(top = 10.dp)) else { Fluid(rememberTones(t.art)); OnStage {
+    Column(Modifier.fillMaxSize().border(1.dp, Color.White.copy(.18f), RoundedCornerShape(28.dp))) {
+        Row(Modifier.fillMaxWidth().padding(10.dp)
+            .background(Color.White.copy(.12f), RoundedCornerShape(21.dp))
+            .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(21.dp))
+            .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Art(t.art, Modifier.size(44.dp), RoundedCornerShape(15.dp), 120)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                T("Lyrics", Type.small, color = Color.White.copy(.78f))
+                T(t.title, Type.item, color = Color.White)
+            }
+            RoundB(Icons.Rounded.Close, "Close lyrics", 44.dp, 22.dp, Color.White, fill = Color.White.copy(.12f)) { app.nav.side = null }
+        }
+        LyricsView(t, Modifier.weight(1f), size = 23f)
+    }
+} } } } }
             } }
         val whole = maxWidth; AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             Shade(Modifier.padding(start = l + m, end = r + m, bottom = foot + m, top = 30.dp)) { FootBar(app, fold, list, tall, if (low) 52.dp else 66.dp, if (flat) 1560.dp else 820.dp, flat, each = if (low) 56.dp else 70.dp, names = !low) { w, _ -> PlayerBar(app, w, whole >= 1180.dp) } } } }
@@ -318,7 +344,7 @@ private fun TvShell(app: Bbm) {
         if (open) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to p.ground, 0.20f to p.ground.copy(0.985f), 0.30f to p.ground.copy(0.86f), 0.66f to p.ground.copy(0.25f), 1f to Color.Transparent)))
         Column(Modifier.width(w).fillMaxHeight().onPreviewKeyEvent { if (it.key == Key.DirectionDown && open && foc == list.lastIndex && q.current != null && it.type == KeyEventType.KeyDown) nav.controls?.invoke() == true else if (it.key == Key.DirectionRight) { if (it.type == KeyEventType.KeyDown && nav.page?.invoke() != true) nav.controls?.invoke(); true } else false }.onFocusChanged { open = it.hasFocus; nav.railed = it.hasFocus }.focusProperties { onEnter = { runCatching { keys[now.coerceIn(0, list.lastIndex)].requestFocus() } } }.focusGroup().padding(start = 51.dp).padding(vertical = 29.dp), Arrangement.Center) { val pill = RoundedCornerShape(28.dp); Crest(if (open) Modifier.fillMaxWidth() else Modifier, 52.dp, words = open); Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().height(row).focusRequester(keys[list.size]).onFocusChanged { if (it.isFocused) foc = -1 }.tap(CircleShape, role = Role.Button) { nav.spot = true }.glass(CircleShape).semantics { contentDescription = "Search" }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.Search, 23.dp, p.text); if (open) { Spacer(Modifier.width(15.dp)); T("Search", Type.item, color = p.text) } }; Spacer(Modifier.height(12.dp))
-            Column(Modifier.glass(pill).padding(5.dp).drawBehind { val h = 46.dp.toPx(); drawRoundRect(if (open) Color.White else p.text.copy(0.14f), Offset(0f, s.from * h), Size(size.width, (s.to - s.from + 1) * h), CornerRadius(23.dp.toPx())) }) {
+            Column(Modifier.glass(pill).padding(5.dp).drawBehind { val h = 46.dp.toPx(); val origin = Offset(1.dp.toPx(), s.from * h); val box = Size((size.width - 2.dp.toPx()).coerceAtLeast(0f), (s.to - s.from + 1) * h); val corner = CornerRadius(23.dp.toPx()); drawRoundRect(if (open) Color(0xFFE1F0FF) else if (p.dark) Color(0x88476880) else Color(0x889EC6EA), origin, box, corner); drawRoundRect(Color.White.copy(.55f), origin, box, corner, style = Stroke(1.4.dp.toPx())) }) {
                 list.forEachIndexed { i, t -> val lit = open && foc == i; Row(Modifier.fillMaxWidth().height(46.dp).focusRequester(keys[i]).onFocusChanged { if (it.hasFocus) foc = i }.tap(CircleShape, ring = false, role = Role.Tab) { nav.waits = true; if (i == at && nav.stack.size == 1) { if (t.page == Page.Home) nav.go(Page.Home); nav.page?.invoke() } else nav.place(t.page) }.semantics { selected = i == at; contentDescription = t.name }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) { Sign(t.page == Page.SettingsPage, i == at, 23.dp, if (lit) Color(0xFF131418) else if (i == at) p.accent else p.soft) { Ic(t.icon, 23.dp, if (lit) Color(0xFF131418) else if (i == at) p.accent else p.soft) }; if (open) { Spacer(Modifier.width(15.dp)); T(t.name, Type.item, color = if (lit) Color(0xFF131418) else if (i == at) p.text else p.soft) } } } }; Spacer(Modifier.weight(1f)) }
     }
 }

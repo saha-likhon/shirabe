@@ -9,6 +9,18 @@ data class Stream(val url: String, val codec: String, val kbps: Int = 0, val hea
     val local get() = !url.startsWith("http")
 }
 class Playable(val track: Track, val stream: Stream)
+// A decoder may report the length of a truncated response as the whole song.
+internal fun Track.expectedEnd(decoded: Long): Long {
+    val known = seconds.toLong() * 1000L
+    return if (source == Source.YouTube || source == Source.Server) maxOf(decoded, known)
+        else decoded.takeIf { it > 0 } ?: known
+}
+
+internal fun Track.interrupted(at: Long, decoded: Long): Boolean {
+    val end = expectedEnd(decoded)
+    return live || (end > 0 && end - at > minOf(4000L, end / 4))
+}
+
 
 /** What each platform provides: something that makes sound. It knows this song and the next one, not the queue. */
 interface Engine {
@@ -56,6 +68,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private var loading: Job? = null; private var preparing: Job? = null; private var growing: Job? = null; private var sleeping: Job? = null
     private var prepared: Pair<String, Stream>? = null
     private var retried: String? = null
+    private var retryPoint = 0L
     @Volatile private var generation = 0L
     private var stalled = 0; private var lastPosition = -1L
     private var heard = 0L; private var counted = false
@@ -89,7 +102,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 queue.value.current?.let { failed(it, "Playback stalled. Press play to reconnect.") }
                 continue
             }
-            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -129,7 +142,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun toggle() = if (_state.value.playing) pause() else resume()
     fun resume() { if (rest) start(resting) else if (_state.value.error != null) start(positionMs) else if (coming == null) { engine.play(); sync() } }
     fun pause() { loading?.takeIf { it.isActive }?.let { it.cancel(); rest = true; resting = coming ?: 0; coming = null }; engine.pause(); _state.update { it.copy(playing = false, waiting = false) }; remember() }
-    fun seek(ms: Long) { if (queue.value.current?.live == true) return; if (coming != null) coming = ms else if (rest) resting = ms else engine.seek(ms.coerceIn(0, durationMs.coerceAtLeast(0))) }
+    fun seek(ms: Long) { if (queue.value.current?.live == true) return; lastPosition = ms; if (coming != null) coming = ms else if (rest) resting = ms else engine.seek(ms.coerceIn(0, durationMs.coerceAtLeast(0))) }
     fun next(byHand: Boolean = true) {
         val q = _queue.value; if (q.index < 0) return
         val i = when { !byHand && q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; q.repeat == Repeat.All -> 0; else -> -1 }
@@ -186,8 +199,11 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (n.live || prepared?.first == n.id || preparing?.isActive == true || _state.value.sleepAfterSong) return
         val left = durationMs - positionMs
         if (positionMs < 2000 && left > 40_000) return
+        val ticket = generation
         preparing = scope.launch {
             val s = runCatching { streams(n, false) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: run { delay(8000); return@launch }
+            currentCoroutineContext().ensureActive()
+            if (ticket != generation || following()?.id != n.id || rest) return@launch
             prepared = n.id to s
             engine.level(n, library.loudness(n.id)); engine.next(Playable(n, s))
         }
@@ -220,17 +236,17 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
 
     // ---- what the engine says
     override fun advanced() { val token = generation; scope.launch {
-        if (token != generation || coming != null || rest || prepared == null) return@launch // the user was faster and chose for himself
+        if (token != generation || coming != null || rest || prepared == null || prepared?.first != following()?.id) return@launch // the user was faster and chose for himself
         finish(); val q = _queue.value
         val i = when { q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; else -> 0 }
-        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; stalled = 0
+        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; stalled = 0; lastPosition = -1L
         _state.update { it.copy(stream = prepared?.second, error = null) }; prepared = null; preparing = null; sync(); remember()
     } }
     override fun ended() { val token = generation; scope.launch {
         if (token != generation || coming != null || rest) return@launch
         val current = _queue.value.current ?: return@launch
         val at = positionMs
-        if (current.live || (at > 0 && durationMs - at > 4_000L && !library.data.value.sound.skipSilence)) {
+        if (current.live || (current.interrupted(at, durationMs) && !library.data.value.sound.skipSilence)) {
             failed(current, "The stream ended early. Press play to reconnect.")
             return@launch
         }
@@ -243,11 +259,12 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         val token = generation
         scope.launch {
             if (token != generation || rest || track.id != _queue.value.current?.id) return@launch
-            val at = if (track.live) 0L else positionMs.coerceAtLeast(0L)
+            val at = if (track.live) 0L else positionMs.takeIf { it > 0 } ?: lastPosition.coerceAtLeast(0L)
             preparing?.cancel()
             preparing = null
             prepared = null
             if (_state.value.playing && retried != track.id) {
+                retryPoint = at
                 retried = track.id
                 start(at)
                 return@launch
