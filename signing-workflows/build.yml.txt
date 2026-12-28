@@ -1,0 +1,109 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assemble APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      # Binary assets (icons, Gradle wrapper jar) are stored as base64 text
+      # because the initial upload route only carried UTF-8 files.
+      - name: Restore binary assets
+        run: |
+          find assets-b64 -name '*.b64' | while read -r f; do
+            out="${f#assets-b64/}"; out="${out%.b64}"
+            mkdir -p "$(dirname "$out")"
+            base64 -d "$f" > "$out"
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install Android SDK platform 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;36.1.0"
+
+      - name: Decrypt release keystore if available
+        id: keystore
+        env:
+          SHIRABE_KEYSTORE_PASSWORD: ${{ secrets.SHIRABE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "${SHIRABE_KEYSTORE_PASSWORD:-}" ] && [ -f keystore/release.keystore.enc.b64 ]; then
+            base64 -d keystore/release.keystore.enc.b64 > /tmp/release.keystore.enc
+            openssl enc -d -aes-256-cbc -pbkdf2 \
+              -in /tmp/release.keystore.enc \
+              -out /tmp/release.keystore \
+              -pass env:SHIRABE_KEYSTORE_PASSWORD
+            rm -f /tmp/release.keystore.enc
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build release APK (permanently signed)
+        if: steps.keystore.outputs.available == 'true'
+        env:
+          GRADLE_OPTS: -Xmx3g -Dfile.encoding=UTF-8
+          SHIRABE_KEYSTORE_PATH: /tmp/release.keystore
+          SHIRABE_KEYSTORE_PASSWORD: ${{ secrets.SHIRABE_KEYSTORE_PASSWORD }}
+          SHIRABE_KEY_ALIAS: shirabe
+          SHIRABE_KEY_PASSWORD: ${{ secrets.SHIRABE_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - name: Build debug APK (no keystore yet)
+        if: steps.keystore.outputs.available != 'true'
+        env:
+          GRADLE_OPTS: -Xmx3g -Dfile.encoding=UTF-8
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Print signing certificate fingerprint
+        if: steps.keystore.outputs.available == 'true'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$APK" \
+            | grep -i "SHA-256 digest" || true
+          ls -l "$APK"
+
+      - name: Upload release APK
+        if: steps.keystore.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload debug APK
+        if: steps.keystore.outputs.available != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

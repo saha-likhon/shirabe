@@ -540,14 +540,20 @@ still the ground truth for every item.
   real event (no test event was sent on purpose).
 
 ### Release update (2026-12-28, Saha)
-- Saha lifted the test-first gate, BUT release is now HELD for
-  signing: no signing config/keystore exists, CI debug key is
-  random per run, so a v1.1.0 APK would not install over v1.0.0
-  (different certificate). Do NOT publish v1.1.0 release/tag
-  until Saha approves a permanent keystore plan (encrypted
-  keystore in repo + 1 GitHub Actions secret, release signing
-  in CI). README/website download links reverted to v1.0.0
-  while the release is held.
+- Fresh launch plan (Saha, 2026-12-28): delete old v1.0.0
+  release + tag, publish ONE new permanently-signed v1.0.0
+  (versionName 1.0.0, versionCode 9) with all v1.1 features +
+  QA fixes. CI GREEN run #149
+  (https://github.com/saha-likhon/shirabe/actions/runs/52248922074).
+  Permanent signing approved; secret SHIRABE_KEYSTORE_PASSWORD
+  added. Env-based release signingConfig committed (fallback
+  debug). Workflow files cannot be pushed by the connector
+  (403 on .github/workflows/*); ready-to-paste workflow YAML
+  is in signing-workflows/ (build.yml.txt, keystore.yml.txt)
+  for browser commit, then run "Generate release keystore"
+  workflow_dispatch once (it commits the encrypted keystore),
+  then CI builds signed release APK artifact
+  shirabe-release-apk with cert fingerprint printed.
 - README/website stats wording trimmed to one short line
   ("No ads, no personal tracking. Anonymous usage stats can be
   turned off in Settings."); stats disclosure removed from
