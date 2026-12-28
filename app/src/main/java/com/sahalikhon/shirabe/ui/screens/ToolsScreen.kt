@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +39,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -301,14 +305,42 @@ fun ToolsScreen(vm: AppViewModel) {
         foldersLoading = false
     }
 
+    val atelierScroll = rememberScrollState()
+    val sectionOffsets = remember { mutableMapOf<String, Int>() }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Atelier", vm)
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(atelierScroll)
                 .padding(bottom = 32.dp),
         ) {
+            Text(
+                "Your music workshop: download, organize, back up and recap — everything in one place.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "Download", "Playlists", "Folders", "Duplicates",
+                    "Backup", "Export", "Edit", "Rewind", "Lyrics",
+                ).forEach { label ->
+                    AssistChip(
+                        onClick = {
+                            val target = sectionOffsets[label] ?: 0
+                            scope.launch { atelierScroll.animateScrollTo(target) }
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
             if (busyLabel != null || status != null) {
                 Card(
                     Modifier
@@ -329,7 +361,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
 
-            ToolsSectionTitle("Download from a link")
+            ToolsSectionTitle("Download from a link") { sectionOffsets["Download"] = it }
             PasteLinkBar(
                 busy = linkBusy,
                 statusMessage = linkStatus,
@@ -358,7 +390,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 },
             )
 
-            ToolsSectionTitle("Smart playlists")
+            ToolsSectionTitle("Smart playlists") { sectionOffsets["Playlists"] = it }
             if (smartLoading) {
                 ToolsLoadingRow("Loading smart playlists...")
             } else {
@@ -374,7 +406,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 )
             }
 
-            ToolsSectionTitle("Folders on this device")
+            ToolsSectionTitle("Folders on this device") { sectionOffsets["Folders"] = it }
             if (foldersLoading) {
                 ToolsLoadingRow("Loading folders...")
             } else {
@@ -392,7 +424,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 )
             }
 
-            ToolsSectionTitle("Duplicate songs")
+            ToolsSectionTitle("Duplicate songs") { sectionOffsets["Duplicates"] = it }
             Text(
                 "Find copies of the same song on this device. Review " +
                     "only: Shirabe never deletes anything here.",
@@ -454,7 +486,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 )
             }
 
-            ToolsSectionTitle("Backup and restore")
+            ToolsSectionTitle("Backup and restore") { sectionOffsets["Backup"] = it }
             Text(
                 "Export your library, playlists and settings to a JSON " +
                     "file, or merge a backup back in. Importing never " +
@@ -480,7 +512,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 ) { Text("Import backup") }
             }
 
-            ToolsSectionTitle("Playlists (M3U8)")
+            ToolsSectionTitle("Playlists (M3U8)") { sectionOffsets["Export"] = it }
             Text(
                 "Export your library as an M3U8 playlist other players " +
                     "can open, or import one as a new playlist.",
@@ -530,7 +562,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) { Text("Choose folder and export") }
 
-            ToolsSectionTitle("Edit song details")
+            ToolsSectionTitle("Edit song details") { sectionOffsets["Edit"] = it }
             Text(
                 "Pick a song from this device to edit its title, " +
                     "artist and album in the device library.",
@@ -606,12 +638,26 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(
+                Modifier
+                    .height(16.dp)
+                    .onGloballyPositioned {
+                        sectionOffsets["Rewind"] = it.positionInParent().y.toInt()
+                    },
+            )
+            ToolsSectionTitle("Rewind recap")
             RewindRecapSection(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(
+                Modifier
+                    .height(16.dp)
+                    .onGloballyPositioned {
+                        sectionOffsets["Lyrics"] = it.positionInParent().y.toInt()
+                    },
+            )
+            ToolsSectionTitle("Lyrics providers")
             LyricsProviderPrioritySection(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 // Reordering refetches the current song at once
@@ -643,12 +689,17 @@ fun ToolsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun ToolsSectionTitle(title: String) {
+private fun ToolsSectionTitle(
+    title: String,
+    onPositioned: (Int) -> Unit = {},
+) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+        modifier = Modifier
+            .onGloballyPositioned { onPositioned(it.positionInParent().y.toInt()) }
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
     )
 }
 
