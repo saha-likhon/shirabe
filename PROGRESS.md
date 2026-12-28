@@ -25,8 +25,8 @@ Owner approved plan Dec 28: free/unofficial APIs OK, NO radio.
   busy (graceful empty), ListenBrainz Labs endpoint exists.
 - Static/CI only, NOT phone-verified. Release only after owner test.
 
-### v1.1.0 features 1-23 wiring checklist (2026-12-28)
-Counted 23/23 entries. UI wiring done in this pass; player/theme
+### v1.1.0 features 1-27 wiring checklist (2026-12-28)
+Counted 27/27 entries. UI wiring done in this pass; player/theme
 features were already wired in PlaybackService/Theme. Static only,
 NOT phone-verified, NOT pushed/released by this pass.
 - [x] 1. Volume normalization / ReplayGain — Settings > Playback
@@ -80,6 +80,31 @@ NOT phone-verified, NOT pushed/released by this pass.
   (LinkDownloads.downloadAlbum).
 - [x] 23. Android 7 support — minSdk 24, API 26+ calls guarded
   (pin widget, notification builder, vibration, dynamic color).
+- [x] 24. Waveform seek bar — features/WaveformFeatures.kt:
+  MediaExtractor/MediaCodec peak extraction for device/downloaded
+  songs only (one decode at a time, 25 s deadline, strided PCM
+  sampling, 120 bars), peaks cached in filesDir/waveforms by song
+  id+size+duration; WaveformSeekBar in Now Playing (tap/drag,
+  seek-on-release kept, olive-lime played bars), plain slider
+  fallback for online songs / while peaks load.
+- [x] 25. Resume position — features/ResumeFeatures.kt (JSON in
+  SharedPreferences, max 200 songs): songs over 10 minutes save
+  position every ~10 s while playing and on pause/track change,
+  restore on explicit play (tap or queue jump); near-start/end
+  clears the entry, finished songs cleared on auto-advance.
+  Settings > Playback "Resume long songs" toggle, default ON.
+- [x] 26. Playing indicator — features/PlayingIndicator.kt
+  animated equalizer bars (still/muted when paused) overlaid on
+  the current song's cover in App.kt SongRow (all lists) and in
+  the Now Playing queue; current title bold olive-lime.
+- [x] 27. Performance — ShirabeApp Coil ImageLoader (memory cache
+  20% heap, 128 MB disk cache, cache headers not respected, no
+  crossfade change); AppViewModel prefetches current+next queue
+  covers (512px, deduped, https only) on play and track change;
+  SongRow liked/resolving/current/playing are derivedStateOf
+  booleans so rows recompose only when their own state flips,
+  supporting text remembered; list keys were already stable
+  (index+id). No behaviour change intended.
 - Tools hub itself: Library > Tools chip -> Screen.Tools ->
   ToolsScreen (all sections above reachable from there).
 

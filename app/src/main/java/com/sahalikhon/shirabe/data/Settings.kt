@@ -101,6 +101,8 @@ class Settings(private val context: Context) {
         val musicHaptics: Boolean = false,
         /** Music haptics strength 0..100. */
         val musicHapticsIntensity: Int = 50,
+        /** Resume position for songs longer than 10 minutes. */
+        val resumeLongSongs: Boolean = true,
     )
 
     private object Keys {
@@ -154,6 +156,7 @@ class Settings(private val context: Context) {
         val personalizedAutoplay = booleanPreferencesKey("personalized_autoplay")
         val musicHaptics = booleanPreferencesKey("music_haptics")
         val musicHapticsIntensity = intPreferencesKey("music_haptics_intensity")
+        val resumeLongSongs = booleanPreferencesKey("resume_long_songs")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -214,6 +217,7 @@ class Settings(private val context: Context) {
             musicHaptics = p[Keys.musicHaptics] ?: false,
             musicHapticsIntensity = (p[Keys.musicHapticsIntensity] ?: 50)
                 .coerceIn(0, 100),
+            resumeLongSongs = p[Keys.resumeLongSongs] ?: true,
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -284,6 +288,8 @@ class Settings(private val context: Context) {
     suspend fun setMusicHaptics(v: Boolean) = edit { it[Keys.musicHaptics] = v }
     suspend fun setMusicHapticsIntensity(v: Int) =
         edit { it[Keys.musicHapticsIntensity] = v.coerceIn(0, 100) }
+    suspend fun setResumeLongSongs(v: Boolean) =
+        edit { it[Keys.resumeLongSongs] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

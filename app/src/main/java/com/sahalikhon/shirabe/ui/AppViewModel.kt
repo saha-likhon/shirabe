@@ -43,7 +43,10 @@ import com.sahalikhon.shirabe.data.db.SavedAlbumEntity
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.data.innertube.StreamError
 import com.sahalikhon.shirabe.data.innertube.StreamResult
+import com.sahalikhon.shirabe.features.ResumePositions
 import com.sahalikhon.shirabe.player.PlaybackService
+import coil.Coil
+import coil.request.ImageRequest
 import java.io.File
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
@@ -609,9 +612,94 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var lastRecordedSongId: String? = null
     private var lastRecordedAtMs: Long = 0L
 
+    // ---- resume position (item 25) + cover prefetch (item 27) ----
+
+    /**
+     * Save the current long song's position (no-op otherwise).
+     * [onlyWhenReady] guards the pause listener: a buffering dip
+     * during a track change also reports not-playing, but at the new
+     * song's position 0 — saving then would erase its resume entry.
+     */
+    private fun saveResumePosition(onlyWhenReady: Boolean = false) {
+        val song = _currentSong.value ?: return
+        val c = controller ?: return
+        if (onlyWhenReady &&
+            runCatching { c.playbackState }.getOrNull() != Player.STATE_READY
+        ) {
+            return
+        }
+        runCatching {
+            ResumePositions.save(
+                context = getApplication(),
+                songId = song.id,
+                positionMs = c.currentPosition.coerceAtLeast(0L),
+                durationMs = if (c.duration > 0L) c.duration
+                else song.durationSec * 1_000L,
+                enabled = _prefs.value.resumeLongSongs,
+            )
+        }
+    }
+
+    /** Saved start position for an explicitly played song, else 0. */
+    private fun resumeStartMs(song: Song): Long = runCatching {
+        ResumePositions.restoreMs(
+            context = getApplication(),
+            songId = song.id,
+            knownDurationMs = song.durationSec * 1_000L,
+            enabled = _prefs.value.resumeLongSongs,
+        )
+    }.getOrDefault(0L)
+
+    // Cover URLs already sent to Coil this session, so prefetching
+    // the same queue covers on every transition stays free.
+    private val prefetchedCoverUrls = LinkedHashSet<String>()
+
+    /**
+     * Warm Coil's memory+disk cache for upcoming covers (512px, the
+     * Now Playing size class) so track changes and list scrolls do
+     * not flash placeholders. Only https artwork is prefetched.
+     */
+    private fun prefetchCovers(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val app = getApplication<Application>()
+        val loader = runCatching { Coil.imageLoader(app) }.getOrNull()
+            ?: return
+        for (song in songs) {
+            val url = httpsOnlyUrl(song.artworkUrl) ?: continue
+            val fresh = synchronized(prefetchedCoverUrls) {
+                val added = prefetchedCoverUrls.add(url)
+                while (prefetchedCoverUrls.size > 200) {
+                    val oldest = prefetchedCoverUrls.iterator().next()
+                    prefetchedCoverUrls.remove(oldest)
+                }
+                added
+            }
+            if (!fresh) continue
+            runCatching {
+                loader.enqueue(
+                    ImageRequest.Builder(app)
+                        .data(url)
+                        .size(512, 512)
+                        .build(),
+                )
+            }
+        }
+    }
+
+    /** Prefetch the current cover plus the next few in the queue. */
+    private fun prefetchUpcomingCovers() {
+        val queue = _queue.value
+        if (queue.isEmpty()) return
+        val from = _queueIndex.value.coerceIn(0, queue.lastIndex)
+        prefetchCovers(queue.drop(from).take(4))
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
+            // Pause (user, sleep timer, headphone unplug, track end):
+            // persist the resume position right away.
+            if (!isPlaying) saveResumePosition(onlyWhenReady = true)
             if (isPlaying) {
                 // Service-side recovery worked: no error message.
                 errorMessageJob?.cancel()
@@ -624,7 +712,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val previousId = _currentSong.value?.id
+            // A song that played to its end (auto-advance / repeat)
+            // must not resume into its final seconds next time.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                previousId != null
+            ) {
+                runCatching {
+                    ResumePositions.clear(getApplication(), previousId)
+                }
+            }
             syncFromPlayer()
+            prefetchUpcomingCovers()
             val song = _currentSong.value
             // Record each play exactly once. A playlist rebuild of
             // the same song (queue fill, error-recovery swap, video
@@ -790,6 +888,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         // Position polling for seek bar / synced lyrics.
         viewModelScope.launch {
+            var ticks = 0
             while (true) {
                 delay(500)
                 val c = controller ?: continue
@@ -798,6 +897,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val d = c.duration
                     _durationMs.value = if (d > 0) d else 0L
                     _isPlaying.value = c.isPlaying
+                }
+                // Resume position: persist every ~10 s while playing,
+                // so process death loses at most a few seconds.
+                if (++ticks % 20 == 0 && _isPlaying.value) {
+                    saveResumePosition()
                 }
             }
         }
@@ -994,6 +1098,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
         if (songs.isEmpty()) return
+        // Persist the outgoing song's position before switching.
+        saveResumePosition()
         cache(songs)
         playJob?.cancel()
         queueFillJob?.cancel()
@@ -1022,11 +1128,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _currentSong.value = tapped
             clearSimilarIfSongChanged(tapped.id)
             _queueIndex.value = 0
+            // Long songs resume where they left off (item 25);
+            // everything else starts at 0 as before.
+            val startMs = resumeStartMs(tapped)
             runCatching {
-                c.setMediaItem(mediaItem(tapped, uri))
+                c.setMediaItem(mediaItem(tapped, uri), startMs)
                 c.prepare()
                 c.play()
             }.onFailureNotCancelled { showMessage("Playback failed: ${it.message}") }
+            if (startMs > 0L) _positionMs.value = startMs
+            prefetchCovers(
+                listOf(tapped) + songs.drop(start + 1).take(4),
+            )
             _resolvingSongId.value = null
             // recordPlay happens once, in onMediaItemTransition.
 
@@ -1082,11 +1195,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlay() {
         val c = controller ?: return
-        runCatching { if (c.isPlaying) c.pause() else c.play() }
+        runCatching {
+            if (c.isPlaying) {
+                saveResumePosition()
+                c.pause()
+            } else {
+                c.play()
+            }
+        }
     }
 
-    fun next() { runCatching { controller?.seekToNextMediaItem() } }
-    fun prev() { runCatching { controller?.seekToPreviousMediaItem() } }
+    fun next() {
+        saveResumePosition()
+        runCatching { controller?.seekToNextMediaItem() }
+    }
+
+    fun prev() {
+        saveResumePosition()
+        runCatching { controller?.seekToPreviousMediaItem() }
+    }
 
     fun seekTo(positionMs: Long) {
         runCatching { controller?.seekTo(positionMs) }
@@ -1105,8 +1232,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun jumpToQueue(index: Int) {
         val c = controller ?: return
+        saveResumePosition()
+        // Explicitly picking a queued long song resumes it too.
+        val startMs = _queue.value.getOrNull(index)
+            ?.let { resumeStartMs(it) } ?: 0L
         runCatching {
-            c.seekTo(index, 0L)
+            c.seekTo(index, startMs)
             c.play()
         }
     }
@@ -1622,6 +1753,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        saveResumePosition()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onCleared()
