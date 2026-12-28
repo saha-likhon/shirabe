@@ -76,12 +76,51 @@ object LyricsFinder {
         return withTimeoutOrNull(8000L) { alternate(t) } ?: failure?.let { throw it }
     }
     /** When the library has nothing or doesn't answer: the words that YouTube Music shows, without times. */
-    private suspend fun spare(t: Track): Lyrics? = if (t.source != Source.YouTube) null else try { YtMusic.lyrics(t.id)?.let { p -> Lyrics(p.lines().map { Line(0, 0, it.trim()) }, false, false, "YouTube Music") } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    private suspend fun spare(t: Track): Lyrics? {
+        if (t.source != Source.YouTube) return null
+        val native = withTimeoutOrNull(4400L) {
+            try { YtMusic.lyrics(t.id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+        }
+        textLyrics(native, "YouTube Music")?.let { return it }
+        // Only public track metadata, never a file path, server URL or listening history.
+        val artist = t.artists.firstOrNull()?.name?.removeSuffix(" - Topic")?.trim().orEmpty()
+        val song = clean(t.title)
+        if (artist.isEmpty() || song.isBlank()) return null
+        fun segment(value: String) = Net.enc(value).replace("+", "%20")
+        return try {
+            val result = ask("https://api.lyrics.ovh/v1/${segment(artist)}/${segment(song)}")
+            textLyrics(result["lyrics"].str, "Lyrics.ovh")
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
+    internal fun textLyrics(value: String?, source: String): Lyrics? {
+        val text = value?.trim()?.removePrefix("\uFEFF")?.takeIf {
+            it.isNotBlank() && it.length <= 250_000 && !it.startsWith("<") && !it.equals("null", true)
+        } ?: return null
+        val lines = text.lines()
+        if (lines.size > 5000 || lines.any { it.length > 4096 }) return null
+        return Lyrics(lines.map { Line(0, 0, it.trim()) }, false, false, source)
+    }
+
     private fun place(key: String) = Net.cacheDir?.let { java.io.File(java.io.File(it, "lyrics"), java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).take(12).joinToString("") { b -> "%02x".format(b) } + ".json") }
     private suspend fun stored(key: String): Lyrics? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { place(key)?.takeIf { it.length() > 0 }?.let { f -> json.decodeFromString<Lyrics>(f.readText()).also { f.setLastModified(System.currentTimeMillis()) } } }.getOrNull() }
     private suspend fun store(key: String, l: Lyrics) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { val f = place(key) ?: return@runCatching; f.parentFile!!.mkdirs(); val w = java.io.File(f.path + ".new"); w.writeText(json.encodeToString(l)); w.renameTo(f); val all = f.parentFile!!.listFiles().orEmpty(); if (all.size > 3000) all.sortedBy { it.lastModified() }.take(500).forEach { it.delete() } } } }
     /** An .lrc file next to the user's own song comes first. */
-    private fun beside(t: Track): Lyrics? = if (t.source != Source.File || ':' in t.id.take(9).drop(2)) null else runCatching { java.io.File(t.id.substringBeforeLast('.') + ".lrc").takeIf { it.length() in 1..1_000_000 }?.readText()?.let(::lrc)?.takeIf { it.isNotEmpty() }?.let { l -> Lyrics(l, true, l.any { it.words.isNotEmpty() }, "your file") } }.getOrNull()
+    private fun beside(t: Track): Lyrics? {
+        val file = java.io.File(t.id)
+        if (!file.isAbsolute) return null
+        for (ext in listOf("lrc", "LRC", "lyrics.txt", "txt")) {
+            val f = java.io.File(file.parentFile, file.nameWithoutExtension + "." + ext)
+            val text = runCatching { f.takeIf { it.isFile && it.length() in 1..250_000 }?.readText() }.getOrNull() ?: continue
+            if (ext.equals("lrc", true)) {
+                val timed = runCatching { lrc(text) }.getOrNull().orEmpty()
+                if (timed.isNotEmpty()) return Lyrics(timed, true, timed.any { it.words.isNotEmpty() }, "Your file")
+            } else textLyrics(text, "Your file")?.let { return it }
+        }
+        return null
+    }
     // Cancel the underlying request even if its response body has stalled.
     private suspend fun ask(url: String): JsonElement? {
         val text = suspendCancellableCoroutine<String?> { pending ->
@@ -94,7 +133,7 @@ object LyricsFinder {
                     val body = try {
                         response.use {
                             when {
-                                it.isSuccessful -> it.body.string()
+                                it.isSuccessful -> { val source = it.body.source(); if (source.request(4_194_305L)) null else it.body.string() }
                                 it.code in 400..499 && it.code != 429 -> null
                                 else -> throw HttpError(it.code, url)
                             }
@@ -112,7 +151,7 @@ object LyricsFinder {
 
     private suspend fun search(t: Track, request: suspend (String) -> JsonElement?, found: (Lyrics) -> Unit): Lyrics? {
         val title = clean(t.title)
-        val names = t.artists.map { it.name.removeSuffix(" - Topic").trim() }.filter { it.isNotBlank() }.distinct()
+        val names = t.artists.flatMap { val credit = it.name.removeSuffix(" - Topic").trim(); listOf(credit) + credit.split(", ") }.filter { it.isNotBlank() }.distinct()
         val artist = names.firstOrNull().orEmpty()
         val seconds = t.seconds.takeIf { it in 1..3600 }
         if (title.isBlank()) return null
@@ -153,6 +192,7 @@ object LyricsFinder {
 
     /** "Song (Official Video)" is still "Song". */
     fun clean(title: String): String = title
+        .replace(Regex("""(?i)\s*[\[(]\s*from\s+[^)\]]+[)\]]"""), "")
         .replace(Regex("\\s*[(\\[](official|lyric|lyrics|audio|video|visualizer|remaster|hd|4k|full)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE), "")
         .replace(Regex("\\s*[(\\[]?(feat\\.|ft\\.)[^)\\]]*[)\\]]?", RegexOption.IGNORE_CASE), "").trim().ifEmpty { title }
 

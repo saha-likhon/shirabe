@@ -90,6 +90,28 @@ class Server(private val host: String, private val user: String, private val pas
         if (r["status"].str != "ok") throw java.io.IOException(r.at("error", "message").str ?: "The server refused")
         return r
     }
+    suspend fun lyrics(t: Track): Lyrics? {
+        suspend fun read(method: String, extra: String) = try {
+            kotlinx.coroutines.withTimeoutOrNull(1800L) { ask(method, extra) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        val versions = read("getLyricsBySongId", "&id=" + Net.enc(t.id)).at("lyricsList", "structuredLyrics").list
+        var fallback: Lyrics? = null
+        for (version in versions.take(12)) {
+            val rows = version["line"].list
+            if (rows.isEmpty() || rows.size > 5000) continue
+            val offset = (version["offset"].long ?: 0L).coerceIn(-60000L, 60000L)
+            val values = rows.map { it["value"].str.orEmpty() }
+            if (values.none { it.isNotBlank() } || values.any { it.length > 4096 }) continue
+            val times = rows.mapNotNull { it["start"].long?.takeIf { n -> n in 0..86400000L }?.let { n -> (n - offset).coerceAtLeast(0L) } }
+            if (version["synced"].str == "true" && times.size == rows.size && times.zipWithNext().all { it.first <= it.second }) {
+                return Lyrics(values.mapIndexed { i, text -> Line(times[i], times.getOrNull(i + 1) ?: (times[i] + 6000L), text) }, true, false, "OpenSubsonic")
+            }
+            if (fallback == null) fallback = LyricsFinder.textLyrics(values.joinToString("\n"), "OpenSubsonic")
+        }
+        if (fallback != null || t.artist.isBlank()) return fallback
+        val legacy = read("getLyrics", "&artist=" + Net.enc(t.artist) + "&title=" + Net.enc(t.title))
+        return LyricsFinder.textLyrics(legacy.at("lyrics", "value").str, "Subsonic")
+    }
     suspend fun ping() { ask("ping") }
     /** Plays from a fresh address each time, so that no password stands in the library. */
     fun stream(id: String) = url("stream", "&id=${Net.enc(id)}&format=raw")
