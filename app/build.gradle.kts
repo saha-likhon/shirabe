@@ -80,52 +80,25 @@ dependencies {
 }
 
 // TEMP DIAGNOSTIC (remove after CI green)
-gradle.taskGraph.afterTask {
-    val f = state.failure
-    if (f != null) {
-        val home = System.getProperty("user.home")
-        var printed = 0
-        val roots = arrayOf(
-            java.io.File(home + "/.gradle/daemon"),
-            java.io.File(home + "/.kotlin/daemon"),
-        )
-        var ri = 0
-        while (ri < roots.size) {
-            val versions = roots[ri].listFiles()
-            if (versions != null) {
-                var vi = 0
-                while (vi < versions.size) {
-                    val logs = versions[vi].listFiles()
-                    if (logs != null) {
-                        var li = 0
-                        while (li < logs.size) {
-                            val file = logs[li]
-                            if (file.name.endsWith(".log") && printed < 40) {
-                                val lines = file.readLines()
-                                var i = 0
-                                while (i < lines.size && printed < 40) {
-                                    val line = lines[i]
-                                    if (line.startsWith("e: ")) {
-                                        println(
-                                            "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
-                                                line.take(800),
-                                        )
-                                        printed++
-                                    }
-                                    i++
-                                }
-                            }
-                            li++
-                        }
-                    }
-                    vi++
-                }
-            }
-            ri++
+logging.addStandardOutputListener(
+    org.gradle.api.logging.StandardOutputListener { output ->
+        val text = output.toString()
+        if (text.contains("e: ") || text.contains("error:")) {
+            println(
+                "::error file=app/build.gradle.kts,line=1,title=diagout::" +
+                    text.replace("\n", "%0A").take(800),
+            )
         }
-        println(
-            "::error file=app/build.gradle.kts,line=1,title=diag-done::printed=" +
-                printed + " task=" + name + " home=" + home,
-        )
-    }
-}
+    },
+)
+logging.addStandardErrorListener(
+    org.gradle.api.logging.StandardOutputListener { output ->
+        val text = output.toString()
+        if (text.contains("e: ") || text.contains("error:")) {
+            println(
+                "::error file=app/build.gradle.kts,line=1,title=diagerr::" +
+                    text.replace("\n", "%0A").take(800),
+            )
+        }
+    },
+)
