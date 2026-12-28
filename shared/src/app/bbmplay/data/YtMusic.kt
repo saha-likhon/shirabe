@@ -1,5 +1,10 @@
 package app.bbmplay.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 
 /** YouTube Music's catalogue, read without an account. */
@@ -10,21 +15,83 @@ object YtMusic {
     @Volatile private var visit: String? = null
     private const val HOST = "https://music.youtube.com"
 
-    private suspend fun ask(endpoint: String, query: String = "", body: JsonObjectBuilder.() -> Unit): JsonElement = Net.json(
+    private suspend fun ask(endpoint: String, query: String = "", market: String? = null, body: JsonObjectBuilder.() -> Unit): JsonElement = Net.json(
         "$HOST/youtubei/v1/$endpoint?prettyPrint=false$query",
         mapOf("User-Agent" to Net.BROWSER, "Origin" to HOST, "Referer" to "$HOST/"),
         buildJsonObject {
             putJsonObject("context") { putJsonObject("client") {
-                put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", region); visit?.let { put("visitorData", it) }
+                put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", market ?: region)
+                if (market == null) visit?.let { put("visitorData", it) }
             } }
             body()
-        }.toString(), tries = 5,
-    ).also { r -> if (visit == null) visit = r.at("responseContext", "visitorData").str }
+        }.toString(), tries = if (market == null) 5 else 1,
+    ).also { r -> if (market == null && visit == null) visit = r.at("responseContext", "visitorData").str }
     private suspend fun browse(id: String, params: String? = null) = ask("browse") { put("browseId", id); params?.let { put("params", it) } }
     private suspend fun more(endpoint: String, token: String) = ask(endpoint, "&ctoken=${Net.enc(token)}&continuation=${Net.enc(token)}") { put("continuation", token) }
 
     // ---- pages
     suspend fun home(params: String? = null): Feed = feed(browse("FEmusic_home", params))
+
+    // One market per group, rotating daily. Regional requests never change the
+    // listener's region, visitor token, Home cache or local continuation.
+    private val podcastMarkets = listOf(
+        listOf("US" to "United States", "MX" to "Mexico", "BR" to "Brazil"),
+        listOf("GB" to "United Kingdom", "DE" to "Germany", "ES" to "Spain"),
+        listOf("IN" to "India", "JP" to "Japan", "AU" to "Australia"),
+        listOf("ZA" to "South Africa", "NG" to "Nigeria", "EG" to "Egypt")
+    )
+
+    suspend fun worldPodcasts(params: String? = null): List<Shelf> {
+        val day = System.currentTimeMillis() / 86_400_000L
+        val local = region
+        val markets = podcastMarkets.map { group ->
+            val choices = group.filterNot { it.first.equals(local, ignoreCase = true) }
+            choices[(day % choices.size).toInt()]
+        }
+        return regionalPodcasts(markets) { code, name ->
+            // Only accept show cards. A market which ignores the chip may send
+            // ordinary music instead, and must not populate a podcast shelf.
+            val shows = if (params.isNullOrBlank()) emptyList() else {
+                val page = ask("browse", market = code) {
+                    put("browseId", "FEmusic_home")
+                    put("params", params)
+                }
+                feed(page).shelves.flatMap { it.entries }.filterIsInstance<Tile>()
+                    .filter { it.card.kind == Kind.Podcast }
+            }
+            shows.ifEmpty {
+                val page = ask("search", market = code) { put("query", "podcasts $name") }
+                page.first("sectionListRenderer")["contents"].list.flatMap { section ->
+                    section.all("musicResponsiveListItemRenderer").mapNotNull(::row) +
+                        section.all("musicTwoRowItemRenderer").mapNotNull(::twoRow)
+                }.filterIsInstance<Tile>().filter { it.card.kind == Kind.Podcast }
+            }
+        }
+    }
+
+    internal suspend fun regionalPodcasts(
+        markets: List<Pair<String, String>>,
+        fetch: suspend (String, String) -> List<Tile>
+    ): List<Shelf> = coroutineScope {
+        val results = markets.map { (code, name) ->
+            async {
+                try {
+                    withTimeoutOrNull(6_000L) { fetch(code, name) }.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll()
+        val seen = mutableSetOf<String>()
+        val shelves = results.mapIndexedNotNull { index, shows ->
+            val picks = shows.asSequence().filter { it.card.kind == Kind.Podcast && seen.add(it.key) }.take(10).toList()
+            if (picks.isEmpty()) null else Shelf(markets[index].second, picks, strap = "PODCASTS AROUND THE WORLD")
+        }
+        if (shelves.isEmpty()) throw java.io.IOException("No international shows available right now")
+        shelves
+    }
     suspend fun explore(): Feed = feed(browse("FEmusic_explore"))
     suspend fun charts(): Feed = feed(ask("browse") { put("browseId", "FEmusic_charts"); putJsonObject("formData") { putJsonArray("selectedValues") { add(region) } } })
     suspend fun newReleases(): Feed = feed(browse("FEmusic_new_releases"))
@@ -195,8 +262,11 @@ object YtMusic {
         return found.map { f ->
             val ft = flat(f.title); val fa = flat(f.artist)
             var p = 0.0
-            if (ft == t) p += 3 else if (t.isNotEmpty() && (t in ft || ft in t)) p += 1.6
-            if (a.isNotEmpty() && (a in fa || fa in a)) p += 2
+            if (t.isEmpty() || ft.isEmpty()) return@map f to 0.0
+            if (ft == t) p += 3 else if (minOf(t.length, ft.length) >= 3 && (t in ft || ft in t)) p += 1.6 else return@map f to 0.0
+            if (a.isNotEmpty() && fa.isNotEmpty()) {
+                if (a in fa || fa in a) p += 2 else return@map f to 0.0
+            }
             if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; else -> -1.0 }
             f to p
         }.maxByOrNull { it.second }?.takeIf { it.second >= 3.0 }?.first

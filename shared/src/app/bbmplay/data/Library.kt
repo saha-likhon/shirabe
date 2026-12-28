@@ -11,6 +11,9 @@ import java.time.*
 
 @Serializable data class Playlist(val id: String, val name: String, val tracks: List<Track> = emptyList(), val made: Long = 0, val about: String = "")
 @Serializable enum class Look { System, Dark, Black, Light }
+@Serializable enum class AppFont(val label: String) {
+    Wave("1-wave (Figtree)"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
+}
 @Serializable enum class Stage { Cover, Vinyl, Orbit }
 @Serializable enum class Quality(val label: String) { Best("Best"), Balanced("Balanced"), Saver("Data saver") }
 @Serializable
@@ -26,6 +29,7 @@ data class Settings(
     val lockLyrics: Boolean = false, val playerLyrics: Boolean = false, val lockPlayer: Boolean = true, val lockAsked: Boolean = false, val findCovers: Boolean = true, val autoFloat: Boolean = false, val floatShape: Int = 0,
     /** In the car: a sound of its own (the name of a preset or of an own sound), music that goes on by itself, and what the sound was before. */
     val carSound: String = "", val carPlay: Boolean = false, val homeSound: SoundSettings? = null, val learns: Boolean = true, val kiss: Boolean = true,
+    val appFont: AppFont = AppFont.Wave,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)

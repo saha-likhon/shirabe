@@ -39,8 +39,19 @@ class LeaveTest {
     @Test @Config(sdk = [36]) fun theHeartInTheFloatingWindow() { Assume.assumeFalse(tv); play(); val m = rule.activity; pass(200)
         fun names(n: Int) = m.shape(n).actions.map { it.title.toString() }
         assertEquals(listOf("Like", "Pause", "Next"), names(3)); assertEquals(listOf("Previous", "Pause", "Next", "Like"), names(5)); assertEquals("still1.wav", m.shape(3).title); assertEquals("Nobody", m.shape(3).subtitle)
-        m.shape(3).actions[0].actionIntent.send(); pass(300); val t = app.player.queue.value.current!!; assertTrue("liked", app.library.data.value.liked.any { it.id == t.id }); assertEquals("Remove from liked songs", names(3)[0])
-        m.shape(3).actions[0].actionIntent.send(); pass(300); assertTrue("taken back", app.library.data.value.liked.none { it.id == t.id })
+        val t = app.player.queue.value.current!!
+        fun pressHeart(expected: Boolean) {
+            m.shape(3).actions[0].actionIntent.send()
+            // PendingIntent delivery crosses the broadcast queue. Wait for that exact
+            // song to change, independent of how busy the simulator is.
+            rule.waitUntil(timeoutMillis = 5000) {
+                pass(50)
+                app.library.data.value.liked.any { it.id == t.id } == expected
+            }
+            assertEquals(t.id, app.player.queue.value.current?.id)
+        }
+        pressHeart(true); assertTrue("liked", app.library.data.value.liked.any { it.id == t.id }); assertEquals("Remove from liked songs", names(3)[0])
+        pressHeart(false); assertTrue("taken back", app.library.data.value.liked.none { it.id == t.id })
         rule.runOnUiThread { app.player.play(listOf(Track("live", "A station", listOf(Ref("Radio")), source = Source.Radio))) }; pass(100); assertEquals("a station", listOf("Previous", "Next"), names(3).filter { it == "Previous" || it == "Next" || it == "Like" }) }
 
     @Test fun homeEndsTheMusicAndKeepsThePlace() { val s = play(); tell(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, "homekey"); val at = app.player.positionMs; to(Lifecycle.State.CREATED); pass(3000)
