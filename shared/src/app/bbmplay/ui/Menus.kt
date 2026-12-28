@@ -98,7 +98,7 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
 suspend fun openCard(app: Bbm, c: Card): app.bbmplay.data.Collection = when { c.id.startsWith("server:") -> (app.server() ?: error("Your music server isn't set up")).album(c); c.kind == Kind.Concert -> Concerts.open(c); else -> YtMusic.collection(c) }
 
 /** Four covers make a playlist's picture. */
-@Composable fun Cover(pl: Playlist, size: Dp, shape: Shape = RoundedCornerShape(size * 0.14f)) { val a = pl.tracks.mapNotNull { it.art }.distinct().take(4); if (a.size < 4) Art(a.firstOrNull(), Modifier.size(size), shape, 544, Icons.AutoMirrored.Rounded.QueueMusic) else Column(Modifier.size(size).clip(shape)) { for (r in 0..1) Row(Modifier.weight(1f)) { for (c in 0..1) Art(a[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), RectangleShape, 300) } } }
+@Composable fun Cover(pl: Playlist, size: Dp, shape: Shape = RoundedCornerShape(size * 0.14f)) { val a = remember(pl.tracks) { pl.tracks.asSequence().mapNotNull { it.art }.distinct().take(4).toList() }; if (a.size < 4) Art(a.firstOrNull(), Modifier.size(size), shape, 544, Icons.AutoMirrored.Rounded.QueueMusic) else Column(Modifier.size(size).clip(shape)) { for (r in 0..1) Row(Modifier.weight(1f)) { for (c in 0..1) Art(a[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), RectangleShape, 300) } } }
 
 /** Pressed into the surface: shade under the upper edge, light caught by the lower one. */
 fun Modifier.engraved(shape: Shape): Modifier = composed { val p = paint; background(if (p.dark) Color.Black.copy(0.34f) else Color(0xFF1B2430).copy(0.085f), shape)
