@@ -25,6 +25,64 @@ Owner approved plan Dec 28: free/unofficial APIs OK, NO radio.
   busy (graceful empty), ListenBrainz Labs endpoint exists.
 - Static/CI only, NOT phone-verified. Release only after owner test.
 
+### v1.1.0 features 1-23 wiring checklist (2026-12-28)
+Counted 23/23 entries. UI wiring done in this pass; player/theme
+features were already wired in PlaybackService/Theme. Static only,
+NOT phone-verified, NOT pushed/released by this pass.
+- [x] 1. Volume normalization / ReplayGain — Settings > Playback
+  toggle (PlaybackService applies the gain).
+- [x] 2. Lyrics share card — Lyrics screen "Share lyrics" button
+  opens LyricsShareDialog; FileProvider + res/xml/file_paths.xml
+  declared for cacheDir/shared_cards.
+- [x] 3. Backup / restore (JSON v2) — Tools hub export/import via
+  SAF (ShirabeBackup), merge-on-import with summary.
+- [x] 4. Duplicate finder — Tools hub scan button +
+  DuplicateReviewList (review only, deletes nothing).
+- [x] 5. Local metadata edit — Tools hub device-song picker ->
+  MetadataEditDialog, Android consent (IntentSender) retry.
+- [x] 6. Sleep timer fade-out — Settings > Playback toggle.
+- [x] 7. Smart playlists — Tools hub SmartPlaylistsSection,
+  tap plays the playlist.
+- [x] 8. Folder browse — Tools hub FolderBrowseList, play folder
+  or single song.
+- [x] 9. Headphone unplug pause / plug resume — Settings >
+  Playback toggles (both).
+- [x] 10. Dynamic color (Material You, opt-in) — Settings >
+  Appearance DynamicColorToggle, mirrored to DataStore
+  setDynamicColor; olive-lime stays default.
+- [x] 11. M3U8 import/export — Tools hub SAF export of library +
+  device songs, import as a new playlist with match counts.
+- [x] 12. Widget dynamic/wallpaper colors — ShirabeWidgetProvider
+  applyPalette, API 31+ system colors, olive-lime fallback.
+- [x] 13. Rewind recap — Tools hub RewindRecapSection
+  (month/year, share card).
+- [x] 14. Lyrics translation + romanization — Lyrics screen
+  controls; translated/romanized lines under synced karaoke and
+  plain lyrics.
+- [x] 15. Lyrics provider priority — Tools hub
+  LyricsProviderPrioritySection (reorder persisted, applies to
+  next fetch).
+- [x] 16. Personalized autoplay — Settings > Playback toggle
+  (on-device suggestions in PlaybackService).
+- [x] 17. Concert info — Artist page ConcertInfoSection with
+  fallback search links (no concert API key bundled, so links
+  show until a key is configured).
+- [x] 18. Music haptics — Settings > Playback toggle + intensity
+  slider (0-100%).
+- [x] 19. Tablet / large-screen adaptive layout — root content
+  wrapped in AdaptiveContent (840dp cap, centred).
+- [x] 20. Material 3 Expressive touches — ShirabeExpressive
+  shapes already applied in Theme.
+- [x] 21. Collection export — Tools hub OpenDocumentTree export
+  to Artist/Album folders + M3U8, copied/skipped/failed counts.
+- [x] 22. Paste-a-link download — PasteLinkBar in Tools hub and
+  Search; album page "Download album" button
+  (LinkDownloads.downloadAlbum).
+- [x] 23. Android 7 support — minSdk 24, API 26+ calls guarded
+  (pin widget, notification builder, vibration, dynamic color).
+- Tools hub itself: Library > Tools chip -> Screen.Tools ->
+  ToolsScreen (all sections above reachable from there).
+
 ## v1.0.0 release (2026-12-27, versionCode 8)
 - Owner phone-tested run #115: online songs play (VISIONOS 0.1 +
   visitor rotation), Figma olive-lime UI, icon option 5, onboarding,

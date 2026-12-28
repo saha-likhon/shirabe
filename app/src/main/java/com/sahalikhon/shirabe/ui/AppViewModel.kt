@@ -74,6 +74,7 @@ sealed interface Screen {
     data object SignIn : Screen
     data object Downloads : Screen
     data object Stats : Screen
+    data object Tools : Screen
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -1189,10 +1190,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun sleepTimer(minutes: Int) {
         sleepJob?.cancel()
         _sleepMinutes.value = minutes
+        // Service-owned timer with fade-out (survives UI death).
+        com.sahalikhon.shirabe.player.PlaybackService
+            .sendSleepTimer(getApplication(), minutes)
         if (minutes <= 0) return
         sleepJob = viewModelScope.launch {
             delay(minutes * 60_000L)
-            runCatching { controller?.pause() }
             _sleepMinutes.value = 0
         }
     }

@@ -41,7 +41,13 @@ import com.sahalikhon.shirabe.data.SponsorBlock
 import com.sahalikhon.shirabe.data.StatsSender
 import com.sahalikhon.shirabe.data.db.PlayEventEntity
 import com.sahalikhon.shirabe.data.db.ShirabeDb
+import com.sahalikhon.shirabe.data.Similar
 import com.sahalikhon.shirabe.data.innertube.InnerTube
+import com.sahalikhon.shirabe.features.HeadphoneWatcher
+import com.sahalikhon.shirabe.features.MusicHapticsEngine
+import com.sahalikhon.shirabe.features.PersonalizedAutoplay
+import com.sahalikhon.shirabe.features.ReplayGain
+import com.sahalikhon.shirabe.features.SleepFade
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -144,6 +150,27 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var lastSkippedSegmentStart = -1.0
     /** Crossfade fade-in start (elapsedRealtime ms), 0 = not fading in. */
     @Volatile private var fadeInStartMs = 0L
+
+    // ---- player features (group B) ----
+    // player.volume is the product of independent factors so crossfade
+    // and sleep fade never fight: normalization gain lives in
+    // AudioEffects (PCM attenuation + LoudnessEnhancer), not here.
+    @Volatile private var crossfadeFactor = 1f
+    @Volatile private var sleepFactor = 1f
+    /** Song the current normalization gain belongs to. */
+    @Volatile private var normalizationSongId: String? = null
+    private var sleepJob: kotlinx.coroutines.Job? = null
+    /** When playback was paused by a headphone unplug (0 = not). */
+    @Volatile private var pausedByUnplugAtMs = 0L
+    /** Last playing->paused transition (noisy-pause race guard). */
+    @Volatile private var lastPauseAtMs = 0L
+    private var headphoneWatcher: HeadphoneWatcher? = null
+    private var hapticsEngine: MusicHapticsEngine? = null
+    private var hapticsJob: kotlinx.coroutines.Job? = null
+    @Volatile private var hapticsSurfaceHeld = false
+    @Volatile private var autoplayFilling = false
+    /** Tail song id of the last autoplay batch (retrigger guard). */
+    @Volatile private var autoplayTailId: String? = null
 
     // ---- play-event tracking (Your Stats + anonymous stats) ----
     // Current item being listened to; listened time only accumulates
@@ -262,6 +289,11 @@ class PlaybackService : MediaLibraryService() {
             runCatching { AudioEffects.attach(this, player.audioSessionId) }
         }
         registerScreenReceiverOnce()
+        headphoneWatcher = HeadphoneWatcher(
+            context = this,
+            onUnplug = { onHeadphoneUnplug() },
+            onPlug = { onHeadphonePlug() },
+        ).also { it.register() }
         restoreQueueIfNeeded()
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
@@ -270,10 +302,15 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { periodicTick() }
             }
         }
-        // Cache prefs for the tick/transition paths (see cachedPrefs).
+        // Cache prefs for the tick/transition paths (see cachedPrefs)
+        // and apply player-feature toggles live when they change.
         scope.launch {
             runCatching {
-                Settings(this@PlaybackService).prefs.collect { cachedPrefs = it }
+                Settings(this@PlaybackService).prefs.collect { prefs ->
+                    val previous = cachedPrefs
+                    cachedPrefs = prefs
+                    onPrefsChanged(previous, prefs)
+                }
             }
         }
         // Fast tick for SponsorBlock auto-skip + crossfade volume ramps.
@@ -357,10 +394,13 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         // --- Crossfade (fade-out / fade-in volume dip) ---
+        // Sets crossfadeFactor only; applyVolume() multiplies it with
+        // the sleep-timer factor so the two fades compose.
         val crossfadeSec = prefs.crossfadeSec
         if (crossfadeSec <= 0) {
             fadeInStartMs = 0L
-            if (player.volume != 1f) player.volume = 1f
+            crossfadeFactor = 1f
+            applyVolume()
             return
         }
         val durationMs = player.duration
@@ -375,7 +415,9 @@ class PlaybackService : MediaLibraryService() {
         ) {
             // Fade-out wins over any fade-in still running (short song).
             fadeInStartMs = 0L
-            player.volume = (remainingSec / crossfadeSec).toFloat().coerceIn(0.05f, 1f)
+            crossfadeFactor =
+                (remainingSec / crossfadeSec).toFloat().coerceIn(0.05f, 1f)
+            applyVolume()
             return
         }
         val fadeInStart = fadeInStartMs
@@ -384,21 +426,35 @@ class PlaybackService : MediaLibraryService() {
                 (crossfadeSec * 1000.0)
             if (fraction >= 1.0) {
                 fadeInStartMs = 0L
-                player.volume = 1f
+                crossfadeFactor = 1f
             } else {
-                player.volume = (0.05 + 0.95 * fraction).toFloat().coerceIn(0.05f, 1f)
+                crossfadeFactor =
+                    (0.05 + 0.95 * fraction).toFloat().coerceIn(0.05f, 1f)
             }
+            applyVolume()
             return
         }
         // Not fading either way (e.g. the user seeked back out of the
         // outro): never leave the volume dipped.
-        if (player.volume != 1f) player.volume = 1f
+        crossfadeFactor = 1f
+        applyVolume()
     }
 
-    /** Restore full volume and cancel any fade-in (pause/seek/stop). */
+    /** player.volume = crossfade factor x sleep-timer factor. Main thread. */
+    private fun applyVolume() {
+        if (!::player.isInitialized) return
+        val volume = (crossfadeFactor * sleepFactor).coerceIn(0f, 1f)
+        if (player.volume != volume) player.volume = volume
+    }
+
+    /**
+     * Cancel any crossfade dip (pause/seek/stop). The sleep-timer
+     * factor is owned by the sleep job and is not reset here.
+     */
     private fun resetVolume() {
         fadeInStartMs = 0L
-        if (::player.isInitialized && player.volume != 1f) player.volume = 1f
+        crossfadeFactor = 1f
+        applyVolume()
     }
 
     /**
@@ -418,10 +474,13 @@ class PlaybackService : MediaLibraryService() {
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         ) {
             fadeInStartMs = SystemClock.elapsedRealtime()
-            player.volume = 0.05f
+            crossfadeFactor = 0.05f
+            applyVolume()
         } else {
             resetVolume()
         }
+        updateNormalization(mediaItem)
+        maybeExtendQueueWithAutoplay()
         // SponsorBlock only knows YouTube ids; device songs are local:*.
         if (mediaId.isNullOrBlank() || mediaId.startsWith("local:") ||
             mediaId.length < 6 || !cachedPrefs.sponsorBlockEnabled
@@ -434,6 +493,378 @@ class PlaybackService : MediaLibraryService() {
             // Ignore a slow fetch if the user already moved on.
             if (currentSegmentVideoId == mediaId) {
                 currentSegments = segments
+            }
+        }
+    }
+
+    // -- player features (group B) --------------------------------------
+
+    /**
+     * Apply player-feature toggles live. Called from the prefs
+     * collector (IO thread); player touches hop to Main.
+     */
+    private fun onPrefsChanged(
+        previous: Settings.Prefs,
+        prefs: Settings.Prefs,
+    ) {
+        if (previous.pauseOnHeadphoneUnplug != prefs.pauseOnHeadphoneUnplug) {
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        runCatching {
+                            player.setHandleAudioBecomingNoisy(
+                                prefs.pauseOnHeadphoneUnplug,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (previous.volumeNormalization != prefs.volumeNormalization ||
+            previous.normalizationTargetDb != prefs.normalizationTargetDb
+        ) {
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        updateNormalization(player.currentMediaItem)
+                    }
+                }
+            }
+        }
+        if (previous.musicHaptics != prefs.musicHaptics ||
+            previous.musicHapticsIntensity != prefs.musicHapticsIntensity
+        ) {
+            hapticsEngine?.intensity = prefs.musicHapticsIntensity
+            syncMusicHaptics()
+        }
+        if (!previous.personalizedAutoplay && prefs.personalizedAutoplay) {
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    maybeExtendQueueWithAutoplay()
+                }
+            }
+        }
+    }
+
+    /**
+     * Per-track normalization gain for [mediaItem]: metadata extras
+     * first, then local-file tags (async), else the fallback target
+     * gain. Applied through AudioEffects (PCM attenuation for
+     * negative gain, LoudnessEnhancer for positive), independent of
+     * the EQ master switch. Main thread.
+     */
+    private fun updateNormalization(mediaItem: MediaItem?) {
+        val prefs = cachedPrefs
+        val songId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+        normalizationSongId = songId
+        if (!prefs.volumeNormalization || mediaItem == null || songId == null) {
+            currentNormalizationDb = 0f
+            runCatching { AudioEffects.setNormalizationDb(0f) }
+            return
+        }
+        val targetDb = prefs.normalizationTargetDb
+        val fromExtras = ReplayGain.gainForExtras(
+            mediaItem.mediaMetadata.extras,
+            targetDb,
+        )
+        if (fromExtras != null) {
+            currentNormalizationDb = fromExtras.db
+            runCatching { AudioEffects.setNormalizationDb(fromExtras.db) }
+            return
+        }
+        // Fallback now (no loudness jump later if no tag is found),
+        // then refine from local file tags if there are any.
+        val fallback = ReplayGain.fallbackGain(targetDb)
+        currentNormalizationDb = fallback.db
+        runCatching { AudioEffects.setNormalizationDb(fallback.db) }
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        if (uri.scheme != "content" && uri.scheme != "file") return
+        scope.launch {
+            val fromTag = ReplayGain.gainForLocalUri(
+                this@PlaybackService,
+                uri,
+                targetDb,
+            ) ?: return@launch
+            // Ignore a slow tag read if the user already moved on or
+            // the toggle went off meanwhile.
+            if (normalizationSongId == songId &&
+                cachedPrefs.volumeNormalization
+            ) {
+                currentNormalizationDb = fromTag.db
+                runCatching { AudioEffects.setNormalizationDb(fromTag.db) }
+            }
+        }
+    }
+
+    /**
+     * Service-owned sleep timer: survives the UI/ViewModel going
+     * away (the old ViewModel timer did not). With sleepFadeOut on,
+     * volume fades over the last 30s (or last half of a short
+     * timer) before pausing; the factor composes with crossfade.
+     * [minutes] <= 0 cancels. Main thread.
+     */
+    private fun startSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        sleepJob = null
+        sleepEndsAtElapsedMs = 0L
+        sleepFactor = 1f
+        applyVolume()
+        if (minutes <= 0) return
+        val totalMs = minutes * 60_000L
+        val deadline = SystemClock.elapsedRealtime() + totalMs
+        sleepEndsAtElapsedMs = deadline
+        sleepJob = scope.launch {
+            val fadeMs = SleepFade.fadeDurationMs(
+                totalMs,
+                cachedPrefs.sleepFadeOut,
+            )
+            // Sleep until the fade window, then tick the factor down.
+            val untilFadeMs = totalMs - fadeMs
+            if (untilFadeMs > 0L) delay(untilFadeMs)
+            while (true) {
+                val remainingMs = deadline - SystemClock.elapsedRealtime()
+                if (remainingMs <= 0L) break
+                if (fadeMs > 0L) {
+                    withContext(Dispatchers.Main) {
+                        sleepFactor = SleepFade.factor(remainingMs, fadeMs)
+                        applyVolume()
+                    }
+                }
+                delay(minOf(200L, remainingMs))
+            }
+            withContext(Dispatchers.Main) {
+                        sleepEndsAtElapsedMs = 0L
+                if (::player.isInitialized && player.isPlaying) {
+                    player.pause()
+                }
+                // Restore full volume for the next play press; the
+                // pause above already landed at (near) silence.
+                sleepFactor = 1f
+                applyVolume()
+                persistQueue()
+            }
+        }
+    }
+
+    /** Output device lost: pause (if enabled) and remember it was us. */
+    private fun onHeadphoneUnplug() {
+        if (!::player.isInitialized) return
+        if (!cachedPrefs.pauseOnHeadphoneUnplug) return
+        val now = SystemClock.elapsedRealtime()
+        if (player.isPlaying) {
+            pausedByUnplugAtMs = now
+            runCatching { player.pause() }
+        } else if (player.mediaItemCount > 0 &&
+            now - lastPauseAtMs in 0..1_500L
+        ) {
+            // ExoPlayer's own noisy handling paused first; the pause
+            // landing within 1.5s of this unplug was almost
+            // certainly caused by it, so plug-resume may still apply.
+            pausedByUnplugAtMs = now
+        }
+    }
+
+    /**
+     * Output device gained: resume only a pause we caused by an
+     * unplug, only when the user opted in, and only within 10
+     * minutes (plugging in hours later must not blast music).
+     */
+    private fun onHeadphonePlug() {
+        if (!::player.isInitialized) return
+        if (!cachedPrefs.resumeOnHeadphonePlug) return
+        val pausedAt = pausedByUnplugAtMs
+        if (pausedAt == 0L) return
+        if (SystemClock.elapsedRealtime() - pausedAt > 10 * 60_000L) {
+            pausedByUnplugAtMs = 0L
+            return
+        }
+        if (!player.isPlaying && player.mediaItemCount > 0) {
+            pausedByUnplugAtMs = 0L
+            runCatching { player.play() }
+        }
+    }
+
+    /**
+     * Personalized autoplay: when the queue is about to run out
+     * (last item, or within two of the end outside shuffle), append
+     * on-device suggestions (see PersonalizedAutoplay). Repeat modes
+     * never trigger it; an ended queue resumes into the appended
+     * batch. Main thread; resolution happens async.
+     */
+    private fun maybeExtendQueueWithAutoplay() {
+        if (!::player.isInitialized || autoplayFilling) return
+        val prefs = cachedPrefs
+        if (!prefs.personalizedAutoplay) return
+        if (player.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (player.mediaItemCount == 0) return
+        val ended = player.playbackState == Player.STATE_ENDED
+        val nearEnd = !player.hasNextMediaItem() ||
+            (!player.shuffleModeEnabled &&
+                player.mediaItemCount - 1 - player.currentMediaItemIndex <= 2)
+        if (!ended && !nearEnd) return
+        if (!ended && !player.playWhenReady) return
+        val tailId = player.getMediaItemAt(player.mediaItemCount - 1).mediaId
+        // One batch per tail: a failed/empty fill must not retrigger
+        // on every transition; the next real tail re-arms it.
+        if (!ended && tailId == autoplayTailId) return
+        autoplayTailId = tailId
+        autoplayFilling = true
+        val queueIds = (0 until player.mediaItemCount)
+            .map { player.getMediaItemAt(it).mediaId }
+            .toSet()
+        val current = player.currentMediaItem
+        val currentSong = current?.let {
+            Song(
+                id = it.mediaId,
+                title = it.mediaMetadata.title?.toString() ?: "",
+                artist = it.mediaMetadata.artist?.toString() ?: "",
+                durationSec = it.mediaMetadata.extras
+                    ?.getInt("durationSec") ?: 0,
+            )
+        }
+        scope.launch {
+            try {
+                // Similar is only consulted when the user configured
+                // a Last.fm key; otherwise autoplay is purely local.
+                val similarSongs = if (
+                    currentSong != null && prefs.lastFmApiKey.isNotBlank()
+                ) {
+                    runCatching {
+                        Similar.similar(currentSong, prefs.lastFmApiKey)
+                            .take(5)
+                            .mapNotNull { track ->
+                                runCatching {
+                                    innerTube.search(
+                                        "${track.title} ${track.artist}",
+                                    ).songs.firstOrNull()
+                                }.getOrNull()
+                            }
+                    }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+                val suggestions = PersonalizedAutoplay.suggestions(
+                    context = this@PlaybackService,
+                    excludeIds = queueIds,
+                    limit = 10,
+                    similarSongs = similarSongs,
+                )
+                var appended = 0
+                var firstAppendedIndex = -1
+                // Expected queue tail, advancing with each append so
+                // a user queue replacement mid-fill still aborts us.
+                var expectedTailId = tailId
+                for (song in suggestions) {
+                    val uri = resolveSongUri(song) ?: continue
+                    val added = withContext(Dispatchers.Main) {
+                        // Bail if the user replaced the queue or turned
+                        // autoplay/repeat on while we were resolving.
+                        if (!cachedPrefs.personalizedAutoplay ||
+                            player.repeatMode != Player.REPEAT_MODE_OFF ||
+                            player.mediaItemCount == 0 ||
+                            player.getMediaItemAt(
+                                player.mediaItemCount - 1,
+                            ).mediaId != expectedTailId
+                        ) {
+                            false
+                        } else {
+                            val indexBeforeAdd = player.mediaItemCount
+                            val success = runCatching {
+                                player.addMediaItem(
+                                    song.toPlayableMediaItem(uri),
+                                )
+                            }.isSuccess
+                            if (success && firstAppendedIndex < 0) {
+                                firstAppendedIndex = indexBeforeAdd
+                            }
+                            success
+                        }
+                    }
+                    if (!added) break
+                    expectedTailId = song.id
+                    appended++
+                }
+                if (appended > 0) {
+                    withContext(Dispatchers.Main) {
+                        autoplayTailId =
+                            player.getMediaItemAt(player.mediaItemCount - 1)
+                                .mediaId
+                        if (player.playbackState == Player.STATE_ENDED &&
+                            player.playWhenReady
+                        ) {
+                            // Queue had run out: continue into the
+                            // first appended track.
+                            player.seekTo(
+                                firstAppendedIndex.coerceAtLeast(0),
+                                0L,
+                            )
+                            player.prepare()
+                            player.play()
+                        }
+                        persistQueue()
+                    }
+                }
+            } finally {
+                autoplayFilling = false
+            }
+        }
+    }
+
+    /** Playable URI for [song]: local, download, stream, JioSaavn. */
+    private suspend fun resolveSongUri(song: Song): String? {
+        song.localContentUri()?.let { return it }
+        val dao = ShirabeDb.get(this).dao()
+        val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
+        if (!path.isNullOrBlank() && File(path).exists()) {
+            return Uri.fromFile(File(path)).toString()
+        }
+        val info = runCatching {
+            (innerTube.streamResult(song.id) as?
+                com.sahalikhon.shirabe.data.innertube
+                    .StreamResult.Success)?.info
+        }.getOrNull()
+        if (info != null && info.clientName.isNotBlank()) {
+            lastClientBySong[song.id] = info.clientName
+        }
+        return info?.playbackUri() ?: jioSaavnFallback(song)
+    }
+
+    /**
+     * Music haptics: run the beat engine while playing with the
+     * toggle on. Holds a VisualizerBus surface so FFT analysis runs
+     * even when no visualizer is on screen. No-op without the VIBRATE
+     * manifest permission (see MusicHapticsEngine).
+     */
+    @Synchronized
+    private fun syncMusicHaptics() {
+        val prefs = cachedPrefs
+        val want = prefs.musicHaptics && playerPlaying
+        if (!want) {
+            hapticsJob?.cancel()
+            hapticsJob = null
+            if (hapticsSurfaceHeld) {
+                hapticsSurfaceHeld = false
+                VisualizerBus.releaseSurface()
+            }
+            hapticsEngine?.reset()
+            return
+        }
+        val engine = hapticsEngine ?: MusicHapticsEngine(this).also {
+            hapticsEngine = it
+        }
+        engine.intensity = prefs.musicHapticsIntensity
+        if (hapticsJob?.isActive == true) return
+        if (!engine.isSupported()) return
+        if (!hapticsSurfaceHeld) {
+            hapticsSurfaceHeld = true
+            VisualizerBus.acquireSurface()
+        }
+        engine.reset()
+        hapticsJob = scope.launch {
+            VisualizerBus.levels.collect { levels ->
+                if (playerPlaying && cachedPrefs.musicHaptics) {
+                    engine.onLevels(levels)
+                }
             }
         }
     }
@@ -699,7 +1130,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 startForeground(
                     NOTIFICATION_ID,
-                    android.app.Notification.Builder(this, "playback")
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(this, "playback") else @Suppress("DEPRECATION") android.app.Notification.Builder(this))
                         .setContentTitle("Shirabe")
                         .setSmallIcon(R.drawable.ic_notification)
                         .build(),
@@ -712,7 +1143,9 @@ class PlaybackService : MediaLibraryService() {
         // the process if startForeground() is not called within ~5s,
         // and queue restore (stream resolves) can take longer. Post a
         // placeholder now; Media3 replaces it once playback starts.
-        if (intent?.action in listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV) &&
+        if (intent?.action in listOf(
+                ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV, ACTION_SLEEP_TIMER,
+            ) &&
             ::player.isInitialized && !player.isPlaying
         ) {
             runCatching {
@@ -726,7 +1159,7 @@ class PlaybackService : MediaLibraryService() {
                         ),
                     )
                 }
-                val notification = android.app.Notification.Builder(this, "playback")
+                val notification = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(this, "playback") else @Suppress("DEPRECATION") android.app.Notification.Builder(this))
                     .setContentTitle("Shirabe")
                     .setContentText("Preparing playback…")
                     .setSmallIcon(R.drawable.ic_notification)
@@ -810,7 +1243,13 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
             }
+            ACTION_SLEEP_TIMER -> {
+                startSleepTimer(
+                    intent.getIntExtra(EXTRA_SLEEP_MINUTES, 0),
+                )
+            }
             ACTION_STOP -> {
+                startSleepTimer(0)
                 persistQueue()
                 resetVolume()
                 player.stop()
@@ -1004,6 +1443,17 @@ class PlaybackService : MediaLibraryService() {
             runCatching { unregisterReceiver(screenOffReceiver) }
             screenReceiverRegistered = false
         }
+        runCatching { headphoneWatcher?.unregister() }
+        headphoneWatcher = null
+        sleepJob?.cancel()
+        sleepJob = null
+        sleepEndsAtElapsedMs = 0L
+        hapticsJob?.cancel()
+        hapticsJob = null
+        if (hapticsSurfaceHeld) {
+            hapticsSurfaceHeld = false
+            VisualizerBus.releaseSurface()
+        }
         runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
         // Flush BEFORE cancelling the scope, or the finalize job is
         // cancelled with it and the last play is lost.
@@ -1031,14 +1481,24 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             if (!isPlaying) resetVolume()
+            if (isPlaying) {
+                // Any play press supersedes an unplug pause.
+                pausedByUnplugAtMs = 0L
+            } else {
+                lastPauseAtMs = SystemClock.elapsedRealtime()
+            }
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
             syncFloatingVisualizer()
+            syncMusicHaptics()
             if (!isPlaying) persistQueue()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_ENDED) finalizeStatsEvent()
+            if (playbackState == Player.STATE_ENDED) {
+                finalizeStatsEvent()
+                maybeExtendQueueWithAutoplay()
+            }
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -1419,6 +1879,27 @@ class PlaybackService : MediaLibraryService() {
         const val ACTION_STOP = "com.sahalikhon.shirabe.STOP"
         const val ACTION_SEEK = "com.sahalikhon.shirabe.SEEK"
         const val EXTRA_POSITION_MS = "positionMs"
+        /** Set/cancel the service sleep timer (EXTRA_SLEEP_MINUTES). */
+        const val ACTION_SLEEP_TIMER = "com.sahalikhon.shirabe.SLEEP_TIMER"
+        const val EXTRA_SLEEP_MINUTES = "sleepMinutes"
+
+        /**
+         * Sleep timer deadline (elapsedRealtime ms, 0 = off), for UI
+         * countdown display. The timer itself lives in the service.
+         */
+        @Volatile var sleepEndsAtElapsedMs: Long = 0L
+            private set
+
+        /** Normalization gain applied to the current track, dB. */
+        @Volatile var currentNormalizationDb: Float = 0f
+            private set
+
+        /** Milliseconds left on the sleep timer (0 = off/expired). */
+        fun sleepRemainingMs(): Long {
+            val endsAt = sleepEndsAtElapsedMs
+            if (endsAt <= 0L) return 0L
+            return (endsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
 
         const val NOTIFICATION_ID = 1001
 
@@ -1431,6 +1912,7 @@ class PlaybackService : MediaLibraryService() {
         private const val EXTRA_TOKEN = "shirabe_service_token"
         private val CUSTOM_ACTIONS = setOf(
             ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV, ACTION_STOP, ACTION_SEEK,
+            ACTION_SLEEP_TIMER,
         )
 
         /** Per-install random token for custom service commands. */
@@ -1450,6 +1932,18 @@ class PlaybackService : MediaLibraryService() {
             Intent(context, PlaybackService::class.java)
                 .setAction(action)
                 .putExtra(EXTRA_TOKEN, serviceToken(context))
+
+        fun sleepTimerIntent(context: Context, minutes: Int): Intent =
+            intent(context, ACTION_SLEEP_TIMER)
+                .putExtra(EXTRA_SLEEP_MINUTES, minutes)
+
+        /** Set (minutes > 0) or cancel (0) the service sleep timer. */
+        fun sendSleepTimer(context: Context, minutes: Int) {
+            ContextCompat.startForegroundService(
+                context,
+                sleepTimerIntent(context, minutes),
+            )
+        }
 
         fun toggleIntent(context: Context): Intent = intent(context, ACTION_TOGGLE)
         fun nextIntent(context: Context): Intent = intent(context, ACTION_NEXT)

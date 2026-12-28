@@ -84,6 +84,23 @@ class Settings(private val context: Context) {
         val eqPresetKey: String = "",
         /** Home sign-in card dismissed for good. */
         val signInCardDismissed: Boolean = false,
+        // ---- Player features (group B) ----
+        /** ReplayGain-style per-track volume normalization. */
+        val volumeNormalization: Boolean = false,
+        /** Normalization target loudness, LUFS (-23..-8). */
+        val normalizationTargetDb: Float = -14f,
+        /** Fade out over the last seconds of the sleep timer. */
+        val sleepFadeOut: Boolean = true,
+        /** Pause when headphones/Bluetooth output disconnects. */
+        val pauseOnHeadphoneUnplug: Boolean = true,
+        /** Resume after a headphone-unplug pause when reconnected. */
+        val resumeOnHeadphonePlug: Boolean = false,
+        /** On-device personalized autoplay queue extension. */
+        val personalizedAutoplay: Boolean = false,
+        /** Beat-synced vibration while playing. */
+        val musicHaptics: Boolean = false,
+        /** Music haptics strength 0..100. */
+        val musicHapticsIntensity: Int = 50,
     )
 
     private object Keys {
@@ -129,6 +146,14 @@ class Settings(private val context: Context) {
         val statsSeeded = booleanPreferencesKey("stats_seeded")
         val eqPresetKey = stringPreferencesKey("eq_preset_key")
         val signInCardDismissed = booleanPreferencesKey("sign_in_card_dismissed")
+        val volumeNormalization = booleanPreferencesKey("volume_normalization")
+        val normalizationTargetDb = floatPreferencesKey("normalization_target_db")
+        val sleepFadeOut = booleanPreferencesKey("sleep_fade_out")
+        val pauseOnHeadphoneUnplug = booleanPreferencesKey("pause_on_headphone_unplug")
+        val resumeOnHeadphonePlug = booleanPreferencesKey("resume_on_headphone_plug")
+        val personalizedAutoplay = booleanPreferencesKey("personalized_autoplay")
+        val musicHaptics = booleanPreferencesKey("music_haptics")
+        val musicHapticsIntensity = intPreferencesKey("music_haptics_intensity")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -179,6 +204,16 @@ class Settings(private val context: Context) {
             statsSeeded = p[Keys.statsSeeded] ?: false,
             eqPresetKey = p[Keys.eqPresetKey] ?: "",
             signInCardDismissed = p[Keys.signInCardDismissed] ?: false,
+            volumeNormalization = p[Keys.volumeNormalization] ?: false,
+            normalizationTargetDb = (p[Keys.normalizationTargetDb] ?: -14f)
+                .takeIf { it.isFinite() }?.coerceIn(-23f, -8f) ?: -14f,
+            sleepFadeOut = p[Keys.sleepFadeOut] ?: true,
+            pauseOnHeadphoneUnplug = p[Keys.pauseOnHeadphoneUnplug] ?: true,
+            resumeOnHeadphonePlug = p[Keys.resumeOnHeadphonePlug] ?: false,
+            personalizedAutoplay = p[Keys.personalizedAutoplay] ?: false,
+            musicHaptics = p[Keys.musicHaptics] ?: false,
+            musicHapticsIntensity = (p[Keys.musicHapticsIntensity] ?: 50)
+                .coerceIn(0, 100),
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -235,6 +270,20 @@ class Settings(private val context: Context) {
     suspend fun setEqPresetKey(v: String) = edit { it[Keys.eqPresetKey] = v }
     suspend fun setSignInCardDismissed(v: Boolean) =
         edit { it[Keys.signInCardDismissed] = v }
+    suspend fun setVolumeNormalization(v: Boolean) =
+        edit { it[Keys.volumeNormalization] = v }
+    suspend fun setNormalizationTargetDb(v: Float) =
+        edit { it[Keys.normalizationTargetDb] = v.coerceIn(-23f, -8f) }
+    suspend fun setSleepFadeOut(v: Boolean) = edit { it[Keys.sleepFadeOut] = v }
+    suspend fun setPauseOnHeadphoneUnplug(v: Boolean) =
+        edit { it[Keys.pauseOnHeadphoneUnplug] = v }
+    suspend fun setResumeOnHeadphonePlug(v: Boolean) =
+        edit { it[Keys.resumeOnHeadphonePlug] = v }
+    suspend fun setPersonalizedAutoplay(v: Boolean) =
+        edit { it[Keys.personalizedAutoplay] = v }
+    suspend fun setMusicHaptics(v: Boolean) = edit { it[Keys.musicHaptics] = v }
+    suspend fun setMusicHapticsIntensity(v: Int) =
+        edit { it[Keys.musicHapticsIntensity] = v.coerceIn(0, 100) }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

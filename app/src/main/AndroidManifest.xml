@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Haptic ticks (sleep timer / UI feedback); normal permission -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Tablets / large screens without a touchscreen can still install -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
     <!-- Equalizer/BassBoost/Virtualizer/LoudnessEnhancer -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Offline device music (Library > Device), requested at runtime -->
@@ -27,6 +33,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:resizeableActivity="true"
         android:theme="@style/Theme.Shirabe"
         android:usesCleartextTraffic="false">
 
@@ -64,6 +71,17 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+
+        <!-- Share cards (lyrics / Rewind PNGs) via cacheDir/shared_cards -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".player.LockScreenActivity"

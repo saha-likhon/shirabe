@@ -8,11 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.widget.RemoteViews
 import com.sahalikhon.shirabe.MainActivity
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.player.PlaybackService
 import com.sahalikhon.shirabe.player.PlayerState
+import com.sahalikhon.shirabe.ui.theme.WidgetPalette
 import java.net.URL
 import kotlin.concurrent.thread
 
@@ -47,6 +49,7 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             if (title.isNullOrBlank()) "Shirabe" else title,
         )
         views.setTextViewText(R.id.widget_artist, artist ?: "")
+        applyPalette(context, views)
         views.setImageViewResource(
             R.id.widget_play,
             if (PlayerState.isPlaying.value) {
@@ -96,14 +99,51 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         action: String,
         requestCode: Int,
     ): PendingIntent {
-        // minSdk 26, so getForegroundService is always available; it lets a
-        // tap start playback even when the service is not running yet.
-        return PendingIntent.getForegroundService(
-            context,
-            requestCode,
-            PlaybackService.intent(context, action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // getForegroundService (API 26+) lets a tap start playback even
+        // when the service is not running yet. Android 7.0/7.1 has no
+        // foreground-service start restriction, so a plain service
+        // PendingIntent reaches the same onStartCommand there.
+        val intent = PlaybackService.intent(context, action)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            PendingIntent.FLAG_IMMUTABLE
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(context, requestCode, intent, flags)
+        } else {
+            PendingIntent.getService(context, requestCode, intent, flags)
+        }
+    }
+
+    /**
+     * Widget colours follow the wallpaper on Android 12+ (system
+     * dynamic accent/neutral tones, resolved here because RemoteViews
+     * colour-state-list APIs need resources this layout does not have)
+     * and fall back to the olive-lime identity palette below that.
+     * The dark olive background drawable is kept either way, so the
+     * light tonal steps (200/50) are the readable ones on it.
+     */
+    private fun applyPalette(context: Context, views: RemoteViews) {
+        val title: Int
+        val artist: Int
+        val accent: Int
+        val icon: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            title = context.getColor(android.R.color.system_neutral1_50)
+            artist = context.getColor(android.R.color.system_neutral2_200)
+            accent = context.getColor(android.R.color.system_accent1_200)
+            icon = context.getColor(android.R.color.system_neutral1_100)
+        } else {
+            title = WidgetPalette.TITLE
+            artist = WidgetPalette.ARTIST
+            accent = WidgetPalette.ACCENT
+            icon = WidgetPalette.ICON
+        }
+        views.setTextColor(R.id.widget_title, title)
+        views.setTextColor(R.id.widget_artist, artist)
+        // ImageView.setColorFilter(int) via RemoteViews reflection;
+        // available on every supported API level.
+        views.setInt(R.id.widget_play, "setColorFilter", accent)
+        views.setInt(R.id.widget_prev, "setColorFilter", icon)
+        views.setInt(R.id.widget_next, "setColorFilter", icon)
     }
 
     /**

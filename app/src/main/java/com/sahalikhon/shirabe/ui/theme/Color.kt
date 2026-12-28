@@ -50,3 +50,17 @@ val OnAccentContainerLight = Color(0xFF2C4700)
 
 val ErrorDark = Color(0xFFFFB4AB)
 val ErrorLight = Color(0xFFB3261E)
+
+/**
+ * Widget fallback palette as raw ARGB ints (RemoteViews cannot use
+ * Compose colours). These match the olive-lime widget layout exactly
+ * and are used below Android 12, where system dynamic/wallpaper
+ * colours do not exist; on API 31+ the widget provider resolves the
+ * system accent/neutral tones instead.
+ */
+object WidgetPalette {
+    val TITLE = 0xFFF2F5E9.toInt()
+    val ARTIST = 0xFFB9C4A8.toInt()
+    val ACCENT = 0xFFD7FA77.toInt()
+    val ICON = 0xFFF2F5E9.toInt()
+}

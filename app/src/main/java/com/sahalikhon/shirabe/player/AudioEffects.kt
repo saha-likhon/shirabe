@@ -37,6 +37,10 @@ object AudioEffects {
     private var virtualizerStrength: Int = 0
     private var preampDb: Float = 0f
     private var loudnessStrength: Int = 0 // 0..1000, read as millibels of gain
+    /** Per-track ReplayGain normalization gain (0 = off/unity). Owned
+     *  by PlaybackService, which recomputes it per track; it is
+     *  independent of the EQ master switch. */
+    private var normalizationDb: Float = 0f
 
     private var cachedPresetNames: List<String> = emptyList()
     private var cachedBandCount: Int = 0
@@ -181,12 +185,34 @@ object AudioEffects {
     }
 
     /**
+     * Live per-track normalization gain in dB (clamped -12..+6).
+     * Positive gain folds into the [LoudnessEnhancer]; negative gain
+     * is real attenuation in the PCM chain, combined with any
+     * negative preamp. Applies whether or not the EQ master switch
+     * is on; 0 restores unity. Stored, so it survives effect
+     * re-creation on a new audio session.
+     */
+    @Synchronized
+    fun setNormalizationDb(db: Float) {
+        normalizationDb = if (db.isFinite()) db.coerceIn(-12f, 6f) else 0f
+        applyGainLocked()
+        applyEnabledLocked()
+    }
+
+    /** Current normalization gain in dB (0 = off/unity). */
+    @Synchronized
+    fun normalizationDb(): Float = normalizationDb
+
+    /**
      * Master switch: EQ on/off; bass boost, virtualizer and the
      * preamp/loudness gain follow it when above zero.
      */
     @Synchronized
     fun setEnabled(enabled: Boolean) {
         masterEnabled = enabled
+        // Enhancer target depends on the master switch (EQ-side gain
+        // drops out, normalization gain stays), so retarget too.
+        applyGainLocked()
         applyEnabledLocked()
     }
 
@@ -195,6 +221,8 @@ object AudioEffects {
     fun release() {
         releaseLocked()
         attachedSessionId = 0
+        normalizationDb = 0f
+        PreampGain.setDb(0f, false)
     }
 
     // -- internals ---------------------------------------------------------
@@ -210,6 +238,9 @@ object AudioEffects {
                 virtualizerStrength = prefs.virtualizer.coerceIn(0, 1000)
                 preampDb = prefs.preampDb.coerceIn(-12f, 12f)
                 loudnessStrength = prefs.loudness.coerceIn(0, 1000)
+                // Per-track normalization gain is owned by the
+                // service; only clear it here when the toggle is off.
+                if (!prefs.volumeNormalization) normalizationDb = 0f
 
                 runCatching {
                     val eq = equalizer
@@ -244,9 +275,33 @@ object AudioEffects {
         ((preampDb.coerceAtLeast(0f) * 100).toInt() + loudnessStrength)
             .coerceIn(0, 2000)
 
+    /**
+     * Total LoudnessEnhancer target: the EQ-side gain (only while the
+     * master switch is on) plus positive normalization gain (which
+     * follows its own toggle), capped +20 dB.
+     */
+    private fun enhancerGainMb(): Int {
+        val eqGainMb = if (masterEnabled) combinedGainMb() else 0
+        val normalizationMb = (normalizationDb.coerceAtLeast(0f) * 100).toInt()
+        return (eqGainMb + normalizationMb).coerceIn(0, 2000)
+    }
+
+    /**
+     * PCM-chain attenuation: negative preamp (EQ master on only) plus
+     * negative normalization gain. Positive parts never attenuate
+     * here; they go through the enhancer above.
+     */
+    private fun applyPcmGainLocked() {
+        val negativeDb = (if (masterEnabled) preampDb.coerceAtMost(0f) else 0f) +
+            normalizationDb.coerceAtMost(0f)
+        // EQ off = unity preamp, whatever the slider says;
+        // normalization still applies on its own toggle.
+        PreampGain.setDb(negativeDb, negativeDb < 0f)
+    }
+
     private fun applyGainLocked() {
-        runCatching { loudnessEnhancer?.setTargetGain(combinedGainMb()) }
-        PreampGain.setDb(preampDb, masterEnabled)
+        runCatching { loudnessEnhancer?.setTargetGain(enhancerGainMb()) }
+        applyPcmGainLocked()
     }
 
     private fun applyEnabledLocked() {
@@ -254,10 +309,9 @@ object AudioEffects {
         runCatching { bassBoost?.enabled = masterEnabled && bassStrength > 0 }
         runCatching { virtualizer?.enabled = masterEnabled && virtualizerStrength > 0 }
         runCatching {
-            loudnessEnhancer?.enabled = masterEnabled && combinedGainMb() > 0
+            loudnessEnhancer?.enabled = enhancerGainMb() > 0
         }
-        // EQ off = unity gain, whatever the slider says.
-        PreampGain.setDb(preampDb, masterEnabled)
+        applyPcmGainLocked()
     }
 
     private fun cacheCapabilitiesLocked() {

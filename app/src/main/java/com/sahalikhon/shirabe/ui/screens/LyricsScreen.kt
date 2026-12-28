@@ -1,6 +1,7 @@
 package com.sahalikhon.shirabe.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,12 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +35,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.sahalikhon.shirabe.features.LyricsShareDialog
+import com.sahalikhon.shirabe.features.LyricsTranslation
+import com.sahalikhon.shirabe.features.LyricsTranslationControls
+import com.sahalikhon.shirabe.features.LyricsTranslator
 import com.sahalikhon.shirabe.ui.AppViewModel
 import kotlin.math.abs
 
@@ -82,8 +94,89 @@ fun LyricsScreen(vm: AppViewModel) {
         if (song != null) vm.loadLyrics()
     }
 
+    // Share card + translation/romanization (features 2 and 14).
+    // Translation is fetched per lyric line so it stays aligned
+    // with the synced karaoke timings; the karaoke text itself is
+    // untouched, translated lines render underneath it.
+    val context = LocalContext.current
+    val translator = remember(context) { LyricsTranslator(context) }
+    var showShare by remember { mutableStateOf(false) }
+    var showTranslation by remember { mutableStateOf(false) }
+    var showRomanization by remember { mutableStateOf(false) }
+    var targetLang by remember { mutableStateOf("en") }
+    var translation by remember { mutableStateOf<LyricsTranslation?>(null) }
+    var translationLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(
+        showTranslation,
+        showRomanization,
+        targetLang,
+        song?.id,
+        lyrics,
+    ) {
+        if (!showTranslation && !showRomanization) {
+            translation = null
+            return@LaunchedEffect
+        }
+        val currentLyrics = lyrics ?: return@LaunchedEffect
+        val sourceLines = if (currentLyrics.lines.isNotEmpty()) {
+            currentLyrics.lines.map { it.text }
+        } else {
+            currentLyrics.plain.orEmpty().lines()
+        }
+        if (sourceLines.all { it.isBlank() }) return@LaunchedEffect
+        translationLoading = true
+        translation = runCatching {
+            translator.translate(sourceLines, targetLang)
+        }.getOrNull()
+        translationLoading = false
+    }
+
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(song?.let { "Lyrics — ${it.title}" } ?: "Lyrics", vm)
+        val headerSong = song
+        val headerLyrics = lyrics
+        if (headerSong != null && headerLyrics != null &&
+            (headerLyrics.lines.isNotEmpty() ||
+                !headerLyrics.plain.isNullOrBlank())
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    OutlinedButton(onClick = { showShare = true }) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share lyrics")
+                    }
+                }
+                LyricsTranslationControls(
+                    showTranslation = showTranslation,
+                    showRomanization = showRomanization,
+                    targetLang = targetLang,
+                    loading = translationLoading,
+                    onShowTranslationChange = { showTranslation = it },
+                    onShowRomanizationChange = { showRomanization = it },
+                    onTargetLangChange = { targetLang = it },
+                )
+                if ((showTranslation || showRomanization) &&
+                    !translationLoading && translation != null &&
+                    translation?.hasAnyTranslation != true &&
+                    translation?.hasAnyRomanization != true
+                ) {
+                    Text(
+                        "Translation is unavailable for these lyrics " +
+                            "right now.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
 
         val current = lyrics
         when {
@@ -171,23 +264,64 @@ fun LyricsScreen(vm: AppViewModel) {
                         } else {
                             AnnotatedString(displayText)
                         }
-                        Text(
-                            text = text,
-                            // Fixed size/line-height for every line:
-                            // the current line must not grow and shove
-                            // its neighbours around.
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                lineHeight = MaterialTheme.typography
-                                    .titleLarge.fontSize * 1.35f,
-                            ),
-                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCurrent) primary
-                            else dim.copy(alpha = alpha),
-                            modifier = Modifier
+                        Column(
+                            Modifier
                                 .fillMaxWidth()
                                 .clickable { vm.seekTo(line.timeMs) }
                                 .padding(vertical = 10.dp),
-                        )
+                        ) {
+                            Text(
+                                text = text,
+                                // Fixed size/line-height for every line:
+                                // the current line must not grow and shove
+                                // its neighbours around.
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    lineHeight = MaterialTheme.typography
+                                        .titleLarge.fontSize * 1.35f,
+                                ),
+                                fontWeight = if (isCurrent) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Normal
+                                },
+                                color = if (isCurrent) primary
+                                else dim.copy(alpha = alpha),
+                            )
+                            val translatedLine =
+                                translation?.lines?.getOrNull(index)
+                            if (showRomanization) {
+                                translatedLine?.romanized
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { romanized ->
+                                        Text(
+                                            romanized,
+                                            style = MaterialTheme.typography
+                                                .bodyMedium,
+                                            color = dim.copy(alpha = alpha),
+                                        )
+                                    }
+                            }
+                            if (showTranslation) {
+                                translatedLine?.translated
+                                    ?.takeIf {
+                                        it.isNotBlank() &&
+                                            !it.equals(
+                                                line.text.trim(),
+                                                ignoreCase = true,
+                                            )
+                                    }
+                                    ?.let { translated ->
+                                        Text(
+                                            translated,
+                                            style = MaterialTheme.typography
+                                                .bodyMedium,
+                                            color = dim.copy(
+                                                alpha = alpha * 0.85f,
+                                            ),
+                                        )
+                                    }
+                            }
+                        }
                     }
                     item { Spacer(Modifier.height(48.dp)) }
                 }
@@ -199,13 +333,80 @@ fun LyricsScreen(vm: AppViewModel) {
                         .verticalScroll(rememberScrollState())
                         .padding(24.dp),
                 ) {
-                    Text(
-                        current.plain ?: current.lines.joinToString("\n") { it.text },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    val plainLines = (current.plain
+                        ?: current.lines.joinToString("\n") { it.text })
+                        .lines()
+                    if ((showTranslation || showRomanization) &&
+                        translation != null
+                    ) {
+                        plainLines.forEachIndexed { index, plainLine ->
+                            if (plainLine.isBlank()) {
+                                Spacer(Modifier.height(12.dp))
+                            } else {
+                                Text(
+                                    plainLine,
+                                    style = MaterialTheme.typography
+                                        .titleMedium,
+                                )
+                                val translatedLine =
+                                    translation?.lines?.getOrNull(index)
+                                if (showRomanization) {
+                                    translatedLine?.romanized
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { romanized ->
+                                            Text(
+                                                romanized,
+                                                style = MaterialTheme
+                                                    .typography.bodyMedium,
+                                                color = MaterialTheme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                        }
+                                }
+                                if (showTranslation) {
+                                    translatedLine?.translated
+                                        ?.takeIf {
+                                            it.isNotBlank() &&
+                                                !it.equals(
+                                                    plainLine.trim(),
+                                                    ignoreCase = true,
+                                                )
+                                        }
+                                        ?.let { translated ->
+                                            Text(
+                                                translated,
+                                                style = MaterialTheme
+                                                    .typography.bodyMedium,
+                                                color = MaterialTheme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                        }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    } else {
+                        Text(
+                            plainLines.joinToString("\n"),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                     Spacer(Modifier.height(48.dp))
                 }
             }
+        }
+    }
+    if (showShare) {
+        val shareSong = song
+        val shareLyrics = lyrics
+        if (shareSong != null && shareLyrics != null) {
+            LyricsShareDialog(
+                song = shareSong,
+                lyrics = shareLyrics,
+                onDismiss = { showShare = false },
+            )
         }
     }
 }

@@ -95,6 +95,7 @@ import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
+import com.sahalikhon.shirabe.features.DynamicColorToggle
 import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
@@ -376,17 +377,20 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     SettingsBodyText(stringResource(R.string.amoled_desc))
 
     Spacer(Modifier.height(8.dp))
-    SettingsSwitchRow(
-        title = stringResource(R.string.dynamic_color),
-        description = if (prefs.themeMode == ThemeMode.AMOLED) {
-            "Not applied in AMOLED theme (pure black stays pure black)"
-        } else {
-            stringResource(R.string.dynamic_color_desc)
-        },
-        checked = prefs.dynamicColor,
-        enabled = prefs.themeMode != ThemeMode.AMOLED,
-        onCheckedChange = { v -> vm.updateSettings { it.setDynamicColor(v) } },
+    // UiFeatures toggle: its stored override drives the theme at
+    // once; onChanged mirrors the value into DataStore so both
+    // records agree. In AMOLED the wallpaper accents sit on true
+    // black surfaces.
+    DynamicColorToggle(
+        fallbackEnabled = prefs.dynamicColor,
+        onChanged = { v -> vm.updateSettings { it.setDynamicColor(v) } },
     )
+    if (prefs.themeMode == ThemeMode.AMOLED) {
+        SettingsBodyText(
+            "In AMOLED, dynamic color keeps pure-black surfaces " +
+                "and only changes the accents.",
+        )
+    }
     SettingsSwitchRow(
         title = stringResource(R.string.liquid_glass),
         description = stringResource(R.string.liquid_glass_desc),
@@ -542,7 +546,9 @@ private fun WidgetsSection() {
     val widgetManager = remember {
         android.appwidget.AppWidgetManager.getInstance(context)
     }
-    if (widgetManager.isRequestPinAppWidgetSupported) {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+        widgetManager.isRequestPinAppWidgetSupported
+    ) {
         OutlinedButton(onClick = {
             runCatching {
                 widgetManager.requestPinAppWidget(
@@ -1003,6 +1009,72 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         checked = prefs.jioSaavnFallback,
         onCheckedChange = { v -> vm.updateSettings { it.setJioSaavnFallback(v) } },
     )
+    SettingsSwitchRow(
+        title = "Volume normalization",
+        description = "Even out loud and quiet songs " +
+            "(ReplayGain-style, per track).",
+        checked = prefs.volumeNormalization,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setVolumeNormalization(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = "Sleep timer fade-out",
+        description = "Fade the volume down over the last seconds " +
+            "of the sleep timer instead of stopping suddenly.",
+        checked = prefs.sleepFadeOut,
+        onCheckedChange = { v -> vm.updateSettings { it.setSleepFadeOut(v) } },
+    )
+    SettingsSwitchRow(
+        title = "Pause when headphones unplug",
+        description = "Pause playback when headphones or a " +
+            "Bluetooth output disconnects.",
+        checked = prefs.pauseOnHeadphoneUnplug,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setPauseOnHeadphoneUnplug(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = "Resume when headphones reconnect",
+        description = "Resume after a headphone-unplug pause when " +
+            "the output reconnects.",
+        checked = prefs.resumeOnHeadphonePlug,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setResumeOnHeadphonePlug(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = "Personalized autoplay",
+        description = "When the queue ends, keep playing songs " +
+            "picked on this device from your listening history.",
+        checked = prefs.personalizedAutoplay,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setPersonalizedAutoplay(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = "Music haptics",
+        description = "Gentle vibration in time with the music " +
+            "while a song plays.",
+        checked = prefs.musicHaptics,
+        onCheckedChange = { v -> vm.updateSettings { it.setMusicHaptics(v) } },
+    )
+    if (prefs.musicHaptics) {
+        var hapticsIntensity by remember(prefs.musicHapticsIntensity) {
+            mutableFloatStateOf(prefs.musicHapticsIntensity.toFloat())
+        }
+        SettingsLabel("Music haptics intensity: ${hapticsIntensity.toInt()}%")
+        Slider(
+            value = hapticsIntensity,
+            onValueChange = { hapticsIntensity = it },
+            onValueChangeFinished = {
+                vm.updateSettings {
+                    it.setMusicHapticsIntensity(hapticsIntensity.toInt())
+                }
+            },
+            valueRange = 0f..100f,
+        )
+    }
 
     var crossfadeSec by remember(prefs.crossfadeSec) {
         mutableFloatStateOf(prefs.crossfadeSec.toFloat())
