@@ -262,7 +262,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 selected = screen is Screen.Tools,
                                 onClick = { vm.goRoot(Screen.Tools) },
                                 icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                                label = { Text("Tools") },
+                                label = { Text("Atelier") },
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Equalizer,
@@ -1677,7 +1677,7 @@ fun LibraryScreen(vm: AppViewModel) {
                   item {
                     AssistChip(
                         onClick = { vm.go(Screen.Tools) },
-                        label = { Text("Tools") },
+                        label = { Text("Atelier") },
                         leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
                     )
                   }
@@ -2026,7 +2026,7 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
                                 val result = runCatching {
                                     LinkDownloads.downloadAlbum(
                                         context = albumContext,
-                                        browseId = albumId,
+                                        songs = current.songs,
                                         innerTube = vm.repo.innerTube,
                                         settings = vm.repo.settings,
                                         onProgress = { done, total, title ->

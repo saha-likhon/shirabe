@@ -302,7 +302,7 @@ fun ToolsScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Tools", vm)
+        ScreenTopBar("Atelier", vm)
         Column(
             Modifier
                 .fillMaxSize()

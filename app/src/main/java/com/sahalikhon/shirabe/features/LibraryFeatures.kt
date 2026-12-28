@@ -1304,20 +1304,21 @@ object LinkDownloads {
         return result.copy(message = "$resolveMessage. ${result.message}")
     }
 
-    /** Album download queue by browseId (album page button). */
+    /**
+     * Album download queue (album page button). Uses the songs the
+     * album page already loaded instead of rebuilding a browse link
+     * and resolving it again: that round trip failed whenever the
+     * browseId was not an MPRE album id the link parser accepts,
+     * and leaving the page could cancel the resolve. downloadSongs
+     * runs in this object's own scope, so the queue keeps going.
+     */
     suspend fun downloadAlbum(
         context: Context,
-        browseId: String,
+        songs: List<Song>,
         innerTube: InnerTube,
         settings: Settings,
         onProgress: (done: Int, total: Int, currentTitle: String) -> Unit = { _, _, _ -> },
-    ): Result = downloadFromLink(
-        context = context,
-        input = "https://music.youtube.com/browse/$browseId",
-        innerTube = innerTube,
-        settings = settings,
-        onProgress = onProgress,
-    )
+    ): Result = downloadSongs(context, songs, innerTube, settings, onProgress)
 }
 
 /** True when a downloaded file for [song] exists (collection export). */
