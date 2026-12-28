@@ -191,7 +191,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         val artists = remember(x) { x.artists.filter { it.name.isNotBlank() } }
         fun collection(movie: Boolean) {
             val id = album?.id
-            if (album != null && !id.isNullOrBlank() && (!movie || album.name.contains(film.orEmpty(), true))) {
+            if (album != null && !id.isNullOrBlank() && (!movie || album.name.equals(film, true) || (soundtrack.containsMatchIn(album.name) && album.name.contains(film.orEmpty(), true)))) {
                 val kind = if (x.source == Source.Archive) Kind.Concert else Kind.Album
                 nav.go(Page.Opened(Card(kind, if (x.source == Source.Server) "server:$id" else id, album.name, art = x.art)))
             } else {

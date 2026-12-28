@@ -124,7 +124,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
-    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
+    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier.reflectiveRim(RoundedCornerShape(26.dp), p.dark), radius = 26.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
     // One subject: nothing to wade through.
     @Composable fun Body(part: String) { key(part) {
@@ -322,7 +322,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     val lastCategory = remember { mutableStateOf<FocusRequester?>(null) }
     @Composable fun CategoryRow(x: Subject, last: Boolean) {
         val chosen = both && x.id == here?.id
-        val shape = RoundedCornerShape(18.dp)
+        val shape = RoundedCornerShape(24.dp)
         val handle = remember { FocusRequester() }
         val touch = Modifier.fillMaxWidth().focusRequester(handle).onFocusChanged {
             if (it.isFocused) lastCategory.value = handle
@@ -330,7 +330,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             choose(x)
         }.semantics { if (both) selected = chosen }
         Row(
-            touch.background(if (chosen) p.accent.copy(if (p.dark) 0.19f else 0.10f) else Color.Transparent, shape)
+            touch.then(if (chosen) Modifier.background(if (p.dark) Color(0x88476880) else Color(0x889EC6EA), shape).reflectiveRim(shape, p.dark) else Modifier)
                 .heightIn(min = if (both) 62.dp else 72.dp)
                 .padding(start = if (both) 9.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -355,7 +355,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
                 Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
-            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(4.dp)) {
+            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).padding(6.dp)) {
                 entries.forEachIndexed { i, x -> key(x.id) { CategoryRow(x, i == entries.lastIndex) } }
             }
         }
@@ -399,7 +399,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Column(Modifier.fillMaxSize().padding(top = LocalHead.current)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp)
-                    .pane(RoundedCornerShape(28.dp)).heightIn(min = 56.dp)
+                    .pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).heightIn(min = 56.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
