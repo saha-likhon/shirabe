@@ -62,8 +62,37 @@ class BbmApplication : Application() {
 class MainActivity : ComponentActivity() {
     private val app get() = (application as BbmApplication).bbm; private val droid get() = (application as BbmApplication).droid
     private var textDone: ((String) -> Unit)? = null; private var saving: Pair<String, (Boolean) -> Unit>? = null; private var heard: ((String) -> Unit)? = null; private var allowed: CompletableDeferred<Boolean>? = null
-    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u -> val f = textDone; if (u != null && f != null) runCatching { contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() } }.onSuccess(f) }
-    private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> val s = saving; if (s != null && u != null) s.second(runCatching { contentResolver.openOutputStream(u, "wt")!!.use { it.write(s.first.toByteArray()) } }.isSuccess) }
+    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        val f = textDone
+        textDone = null
+        if (u != null && f != null) app.scope.launch {
+            val text = withContext(Dispatchers.IO) { runCatching {
+                contentResolver.openInputStream(u)!!.bufferedReader().use { reader ->
+                    val buffer = CharArray(8192)
+                    val out = StringBuilder()
+                    while (true) {
+                        val n = reader.read(buffer)
+                        if (n < 0) break
+                        require(out.length + n <= 32 * 1024 * 1024)
+                        out.append(buffer, 0, n)
+                    }
+                    out.toString()
+                }
+            }.getOrNull() }
+            if (text != null) f(text) else app.say("Could not open this file. Check the size and format.")
+        }
+    }
+    private val save = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val s = saving
+        saving = null
+        val u = result.data?.data
+        if (s != null && u != null && result.resultCode == android.app.Activity.RESULT_OK) app.scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching {
+                contentResolver.openOutputStream(u, "wt")!!.bufferedWriter().use { it.write(s.first) }
+            }.isSuccess }
+            s.second(ok)
+        }
+    }
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard?.invoke(it) } }
     private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> allowed?.complete(r.values.any { it }) }
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.onFailure { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; folder?.invoke(u.toString()) } }
@@ -145,7 +174,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
     override fun onDestroy() { if (droid.activity === this) droid.activity = null; super.onDestroy() }
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
-    fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { save.launch(name) }.onFailure { app.say("No file picker on this device") } }
+    fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { val type = when (name.substringAfterLast(".")) { "csv" -> "text/csv"; "txt" -> "text/plain"; else -> "application/json" }; save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,name)) }.onFailure { app.say("No file picker on this device") } }
     fun hear(f: (String) -> Unit) { heard = f; runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH).putExtra(RecognizerIntent.EXTRA_PROMPT, "A song, an artist or a line you remember")) }.onFailure { app.say("This device has no speech recognition") } }
     suspend fun allow(vararg p: String): Boolean { if (p.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return true; val d = CompletableDeferred<Boolean>(); allowed = d; permit.launch(arrayOf(*p)); return d.await() }
     private companion object { const val SearchManagerQuery = "query" }
