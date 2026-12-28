@@ -19,6 +19,7 @@ class LoadTest {
     private val data = ByteArray(3_000_000).also { java.util.Random(3).nextBytes(it) }; private val asked = java.util.Collections.synchronizedList(ArrayList<String>())
     @Volatile private var breaks = 0
     private fun serve(f: suspend (String) -> Unit) { val s = HttpServer.create(InetSocketAddress("localhost", 0), 0); s.executor = java.util.concurrent.Executors.newCachedThreadPool()
+        s.createContext("/denied") { x -> asked += "denied"; x.sendResponseHeaders(403, -1); x.close() }
         s.createContext("/") { x -> val r = x.requestHeaders.getFirst("Range").orEmpty(); asked += r; val m = Regex("bytes=(\\d+)-(\\d*)").find(r); val from = m?.groupValues?.get(1)?.toInt() ?: 0; val to = (m?.groupValues?.get(2)?.toIntOrNull() ?: data.lastIndex).coerceAtMost(data.lastIndex)
             if (m != null) { x.responseHeaders.add("Content-Range", "bytes $from-$to/${data.size}"); x.responseHeaders.add("Accept-Ranges", "bytes") }; x.sendResponseHeaders(if (m != null) 206 else 200, (to - from + 1).toLong())
             runCatching { x.responseBody.use { o -> var at = from; while (at <= to) { val n = minOf(65536, to - at + 1); o.write(data, at, n); o.flush(); at += n; if (breaks > 0 && at - from > 700_000) { breaks--; throw java.io.IOException("cut") }; Thread.sleep(25) } } }; x.close() }
@@ -39,6 +40,47 @@ class LoadTest {
         p.put = null; u.ready!!.delete(); u.ready = null; u.fetch(byHand = false); delay(150); u.fetch(); until("the installation") { p.put != null } }, dir)() }
     @Test fun aDamagedUpdateIsNeverInstalled() = serve { url -> app({ a, p -> val u = a.updates; u.found = Updates.Release("9.0.0", "", "new.bin", "$url/new.bin", data.size.toLong(), "0".repeat(64)); u.fetch(); until("the refusal") { u.note != null }; assertNull(p.put); assertNull(u.ready); assertTrue(u.note!!.contains("damaged")) })() }
 
+    @Test fun accessDeniedDoesNotLookComplete() = serve { url -> app({ a, p ->
+        val d = a.downloads
+        d.add(listOf(Track("$url/denied", "Unavailable", source = Source.Archive)))
+        until("denial") { d.jobs.singleOrNull()?.failed != null }
+        assertTrue(d.jobs.single().failed.orEmpty().contains("403"))
+        assertEquals(0, d.left)
+        assertEquals(0f, d.share, 0f)
+        assertTrue(p.stored.isEmpty())
+        assertEquals(1, asked.count { it == "denied" })
+    })() }
+
+    @Test fun exportedListsKeepOrder() = runBlocking {
+        val songs = Import.read("Name\tArtist\tTime\nA\tOne\t180\nB\tTwo\t2:04").wanted
+        assertEquals(listOf(Import.Wanted("A", "One", 180), Import.Wanted("B", "Two", 124)), songs)
+    }
+
+    @Test fun flacUsesStreamInfoNotBitrate() {
+        val header = ByteArray(42)
+        "fLaC".toByteArray().copyInto(header)
+        header[7] = 34
+        header[18] = 0x17
+        header[19] = 0x70
+        header[20] = 3
+        header[21] = 0x70
+        assertEquals("FLAC 24-bit 96 kHz", flacDetails(header.inputStream()))
+        assertNull(flacDetails(header.copyOf(10).inputStream()))
+        assertFalse(Track("a", "a", quality = "Ogg 1024 kbps").lossless)
+        assertFalse(Track("b", "b", quality = "FLAC 1024 kbps").highResolution)
+        assertTrue(Track("c", "c", quality = "FLAC 24-bit 96 kHz").highResolution)
+    }
+
+    @Test fun cancelledTransferCanStartAgain() = serve { url -> app({ a, p ->
+        val t = Track("$url/restart.flac", "Restart", source = Source.Archive, quality = "FLAC")
+        val d = a.downloads
+        d.add(listOf(t))
+        until("started") { (d.jobs.firstOrNull()?.got ?: 0) > 0 }
+        d.cancel(t.id)
+        d.add(listOf(t))
+        until("completed") { a.library.data.value.downloads.containsKey(t.id) }
+        assertEquals(data.contentHashCode(), p.stored.single().first)
+    })() }
     @Test fun aDownloadCanRestAndGoToAnyPlace() = serve { url -> app({ a, p -> val t = Track("$url/a.flac", "One", source = Source.Archive, quality = "FLAC"); a.library.settings { it.copy(downloadPlace = "/mnt/stick") }; val d = a.downloads
         d.add(listOf(t)); until("the first pieces") { (d.jobs.firstOrNull()?.got ?: 0) > 400_000 }; d.pause(t.id); delay(700); val got = d.jobs[0].got; assertEquals(Downloads.At.Paused, d.jobs[0].at); assertTrue(d.jobs[0].words.startsWith("Paused")); delay(500); assertEquals(got, d.jobs[0].got)
         d.go(t.id); until("the speed") { d.jobs.firstOrNull()?.let { it.speed > 0 } != false }; until("the song") { a.library.data.value.downloads.containsKey(t.id) }; assertEquals(listOf(data.contentHashCode() to "/mnt/stick"), p.stored); assertTrue(d.jobs.isEmpty()); assertTrue(p.told.any { it?.paused == true }); assertTrue(a.library.data.value.waiting.isEmpty()) })() }
