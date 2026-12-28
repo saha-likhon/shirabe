@@ -659,7 +659,7 @@ class InnerTube(
                         ?.getOrNull(2) as? JsonArray)
                         ?.getOrNull(0) as? JsonArray)
                         ?.getOrNull(0) as? JsonArray)
-                        ?.getOrNull(13().str()
+                        ?.getOrNull(13)?.str())
                     if (!vd.isNullOrBlank() && vd !in out && vd != cachedVisitorData) {
                         out.add(java.net.URLDecoder.decode(vd, "UTF-8"))
                     }
