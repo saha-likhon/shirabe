@@ -83,45 +83,42 @@ dependencies {
 gradle.taskGraph.afterTask {
     val f = state.failure
     if (f != null) {
-        fun esc(s: String): String =
-            s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         var e: Throwable? = f
         var depth = 0
         while (e != null && depth < 5) {
             println(
-                "::error file=app/build.gradle.kts,line=1,title=diag-cause-$depth::" +
-                    esc(e.toString().take(800)),
+                "::error file=app/build.gradle.kts,line=1,title=diag-cause-" +
+                    depth + "::" +
+                    e.toString().replace("\n", "%0A").take(800),
             )
             e = e.cause
             depth++
         }
         val home = System.getProperty("user.home")
         var printed = 0
-        listOf(
+        val dirs = listOf(
             java.io.File(home, ".gradle/daemon"),
             java.io.File(home, ".kotlin/daemon"),
-        ).forEach { dir ->
-            if (!dir.exists()) return@forEach
-            dir.walkTopDown().maxDepth(3)
-                .filter { it.isFile && it.name.endsWith(".log") }
-                .sortedByDescending { it.lastModified() }
-                .take(2)
-                .forEach { file ->
-                    runCatching {
-                        file.readLines()
-                            .filter { it.startsWith("e: ") }
-                            .takeLast(25)
-                            .forEach { line ->
-                                if (printed < 40) {
-                                    println(
-                                        "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
-                                            esc(line.take(800)),
-                                    )
-                                    printed++
-                                }
-                            }
+        )
+        for (dir in dirs) {
+            val versions = dir.listFiles() ?: continue
+            for (version in versions) {
+                val logs = version.listFiles() ?: continue
+                for (file in logs) {
+                    if (!file.name.endsWith(".log")) continue
+                    val lines = runCatching { file.readLines() }
+                        .getOrDefault(emptyList())
+                    for (line in lines) {
+                        if (line.startsWith("e: ") && printed < 40) {
+                            println(
+                                "::error file=app/build.gradle.kts,line=1,title=diaglog::" +
+                                    line.replace("\n", "%0A").take(800),
+                            )
+                            printed++
+                        }
                     }
                 }
+            }
         }
         println(
             "::error file=app/build.gradle.kts,line=1,title=diag-done::printed=" +
