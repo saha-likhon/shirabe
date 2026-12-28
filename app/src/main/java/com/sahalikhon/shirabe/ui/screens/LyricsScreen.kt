@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -105,7 +106,14 @@ fun LyricsScreen(vm: AppViewModel) {
     var showRomanization by remember { mutableStateOf(false) }
     var targetLang by remember { mutableStateOf("en") }
     var translation by remember { mutableStateOf<LyricsTranslation?>(null) }
+    var translationSongId by remember { mutableStateOf<String?>(null) }
     var translationLoading by remember { mutableStateOf(false) }
+    // Never show the previous song's translation under a new song.
+    LaunchedEffect(song?.id) {
+        translation = null
+        translationSongId = null
+        translationLoading = false
+    }
     LaunchedEffect(
         showTranslation,
         showRomanization,
@@ -115,8 +123,13 @@ fun LyricsScreen(vm: AppViewModel) {
     ) {
         if (!showTranslation && !showRomanization) {
             translation = null
+            translationSongId = null
             return@LaunchedEffect
         }
+        val effectSongId = song?.id
+        // Clear stale lines before fetching for this song/language.
+        translation = null
+        translationSongId = null
         val currentLyrics = lyrics ?: return@LaunchedEffect
         val sourceLines = if (currentLyrics.lines.isNotEmpty()) {
             currentLyrics.lines.map { it.text }
@@ -125,10 +138,22 @@ fun LyricsScreen(vm: AppViewModel) {
         }
         if (sourceLines.all { it.isBlank() }) return@LaunchedEffect
         translationLoading = true
-        translation = runCatching {
-            translator.translate(sourceLines, targetLang)
-        }.getOrNull()
-        translationLoading = false
+        try {
+            val result = translator.translate(sourceLines, targetLang)
+            translation = result
+            translationSongId = effectSongId
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            translation = null
+            translationSongId = effectSongId
+        } finally {
+            // Only the current song's effect clears its own spinner;
+            // a cancelled stale effect must not hide the new one.
+            if (translationSongId == effectSongId) {
+                translationLoading = false
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -144,6 +169,17 @@ fun LyricsScreen(vm: AppViewModel) {
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
+                    OutlinedButton(
+                        onClick = { vm.loadLyrics(forceRefresh = true) },
+                    ) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Refresh")
+                    }
+                    Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { showShare = true }) {
                         Icon(
                             Icons.Filled.Share,
@@ -164,6 +200,7 @@ fun LyricsScreen(vm: AppViewModel) {
                 )
                 if ((showTranslation || showRomanization) &&
                     !translationLoading && translation != null &&
+                    translationSongId == song?.id &&
                     translation?.hasAnyTranslation != true &&
                     translation?.hasAnyRomanization != true
                 ) {
@@ -195,7 +232,7 @@ fun LyricsScreen(vm: AppViewModel) {
                     Text("No lyrics found for this song.")
                     Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.OutlinedButton(
-                        onClick = { vm.loadLyrics() },
+                        onClick = { vm.loadLyrics(forceRefresh = true) },
                     ) { Text("Retry") }
                 }
             }
@@ -288,7 +325,7 @@ fun LyricsScreen(vm: AppViewModel) {
                                 else dim.copy(alpha = alpha),
                             )
                             val translatedLine =
-                                translation?.lines?.getOrNull(index)
+                                translation?.takeIf { translationSongId == song?.id }?.lines?.getOrNull(index)
                             if (showRomanization) {
                                 translatedLine?.romanized
                                     ?.takeIf { it.isNotBlank() }
@@ -337,7 +374,8 @@ fun LyricsScreen(vm: AppViewModel) {
                         ?: current.lines.joinToString("\n") { it.text })
                         .lines()
                     if ((showTranslation || showRomanization) &&
-                        translation != null
+                        translation != null &&
+                        translationSongId == song?.id
                     ) {
                         plainLines.forEachIndexed { index, plainLine ->
                             if (plainLine.isBlank()) {
@@ -349,7 +387,7 @@ fun LyricsScreen(vm: AppViewModel) {
                                         .titleMedium,
                                 )
                                 val translatedLine =
-                                    translation?.lines?.getOrNull(index)
+                                    translation?.takeIf { translationSongId == song?.id }?.lines?.getOrNull(index)
                                 if (showRomanization) {
                                     translatedLine?.romanized
                                         ?.takeIf { it.isNotBlank() }

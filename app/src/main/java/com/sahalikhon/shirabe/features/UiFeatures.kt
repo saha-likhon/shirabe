@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -27,17 +29,12 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Group D UI features: Material You dynamic color (opt-in, olive-lime
@@ -58,104 +55,27 @@ fun isDynamicColorAvailable(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
- * SharedPreferences-backed dynamic-color setting.
- *
- * Semantics: until the user touches [DynamicColorToggle] there is no
- * stored override and the caller's existing value (the DataStore
- * `dynamicColor` pref) applies, so upgrading users keep their choice.
- * Once toggled, the stored value is authoritative and is published on
- * [override] so the theme recomposes immediately, wherever the toggle
- * was placed. Default (no override, no DataStore opt-in) is OFF:
- * the olive-lime identity scheme is Shirabe's default look.
+ * Dynamic color has ONE store: the DataStore `dynamicColor` pref in
+ * Settings. (Earlier builds also kept a SharedPreferences override
+ * that won over DataStore, which made backup restore appear to do
+ * nothing; the toggle always mirrored into DataStore, so no choice
+ * is lost by dropping the override.) The theme and the widget both
+ * read that single pref.
  */
-object DynamicColorPrefs {
-    private const val PREFS_NAME = "shirabe_ui_features"
-    private const val KEY_DYNAMIC_COLOR = "dynamic_color_override"
-
-    private val _override = MutableStateFlow<Boolean?>(null)
-
-    /** Stored user choice, or null if the toggle was never touched. */
-    val override: StateFlow<Boolean?> = _override.asStateFlow()
-
-    @Volatile
-    private var initialised = false
-
-    /** Load the stored override once. Cheap; safe from composition. */
-    fun init(context: Context) {
-        if (initialised) return
-        synchronized(this) {
-            if (initialised) return
-            val prefs = context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            _override.value = if (prefs.contains(KEY_DYNAMIC_COLOR)) {
-                prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
-            } else {
-                null
-            }
-            initialised = true
-        }
-    }
-
-    /** Effective value: stored override if present, else [fallback]. */
-    fun isEnabled(context: Context, fallback: Boolean = false): Boolean {
-        init(context)
-        return _override.value ?: fallback
-    }
-
-    fun setEnabled(context: Context, enabled: Boolean) {
-        init(context)
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_DYNAMIC_COLOR, enabled)
-            .apply()
-        _override.value = enabled
-    }
-
-    /** Drop the override, returning control to the caller's fallback. */
-    fun clearOverride(context: Context) {
-        init(context)
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_DYNAMIC_COLOR)
-            .apply()
-        _override.value = null
-    }
-}
-
-/**
- * Effective dynamic-color state for composition: the stored override
- * if the user ever toggled it, otherwise [fallback] (pass the
- * DataStore pref here). Recomposes when the toggle changes.
- */
-@Composable
-fun rememberDynamicColorEnabled(fallback: Boolean = false): Boolean {
-    val context = LocalContext.current
-    remember(context) { DynamicColorPrefs.init(context) }
-    val override by DynamicColorPrefs.override.collectAsState()
-    return override ?: fallback
-}
 
 /**
  * Ready-made settings row for dynamic color. Disabled with an
  * explanation below Android 12, where Material You does not exist;
- * the olive-lime scheme is used there regardless.
- *
- * [fallbackEnabled] should be the existing DataStore pref so the
- * switch shows the user's current effective choice before the first
- * toggle. [onChanged] lets the caller mirror the value elsewhere
- * (e.g. back into DataStore) if it wants a single record.
+ * the olive-lime scheme is used there regardless. [enabled] is the
+ * DataStore pref; [onChanged] writes it back.
  */
 @Composable
 fun DynamicColorToggle(
     modifier: Modifier = Modifier,
-    fallbackEnabled: Boolean = false,
-    onChanged: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = false,
+    onChanged: (Boolean) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val available = isDynamicColorAvailable()
-    val enabled = rememberDynamicColorEnabled(fallbackEnabled)
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -182,10 +102,7 @@ fun DynamicColorToggle(
         Switch(
             checked = enabled && available,
             enabled = available,
-            onCheckedChange = { value ->
-                DynamicColorPrefs.setEnabled(context, value)
-                onChanged?.invoke(value)
-            },
+            onCheckedChange = onChanged,
         )
     }
 }
@@ -239,11 +156,19 @@ fun AdaptiveTwoPane(
     BoxWithConstraints(modifier = modifier) {
         if (maxWidth >= breakpoint) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(paneSpacing),
             ) {
-                Box(modifier = Modifier.weight(primaryWeight)) { primary() }
-                Box(modifier = Modifier.weight(1f - primaryWeight)) { secondary() }
+                Box(
+                    modifier = Modifier
+                        .weight(primaryWeight)
+                        .fillMaxHeight(),
+                ) { primary() }
+                Box(
+                    modifier = Modifier
+                        .weight(1f - primaryWeight)
+                        .fillMaxHeight(),
+                ) { secondary() }
             }
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {

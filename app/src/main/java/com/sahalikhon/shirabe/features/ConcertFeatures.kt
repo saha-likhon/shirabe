@@ -381,7 +381,8 @@ fun ConcertInfoSection(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Upcoming concerts",
+                if (loaded.isEmpty()) "Find concerts"
+                else "Upcoming concerts",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -389,7 +390,17 @@ fun ConcertInfoSection(
         Spacer(Modifier.height(10.dp))
         if (loaded.isEmpty()) {
             Text(
-                "No concert listings found. Check:",
+                if (repo.isConfigured) {
+                    "No upcoming concerts found for $artistName. " +
+                        "You can also check:"
+                } else {
+                    // Honest: nothing was searched. Listings need a
+                    // user-supplied Bandsintown app ID (Settings >
+                    // Playback & downloads); links work without one.
+                    "Concert listings are not set up yet, so Shirabe " +
+                        "has not searched. Add a Bandsintown app ID " +
+                        "in Settings, or search in your browser:"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

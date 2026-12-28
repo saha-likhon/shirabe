@@ -12,6 +12,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.sahalikhon.shirabe.MainActivity
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.player.PlaybackService
 import com.sahalikhon.shirabe.player.PlayerState
 import com.sahalikhon.shirabe.ui.theme.WidgetPalette
@@ -114,10 +115,9 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
     }
 
     /**
-     * Widget colours follow the wallpaper on Android 12+ (system
-     * dynamic accent/neutral tones, resolved here because RemoteViews
-     * colour-state-list APIs need resources this layout does not have)
-     * and fall back to the olive-lime identity palette below that.
+     * Widget colours follow the wallpaper on Android 12+ only when
+     * the user turned Dynamic color on (single DataStore pref, same
+     * as the app theme); otherwise the olive-lime identity palette.
      * The dark olive background drawable is kept either way, so the
      * light tonal steps (200/50) are the readable ones on it.
      */
@@ -126,7 +126,9 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         val artist: Int
         val accent: Int
         val icon: Int
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            dynamicColorEnabled(context)
+        ) {
             title = context.getColor(android.R.color.system_neutral1_50)
             artist = context.getColor(android.R.color.system_neutral2_200)
             accent = context.getColor(android.R.color.system_accent1_200)
@@ -145,6 +147,22 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         views.setInt(R.id.widget_prev, "setColorFilter", icon)
         views.setInt(R.id.widget_next, "setColorFilter", icon)
     }
+
+    /**
+     * The Dynamic color toggle from Settings (DataStore). Widget
+     * updates are infrequent (track/play-state changes), so a
+     * bounded blocking read is acceptable; any failure means off
+     * (olive-lime), matching the app default.
+     */
+    private fun dynamicColorEnabled(context: Context): Boolean =
+        runCatching {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(500L) {
+                    Settings(context.applicationContext)
+                        .current().dynamicColor
+                } ?: false
+            }
+        }.getOrDefault(false)
 
     /**
      * Artwork is fetched off the main thread and cached by URL; once loaded,

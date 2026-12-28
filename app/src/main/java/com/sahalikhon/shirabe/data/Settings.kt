@@ -72,6 +72,8 @@ class Settings(private val context: Context) {
         val jioSaavnFallback: Boolean = true,
         val crossfadeSec: Int = 0, // 0..12, 0 = off
         val lastFmApiKey: String = "",
+        /** User-supplied Bandsintown app_id for concert listings. */
+        val bandsintownAppId: String = "",
         // Anonymous usage stats: ON by default, clearly disclosed in
         // Settings (not onboarding), can be turned off anytime.
         // Full payload honesty lives in Stats.kt / Settings copy.
@@ -142,6 +144,7 @@ class Settings(private val context: Context) {
         val jioSaavnFallback = booleanPreferencesKey("jiosaavn_fallback")
         val crossfadeSec = intPreferencesKey("crossfade_sec")
         val lastFmApiKey = stringPreferencesKey("lastfm_api_key")
+        val bandsintownAppId = stringPreferencesKey("bandsintown_app_id")
         val anonymousStats = booleanPreferencesKey("anonymous_stats")
         val statsInstallId = stringPreferencesKey("stats_install_id")
         val statsLastSentMs = longPreferencesKey("stats_last_sent_ms")
@@ -201,6 +204,7 @@ class Settings(private val context: Context) {
             jioSaavnFallback = p[Keys.jioSaavnFallback] ?: true,
             crossfadeSec = (p[Keys.crossfadeSec] ?: 0).coerceIn(0, 12),
             lastFmApiKey = p[Keys.lastFmApiKey] ?: "",
+            bandsintownAppId = p[Keys.bandsintownAppId] ?: "",
             anonymousStats = p[Keys.anonymousStats] ?: true,
             statsInstallId = p[Keys.statsInstallId] ?: "",
             statsLastSentMs = p[Keys.statsLastSentMs] ?: 0L,
@@ -267,6 +271,8 @@ class Settings(private val context: Context) {
     suspend fun setJioSaavnFallback(v: Boolean) = edit { it[Keys.jioSaavnFallback] = v }
     suspend fun setCrossfadeSec(v: Int) = edit { it[Keys.crossfadeSec] = v.coerceIn(0, 12) }
     suspend fun setLastFmApiKey(v: String) = edit { it[Keys.lastFmApiKey] = v.trim() }
+    suspend fun setBandsintownAppId(v: String) =
+        edit { it[Keys.bandsintownAppId] = v.trim() }
     suspend fun setAnonymousStats(v: Boolean) = edit { it[Keys.anonymousStats] = v }
     suspend fun setStatsInstallId(v: String) = edit { it[Keys.statsInstallId] = v }
     suspend fun setStatsLastSentMs(v: Long) = edit { it[Keys.statsLastSentMs] = v }

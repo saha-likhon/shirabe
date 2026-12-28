@@ -1551,12 +1551,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- lyrics ----
-    fun loadLyrics() {
+    fun loadLyrics(forceRefresh: Boolean = false) {
         val song = _currentSong.value ?: return
         lyricsJob?.cancel()
         lyricsJob = viewModelScope.launch {
             _lyricsLoading.value = true
-            val result = runCatching { repo.lyricsRepo.lyrics(song) }
+            val result = runCatching {
+                repo.lyricsRepo.lyrics(song, forceRefresh = forceRefresh)
+            }
             if (!isActive) return@launch
             result
                 .onSuccess { _lyrics.value = it }

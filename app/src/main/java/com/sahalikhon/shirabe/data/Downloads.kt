@@ -345,7 +345,16 @@ object DownloadManager {
                         }
                     }
                 }
-                target.length() > 0 && (total <= 0 || written >= total)
+                // Unknown total (no Content-Length): a cleanly
+                // closed but truncated stream is indistinguishable
+                // from a complete one, so never mark it complete
+                // on length alone. Only a known total (this
+                // response or the sidecar from an earlier attempt)
+                // that was fully written counts as downloaded;
+                // otherwise the partial stays for resume/retry.
+                val knownTotal = if (total > 0) total else storedTotal
+                target.length() > 0 && knownTotal != null &&
+                    knownTotal > 0 && written >= knownTotal
             }
             if (!restartFromZero) return result
             runCatching { target.delete() }

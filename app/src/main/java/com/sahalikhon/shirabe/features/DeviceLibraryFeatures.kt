@@ -105,7 +105,11 @@ object DuplicateFinder {
     suspend fun scan(
         context: Context,
         durationToleranceSec: Int = 2,
-    ): List<DuplicateGroup> = find(queryDeviceSongInfo(context), durationToleranceSec)
+    ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
+        // Grouping/normalizing a large library is CPU work: keep it
+        // off the caller's (main) thread.
+        find(queryDeviceSongInfo(context), durationToleranceSec)
+    }
 
     private fun artistsCompatible(a: DeviceSongInfo, b: DeviceSongInfo): Boolean {
         val artistA = normalizeForMatch(a.song.artist)
@@ -579,6 +583,7 @@ object CollectionExport {
                 return@forEachIndexed
             }
             val mime = sourceUri?.let { resolver.getType(it) }
+                ?.takeIf { it.isNotBlank() && it != "audio/*" }
                 ?: mimeForExtension(extension)
             val targetUri = runCatching {
                 DocumentsContract.createDocument(resolver, dirUri, mime, fileName)
@@ -602,8 +607,14 @@ object CollectionExport {
             }.getOrDefault(false)
             if (ok) {
                 copied++
-                usedPaths += relativePath.lowercase()
-                playlistEntries += song to relativePath
+                // SAF may rename on collision ("name (1).mp3"):
+                // the playlist must point at the file that was
+                // actually created, not the name we asked for.
+                val actualName = displayNameOf(context, targetUri)
+                    ?: fileName
+                val actualPath = "$relativeDir/$actualName"
+                usedPaths += actualPath.lowercase()
+                playlistEntries += song to actualPath
             } else {
                 failed++
                 runCatching { DocumentsContract.deleteDocument(resolver, targetUri) }
@@ -634,7 +645,10 @@ object CollectionExport {
                         output.write(m3u8.toByteArray(Charsets.UTF_8))
                     } != null
                 }.getOrDefault(false)
-                if (written) playlistFileName = name
+                if (written) {
+                    playlistFileName =
+                        displayNameOf(context, playlistUri) ?: name
+                }
             }
         }
 
@@ -723,8 +737,63 @@ object CollectionExport {
                     .replace(Regex("""[^A-Za-z0-9]"""), "")
                     .ifBlank { "audio" }
             }
-            downloadFile != null -> ".m4a"
+            downloadFile != null -> sniffedExtension(downloadFile)
             else -> ".mp3"
+        }
+    }
+
+    /** Actual display name of a created SAF document, or null. */
+    private fun displayNameOf(context: Context, uri: Uri): String? =
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+
+    /**
+     * Extension from the downloaded file's actual format (magic
+     * bytes), not an assumed .m4a: downloads are stored as generic
+     * ".audio" and may be MP3/WebM/Opus depending on the source.
+     */
+    private fun sniffedExtension(file: File): String {
+        val head = runCatching {
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64)
+                val read = input.read(buffer)
+                if (read <= 0) ByteArray(0) else buffer.copyOf(read)
+            }
+        }.getOrDefault(ByteArray(0))
+        fun ascii(from: Int, text: String): Boolean =
+            head.size >= from + text.length &&
+                String(head, from, text.length, Charsets.US_ASCII) == text
+        return when {
+            ascii(0, "fLaC") -> ".flac"
+            ascii(0, "ID3") -> ".mp3"
+            ascii(0, "OggS") ->
+                if (ascii(28, "OpusHead")) ".opus" else ".ogg"
+            ascii(0, "RIFF") && ascii(8, "WAVE") -> ".wav"
+            ascii(4, "ftyp") -> ".m4a"
+            head.size >= 4 &&
+                head[0] == 0x1A.toByte() && head[1] == 0x45.toByte() &&
+                head[2] == 0xDF.toByte() && head[3] == 0xA3.toByte() ->
+                ".webm"
+            head.size >= 2 &&
+                head[0] == 0xFF.toByte() &&
+                (head[1].toInt() and 0xF6) == 0xF0 -> ".aac"
+            head.size >= 2 &&
+                head[0] == 0xFF.toByte() &&
+                (head[1].toInt() and 0xE0) == 0xE0 -> ".mp3"
+            else -> ".audio"
         }
     }
 
@@ -737,7 +806,8 @@ object CollectionExport {
             ".opus" -> "audio/opus"
             ".wav" -> "audio/wav"
             ".aac" -> "audio/aac"
-            else -> "audio/*"
+            ".webm" -> "audio/webm"
+            else -> "application/octet-stream"
         }
 }
 

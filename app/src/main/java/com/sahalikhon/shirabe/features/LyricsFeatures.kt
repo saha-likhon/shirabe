@@ -342,25 +342,38 @@ fun renderLyricsShareCard(
     val padding = widthPx * 0.085f
     val contentWidth = (widthPx - padding * 2).toInt()
 
-    val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = CARD_TEXT
-        textSize = widthPx * 0.052f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    val lineLayouts = lines.map { line ->
-        StaticLayout.Builder
-            .obtain(line, 0, line.length, lyricPaint, contentWidth)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(0f, 1.18f)
-            .build()
-    }
     val lineGap = widthPx * 0.022f
-    val lyricsHeight = lineLayouts.sumOf { it.height } +
-        lineGap * (lineLayouts.size - 1).coerceAtLeast(0)
     val headerHeight = widthPx * 0.16f
     val footerHeight = widthPx * 0.20f
+    // Long lines wrap: shrink the lyric font until the card fits a
+    // sane height, and let the height grow to fit what remains.
+    // (Previously height was capped at 1.5x width, so long lines
+    // ran over the footer.)
+    var lineLayouts: List<StaticLayout> = emptyList()
+    var lyricsHeight = 0f
+    for (scale in listOf(0.052f, 0.046f, 0.040f, 0.034f, 0.029f)) {
+        val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = CARD_TEXT
+            textSize = widthPx * scale
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        lineLayouts = lines.map { line ->
+            StaticLayout.Builder
+                .obtain(line, 0, line.length, lyricPaint, contentWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1.18f)
+                .build()
+        }
+        lyricsHeight = lineLayouts.sumOf { it.height } +
+            lineGap * (lineLayouts.size - 1).coerceAtLeast(0)
+        if (headerHeight + lyricsHeight + footerHeight <=
+            widthPx * 1.9f
+        ) {
+            break
+        }
+    }
     val heightPx = (headerHeight + lyricsHeight + footerHeight)
-        .toInt().coerceIn(widthPx, (widthPx * 1.5f).toInt())
+        .toInt().coerceAtLeast(widthPx)
 
     val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

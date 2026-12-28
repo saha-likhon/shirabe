@@ -118,7 +118,11 @@ private val termCards = listOf(
             "ListenBrainz (title and artist, for similar songs), " +
             "and Last.fm only if you add your own API key. " +
             "GitHub (update check). Album-art image servers. " +
-            "Nothing else, and no ads or trackers.",
+            "Shirabe's own anonymous stats server " +
+            "(shirabe-stats.sahalikhon-official.workers.dev): " +
+            "anonymous listening stats are on by default, are " +
+            "disclosed in Settings, and can be turned off there " +
+            "anytime. No ads.",
     ),
     TermCard(
         Icons.Filled.Info,
