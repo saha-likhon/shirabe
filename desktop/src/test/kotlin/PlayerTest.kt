@@ -18,6 +18,23 @@ class PlayerTest {
         val p = Player(e, s, Library(dir, CoroutineScope(Dispatchers.IO)), { t, _ -> gate.await(); Stream("/x/${t.id}", "FLAC") }); f(p, e) { gate.complete(Unit); gate = CompletableDeferred() }; s.cancel(); dir.deleteRecursively(); Unit }
     private suspend fun settle() = delay(60)
 
+    @Test fun selectedSongsExcludeRadioAndKeepDuplicates() = with { p, e, open ->
+        p.play(listOf(a, b))
+        p.cycleRepeat()
+        p.add(listOf(b, a, b))
+        p.playQueued()
+        settle(); open(); settle()
+        assertEquals(listOf(b, a, b), p.queue.value.tracks)
+        assertEquals(Repeat.Off, p.queue.value.repeat)
+        assertTrue(p.queue.value.once)
+        assertEquals(b, p.queue.value.current)
+        p.playQueued(2)
+        settle(); open(); settle()
+        e.at = 200_000; e.on = false; p.ended(); settle()
+        assertFalse(p.state.value.playing)
+        assertEquals(2, p.queue.value.index)
+    }
+
     @Test fun prematureEndRetriesSameSongThenWaitsForUser() = with { p, e, open ->
         p.play(listOf(a, b)); settle(); open(); settle()
         e.at = 41_000; e.on = false; p.ended(); settle(); open(); settle()
