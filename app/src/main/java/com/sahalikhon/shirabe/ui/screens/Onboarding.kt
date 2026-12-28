@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -34,11 +33,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,9 +72,7 @@ private val termCards = listOf(
             "as a guest. Some features also contact other services " +
             "automatically while you use them (the full list is in " +
             "the \"Who Shirabe talks to online\" card below). " +
-            "There are no ads and no personal tracking. " +
-            "Anonymous usage stats are on by default (see below) " +
-            "and can be turned off anytime in Settings. Signing in " +
+            "There are no ads and no personal tracking. Signing in " +
             "to YouTube Music is entirely your call: it may go against " +
             "YouTube's Terms of Service, so the choice — and the risk — " +
             "is yours alone.",
@@ -90,8 +85,7 @@ private val termCards = listOf(
             "you. Your songs, playlists, favorites and settings stay " +
             "on this device. What leaves the phone is only what the " +
             "cards below describe: requests to the online services " +
-            "you use, and the anonymous usage stats while that " +
-            "setting is on.",
+            "you use.",
     ),
     TermCard(
         Icons.Filled.MusicNote,
@@ -112,25 +106,6 @@ private val termCards = listOf(
             "ears or your speaker. Enjoy it, but listen kindly.",
     ),
     TermCard(
-        Icons.Filled.BarChart,
-        "Anonymous stats, on by default",
-        "To help improve Shirabe, anonymous usage stats are on " +
-            "by default. Each play sends: a random install ID, a " +
-            "random event ID, the song ID (device songs send the " +
-            "word \"local\" instead), the song title and artist " +
-            "— including for songs stored on your phone — the " +
-            "exact date and time playback started, how many " +
-            "seconds you listened, the app version, your Android " +
-            "version, and your country (from your phone's locale " +
-            "setting). Never your name, email, phone number, or " +
-            "file paths. You can turn this off below or anytime " +
-            "in Settings > Anonymous stats: turning it off " +
-            "deletes anything not yet sent, plays made while it " +
-            "is off are never uploaded later, and resetting the " +
-            "random ID there also deletes the unsent queue. Your " +
-            "own listening stats stay on this phone either way.",
-    ),
-    TermCard(
         Icons.Filled.CloudOff,
         "Who Shirabe talks to online",
         "YouTube Music (search, home, streaming; a random visitor " +
@@ -142,8 +117,7 @@ private val termCards = listOf(
             "title and artist, for lyrics). MusicBrainz and " +
             "ListenBrainz (title and artist, for similar songs), " +
             "and Last.fm only if you add your own API key. " +
-            "GitHub (update check). The anonymous stats server " +
-            "(only while stats are on). Album-art image servers. " +
+            "GitHub (update check). Album-art image servers. " +
             "Nothing else, and no ads or trackers.",
     ),
     TermCard(
@@ -262,7 +236,6 @@ fun OnboardingScreen(vm: AppViewModel) {
         }
     }
 
-    val prefs by vm.prefs.collectAsState()
     Column(
         Modifier
             .fillMaxSize()
@@ -284,39 +257,6 @@ fun OnboardingScreen(vm: AppViewModel) {
                 )
                 Spacer(Modifier.height(24.dp))
                 TermsCards()
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        Modifier.padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Anonymous usage stats",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "On by default, as described above. " +
-                                    "Turn it off here or anytime in " +
-                                    "Settings > Anonymous stats.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme
-                                    .colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = prefs.anonymousStats,
-                            onCheckedChange = { vm.setAnonymousStats(it) },
-                        )
-                    }
-                }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "You can read all of this again anytime in Settings > About.",
