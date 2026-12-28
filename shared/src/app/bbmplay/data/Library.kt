@@ -38,6 +38,9 @@ data class Settings(
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
 @Serializable
+data class MasterRestore(val quality: Quality, val mobile: Quality, val downloads: Quality, val sound: SoundSettings)
+
+@Serializable
 data class LibraryData(
     val liked: List<Track> = emptyList(), val playlists: List<Playlist> = emptyList(), val saved: List<Card> = emptyList(), val recent: List<Track> = emptyList(),
     val downloads: Map<String, Downloaded> = emptyMap(), val stations: List<Track> = emptyList(), val searches: List<String> = emptyList(), val hidden: Set<String> = emptySet(),
@@ -47,6 +50,7 @@ data class LibraryData(
     val waiting: List<Track> = emptyList(),
     /** Songs that were left soon after they began: stations learn from them. */
     val passed: List<Passed> = emptyList(),
+    val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false,
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
 /** One listening: short names, because there are many. */
@@ -88,6 +92,17 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         change { it.copy(settings = f(it.settings)) }
         Net.configureDns(_data.value.settings)
     }
+    fun toggleMaster() = change { d ->
+        val s = d.settings
+        val saved = d.masterRestore
+        if (saved == null) d.copy(
+            masterRestore = MasterRestore(s.quality, s.mobile, s.downloads, d.sound),
+            settings = s.copy(quality = Quality.Best, mobile = Quality.Best, downloads = Quality.Best),
+            sound = d.sound.copy(on = false, even = false, pure = true, speed = 1f, pitch = 1f,
+                crossfade = 0, skipSilence = false)
+        ) else d.copy(masterRestore = null, sound = saved.sound,
+            settings = s.copy(quality = saved.quality, mobile = saved.mobile, downloads = saved.downloads))
+    }
     fun sound(f: (SoundSettings) -> SoundSettings) = change { it.copy(sound = f(it.sound)) }
     fun like(t: Track) = change { d -> d.copy(liked = if (d.liked.any { it.id == t.id }) d.liked.filter { it.id != t.id } else listOf(t) + d.liked) }
     fun isLiked(id: String) = data.value.liked.any { it.id == id }
@@ -106,7 +121,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun keepSound(name: String, s: SoundSettings) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name } + OwnSound(name, s)) }
     fun dropSound(name: String) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name }) }
     fun keepCurve(c: EqCurve) = change { d -> d.copy(curves = listOf(c) + d.curves.filter { it.name != c.name }) }
-    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat) } }
+    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once) } }
 
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }
     fun listened(t: Track, seconds: Int) {

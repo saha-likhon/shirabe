@@ -68,7 +68,9 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         const val KEPT = "Kept on this device"
         fun choose(l: List<Stream>, q: Quality): Stream = when (q) {
             // Opus holds more of the music than AAC at the same rate.
-            Quality.Best -> l.maxBy { it.kbps * if (it.codec == "Opus") 1.25 else 1.0 }
+            Quality.Best -> l.maxWith(compareBy<Stream> {
+                it.codec.substringBefore(' ').lowercase() in setOf("flac", "alac", "pcm", "aiff")
+            }.thenBy { it.kbps * if (it.codec == "Opus") 1.25 else 1.0 })
             Quality.Balanced -> l.filter { it.kbps in 90..140 }.maxByOrNull { it.kbps } ?: l.minBy { kotlin.math.abs(it.kbps - 128) }
             Quality.Saver -> l.minBy { it.kbps.takeIf { k -> k > 0 } ?: 999 }
         }
