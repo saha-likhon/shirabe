@@ -80,25 +80,16 @@ dependencies {
 }
 
 // TEMP DIAGNOSTIC (remove after CI green)
-logging.addStandardOutputListener(
-    org.gradle.api.logging.StandardOutputListener { output ->
-        val text = output.toString()
-        if (text.contains("e: ") || text.contains("error:")) {
-            println(
-                "::error file=app/build.gradle.kts,line=1,title=diagout::" +
-                    text.replace("\n", "%0A").take(800),
-            )
-        }
-    },
-)
-logging.addStandardErrorListener(
-    org.gradle.api.logging.StandardOutputListener { output ->
-        val text = output.toString()
-        if (text.contains("e: ") || text.contains("error:")) {
-            println(
-                "::error file=app/build.gradle.kts,line=1,title=diagerr::" +
-                    text.replace("\n", "%0A").take(800),
-            )
+gradle.addListener(
+    object : org.gradle.api.logging.StandardOutputListener {
+        override fun onOutput(output: CharSequence?) {
+            val text = output.toString()
+            if (text.contains("e: ") || text.contains("error:")) {
+                println(
+                    "::error file=app/build.gradle.kts,line=1,title=diagout::" +
+                        text.replace("\n", "%0A").take(800),
+                )
+            }
         }
     },
 )
