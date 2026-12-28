@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -56,10 +57,10 @@ interface CarOptions {
 /** One subject of the settings, with its sign. */
 private class Subject(val id: String, val name: String, val icon: ImageVector, val now: String = "") {
     val summary get() = when (id) {
-        "Look" -> "Theme, accent colour and effects"
+        "Look" -> "Theme, font, accent colour and effects"
         "Player" -> "Cover art, record and orbit styles"
         "Lyrics" -> "Language, text size and timing"
-        "Sound" -> "Streaming quality and Studio"
+        "Sound" -> "App volume, streaming quality and Studio"
         "Car" -> "Android Auto and playback"
         "Music" -> "Country, recommendations and servers"
         "Downloads" -> "Quality, storage and offline cache"
@@ -67,10 +68,10 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
-        "Look" -> "light dark black amoled color glass touch like"
+        "Look" -> "light dark black amoled color glass touch like typography typeface family figtree serif sans monospace"
         "Player" -> "vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
-        "Sound" -> "equaliser equalizer eq audio mobile data wifi wi-fi"
+        "Sound" -> "equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
         "Music" -> "region charts radio explicit covers playlists import spotify navidrome subsonic"
         "Downloads" -> "folder location wifi wi-fi clear memory files"
@@ -127,9 +128,34 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             if (part == "Look") {
                 item { Group("Theme") { Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(0, 3, 1, 2).forEach { i -> LookCard(i, Looks[i], s.look.ordinal == i, Modifier.weight(1f)) { set { it.copy(look = Look.entries[i]) } } } }
                     if (s.look == Look.Black) T("Dark pixels are switched off on an AMOLED screen", Type.small, Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), p.soft) } } }
+                item {
+                    Group("Font family") {
+                        Column(Modifier.fillMaxWidth().selectableGroup()) {
+                            AppFont.entries.forEach { family ->
+                                val chosen = s.appFont == family
+                                val preview = appTypeface(app, family)
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .tap(RoundedCornerShape(16.dp), role = Role.RadioButton, label = family.label) {
+                                            set { it.copy(appFont = family) }
+                                        }
+                                        .semantics { selected = chosen }
+                                        .heightIn(min = 56.dp)
+                                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    T("Aa", Type.head.copy(fontFamily = preview), Modifier.width(50.dp), p.accent)
+                                    T(family.label, Type.item.copy(fontFamily = preview), Modifier.weight(1f), lines = 2)
+                                    Spacer(Modifier.width(8.dp))
+                                    if (chosen) Ic(Icons.Rounded.Check, 24.dp, p.accent)
+                                }
+                            }
+                        }
+                    }
+                }
                 item { Group("Accent colour", if (s.accent == null) "The colours follow the cover of the song" else null) { BoxWithConstraints(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) { val n = if (maxWidth > 500.dp) 10 else 5; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Accents.indices.chunked(n).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { r.forEach { i -> val c = Accents[i]; val on = s.accent == c; val z by animateDpAsState(if (on) 32.dp else 40.dp, spring(0.6f, 500f), label = "dot"); val ring = c?.let { Color(it) } ?: Color(0xFFB03AFB)
                     Box(Modifier.size(48.dp).tap(CircleShape, label = if (c == null) "From the cover" else "Colour $i") { set { it.copy(accent = c) } }.semantics { selected = on }.drawBehind { if (on) drawCircle(ring, size.minDimension / 2 - 2.5.dp.toPx(), style = Stroke(2.5.dp.toPx())) }, contentAlignment = Alignment.Center) { Box(Modifier.size(z).clip(CircleShape).background(if (c == null) Brush.sweepGradient(listOf(Color(0xFFFF7A45), Color(0xFFE0368C), Color(0xFF5B6CFF), Color(0xFF14B8A6), Color(0xFFFF7A45))) else Brush.verticalGradient(listOf(lerp(ring, Color.White, 0.18f), ring)))) } } } } } } } }
-                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("A kiss for a like", "The little face comes out when you like a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
+                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
             }
             if (part == "Player") {
                 item { Group("Player") {
@@ -144,6 +170,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 item { Group("Lyrics") { if (form != Form.Tv) Toggle("Show lyrics in Player", "The words being sung, on the player itself", s.playerLyrics) { set { it.copy(playerLyrics = !it.playerLyrics) } }; if (form != Form.Tv) Toggle("Show lyrics in media controls", "Include the current line in notifications", s.lockLyrics) { set { it.copy(lockLyrics = !it.lockLyrics) } }; Choice("Punjabi, Hindi and Urdu songs", listOf("Original script", "Hinglish", "Both"), s.letters.ordinal) { i -> set { it.copy(letters = Letters.entries[i]) } }; Knob("Size", "${(s.lyricsSize * 100).roundToInt()} %", s.lyricsSize, 0.7f..1.5f, step = 0.05f) { v -> set { it.copy(lyricsSize = round20(v)) } }; Knob("Timing", if (s.lyricsOffset == 0) "As written" else "${if (s.lyricsOffset > 0) "Earlier" else "Later"} by ${abs(s.lyricsOffset)} ms", s.lyricsOffset.toFloat(), -1500f..1500f, 0f, 50f) { v -> set { it.copy(lyricsOffset = (v / 50).roundToInt() * 50) } } } }
             }
             if (part == "Sound") {
+                item { Group("Playback") { AppVolume(Modifier.padding(horizontal = 6.dp, vertical = 14.dp)) } }
                 item { Group("Quality") { Go("Studio", app.soundNow()?.let { "Now: $it" } ?: "Your own sound", Icons.Rounded.Tune) { app.nav.go(Page.Studio) }; Choice(if (form == Form.Phone) "Streaming on Wi-Fi" else "Streaming", Quality.entries.map { it.label }, s.quality.ordinal, "Best takes the richest sound that YouTube Music has for a song") { i -> set { it.copy(quality = Quality.entries[i]) } }; if (form == Form.Phone) Choice("Streaming on mobile data", Quality.entries.map { it.label }, s.mobile.ordinal) { i -> set { it.copy(mobile = Quality.entries[i]) } } } }
             }
             if (part == "Car") {

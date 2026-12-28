@@ -277,7 +277,7 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
     val loved = remember(d.liked, t.id) { d.liked.any { it.id == t.id } }; var spot by remember { mutableStateOf<Offset?>(null) }; val beat = remember { Animatable(1f) }; val first = remember(t.id) { booleanArrayOf(true) }; LaunchedEffect(loved, t.id) { if (first[0]) first[0] = false else if (loved) { beat.animateTo(1.4f, tween(110)); beat.animateTo(1f, spring(0.38f, 380f)) } }
     // Words and queue open and close with the same button; the glass can be carried from one to the next.
     class B(val icon: ImageVector, val name: String, val on: Boolean = false, val go: () -> Unit); fun side(x: String) { nav.side = if (nav.side == x) "cover" else x }; val named = form == Form.Tv || LocalWide.current && !LocalLow.current
-    val l = listOfNotNull(B(Icons.Rounded.Lyrics, if (nav.side == "lyrics") "Hide the lyrics" else "Lyrics", nav.side == "lyrics") { side("lyrics") }, B(Icons.Rounded.Tune, "Controls") { menu(Menu.Controls) }, B(if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (loved) "Remove from liked songs" else "Like") { app.like(t, spot) },
+    val l = listOfNotNull(B(Icons.Rounded.Lyrics, if (nav.side == "lyrics") "Hide the lyrics" else "Lyrics", nav.side == "lyrics") { side("lyrics") }, B(if (form == Form.Desk) Icons.Rounded.Tune else Icons.AutoMirrored.Rounded.VolumeUp, "Controls") { menu(Menu.Controls) }, B(if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (loved) "Remove from liked songs" else "Like") { app.like(t, spot) },
         if (form != Form.Tv && !t.live && t.source != Source.File) B(if (d.downloads.containsKey(t.id)) Icons.Rounded.DownloadDone else Icons.Rounded.Download, "Download") { if (job != null || d.downloads.containsKey(t.id)) menu(Menu.Loads) else app.downloads.add(listOf(t)) } else null,
         if (app.platform.floats) B(Icons.Rounded.PictureInPictureAlt, "Small player") { app.platform.float() } else null, B(Icons.AutoMirrored.Rounded.QueueMusic, if (nav.side == "queue") "Hide the queue" else "Up next", nav.side == "queue") { side("queue") })
     Glider(l.size, l.indexOfFirst { it.on }, Modifier.widthIn(max = 420.dp).fillMaxWidth().height(if (named) 66.dp else 56.dp).clip(CircleShape).background(Color.Black.copy(0.30f)).background(Color.White.copy(0.07f)).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.22f), Color.White.copy(0.05f))), CircleShape).padding(5.dp), name = { l[it].name }, onPick = { l[it].go() }, onHold = { if (l[it].icon == Icons.Rounded.Favorite || l[it].icon == Icons.Rounded.FavoriteBorder) menu(Menu.Add(listOf(t))) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { if (l[i].icon == Icons.Rounded.Favorite || l[i].icon == Icons.Rounded.FavoriteBorder) Box(Modifier.onGloballyPositioned { if (it.isAttached) spot = it.boundsInRoot().center }.graphicsLayer { scaleX = beat.value; scaleY = beat.value }) { Ic(l[i].icon, 24.dp, if (loved) Color(0xFFFF4D6D) else c) } else if (l[i].name == "Download" && job != null) Ring(job.progress, 28.dp, c) { LoadMark(13.dp, c, moving = true) } else if (l[i].name == "Download" && !d.downloads.containsKey(t.id)) LoadMark(22.dp, c) else Ic(l[i].icon, if (form == Form.Phone || form == Form.Tv) 25.dp else 22.dp, c)
@@ -320,7 +320,10 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
                 if (saved || job != null) menu(Menu.Loads) else app.downloads.add(listOf(t))
             }
         }
-        RoundB(Icons.Rounded.Tune, "Controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
+        RoundB(if (LocalForm.current == Form.Desk) Icons.Rounded.Tune
+            else if (data.settings.volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff
+            else Icons.AutoMirrored.Rounded.VolumeUp,
+            if (LocalForm.current == Form.Desk) "Controls" else "1-wave volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
         if (app.platform.floats) RoundB(Icons.Rounded.PictureInPictureAlt, "Small player", 48.dp, 23.dp) { app.platform.float() }
         RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 25.dp) { menu(Menu.ForSong(t, playing = true)) }
     }
@@ -336,5 +339,42 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
         RoundB(Icons.Rounded.SkipNext, "Next", 48.dp, 30.dp) { player.next() }
         Way(if (q.repeat == Repeat.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
             "Repeat: " + q.repeat.name.lowercase(), q.repeat != Repeat.Off, 48.dp, false, true) { player.cycleRepeat() }
+    }
+}
+
+/** Adjust the app's saved player gain without changing the system or Bluetooth volume. */
+@Composable
+internal fun AppVolume(modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val data by app.library.data.collectAsState()
+    val v = data.settings.volume.coerceIn(0f, 1f)
+    val percent = (v * 100).roundToInt()
+    val p = paint
+    fun adjust(step: Int) {
+        val current = (app.library.data.value.settings.volume * 100).roundToInt()
+        app.player.volume((current + step).coerceIn(0, 100) / 100f)
+    }
+    @Composable fun StepButton(symbol: String, label: String, step: Int) {
+        Box(Modifier.size(48.dp).tap(CircleShape, label = label) { adjust(step) },
+            contentAlignment = Alignment.Center) {
+            T(symbol, Type.title.copy(fontSize = 24.sp, lineHeight = 28.sp))
+        }
+    }
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            T("1-wave volume", Type.item, Modifier.weight(1f), lines = 2)
+            T(if (percent == 0) "Muted" else percent.toString() + "%", Type.item, color = p.accent)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            StepButton("−", "Decrease app volume by one percent", -1)
+            Slide(v, 0f..1f, "1-wave volume", Modifier.weight(1f).height(48.dp), step = 0.01f) { level ->
+                val next = (level * 100).roundToInt().coerceIn(0, 100) / 100f
+                if (next != app.library.data.value.settings.volume) app.player.volume(next)
+            }
+            StepButton("+", "Increase app volume by one percent", 1)
+        }
+        T(if (data.sound.exact) "Exact USB output may bypass app volume. Use the DAC controls."
+            else "Only affects 1-wave. Use − and + for quiet listening.",
+            Type.small, Modifier.padding(horizontal = 12.dp), color = p.soft, lines = 3)
     }
 }
