@@ -26,7 +26,8 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
 
     fun get(key: String, url: String, headers: Map<String, String> = emptyMap()): Entry = synchronized(open) {
         open.values.filter { it.idle }.sortedBy { it.touched }.dropLast(4).forEach { it.close(); open.remove(it.key) }
-        open[key]?.takeIf { it.error == null }?.also { it.touched = System.currentTimeMillis() } ?: Entry(key, url, headers).also { open[key] = it }
+        open[key]?.let { old -> if (!old.usable && !old.held) { old.close(); open.remove(key) } }
+        open[key]?.takeIf { it.usable }?.also { it.touched = System.currentTimeMillis() } ?: Entry(key, url, headers).also { open[key] = it }
     }
 
     inner class Entry(val key: String, private val url: String, private val headers: Map<String, String>) {
@@ -40,6 +41,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
         val got: Long get() = synchronized(lock) { if (length <= 0) 0 else minOf(length, have.cardinality().toLong() * PIECE) }
         /** While this is set nothing more is fetched; what is here stays. */
         @Volatile var halted = false
+        val usable: Boolean get() = synchronized(lock) { !closed && error == null }
         val held: Boolean get() = synchronized(lock) { readers > 0 }
         val idle: Boolean get() = synchronized(lock) { readers == 0 && (complete || System.currentTimeMillis() - touched > 30_000) }
         val complete: Boolean get() = synchronized(lock) { pieces >= 0 && have.cardinality() == pieces }
@@ -49,7 +51,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
 
         init {
             if (done.length() > 0) { length = done.length(); pieces = count(length); have.set(0, pieces); file = RandomAccessFile(done, "r"); job = Job().apply { complete() } }
-            else { file = RandomAccessFile(part, "rw"); job = scope.launch(Dispatchers.IO) { fetch() } }
+            else { file = RandomAccessFile(part, "rw").apply { setLength(0) }; job = scope.launch(Dispatchers.IO) { fetch() } }
         }
         private fun count(l: Long) = ((l + PIECE - 1) / PIECE).toInt()
 
@@ -62,7 +64,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
                 // Several pieces in one go while they are missing in a row.
                 val span = synchronized(lock) { if (pieces < 0) 2 else { val e = have.nextSetBit(i).let { if (it < 0) pieces else it }; (e - i).coerceIn(1, 4) } }
                 try { piece(i, span); fails = 0 } catch (e: CancellationException) { throw e } catch (e: IOException) {
-                    if (++fails >= 4 || (e as? HttpError)?.code in listOf(403, 404, 410)) { synchronized(lock) { error = e; lock.notifyAll() }; return }
+                    if (++fails >= 4 || (e as? HttpError)?.code in listOf(401, 403, 404, 410, 429)) { synchronized(lock) { error = e; lock.notifyAll() }; return }
                     delay(400L * fails * fails)
                 }
             }
@@ -108,7 +110,7 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
         fun hold() = synchronized(lock) { readers++; touched = System.currentTimeMillis() }
         fun drop() = synchronized(lock) { readers--; touched = System.currentTimeMillis() }
         /** Waits for the whole song. */
-        suspend fun whole(progress: (Float) -> Unit): File { while (!complete || !done.exists()) { error?.let { throw it }; progress(synchronized(lock) { if (pieces <= 0) 0f else have.cardinality().toFloat() / pieces }); delay(200) }; return done }
-        fun close() { job.cancel(); synchronized(lock) { closed = true; runCatching { file?.close() }; lock.notifyAll() }; if (part.exists()) part.delete() }
+        suspend fun whole(progress: (Float) -> Unit): File { while (!complete || !done.exists()) { if (synchronized(lock) { closed }) throw IOException("Download closed"); error?.let { throw it }; progress(synchronized(lock) { if (pieces <= 0) 0f else have.cardinality().toFloat() / pieces }); delay(200) }; return done }
+        fun close() { job.cancel(); synchronized(lock) { if (closed) return; closed = true; runCatching { file?.close() }; lock.notifyAll() }; if (part.exists()) part.delete() }
     }
 }

@@ -53,7 +53,7 @@ interface Engine {
 }
 
 enum class Repeat { Off, All, One }
-data class QueueState(val tracks: List<Track> = emptyList(), val index: Int = -1, val from: String = "", val shuffled: Boolean = false, val repeat: Repeat = Repeat.Off) {
+data class QueueState(val tracks: List<Track> = emptyList(), val index: Int = -1, val from: String = "", val shuffled: Boolean = false, val repeat: Repeat = Repeat.Off, val once: Boolean = false) {
     val current get() = tracks.getOrNull(index)
     val upNext get() = if (index < 0) emptyList() else tracks.drop(index + 1)
 }
@@ -86,7 +86,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         engine.listener = this
         engine.sound(library.data.value.sound); engine.volume(library.data.value.settings.volume)
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
-        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat); order = d.queue; resting = d.queuePosition; rest = true } }
+        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat, once = d.queueOnce); order = d.queue; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
         scope.launch { var n = 0; while (isActive) { delay(1000)
             // A short underrun may end between engine notifications. Reconcile the
@@ -158,11 +158,16 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         rest = true; resting = at; engine.load(null, 0, false); _state.value = PlayState(); remember() }
 
     // ---- the queue
-    fun cycleRepeat() { _queue.update { it.copy(repeat = Repeat.entries[(it.repeat.ordinal + 1) % 3]) }; again(); remember() }
+    fun playOnce(on: Boolean) {
+        if (on) { growing?.cancel(); station = null; stationSeed = null; order = _queue.value.tracks }
+        _queue.update { if (on) it.copy(once = true, repeat = Repeat.Off, shuffled = false) else it.copy(once = false) }
+        again(); remember()
+    }
+    fun cycleRepeat() { _queue.update { it.copy(once = false, repeat = Repeat.entries[(it.repeat.ordinal + 1) % 3]) }; again(); remember() }
     fun toggleShuffle() {
         val q = _queue.value; val c = q.current ?: return
         _queue.value = if (q.shuffled) { val i = order.indexOfFirst { it.id == c.id }; if (i >= 0) q.copy(tracks = order, index = i, shuffled = false) else q.copy(shuffled = false) }
-        else { order = q.tracks; q.copy(tracks = q.tracks.take(q.index + 1) + spread(q.upNext), shuffled = true) }
+        else { order = q.tracks; q.copy(tracks = q.tracks.take(q.index + 1) + spread(q.upNext), shuffled = true, once = false) }
         again()
     }
     /** Shuffles, but keeps songs of one artist apart. */
@@ -177,13 +182,13 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun add(t: List<Track>) = insert(t, _queue.value.tracks.size)
     private fun insert(t: List<Track>, at: Int) {
         if (_queue.value.index < 0) return play(t)
-        _queue.update { q -> val l = q.tracks.toMutableList(); l.addAll(at, t); q.copy(tracks = l) }; order = order + t; again()
+        _queue.update { q -> val l = q.tracks.toMutableList(); l.addAll(at, t); q.copy(tracks = l) }; order = if (_queue.value.shuffled) order + t else _queue.value.tracks; again(); remember()
     }
     fun remove(i: Int) { val q = _queue.value; if (i == q.index || i !in q.tracks.indices) return; order = order - q.tracks[i]; _queue.value = q.copy(tracks = q.tracks.filterIndexed { k, _ -> k != i }, index = if (i < q.index) q.index - 1 else q.index); again() }
     fun move(a: Int, b: Int) {
         val q = _queue.value; if (a !in q.tracks.indices || b !in q.tracks.indices) return
         val l = q.tracks.toMutableList(); l.add(b, l.removeAt(a)); val c = q.index
-        _queue.value = q.copy(tracks = l, index = when { a == c -> b; a < c && b >= c -> c - 1; a > c && b <= c -> c + 1; else -> c }); again()
+        _queue.value = q.copy(tracks = l, index = when { a == c -> b; a < c && b >= c -> c - 1; a > c && b <= c -> c + 1; else -> c }); if (!q.shuffled) order = l; again(); remember()
     }
     /** Empties what is still to come, and hands it back for [bring]. What was shuffled away does not come back by itself later on. */
     fun clearUpNext(): List<Track> { val q = _queue.value; val gone = q.upNext; if (gone.isEmpty()) return gone; val kept = q.tracks.take(q.index + 1); if (q.shuffled) { val ids = kept.mapTo(HashSet()) { it.id }; order = order.filter { it.id in ids } }; _queue.value = q.copy(tracks = kept); again(); return gone }
@@ -211,6 +216,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
     /** Lets the station play on: more songs like these. */
     private fun grow(then: () -> Unit = {}) {
+        if (_queue.value.once) return
         growing?.takeIf { it.isActive }?.let { g -> scope.launch { g.join(); if (!g.isCancelled) then() }; return }
         val seed = _queue.value.tracks.lastOrNull { it.source == Source.YouTube } ?: return
         growing = scope.launch {
