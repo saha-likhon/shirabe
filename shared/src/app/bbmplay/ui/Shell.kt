@@ -354,7 +354,10 @@ private val Pivot = object : androidx.compose.foundation.gestures.BringIntoViewS
 /** The player in a window of its own, above all others and as large as one likes: a strip, a card, a cover, or a tall sheet with the words of the song. What is shown follows from the room there is. */
 @Composable
 fun SmallPlayer(app: Bbm, pinned: Boolean = true, pin: () -> Unit = {}, shape: () -> Unit = {}, close: () -> Unit = {}, grip: Modifier = Modifier, large: () -> Unit) = CompositionLocalProvider(LocalApp provides app) { val q by app.player.queue.collectAsState(); val t = q.current; val tones = rememberTones(t?.art)
-    BbmTheme(app, Form.Phone, false, tones) { FloatView(t, tones, pinned, pin, shape, close, grip, large) } }
+    BbmTheme(app, Form.Phone, false, tones) { Box(Modifier.fillMaxSize()) {
+        FloatView(t, tones, pinned, pin, shape, close, grip, large)
+        ReactionOverlay(app, compact = true)
+    } } }
 @Composable
 private fun FloatView(t: Track?, tones: Tones?, pinned: Boolean, pin: () -> Unit, shape: () -> Unit, close: () -> Unit, grip: Modifier, large: () -> Unit) { val app = LocalApp.current; var over by remember { mutableStateOf(false) }; val pos = rememberPosition(250); val showWords = app.nav.side == "lyrics"; val line = if (showWords) rememberLine(t, pos).value else ""; val dur = app.player.durationMs; val name = t?.title ?: "1-wave"; val a by animateFloatAsState(if (over || t == null) 1f else 0f, tween(200), label = "over")
     BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) { val w = maxWidth; val h = maxHeight; val sh = RoundedCornerShape(if (h < 118.dp) h / 2f else 30.dp); val strip = h < 118.dp; val tall = h > w * 1.25f && h > 330.dp; val card = !strip && !tall && w > h * 1.35f

@@ -41,8 +41,10 @@ private fun LibraryData.reactionAfter(old: LibraryData): Reaction? {
 /** One short reaction at a time, drawn in a small layer above the player.
  *  No touch target or focus node, so a second press goes straight through. */
 @Composable
-fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier) {
-    if (LocalStill.current || !LocalAwake.current || app.light) return
+fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier, compact: Boolean = false) {
+    if (LocalStill.current || !LocalAwake.current) return
+    val light = app.light
+    if (light && app.platform.form != Form.Desk) return
     val tv = LocalForm.current == Form.Tv
     var face by remember(app) { mutableStateOf<Reaction?>(null) }
     val phase = remember(app) { Animatable(0f) }
@@ -60,7 +62,7 @@ fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier) {
                 flight = launch {
                     phase.snapTo(0f)
                     face = reaction
-                    phase.animateTo(1f, tween(if (tv) 800 else 1240, easing = LinearEasing))
+                    phase.animateTo(1f, tween(if (light || tv || compact) 900 else 1240, easing = LinearEasing))
                     face = null
                 }
             }
@@ -69,7 +71,7 @@ fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier) {
     val mood = face ?: return
     val happy = mood == Reaction.Like
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(if (tv) 135.dp else 165.dp).graphicsLayer {
+        Box(Modifier.size(if (compact) 76.dp else if (light || tv) 135.dp else 165.dp).graphicsLayer {
             val t = phase.value
             val rise = (t / 0.24f).coerceIn(0f, 1f)
             val leave = ((t - 0.70f) / 0.30f).coerceIn(0f, 1f)
@@ -80,7 +82,7 @@ fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier) {
             scaleY = zoom
             rotationZ = (if (happy) 1f else -1f) * (9f * arc - 14f * (1f - rise))
             translationX = (if (happy) 12.dp else (-12).dp).toPx() * arc
-            translationY = (if (tv) 24.dp else 68.dp).toPx() * (0.40f - rise - leave * leave)
+            translationY = (if (compact) 5.dp else if (tv) 24.dp else 68.dp).toPx() * (0.40f - rise - leave * leave)
         }.drawWithCache {
             // Gloss, warm reflected light and a darker lower edge model the sphere.
             val sphere = Brush.radialGradient(
