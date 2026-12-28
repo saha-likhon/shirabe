@@ -21,6 +21,14 @@ import kotlinx.coroutines.flow.collectLatest
 import app.bbmplay.data.Look
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -134,9 +142,11 @@ fun main(args: Array<String>) {
         // A fault in one picture must never end the music: it is written down, and the window is drawn anew from the start page.
         val guard = remember { WindowExceptionHandlerFactory { w -> WindowExceptionHandler { e -> fault(desk, e); val now = System.currentTimeMillis(); falls.addLast(now); while (falls.isNotEmpty() && now - falls.first() > 20_000) falls.removeFirst(); if (falls.size > 4) { app.library.save(); kotlin.system.exitProcess(1) }; app.nav.studio = 0; app.light = true; app.nav.fresh(); life++ } } }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides guard) { key(life) {
-            Window({ leave { if ((playing || small) && (isTraySupported || small)) shown = false else quit() } }, st, shown, title, Mark, onKeyEvent = { app.nav.keys?.invoke(it) == true }) {
+            val closeWindow: () -> Unit = { leave { if ((playing || small) && (isTraySupported || small)) shown = false else quit() } }
+        val custom = remember { life == 0 && System.getenv("ONEWAVE_NATIVE_FRAME") != "1" && !System.getProperty("os.name").startsWith("Mac") }
+        Window(closeWindow, st, shown, title, Mark, undecorated = custom, onKeyEvent = { app.nav.keys?.invoke(it) == true }) {
                 val look by remember { app.library.data.map { it.settings.look }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings.look); val night = when (look) { Look.System -> androidx.compose.foundation.isSystemInDarkTheme(); Look.Light -> false; else -> true }
-                LaunchedEffect(night) { bar(window, night) }
+                if (!custom) LaunchedEffect(night) { bar(window, night) }
                 LaunchedEffect(Unit) {
                     if (starting != null) {
                         repeat(3) { withFrameNanos { } }
@@ -146,7 +156,12 @@ fun main(args: Array<String>) {
                 LaunchedEffect(Unit) { desk.window = window; MediaKeys.raise = { front() }; MediaKeys.quit = { quit() }; if (life == 0 && ends == 0) MediaKeys.panel(app, window); window.minimumSize = java.awt.Dimension(420, 560); while (true) { val t = withContext(Dispatchers.IO) { if (word.exists()) runCatching { word.readText() }.getOrDefault("").also { word.delete() } else null }; if (t != null) { front(); if (t.isNotBlank() && t != "show") app.link(t) }; delay(700) } }
                 // As on a phone: where pictures keep coming too late while the player is open, only what lies behind is painted more simply.
                 LaunchedEffect(Unit) { snapshotFlow { shown && app.nav.open && playing && !st.isMinimized }.collectLatest { on -> if (on && !app.light) { delay(1500); var last = withFrameNanos { it }; var n = 0; var late = 0; while (!app.light) withFrameNanos { t -> n++; if (t - last > 34_000_000) late++; last = t; if (n >= 180) { if (late >= 45) app.light = true; n = 0; late = 0 } } } } }
-                CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides (shown && !st.isMinimized)) { BbmApp(app) }
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalPlatformPrefetchScheduler provides Ahead, LocalAwake provides (shown && !st.isMinimized)) {
+                Column(Modifier.fillMaxSize()) {
+                    if (custom && st.placement != WindowPlacement.Fullscreen) WaveTitle(st, title, night, closeWindow)
+                    Box(Modifier.fillMaxWidth().weight(1f)) { BbmApp(app) }
+                }
+            }
                 if (System.getenv("BBMPLAY_TRY") != null) LaunchedEffect(Unit) { pace(File(desk.dir, "pace.txt"), window, app) }
             }
             if (small) Floating(app, title, { small = false; if (!shown && !isTraySupported) front() }) { front(); if (q.current != null) app.nav.show() } } }
@@ -197,3 +212,56 @@ private fun keys(app: Bbm, e: KeyEvent, close: () -> Unit, large: () -> Unit): B
 /** The title bar of Windows 10 and 11, light or dark like the page. */
 private fun bar(w: java.awt.Window, night: Boolean) { if (!Desk.windows) return
     runCatching { val on = com.sun.jna.ptr.IntByReference(if (night) 1 else 0); val h = com.sun.jna.platform.win32.WinDef.HWND(com.sun.jna.Native.getComponentPointer(w)); com.sun.jna.NativeLibrary.getInstance("dwmapi").getFunction("DwmSetWindowAttribute").invokeInt(arrayOf(h, 20, on.pointer, 4)) } }
+
+@Composable
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+private fun WindowScope.WaveTitle(state: WindowState, title: String, dark: Boolean, close: () -> Unit) {
+    val enlarged = state.placement == WindowPlacement.Maximized
+    val toggle = { state.placement = if (state.placement == WindowPlacement.Maximized)
+        WindowPlacement.Floating else WindowPlacement.Maximized }
+    val ink = if (dark) Color(0xFFECEAF1) else Color(0xFF2B2931)
+    Column(Modifier.background(if (dark) Color(0xFF1C1B20) else Color(0xFFF7F6FA))) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            WindowLight("Close", Color(0xFFFF605C), "×", close)
+            WindowLight("Minimise", Color(0xFFFFBD44), "−") { state.isMinimized = true }
+            WindowLight(if (enlarged) "Restore" else "Maximise", Color(0xFF31C850),
+                if (enlarged) "↙" else "↗", toggle)
+            WindowDraggableArea(Modifier.weight(1f).fillMaxHeight()) {
+                Box(Modifier.fillMaxSize().pointerInput(state) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (down.type == PointerType.Mouse &&
+                            (currentEvent.awtEventOrNull as? java.awt.event.MouseEvent)?.let {
+                                it.button == java.awt.event.MouseEvent.BUTTON1 && it.clickCount == 2
+                            } == true) toggle()
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    BasicText(title, style = TextStyle(color = ink, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(96.dp))
+        }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(ink.copy(alpha = .09f)))
+    }
+}
+
+@Composable
+private fun WindowLight(label: String, tint: Color, symbol: String, action: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hover by source.collectIsHoveredAsState()
+    val focused by source.collectIsFocusedAsState()
+    val pressed by source.collectIsPressedAsState()
+    Box(Modifier.size(32.dp).semantics { contentDescription = label }
+        .clickable(source, indication = null, role = Role.Button, onClick = action),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (focused) 19.dp else 16.dp)
+            .background(if (pressed) tint.copy(alpha = .65f) else tint, CircleShape)
+            .border(1.dp, Color.Black.copy(alpha = .15f), CircleShape),
+            contentAlignment = Alignment.Center) {
+            BasicText(symbol, style = TextStyle(fontSize = 12.sp, lineHeight = 13.sp,
+                fontWeight = FontWeight.Bold, color = Color.Black.copy(alpha = if (hover || focused) .95f else .64f)))
+        }
+    }
+}
