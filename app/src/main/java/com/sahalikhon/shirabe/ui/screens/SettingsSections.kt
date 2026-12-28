@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,6 +79,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.R
@@ -671,7 +675,7 @@ private fun UpdatesSection(vm: AppViewModel, prefs: Settings.Prefs) {
         onCheckedChange = { v -> vm.updateSettings { it.setAutoUpdateCheck(v) } },
     )
     Spacer(Modifier.height(8.dp))
-    SettingsBodyText(stringResource(R.string.current_version, "1.0.0"))
+    SettingsBodyText(stringResource(R.string.current_version, "1.1.0"))
     Spacer(Modifier.height(4.dp))
     SettingsBodyText(
         if (prefs.lastUpdateCheckMs > 0L) {
@@ -725,7 +729,7 @@ private fun AboutSection() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            stringResource(R.string.about_version, "1.0.0"),
+            stringResource(R.string.about_version, "1.1.0"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -927,6 +931,69 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         checked = prefs.wifiOnlyDownloads,
         onCheckedChange = { v -> vm.updateSettings { it.setWifiOnly(v) } },
     )
+    SettingsSwitchRow(
+        title = stringResource(R.string.sponsorblock),
+        description = stringResource(R.string.sponsorblock_desc),
+        checked = prefs.sponsorBlockEnabled,
+        onCheckedChange = { v -> vm.updateSettings { it.setSponsorBlock(v) } },
+    )
+    SettingsSwitchRow(
+        title = stringResource(R.string.backup_stream),
+        description = stringResource(R.string.backup_stream_desc),
+        checked = prefs.jioSaavnFallback,
+        onCheckedChange = { v -> vm.updateSettings { it.setJioSaavnFallback(v) } },
+    )
+
+    var crossfadeSec by remember(prefs.crossfadeSec) {
+        mutableFloatStateOf(prefs.crossfadeSec.toFloat())
+    }
+    SettingsLabel(
+        stringResource(
+            R.string.crossfade_label,
+            if (crossfadeSec.toInt() == 0) {
+                stringResource(R.string.crossfade_off)
+            } else {
+                "${crossfadeSec.toInt()}s"
+            },
+        ),
+    )
+    Slider(
+        value = crossfadeSec,
+        onValueChange = { crossfadeSec = it },
+        onValueChangeFinished = {
+            vm.updateSettings { it.setCrossfadeSec(crossfadeSec.toInt()) }
+        },
+        valueRange = 0f..12f,
+        steps = 11,
+    )
+    SettingsBodyText(stringResource(R.string.crossfade_desc))
+
+    // Last.fm key: saved debounced while typing, and immediately on
+    // the keyboard Done action. Local state re-seeds from prefs, so
+    // the stored (trimmed) value is what stays on screen.
+    var lastFmKey by remember(prefs.lastFmApiKey) { mutableStateOf(prefs.lastFmApiKey) }
+    LaunchedEffect(lastFmKey) {
+        if (lastFmKey.trim() != prefs.lastFmApiKey) {
+            delay(800)
+            vm.updateSettings { it.setLastFmApiKey(lastFmKey.trim()) }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    OutlinedTextField(
+        value = lastFmKey,
+        onValueChange = { lastFmKey = it },
+        label = { Text(stringResource(R.string.lastfm_key)) },
+        supportingText = { Text(stringResource(R.string.lastfm_key_desc)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                vm.updateSettings { it.setLastFmApiKey(lastFmKey.trim()) }
+            },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+
     Spacer(Modifier.height(8.dp))
     OutlinedButton(onClick = { vm.go(Screen.Equalizer) }) {
         Text(stringResource(R.string.equalizer))

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -97,8 +99,11 @@ fun NowPlayingScreen(vm: AppViewModel) {
     val reverse by vm.reverse.collectAsState()
     val sleepMinutes by vm.sleepMinutes.collectAsState()
     val prefs by vm.prefs.collectAsState()
+    val similarSongs by vm.similarSongs.collectAsState()
+    val similarLoading by vm.similarLoading.collectAsState()
 
     var showQueue by remember { mutableStateOf(false) }
+    var showSimilar by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
     var overflowMenu by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -234,6 +239,72 @@ fun NowPlayingScreen(vm: AppViewModel) {
                     )
                 }
             }
+        } else if (showSimilar) {
+            // Same slot as the queue (fixed layout): artwork returns
+            // when the chip is toggled off or a song is picked.
+            Text(
+                stringResource(R.string.more_like_this),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            LazyColumn(Modifier.weight(1f)) {
+                if (similarLoading) {
+                    item {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp))
+                            Text(
+                                stringResource(R.string.finding_similar),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else if (similarSongs.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.no_similar_songs),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+                items(similarSongs, key = { it.id }) { item ->
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            showSimilar = false
+                            vm.playSong(item)
+                        },
+                        leadingContent = {
+                            AsyncImage(
+                                model = item.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                item.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
+                            Text(item.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                    )
+                }
+            }
         } else {
             Column(
                 Modifier
@@ -353,8 +424,24 @@ fun NowPlayingScreen(vm: AppViewModel) {
             ) {
                 FilterChip(
                     selected = showQueue,
-                    onClick = { showQueue = !showQueue },
+                    onClick = {
+                        showQueue = !showQueue
+                        if (showQueue) showSimilar = false
+                    },
                     label = { Text(stringResource(R.string.up_next, queue.size)) },
+                )
+                FilterChip(
+                    selected = showSimilar,
+                    onClick = {
+                        if (showSimilar) {
+                            showSimilar = false
+                        } else {
+                            showSimilar = true
+                            showQueue = false
+                            vm.loadSimilar()
+                        }
+                    },
+                    label = { Text(stringResource(R.string.more_like_this)) },
                 )
                 AssistChip(
                     onClick = { vm.seekBy(-10_000L) },

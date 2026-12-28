@@ -68,6 +68,10 @@ class Settings(private val context: Context) {
         val musicSourceChoice: MusicSourceChoice = MusicSourceChoice.UNDECIDED,
         val onboardingFolderUri: String = "",
         val visitorData: String = "",
+        val sponsorBlockEnabled: Boolean = true,
+        val jioSaavnFallback: Boolean = true,
+        val crossfadeSec: Int = 0, // 0..12, 0 = off
+        val lastFmApiKey: String = "",
     )
 
     private object Keys {
@@ -103,6 +107,10 @@ class Settings(private val context: Context) {
         val musicSourceChoice = stringPreferencesKey("music_source_choice")
         val onboardingFolderUri = stringPreferencesKey("onboarding_folder_uri")
         val visitorData = stringPreferencesKey("yt_visitor_data")
+        val sponsorBlockEnabled = booleanPreferencesKey("sponsorblock_enabled")
+        val jioSaavnFallback = booleanPreferencesKey("jiosaavn_fallback")
+        val crossfadeSec = intPreferencesKey("crossfade_sec")
+        val lastFmApiKey = stringPreferencesKey("lastfm_api_key")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -143,6 +151,10 @@ class Settings(private val context: Context) {
             }.getOrDefault(MusicSourceChoice.UNDECIDED),
             onboardingFolderUri = p[Keys.onboardingFolderUri] ?: "",
             visitorData = p[Keys.visitorData] ?: "",
+            sponsorBlockEnabled = p[Keys.sponsorBlockEnabled] ?: true,
+            jioSaavnFallback = p[Keys.jioSaavnFallback] ?: true,
+            crossfadeSec = (p[Keys.crossfadeSec] ?: 0).coerceIn(0, 12),
+            lastFmApiKey = p[Keys.lastFmApiKey] ?: "",
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -188,6 +200,10 @@ class Settings(private val context: Context) {
         edit { it[Keys.musicSourceChoice] = v.name }
     suspend fun setOnboardingFolderUri(v: String) = edit { it[Keys.onboardingFolderUri] = v }
     suspend fun setVisitorData(v: String) = edit { it[Keys.visitorData] = v }
+    suspend fun setSponsorBlock(v: Boolean) = edit { it[Keys.sponsorBlockEnabled] = v }
+    suspend fun setJioSaavnFallback(v: Boolean) = edit { it[Keys.jioSaavnFallback] = v }
+    suspend fun setCrossfadeSec(v: Int) = edit { it[Keys.crossfadeSec] = v.coerceIn(0, 12) }
+    suspend fun setLastFmApiKey(v: String) = edit { it[Keys.lastFmApiKey] = v.trim() }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

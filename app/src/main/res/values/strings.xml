@@ -172,4 +172,16 @@
     <string name="library_greeting_sub">Songs are waiting for you.</string>
     <string name="saved_albums">Saved albums</string>
     <string name="followed_artists">Followed artists</string>
+    <string name="sponsorblock">Skip sponsor segments</string>
+    <string name="sponsorblock_desc">Auto-skip intros, outros and non-music parts (SponsorBlock)</string>
+    <string name="backup_stream">Backup stream source</string>
+    <string name="backup_stream_desc">Play from JioSaavn when YouTube stream fails</string>
+    <string name="crossfade_label">Crossfade: %1$s</string>
+    <string name="crossfade_off">Off</string>
+    <string name="crossfade_desc">Best-effort fade between songs. May not apply to every track change.</string>
+    <string name="lastfm_key">Last.fm API key (optional)</string>
+    <string name="lastfm_key_desc">For More like this suggestions</string>
+    <string name="more_like_this">More like this</string>
+    <string name="finding_similar">Finding similar songs…</string>
+    <string name="no_similar_songs">No similar songs found.</string>
 </resources>

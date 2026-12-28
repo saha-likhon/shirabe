@@ -134,3 +134,9 @@ behaviour. Where Hibiki also lacks a feature, that is said plainly.
 4. All other basic/missing Hibiki features.
 Later: Android Auto, modules, F-Droid.
 After each group: push, keep CI green, update this file.
+
+## v1.1.0 additions (2026-12-28, static only)
+Lyrics multi-source + karaoke, SponsorBlock skip, JioSaavn fallback,
+download FGS + pending resume + no-splice meta, crossfade (fade
+dip, default off), More like this (Last.fm user key / ListenBrainz).
+Radio explicitly rejected by owner - not added.
