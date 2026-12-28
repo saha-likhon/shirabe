@@ -57,86 +57,126 @@
 }
 </script>
 <style>
-:root{--bg:#10110f;--surface:#20221e;--surface2:#161814;--lime:#d7fa77;--on-lime:#171f0b;--text:#f4f5ef;--muted:#adb0a7;--border:#30332b}
+:root{--bg:#10110f;--surface:#20221e;--surface2:#161814;--lime:#d7fa77;--on-lime:#171f0b;--text:#f4f5ef;--muted:#adb0a7;--border:#30332b;--wave:#454c38}
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;line-height:1.65}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;line-height:1.65;overflow-x:hidden}
 h1,h2,h3{font-family:'Plus Jakarta Sans','Inter',sans-serif;letter-spacing:-.02em}
 a{color:var(--lime)}
-.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
-nav{position:sticky;top:0;z-index:10;background:rgba(22,24,20,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-nav .wrap{display:flex;align-items:center;gap:24px;padding-top:12px;padding-bottom:12px}
+.wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:50;background:rgba(22,24,20,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+nav .wrap{display:flex;align-items:center;gap:30px;padding-top:13px;padding-bottom:13px}
 nav .brand{display:flex;align-items:center;gap:10px;font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:19px;color:var(--text);text-decoration:none;margin-right:auto}
-nav .brand img{width:34px;height:34px;border-radius:9px}
-nav a.link{color:var(--muted);text-decoration:none;font-weight:600;font-size:15px}
-nav a.link:hover{color:var(--lime)}
-nav .cta{background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;padding:8px 18px;border-radius:999px;font-size:15px}
-header{padding:84px 0 30px;text-align:center;background:radial-gradient(ellipse 70% 55% at 50% 0%,rgba(215,250,119,.13),transparent)}
-header img.icon{width:136px;height:136px;border-radius:30px;box-shadow:0 16px 48px rgba(215,250,119,.20)}
-h1{font-size:64px;font-weight:800;letter-spacing:-2.5px;margin:22px 0 4px}
-.jp{color:var(--lime);font-weight:600}
-.tag{color:var(--muted);font-size:20px;max-width:620px;margin:10px auto 0}
-.btn{display:inline-block;margin:30px 7px 0;padding:15px 34px;border-radius:999px;background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;font-size:17px}
-.btn.ghost{background:transparent;color:var(--lime);border:1.5px solid var(--lime)}
-.badges{margin-top:22px;display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
-.badges span{border:1px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:999px;padding:5px 14px;font-size:13.5px;font-weight:600}
-section{padding:56px 0}
-h2{font-size:34px;font-weight:800;text-align:center;margin-bottom:10px}
-.sub{color:var(--muted);text-align:center;max-width:600px;margin:0 auto 32px}
-.shots{display:flex;gap:18px;overflow-x:auto;padding:10px 4px 22px;scroll-snap-type:x mandatory}
-figure{flex:0 0 auto;scroll-snap-align:center;text-align:center}
-figure img{width:238px;border-radius:20px;display:block}
-figcaption{color:var(--muted);font-size:14px;font-weight:600;margin-top:10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px}
-.card h3{color:var(--lime);margin-bottom:8px;font-size:18px}
+nav .brand img{width:34px;height:34px;border-radius:50%;border:1px solid var(--border)}
+nav a.link{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+nav a.link:hover{color:var(--text)}
+nav .cta{background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;padding:9px 20px;border-radius:999px;font-size:15px}
+.hero{position:relative;padding:88px 0 0;background:radial-gradient(ellipse 55% 60% at 78% 42%,rgba(215,250,119,.10),transparent 70%)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+.eyebrow{font-size:15px;color:var(--muted);margin-bottom:20px}
+.eyebrow .jp{color:var(--lime);font-weight:600}
+h1{font-size:clamp(52px,7.2vw,88px);font-weight:800;line-height:1.04;letter-spacing:-.035em}
+h1 .lime{color:var(--lime);display:block}
+.tag{color:var(--muted);font-size:19px;max-width:480px;margin:26px 0 34px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:15px 30px;border-radius:999px;background:var(--lime);color:var(--on-lime);font-weight:700;text-decoration:none;font-size:16.5px}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border);margin-left:12px}
+.btn.ghost:hover{border-color:var(--lime);color:var(--lime)}
+.badges{margin-top:30px;display:flex;gap:9px;flex-wrap:wrap}
+.badges span{border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:5px 15px;font-size:13.5px;font-weight:500}
+.phones{position:relative;height:560px}
+.phones img{position:absolute;width:248px;border-radius:26px;border:1px solid rgba(215,250,119,.35);box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 60px rgba(215,250,119,.12)}
+.phones .p-left{left:0;top:64px;transform:rotate(-7deg);opacity:.92}
+.phones .p-right{right:0;top:64px;transform:rotate(7deg);opacity:.92}
+.phones .p-center{left:50%;top:0;transform:translateX(-50%);z-index:2;width:262px}
+.wave{display:flex;align-items:flex-end;gap:5px;height:52px;margin:70px auto 0;max-width:1140px;padding:0 24px;border-bottom:1px solid var(--border);overflow:hidden}
+.wave i{flex:1;background:var(--wave);border-radius:99px 99px 0 0;min-width:5px}
+section{padding:76px 0}
+h2{font-size:clamp(32px,4.4vw,46px);font-weight:800;letter-spacing:-.03em;margin-bottom:12px}
+.sub{color:var(--muted);font-size:17px;margin-bottom:38px;max-width:620px}
+.shots{display:flex;gap:20px;overflow-x:auto;padding:8px 2px 24px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+figure{flex:0 0 auto;scroll-snap-align:start}
+figure img{width:248px;border-radius:22px;display:block;border:1px solid var(--border)}
+figcaption{color:var(--muted);font-size:14px;font-weight:600;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface2);border:1px solid var(--border);border-radius:18px;padding:28px}
+.card h3{margin-bottom:9px;font-size:19px}
 .card p{color:var(--muted);font-size:15px}
-.why{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:38px}
-.why p{color:var(--muted);max-width:760px;margin:0 auto 14px;text-align:center;font-size:16.5px}
+.why{background:var(--surface2);border:1px solid var(--border);border-radius:24px;padding:52px 44px;background-image:radial-gradient(ellipse 60% 90% at 50% 0%,rgba(215,250,119,.08),transparent)}
+.why h2,.why p{text-align:center}
+.why p{color:var(--muted);max-width:720px;margin:0 auto 14px;font-size:17px}
 .why p strong{color:var(--text)}
-.steps{max-width:640px;margin:26px auto 0;color:var(--muted)}
-.steps li{margin-bottom:10px;margin-left:20px}
 .center{text-align:center}
-details{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-bottom:12px;max-width:800px;margin-left:auto;margin-right:auto}
-summary{font-weight:700;cursor:pointer;font-size:16.5px}
-details p{color:var(--muted);margin-top:10px;font-size:15px}
-.about{text-align:center}
-.about p{color:var(--muted);max-width:640px;margin:0 auto 12px}
-footer{border-top:1px solid var(--border);padding:34px 0 46px;text-align:center;color:var(--muted);font-size:14px}
+.center .sub{margin-left:auto;margin-right:auto}
+.steps{max-width:620px;margin:34px auto 0;color:var(--muted);text-align:left}
+.steps li{margin:0 0 12px 22px}
+details{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:19px 24px;margin:0 auto 12px;max-width:820px}
+summary{font-weight:600;cursor:pointer;font-size:16.5px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--lime);font-weight:700}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);margin-top:11px;font-size:15px}
+.about p{color:var(--muted);max-width:660px;font-size:17px;margin-bottom:14px}
+.about strong{color:var(--text)}
+footer{border-top:1px solid var(--border);padding:40px 0 52px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:14px 34px;align-items:center}
 footer a{text-decoration:none}
-@media(max-width:640px){h1{font-size:46px}nav a.link{display:none}figure img{width:200px}}
+footer .sp{flex:1}
+@media(max-width:900px){
+nav a.link{display:none}
+.hero{padding-top:56px}
+.hero .wrap{grid-template-columns:1fr}
+.phones{height:480px;max-width:440px;margin:10px auto 0;width:100%}
+.phones img{width:196px}
+.phones .p-center{width:212px}
+.btn.ghost{margin-left:8px}
+section{padding:56px 0}
+.why{padding:38px 24px}
+}
+@media(max-width:480px){
+.btn{display:flex;justify-content:center;margin:0 0 12px}
+.btn.ghost{margin-left:0}
+.phones{height:420px}
+.phones img{width:164px}
+.phones .p-center{width:180px}
+figure img{width:210px}
+}
 </style>
 </head>
 <body>
 <nav aria-label="Main">
 <div class="wrap">
 <a class="brand" href="#"><img src="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png" alt="Shirabe app icon">Shirabe</a>
-<a class="link" href="#screenshots">Screenshots</a>
 <a class="link" href="#features">Features</a>
-<a class="link" href="#download">Download</a>
+<a class="link" href="#screenshots">Screenshots</a>
 <a class="link" href="#faq">FAQ</a>
-<a class="link" href="#about">About</a>
-<a class="cta" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download</a>
+<a class="link" href="#download">Download</a>
+<a class="cta" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">↓&nbsp; Download</a>
 </div>
 </nav>
 
-<header>
+<header class="hero">
 <div class="wrap">
-<img class="icon" src="https://raw.githubusercontent.com/saha-likhon/shirabe/main/app/src/main/res/drawable-nodpi/shirabe_icon.png" alt="Shirabe — free Android music player app icon">
-<h1>Shirabe</h1>
-<p class="jp">しらべ — “melody / tune”</p>
-<p class="tag">Your melody, your way. A free, open-source Android music player — stream online, play the songs already on your phone, shape the sound. No ads, no tracking.</p>
-<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download v1.0.0 APK</a>
-<a class="btn ghost" href="https://github.com/saha-likhon/shirabe">View on GitHub</a>
-<div class="badges"><span>Android 8.0 – 16</span><span>26 MB</span><span>GPL-3.0</span><span>No ads</span><span>No tracking</span></div>
+<div>
+<p class="eyebrow"><span class="jp">しらべ</span> · Japanese for “melody”</p>
+<h1>Your melody,<span class="lime">your way.</span></h1>
+<p class="tag">A free, open-source music player for Android. Stream online or play the songs on your phone, with no ads and no tracking.</p>
+<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">↓&nbsp; Download v1.0.0 APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe">GitHub</a>
+<div class="badges"><span>Android 8.0–16</span><span>26 MB</span><span>GPL-3.0</span><span>No ads</span></div>
 </div>
+<div class="phones" aria-hidden="true">
+<img class="p-left" src="screenshots/library.png" alt="">
+<img class="p-center" src="screenshots/online.png" alt="">
+<img class="p-right" src="screenshots/equalizer.png" alt="">
+</div>
+</div>
+<div class="wave" aria-hidden="true"><i style="height:14px"></i><i style="height:28px"></i><i style="height:39px"></i><i style="height:43px"></i><i style="height:38px"></i><i style="height:25px"></i><i style="height:18px"></i><i style="height:32px"></i><i style="height:39px"></i><i style="height:38px"></i><i style="height:29px"></i><i style="height:18px"></i><i style="height:19px"></i><i style="height:23px"></i><i style="height:23px"></i><i style="height:19px"></i><i style="height:15px"></i><i style="height:14px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:27px"></i><i style="height:28px"></i><i style="height:22px"></i><i style="height:15px"></i><i style="height:28px"></i><i style="height:38px"></i><i style="height:41px"></i><i style="height:36px"></i><i style="height:23px"></i><i style="height:21px"></i><i style="height:34px"></i><i style="height:41px"></i><i style="height:39px"></i><i style="height:30px"></i><i style="height:17px"></i><i style="height:21px"></i><i style="height:27px"></i><i style="height:27px"></i><i style="height:22px"></i><i style="height:17px"></i><i style="height:14px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:23px"></i><i style="height:24px"></i><i style="height:20px"></i><i style="height:17px"></i><i style="height:28px"></i><i style="height:37px"></i><i style="height:39px"></i><i style="height:33px"></i><i style="height:20px"></i><i style="height:23px"></i><i style="height:37px"></i><i style="height:43px"></i><i style="height:40px"></i><i style="height:29px"></i><i style="height:15px"></i><i style="height:24px"></i><i style="height:31px"></i><i style="height:31px"></i><i style="height:26px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:15px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:20px"></i><i style="height:17px"></i><i style="height:17px"></i><i style="height:27px"></i><i style="height:35px"></i><i style="height:36px"></i><i style="height:30px"></i><i style="height:17px"></i><i style="height:25px"></i><i style="height:38px"></i><i style="height:43px"></i><i style="height:40px"></i><i style="height:28px"></i><i style="height:14px"></i><i style="height:27px"></i><i style="height:35px"></i><i style="height:34px"></i><i style="height:28px"></i><i style="height:19px"></i><i style="height:15px"></i><i style="height:19px"></i><i style="height:17px"></i><i style="height:14px"></i></div>
 </header>
 
 <main>
 <section id="screenshots">
 <div class="wrap">
-<h2>See Shirabe</h2>
-<p class="sub">Olive-black and lime, artwork-forward, in Light, Dark and AMOLED.</p>
+<h2>A closer listen.</h2>
+<p class="sub">Six screens from the app, shown in its light theme. Olive-black and lime, artwork-forward, in Light, Dark and AMOLED.</p>
 <div class="shots">
 <figure><img src="screenshots/online.png" alt="Shirabe Online home with recent songs and music shelves" loading="lazy"><figcaption>Online</figcaption></figure>
 <figure><img src="screenshots/library.png" alt="Shirabe Library with device songs and downloads" loading="lazy"><figcaption>Library</figcaption></figure>
@@ -177,9 +217,8 @@ footer a{text-decoration:none}
 <div class="wrap center">
 <h2>Download Shirabe</h2>
 <p class="sub">Version 1.0.0 · Android 8.0 to Android 16 · 26 MB</p>
-<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">Download shirabe-v1.0.0.apk</a>
-<a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/tag/v1.0.0">Release notes</a>
-<ol class="steps" style="text-align:left">
+<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.0.0/shirabe-v1.0.0.apk">↓&nbsp; Download shirabe-v1.0.0.apk</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/tag/v1.0.0">Release notes</a>
+<ol class="steps">
 <li>Download the APK above on your Android phone.</li>
 <li>Open it. If asked, allow installing from your browser or files app.</li>
 <li>Open Shirabe, read the short welcome, and choose where your songs come from — one folder, every song on your phone, or skip and stream online.</li>
@@ -215,9 +254,12 @@ footer a{text-decoration:none}
 
 <footer>
 <div class="wrap">
-<p>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist and Hibiki (GPL-3.0).</p>
-<p style="margin-top:8px"><a href="https://github.com/saha-likhon/shirabe">GitHub</a> · <a href="https://github.com/saha-likhon/shirabe/releases">Releases</a> · <a href="https://t.me/saha807">Telegram</a></p>
-<p style="margin-top:8px">Shirabe is not affiliated with YouTube or Google.</p>
+<span>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist and Hibiki (GPL-3.0).</span>
+<span class="sp"></span>
+<a href="https://github.com/saha-likhon/shirabe">GitHub</a>
+<a href="https://github.com/saha-likhon/shirabe/releases">Releases</a>
+<a href="https://t.me/saha807">Telegram</a>
+<span style="width:100%">Shirabe is not affiliated with YouTube or Google.</span>
 </div>
 </footer>
 </body>
