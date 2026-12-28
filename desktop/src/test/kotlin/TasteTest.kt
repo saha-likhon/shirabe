@@ -33,7 +33,8 @@ class TasteTest {
     /** Moving on by hand used to lose what had been heard. */
     @Test fun movingOnByHandIsNoticed() = runBlocking { val dir = File(System.getProperty("java.io.tmpdir"), "taste${System.nanoTime()}"); val s = CoroutineScope(coroutineContext + Job()); val lib = Library(dir, CoroutineScope(Dispatchers.IO)); delay(200)
         val e = object : Engine by Silent() { var t = 0L; override var listener: Engine.Listener? = null; var on = false; override val playing get() = on; override val waiting = false; override val positionMs get() = t; override fun load(p: Playable?, startMs: Long, play: Boolean) { t = startMs; on = play && p != null } }
-        val pl = Player(e, s, lib) { _, _ -> Stream("/x", "FLAC") }; pl.play(listOf(a, b, c).map { it.copy(source = Source.File) }); delay(3200); e.t = 3000; pl.next(); delay(100)
+        val pl = Player(e, s, lib) { _, _ -> Stream("/x", "FLAC") }; pl.play(listOf(a, b, c).map { it.copy(source = Source.File) }); // Simulate an advancing playhead so the player can distinguish listening from a stall.
+        repeat(6) { delay(500); e.t += 500 }; delay(200); pl.next(); delay(100)
         assertEquals(listOf(a.id), lib.data.value.passed.map { it.i }); assertTrue(lib.history.value.isEmpty()); s.cancel(); dir.deleteRecursively(); Unit }
     private class Silent : Engine { override var listener: Engine.Listener? = null; override val playing = false; override val waiting = false; override val positionMs = 0L; override val durationMs = 200_000L; override val bufferedMs = 0L; override val format: String? = null
         override fun load(p: Playable?, startMs: Long, play: Boolean) {}; override fun next(p: Playable?) {}; override fun play() {}; override fun pause() {}; override fun seek(ms: Long) {}; override fun volume(v: Float) {}; override fun level(track: Track, lufs: Double?) {}; override fun sound(s: SoundSettings) {}; override fun release() {} }
