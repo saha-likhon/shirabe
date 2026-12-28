@@ -160,10 +160,10 @@ object AudioEffects {
     }
 
     /**
-     * Live preamp gain -12..+12 dB. There is no dedicated preamp effect;
-     * it is folded into the [LoudnessEnhancer] target gain (see
-     * [applyGainLocked]), so a negative preamp alone cannot attenuate
-     * below the enhancer's 0 mB floor — it only offsets loudness gain.
+     * Live preamp gain -12..+12 dB. Positive gain folds into the
+     * [LoudnessEnhancer]; negative gain is real attenuation applied
+     * in the PCM chain ([PreampGain]), so -12 dB actually quiets
+     * the signal instead of hitting the enhancer's 0 mB floor.
      */
     @Synchronized
     fun setPreampDb(db: Float) {
@@ -239,12 +239,14 @@ object AudioEffects {
         }
     }
 
-    /** Combined preamp + loudness target gain, capped at +20 dB (2000 mB). */
+    /** Positive preamp + loudness target gain, capped +20 dB. */
     private fun combinedGainMb(): Int =
-        ((preampDb * 100).toInt() + loudnessStrength).coerceIn(0, 2000)
+        ((preampDb.coerceAtLeast(0f) * 100).toInt() + loudnessStrength)
+            .coerceIn(0, 2000)
 
     private fun applyGainLocked() {
         runCatching { loudnessEnhancer?.setTargetGain(combinedGainMb()) }
+        PreampGain.setDb(preampDb, masterEnabled)
     }
 
     private fun applyEnabledLocked() {
@@ -254,6 +256,8 @@ object AudioEffects {
         runCatching {
             loudnessEnhancer?.enabled = masterEnabled && combinedGainMb() > 0
         }
+        // EQ off = unity gain, whatever the slider says.
+        PreampGain.setDb(preampDb, masterEnabled)
     }
 
     private fun cacheCapabilitiesLocked() {

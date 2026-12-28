@@ -31,6 +31,9 @@ import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Similar
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.StatsSender
+import com.sahalikhon.shirabe.data.httpsOnlyUrl
+import com.sahalikhon.shirabe.BuildConfig
+import com.sahalikhon.shirabe.data.innertube.OfflineException
 import com.sahalikhon.shirabe.data.db.TopArtistRow
 import com.sahalikhon.shirabe.data.db.TopSongRow
 import com.sahalikhon.shirabe.data.UpdateCheck
@@ -98,6 +101,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val message: StateFlow<String?> = _message.asStateFlow()
     fun clearMessage() { _message.value = null }
     private fun showMessage(text: String) { _message.value = text }
+    /** Public message for screens (EQ import feedback etc.). */
+    fun notify(text: String) { showMessage(text) }
+
+    /** Stats toggle: turning off purges the queued unsent events. */
+    fun setAnonymousStats(enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                settings.setAnonymousStats(enabled)
+                if (!enabled) StatsSender(getApplication()).purgeQueue()
+            }
+        }
+    }
+
+    /** Reset install ID + purge queue recorded under the old ID. */
+    fun resetStatsInstallId() {
+        viewModelScope.launch {
+            runCatching { StatsSender(getApplication()).resetInstallId() }
+        }
+    }
 
     /**
      * runCatching also catches CancellationException, which must never
@@ -172,35 +194,76 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _artistPage = MutableStateFlow<ArtistPage?>(null)
     val artistPage: StateFlow<ArtistPage?> = _artistPage.asStateFlow()
 
-    fun loadHome() {
-        viewModelScope.launch {
+    // Per-screen loading/error: one screen's spinner or failure must
+    // never appear on (or clear) another screen.
+    private val _homeError = MutableStateFlow<String?>(null)
+    val homeError: StateFlow<String?> = _homeError.asStateFlow()
+    private val _searchLoading = MutableStateFlow(false)
+    val searchLoading: StateFlow<Boolean> = _searchLoading.asStateFlow()
+    private val _searchError = MutableStateFlow<String?>(null)
+    val searchError: StateFlow<String?> = _searchError.asStateFlow()
+    /** Query the current results belong to (empty-state labelling). */
+    private val _searchedQuery = MutableStateFlow("")
+    val searchedQuery: StateFlow<String> = _searchedQuery.asStateFlow()
+    private val _albumLoading = MutableStateFlow(false)
+    val albumLoading: StateFlow<Boolean> = _albumLoading.asStateFlow()
+    private val _albumError = MutableStateFlow<String?>(null)
+    val albumError: StateFlow<String?> = _albumError.asStateFlow()
+    private val _artistLoading = MutableStateFlow(false)
+    val artistLoading: StateFlow<Boolean> = _artistLoading.asStateFlow()
+    private val _artistError = MutableStateFlow<String?>(null)
+    val artistError: StateFlow<String?> = _artistError.asStateFlow()
+
+    private fun loadErrorMessage(error: Throwable, what: String): String =
+        if (error is OfflineException) {
+            "You're offline — check your connection and retry"
+        } else {
+            "Could not load $what: ${error.message}"
+        }
+
+    private var homeJob: Job? = null
+    private var homeGeneration = 0
+
+    /** Guarded: a second call while one is running is a no-op
+     *  (refresh button / sign-in / init cannot stack loads), and a
+     *  superseded load never writes state. */
+    fun loadHome(force: Boolean = false) {
+        if (homeJob?.isActive == true && !force) return
+        homeJob?.cancel()
+        val generation = ++homeGeneration
+        homeJob = viewModelScope.launch {
             _homeLoading.value = true
             // Cached shelves first: instant render, no empty-state flash.
             if (_homeShelves.value.isEmpty()) {
-                val cached = runCatching { repo.homeCache.load() }.getOrDefault(emptyList())
+                val cached = runCatching { repo.homeCache.load() }
+                    .getOrDefault(emptyList())
+                if (generation != homeGeneration) return@launch
                 if (cached.isNotEmpty()) {
                     _homeShelves.value = cached
                     cache(cached.flatMap { it.songs })
                 }
             }
-            runCatching { innerTube.home() }
+            val result = runCatching { innerTube.home() }
+            if (generation != homeGeneration || !isActive) return@launch
+            result
                 .onSuccess { shelves ->
                     if (shelves.isNotEmpty()) {
                         _homeShelves.value = shelves
                         cache(shelves.flatMap { it.songs })
-                        _error.value = null
+                        _homeError.value = null
                         launch { repo.homeCache.save(shelves) }
                     } else if (_homeShelves.value.isEmpty()) {
-                        _error.value = "Could not load home"
+                        _homeError.value = "Nothing here yet — pull refresh " +
+                            "or check your connection"
                     }
                 }
                 .onFailureNotCancelled {
                     // Keep showing cache; only error when there is nothing.
                     if (_homeShelves.value.isEmpty()) {
-                        _error.value = "Could not load home: ${it.message}"
+                        _homeError.value = loadErrorMessage(it, "home")
                     }
                 }
-            _homeLoading.value = false
+            if (generation == homeGeneration) _homeLoading.value = false
         }
     }
 
@@ -209,32 +272,60 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var albumJob: Job? = null
     private var artistJob: Job? = null
     private var lyricsJob: Job? = null
+    private var searchGeneration = 0
+    private var albumGeneration = 0
+    private var artistGeneration = 0
 
     fun search(query: String) {
         if (query.isBlank()) return
         suggestJob?.cancel()
         _suggestions.value = emptyList()
         searchJob?.cancel()
+        val generation = ++searchGeneration
+        _searchedQuery.value = query.trim()
         searchJob = viewModelScope.launch {
-            _loading.value = true
-            _error.value = null
-            _suggestions.value = emptyList()
+            _searchLoading.value = true
+            _searchError.value = null
             val result = runCatching { innerTube.search(query.trim()) }
-            if (!isActive) return@launch // superseded by a newer search
+            if (generation != searchGeneration || !isActive) return@launch
             result
-                .onSuccess { _searchResults.value = it; _error.value = null }
-                .onFailureNotCancelled { _error.value = "Search failed: ${it.message}" }
-            _loading.value = false
+                .onSuccess {
+                    _searchResults.value = it
+                    _searchError.value = null
+                }
+                .onFailureNotCancelled {
+                    _searchError.value = if (it is OfflineException) {
+                        "You're offline — check your connection and retry"
+                    } else {
+                        "Search failed: ${it.message}"
+                    }
+                }
+            if (generation == searchGeneration) _searchLoading.value = false
         }
+    }
+
+    /** Clear button: results, suggestions and error all go. */
+    fun clearSearch() {
+        searchJob?.cancel()
+        suggestJob?.cancel()
+        searchGeneration++
+        _searchResults.value = SearchResults()
+        _suggestions.value = emptyList()
+        _searchError.value = null
+        _searchedQuery.value = ""
+        _searchLoading.value = false
     }
 
     fun suggest(query: String) {
         if (query.isBlank()) {
+            suggestJob?.cancel()
             _suggestions.value = emptyList()
             return
         }
         suggestJob?.cancel()
         suggestJob = viewModelScope.launch {
+            // Debounce: one request per pause in typing, not per key.
+            delay(300)
             val result = runCatching { innerTube.suggestions(query) }
             if (!isActive) return@launch
             result.onSuccess { _suggestions.value = it }
@@ -243,33 +334,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openAlbum(id: String, navigate: Boolean = true) {
         _albumPage.value = null
-        _error.value = null
+        _albumError.value = null
         if (navigate) go(Screen.AlbumDetail(id))
         albumJob?.cancel()
+        val generation = ++albumGeneration
         albumJob = viewModelScope.launch {
-            _loading.value = true
+            _albumLoading.value = true
             val result = runCatching { innerTube.album(id) }
-            if (!isActive) return@launch
+            if (generation != albumGeneration || !isActive) return@launch
             result
                 .onSuccess { _albumPage.value = it }
-                .onFailureNotCancelled { _error.value = "Could not load album: ${it.message}" }
-            _loading.value = false
+                .onFailureNotCancelled {
+                    _albumError.value = loadErrorMessage(it, "album")
+                }
+            if (generation == albumGeneration) _albumLoading.value = false
         }
     }
 
     fun openArtist(id: String, navigate: Boolean = true) {
         _artistPage.value = null
-        _error.value = null
+        _artistError.value = null
         if (navigate) go(Screen.ArtistDetail(id))
         artistJob?.cancel()
+        val generation = ++artistGeneration
         artistJob = viewModelScope.launch {
-            _loading.value = true
+            _artistLoading.value = true
             val result = runCatching { innerTube.artist(id) }
-            if (!isActive) return@launch
+            if (generation != artistGeneration || !isActive) return@launch
             result
                 .onSuccess { _artistPage.value = it }
-                .onFailureNotCancelled { _error.value = "Could not load artist: ${it.message}" }
-            _loading.value = false
+                .onFailureNotCancelled {
+                    _artistError.value = loadErrorMessage(it, "artist")
+                }
+            if (generation == artistGeneration) _artistLoading.value = false
         }
     }
 
@@ -507,10 +604,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val errorAttemptsBySong = mutableMapOf<String, Int>()
     private val lastClientBySong = mutableMapOf<String, String>()
 
+    private var errorMessageJob: Job? = null
+    private var lastRecordedSongId: String? = null
+    private var lastRecordedAtMs: Long = 0L
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
+                // Service-side recovery worked: no error message.
+                errorMessageJob?.cancel()
                 _currentSong.value?.id?.let {
                     failedClientsBySong.remove(it)
                     errorAttemptsBySong.remove(it)
@@ -519,9 +622,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val previousId = _currentSong.value?.id
             syncFromPlayer()
             val song = _currentSong.value
-            if (song != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+            // Record each play exactly once. A playlist rebuild of
+            // the same song (queue fill, error-recovery swap, video
+            // toggle) is not a new play; a rebuild landing on a
+            // different song (tap-to-play) is. The time guard covers
+            // duplicate transitions for the same start.
+            val now = System.currentTimeMillis()
+            val isNewPlay = song != null && (
+                reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED ||
+                    song.id != previousId
+                ) && !(song.id == lastRecordedSongId &&
+                now - lastRecordedAtMs < 2_000L &&
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+            if (song != null && isNewPlay) {
+                lastRecordedSongId = song.id
+                lastRecordedAtMs = now
                 viewModelScope.launch { runCatching { repo.recordPlay(song) } }
             }
             _lyrics.value = null
@@ -540,14 +658,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            // A resolved URL the player rejects (403/expired/format):
-            // invalidate the cache and re-resolve through a different
-            // InnerTube client, up to two automatic retries, before
-            // showing the user anything. The final message carries the
-            // real reason (HTTP code + clients tried), never a bare
-            // "Source error".
+            // Recovery itself lives in PlaybackService (it must work
+            // with the UI gone, with its own time-based retry cap).
+            // Here we only surface a message if playback has not
+            // recovered within a few seconds.
             val song = _currentSong.value
-            val c = controller
             val httpCode = generateSequence(error.cause) { it.cause }
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
                 .firstOrNull()?.responseCode
@@ -555,47 +670,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 append(error.errorCodeName)
                 if (httpCode != null) append(" HTTP ").append(httpCode)
             }
-            if (song == null || song.isLocal || c == null) {
-                showMessage("Playback error: $reason")
-                return
-            }
-            val failed = failedClientsBySong.getOrPut(song.id) { mutableSetOf() }
-            lastClientBySong[song.id]?.let { failed.add(it) }
-            val attempts = (errorAttemptsBySong[song.id] ?: 0) + 1
-            errorAttemptsBySong[song.id] = attempts
-            if (failed.size >= 3 || attempts > 2) {
-                showMessage(
-                    "Playback error: $reason\nTried clients: " +
-                        failed.joinToString(", "),
-                )
-                return
-            }
-            innerTube.invalidateStream(song.id)
-            val exclude = failed.toSet()
-            viewModelScope.launch {
-                // skipDownload: a corrupt downloaded file must not be
-                // handed back forever; stream instead.
-                val uri = resolveUri(
-                    song,
-                    video = _videoMode.value,
-                    excludeClients = exclude,
-                    skipDownload = true,
-                )
-                if (_currentSong.value?.id != song.id) return@launch
-                if (uri != null) {
-                    val index = c.currentMediaItemIndex
-                    val position = c.currentPosition
-                    runCatching {
-                        c.replaceMediaItem(index, mediaItem(song, uri))
-                        c.seekTo(index, position)
-                        c.prepare()
-                        c.play()
-                    }
-                    return@launch
+            errorMessageJob?.cancel()
+            errorMessageJob = viewModelScope.launch {
+                delay(5_000)
+                if (!_isPlaying.value &&
+                    _currentSong.value?.id == song?.id
+                ) {
+                    showMessage(
+                        "Playback error: $reason\n" + streamErrorMessage(),
+                    )
                 }
-                showMessage(
-                    "Playback error: $reason\n" + streamErrorMessage(),
-                )
             }
         }
     }
@@ -779,7 +863,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             title = md.title?.toString() ?: "Unknown",
             artist = md.artist?.toString() ?: "",
             album = md.albumTitle?.toString(),
-            artworkUrl = md.artworkUri?.toString(),
+            artworkUrl = httpsOnlyUrl(md.artworkUri?.toString()),
             localUri = md.extras?.getString("localUri"),
             durationSec = md.extras?.getInt("durationSec") ?: 0,
         ).also { songCache[it.id] = it }
@@ -881,7 +965,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .setTitle(song.title)
                     .setArtist(song.artist)
                     .setAlbumTitle(song.album)
-                    .setArtworkUri(song.artworkUrl?.let { Uri.parse(it) })
+                    .setArtworkUri(
+                        httpsOnlyUrl(song.artworkUrl)?.let { Uri.parse(it) },
+                    )
                     .setExtras(
                         android.os.Bundle().apply {
                             song.localUri?.let { putString("localUri", it) }
@@ -903,11 +989,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * appended/inserted as each stream arrives. A new tap cancels the
      * previous resolution jobs.
      */
+    private var playGeneration = 0
+
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
         if (songs.isEmpty()) return
         cache(songs)
         playJob?.cancel()
         queueFillJob?.cancel()
+        // Generation token: a superseded tap's queue fill must never
+        // append its songs into the new queue.
+        val generation = ++playGeneration
         val start = startIndex.coerceIn(0, songs.lastIndex)
         val tapped = songs[start]
         playJob = viewModelScope.launch {
@@ -936,7 +1027,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.play()
             }.onFailureNotCancelled { showMessage("Playback failed: ${it.message}") }
             _resolvingSongId.value = null
-            runCatching { repo.recordPlay(tapped) }
+            // recordPlay happens once, in onMediaItemTransition.
 
             // Lazy queue fill, behind the already-playing song.
             queueFillJob = viewModelScope.launch {
@@ -966,9 +1057,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 for (song in following) {
-                    if (!isActive) return@launch
+                    if (!isActive || generation != playGeneration) return@launch
                     val nextUri = resolveUri(song) ?: continue
-                    if (!isActive) return@launch
+                    if (!isActive || generation != playGeneration) return@launch
                     if (controller?.currentMediaItem?.mediaId == null) return@launch
                     runCatching { c.addMediaItem(mediaItem(song, nextUri)) }
                     syncFromPlayer()
@@ -976,9 +1067,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Earlier tracks go in front, last-to-first so order holds;
                 // playback of the current item is not interrupted.
                 for (song in preceding.asReversed()) {
-                    if (!isActive) return@launch
+                    if (!isActive || generation != playGeneration) return@launch
                     val prevUri = resolveUri(song) ?: continue
-                    if (!isActive) return@launch
+                    if (!isActive || generation != playGeneration) return@launch
                     runCatching { c.addMediaItem(0, mediaItem(song, prevUri)) }
                     syncFromPlayer()
                 }
@@ -1215,7 +1306,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 false
             }
-            showMessage(if (ok) "Downloaded: ${song.title}" else "Download failed: ${song.title}")
+            val waiting = DownloadManager.progress.value[song.id]
+                ?.state == "Waiting for Wi-Fi"
+            showMessage(
+                when {
+                    ok -> "Downloaded: ${song.title}"
+                    // Not a failure: it is queued and will resume.
+                    waiting -> "Waiting for Wi-Fi: ${song.title} " +
+                        "will download automatically"
+                    else -> "Download failed: ${song.title}"
+                },
+            )
         }
     }
 
@@ -1428,6 +1529,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             runCatching { settings.signOut() }
+            // Home shelves may be account-personalised: drop the
+            // in-memory and on-disk cache, then reload as guest.
+            _homeShelves.value = emptyList()
+            runCatching { repo.homeCache.clear() }
+            loadHome(force = true)
             showMessage("Signed out")
         }
     }
@@ -1435,7 +1541,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Manual check fills [updateResult]; the silent auto check (init,
      * every 3h when enabled) only messages when a newer release than
-     * this build (1.1.0) exists. Either way the attempt is timestamped.
+     * this build exists. Either way the attempt is timestamped.
      */
     fun checkUpdate(silent: Boolean = false) {
         viewModelScope.launch {
@@ -1443,7 +1549,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!silent) _updateResult.value = "Checking…"
             val latest = runCatching { UpdateCheck.latestRelease() }.getOrNull()
             if (silent) {
-                if (latest != null && isNewerVersion(latest.first, "1.1.0")) {
+                if (latest != null &&
+                    isNewerVersion(latest.first, BuildConfig.VERSION_NAME)
+                ) {
                     showMessage("Update available: ${latest.first}")
                 }
                 return@launch

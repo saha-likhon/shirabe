@@ -101,3 +101,20 @@ data class Lyrics(
     val plain: String? = null,
     val synced: Boolean = false,
 )
+
+/**
+ * HTTPS-only guard for stream/artwork URLs coming from any remote
+ * source: plain http is upgraded, anything else that is not https
+ * (or a local content/file URI for artwork) is rejected. Cleartext
+ * traffic is disabled in the manifest; this keeps a poisoned or
+ * downgraded URL from ever reaching the player or image loader.
+ */
+fun httpsOnlyUrl(url: String?): String? {
+    val value = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return when {
+        value.startsWith("https://") -> value
+        value.startsWith("http://") -> "https://" + value.removePrefix("http://")
+        value.startsWith("content://") || value.startsWith("file://") -> value
+        else -> null
+    }
+}

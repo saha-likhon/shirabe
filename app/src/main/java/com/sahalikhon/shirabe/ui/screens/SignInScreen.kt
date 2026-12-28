@@ -1,13 +1,17 @@
 package com.sahalikhon.shirabe.ui.screens
 
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,6 +41,8 @@ private const val SIGN_IN_URL =
 fun SignInScreen(vm: AppViewModel) {
     var saved by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
 
     fun checkCookies() {
         if (saved) return
@@ -78,6 +84,27 @@ fun SignInScreen(vm: AppViewModel) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        loadError?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            OutlinedButton(
+                onClick = {
+                    loadError = null
+                    loading = true
+                    webView?.reload()
+                },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                Text("Retry")
+            }
+        }
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
@@ -91,9 +118,33 @@ fun SignInScreen(vm: AppViewModel) {
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(
+                            view: WebView?,
+                            url: String?,
+                            favicon: android.graphics.Bitmap?,
+                        ) {
+                            super.onPageStarted(view, url, favicon)
+                            loading = true
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
+                            loading = false
                             checkCookies()
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: WebResourceError?,
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            if (request?.isForMainFrame == true) {
+                                loading = false
+                                loadError = "Could not load the sign-in " +
+                                    "page (${error?.description ?: "network error"}). " +
+                                    "Check your connection and retry."
+                            }
                         }
                     }
                     loadUrl(SIGN_IN_URL)

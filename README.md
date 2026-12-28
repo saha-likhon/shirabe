@@ -141,14 +141,36 @@ See [PLAN.md](PLAN.md) for the feature plan and
 Shirabe does not host or distribute any music. Streaming uses the
 InnerTube protocol against YouTube Music. There are no ads and no
 personal tracking. Anonymous usage stats are on by default — clearly
-disclosed in onboarding and Settings — and can be turned off anytime
-in Settings. When on, they send a random install ID, play counts,
-listening time, song title/artist, app version, country and Android
-version; never your name, email or phone number. Library data stays
-on your device, and the sign-in cookie is excluded from Android
-backups. Network contacts are YouTube Music (streaming/search),
-LRCLIB (lyrics), GitHub Releases (if the update check is enabled)
-and, unless you turn them off, the anonymous usage stats above.
+disclosed in onboarding (with a toggle there) and Settings — and can
+be turned off anytime in Settings > Anonymous stats. When on, each
+play sends: a random install ID, a random per-event ID, the song ID
+(device songs send the word `local` instead), the song title and
+artist — including for songs stored on your phone — the exact date
+and time playback started, how many seconds you listened, the app
+version, your Android version, and your country (from your phone's
+locale setting). Never your name, email, phone number, or file
+paths. Turning stats off deletes anything not yet sent, plays made
+while stats are off are never uploaded later, and resetting the
+random install ID also deletes the unsent queue. Library data stays
+on your device, and the sign-in cookie, settings, queue, database
+and crash log are excluded from Android backups.
+
+Network contacts (nothing else, no ads or trackers):
+
+- **YouTube Music / InnerTube** — search, home, album/artist pages,
+  streaming; a random visitor ID, and your sign-in cookie only if
+  you sign in (it stays on your phone).
+- **JioSaavn fallback** — song title and artist, only when a stream
+  fails; can be turned off in Settings.
+- **SponsorBlock** (`sponsor.ajay.app`) — the video ID, to skip
+  sponsor/intro/outro segments; can be turned off in Settings.
+- **LRCLIB and Lyrics.ovh** — song title and artist, for lyrics.
+- **MusicBrainz and ListenBrainz** — title and artist, for similar
+  songs; **Last.fm** only if you add your own API key.
+- **GitHub Releases** — update check (at most once every 3 hours
+  while the app is used; nothing downloads or installs itself).
+- **Anonymous stats server** — only while stats are on, as above.
+- **Album-art image servers** — artwork thumbnails.
 
 ## Disclaimer
 
@@ -169,3 +191,10 @@ Shirabe is licensed under GPL-3.0.
   patterns, via Hibiki.
   github.com/MetrolistGroup/Metrolist
 Modified for Shirabe, December 2026.
+- InnerTubeX (GPL-3.0): InnerTube
+  request/response shapes, adapted.
+  github.com/MetrolistGroup/InnerTubeX
+- yt-dlp (Unlicense): download/stream
+  approach informed by yt-dlp; EJS
+  solver bundled as noted above.
+  github.com/yt-dlp/yt-dlp

@@ -2,6 +2,7 @@ package com.sahalikhon.shirabe.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.emptyPreferences
@@ -33,6 +34,17 @@ private val Context.homeDataStore by preferencesDataStore(
 class HomeCache(private val context: Context) {
 
     private val key = stringPreferencesKey("home_shelves_json")
+    private val savedAtKey = longPreferencesKey("home_shelves_saved_at")
+
+    /** When the cached shelves were saved (0 = never / legacy cache). */
+    suspend fun savedAtMs(): Long = runCatching {
+        context.homeDataStore.data.first()[savedAtKey] ?: 0L
+    }.getOrDefault(0L)
+
+    /** Drop the cache (sign-out: shelves may be account-personalised). */
+    suspend fun clear() {
+        runCatching { context.homeDataStore.edit { it.clear() } }
+    }
 
     suspend fun load(): List<Shelf> = runCatching {
         val text = context.homeDataStore.data.first()[key] ?: return emptyList()
@@ -103,7 +115,10 @@ class HomeCache(private val context: Context) {
                     )
                 }
             }.toString()
-            context.homeDataStore.edit { it[key] = json }
+            context.homeDataStore.edit {
+                it[key] = json
+                it[savedAtKey] = System.currentTimeMillis()
+            }
         }
     }
 
@@ -117,7 +132,7 @@ class HomeCache(private val context: Context) {
             album = obj["album"]?.jsonPrimitive?.contentOrNull,
             albumId = obj["albumId"]?.jsonPrimitive?.contentOrNull,
             durationSec = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: 0,
-            artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+            artworkUrl = httpsOnlyUrl(obj["artworkUrl"]?.jsonPrimitive?.contentOrNull),
         )
     }
 
@@ -128,7 +143,7 @@ class HomeCache(private val context: Context) {
             title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return null,
             artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "",
             year = obj["year"]?.jsonPrimitive?.contentOrNull,
-            artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+            artworkUrl = httpsOnlyUrl(obj["artworkUrl"]?.jsonPrimitive?.contentOrNull),
         )
     }
 
@@ -137,7 +152,7 @@ class HomeCache(private val context: Context) {
         return ArtistItem(
             id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return null,
             name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return null,
-            artworkUrl = obj["artworkUrl"]?.jsonPrimitive?.contentOrNull,
+            artworkUrl = httpsOnlyUrl(obj["artworkUrl"]?.jsonPrimitive?.contentOrNull),
         )
     }
 }

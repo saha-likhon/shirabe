@@ -98,21 +98,32 @@ fun EqualizerScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val customLabel = stringResource(R.string.custom)
 
-    val devicePresets = remember {
-        runCatching { AudioEffects.presetNames() }.getOrDefault(emptyList())
+    // Re-query when playback starts: the audio session (and thus
+    // band count / device presets / range) may not exist yet when
+    // this screen first opens.
+    val isPlaying by vm.isPlaying.collectAsState()
+    var devicePresets by remember { mutableStateOf(emptyList<String>()) }
+    var bandCount by remember { mutableStateOf(0) }
+    var range by remember { mutableStateOf(-1500 to 1500) }
+    LaunchedEffect(isPlaying) {
+        devicePresets = runCatching { AudioEffects.presetNames() }
+            .getOrDefault(emptyList())
+        bandCount = runCatching { AudioEffects.bandCount() }
+            .getOrDefault(0)
+        range = runCatching { AudioEffects.bandLevelRange() }
+            .getOrDefault(-1500 to 1500)
     }
-    val bandCount = remember { runCatching { AudioEffects.bandCount() }.getOrDefault(0) }
     // Before playback there may be no session yet: show a 10-band curve;
     // saved levels are applied (clamped) when the session attaches.
     val displayCount = if (bandCount > 0) bandCount else 10
-    val range = remember {
-        runCatching { AudioEffects.bandLevelRange() }.getOrDefault(-1500 to 1500)
-    }
     val savedBands = remember(prefs.eqBands, displayCount) {
         val parsed = prefs.eqBands.split(",").mapNotNull { it.trim().toIntOrNull() }
         List(displayCount) { index -> parsed.getOrElse(index) { 0 } }
     }
-    var selectedKey by remember { mutableStateOf<String?>(null) }
+    // Preset identity persists across visits ("" = Custom).
+    var selectedKey by remember(prefs.eqPresetKey) {
+        mutableStateOf(prefs.eqPresetKey.ifBlank { null })
+    }
     var bands by remember(displayCount) { mutableStateOf(savedBands) }
     // Follow persisted bands (async prefs load) except while a device
     // preset is active: choosing one clears eqBands in prefs, which
@@ -169,6 +180,7 @@ fun EqualizerScreen(vm: AppViewModel) {
         vm.updateSettings { s ->
             s.setEqBands(clamped.joinToString(","))
             s.setEqPreset(-1)
+            s.setEqPresetKey(key ?: "")
         }
     }
 
@@ -178,6 +190,7 @@ fun EqualizerScreen(vm: AppViewModel) {
         vm.updateSettings { s ->
             s.setEqBands(bands.joinToString(","))
             s.setEqPreset(-1)
+            s.setEqPresetKey("")
         }
     }
 
@@ -217,6 +230,7 @@ fun EqualizerScreen(vm: AppViewModel) {
             runCatching {
                 val json = JSONObject()
                     .put("name", exportName)
+                    .put("unit", "millibels")
                     .put("bands", JSONArray(bands))
                     .put("preamp", preamp.toDouble())
                     .put("bass", bass.toInt())
@@ -224,7 +238,10 @@ fun EqualizerScreen(vm: AppViewModel) {
                     .put("loudness", loudness.toInt())
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(json.toString(2).toByteArray())
-                }
+                } ?: error("no output stream")
+                vm.notify("Preset exported: $exportName")
+            }.onFailure {
+                vm.notify("Export failed: ${it.message}")
             }
         }
     }
@@ -240,12 +257,31 @@ fun EqualizerScreen(vm: AppViewModel) {
                 val rawBands = json.optJSONArray("bands")?.let { array ->
                     List(array.length()) { array.optDouble(it, 0.0).toFloat() }
                 } ?: emptyList()
-                if (rawBands.isNotEmpty()) {
-                    // Our exports store millibels; small values read as dB.
-                    val asDb = rawBands.all { it in -15f..15f }
-                    val millibels = mapToCount(rawBands, displayCount)
-                        .map { (if (asDb) it * 100 else it).roundToInt() }
-                    applyBands(millibels, if (name.isBlank()) null else "custom:$name")
+                if (rawBands.isEmpty()) error("no bands in file")
+                // Explicit unit wins; legacy files: small values = dB.
+                val unit = json.optString("unit").lowercase()
+                val asDb = when (unit) {
+                    "db", "decibels" -> true
+                    "millibels", "mb" -> false
+                    else -> rawBands.all { it in -15f..15f }
+                }
+                val millibels = mapToCount(rawBands, displayCount)
+                    .map { (if (asDb) it * 100 else it).roundToInt() }
+                val cleanName = name.replace(';', ' ').replace('=', ' ')
+                    .trim()
+                applyBands(
+                    millibels,
+                    if (cleanName.isBlank()) null else "custom:$cleanName",
+                )
+                if (cleanName.isNotBlank()) {
+                    // Keep the imported preset for later use.
+                    val merged = customPresets
+                        .filter { it.first != cleanName } +
+                        (cleanName to clampBands(millibels))
+                    val serialized = merged.joinToString(";") { (n, b) ->
+                        "$n=${b.joinToString(",")}"
+                    }
+                    vm.updateSettings { it.setEqCustomPresets(serialized) }
                 }
                 applyEffects(
                     json.optDouble("preamp", 0.0).toFloat(),
@@ -254,6 +290,12 @@ fun EqualizerScreen(vm: AppViewModel) {
                     json.optInt("loudness", 0),
                 )
                 persistEffects()
+                vm.notify(
+                    if (name.isBlank()) "Preset imported"
+                    else "Preset imported: $name",
+                )
+            }.onFailure {
+                vm.notify("Import failed: ${it.message}")
             }
         }
     }
@@ -302,12 +344,14 @@ fun EqualizerScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
+                    enabled = prefs.eqEnabled,
                     selected = selectedKey == null && prefs.eqPreset == -1,
                     onClick = { markCustom() },
                     label = { Text(customLabel) },
                 )
                 BUILT_IN_PRESETS.forEach { (name, curveDb) ->
                     FilterChip(
+                        enabled = prefs.eqEnabled,
                         selected = selectedKey == "builtin:$name",
                         onClick = {
                             val millibels = mapToCount(curveDb, displayCount)
@@ -319,6 +363,7 @@ fun EqualizerScreen(vm: AppViewModel) {
                 }
                 devicePresets.forEachIndexed { index, name ->
                     FilterChip(
+                        enabled = prefs.eqEnabled,
                         selected = selectedKey == "device:$index" ||
                             (selectedKey == null && prefs.eqPreset == index),
                         onClick = {
@@ -330,6 +375,7 @@ fun EqualizerScreen(vm: AppViewModel) {
                             vm.updateSettings { s ->
                                 s.setEqPreset(index)
                                 s.setEqBands("")
+                                s.setEqPresetKey("device:$index")
                             }
                         },
                         label = { Text(name) },
@@ -337,6 +383,7 @@ fun EqualizerScreen(vm: AppViewModel) {
                 }
                 customPresets.forEach { (name, saved) ->
                     FilterChip(
+                        enabled = prefs.eqEnabled,
                         selected = selectedKey == "custom:$name",
                         onClick = {
                             val millibels = mapToCount(
@@ -359,23 +406,54 @@ fun EqualizerScreen(vm: AppViewModel) {
                     Text(stringResource(R.string.export_preset))
                 }
                 OutlinedButton(
+                    enabled = prefs.eqEnabled,
                     onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
                 ) {
                     Text(stringResource(R.string.import_preset))
                 }
-                OutlinedButton(onClick = {
-                    presetNameInput = ""
-                    showSaveDialog = true
-                }) {
+                OutlinedButton(
+                    enabled = prefs.eqEnabled,
+                    onClick = {
+                        presetNameInput = ""
+                        showSaveDialog = true
+                    },
+                ) {
                     Text(stringResource(R.string.save_my_preset))
                 }
-                OutlinedButton(onClick = {
+                OutlinedButton(
+                    enabled = prefs.eqEnabled,
+                    onClick = {
                     // Reset Custom: flat bands + zero effects.
                     applyEffects(0f, 0, 0, 0)
                     persistEffects()
                     applyBands(List(displayCount) { 0 }, null)
-                }) {
+                    },
+                ) {
                     Text(stringResource(R.string.reset_custom))
+                }
+            }
+            val selectedCustomName = selectedKey
+                ?.takeIf { it.startsWith("custom:") }
+                ?.substringAfter(':')
+            if (selectedCustomName != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    enabled = prefs.eqEnabled,
+                    onClick = {
+                        val remaining = customPresets
+                            .filter { it.first != selectedCustomName }
+                        val serialized = remaining.joinToString(";") { (n, b) ->
+                            "$n=${b.joinToString(",")}"
+                        }
+                        vm.updateSettings { s ->
+                            s.setEqCustomPresets(serialized)
+                            s.setEqPresetKey("")
+                        }
+                        selectedKey = null
+                        vm.notify("Preset deleted: $selectedCustomName")
+                    },
+                ) {
+                    Text("Delete preset \"$selectedCustomName\"")
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -511,15 +589,33 @@ fun EqualizerScreen(vm: AppViewModel) {
             onDismissRequest = { showSaveDialog = false },
             title = { Text(stringResource(R.string.save_my_preset)) },
             text = {
-                OutlinedTextField(
-                    value = presetNameInput,
-                    onValueChange = { presetNameInput = it },
-                    label = { Text(stringResource(R.string.preset_name)) },
-                    singleLine = true,
-                )
+                Column {
+                    OutlinedTextField(
+                        value = presetNameInput,
+                        onValueChange = { presetNameInput = it },
+                        label = { Text(stringResource(R.string.preset_name)) },
+                        singleLine = true,
+                    )
+                    val cleaned = presetNameInput
+                        .replace(';', ' ').replace('=', ' ').trim()
+                    if (cleaned.isNotBlank() &&
+                        customPresets.any { it.first == cleaned }
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "A preset with this name exists; saving " +
+                                "will overwrite it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             },
             confirmButton = {
+                val cleanedName = presetNameInput
+                    .replace(';', ' ').replace('=', ' ').trim()
                 TextButton(
+                    enabled = cleanedName.isNotBlank(),
                     onClick = {
                         // ';' and '=' are separators in eqCustomPresets.
                         val name = presetNameInput
@@ -530,12 +626,23 @@ fun EqualizerScreen(vm: AppViewModel) {
                             val serialized = merged.joinToString(";") { (n, b) ->
                                 "$n=${b.joinToString(",")}"
                             }
-                            vm.updateSettings { it.setEqCustomPresets(serialized) }
+                            vm.updateSettings { s ->
+                                s.setEqCustomPresets(serialized)
+                                s.setEqPresetKey("custom:$name")
+                            }
                             selectedKey = "custom:$name"
                         }
                         showSaveDialog = false
                     },
-                ) { Text(stringResource(R.string.save)) }
+                ) {
+                    Text(
+                        if (customPresets.any { it.first == cleanedName }) {
+                            "Overwrite"
+                        } else {
+                            stringResource(R.string.save)
+                        },
+                    )
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveDialog = false }) {

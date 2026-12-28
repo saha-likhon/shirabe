@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -74,6 +76,13 @@ object DownloadManager {
      */
     @Volatile private var appContext: Context? = null
 
+    // For Wi-Fi-waiting downloads: remembered so a connectivity
+    // callback can resume them without the UI being alive.
+    @Volatile private var resumeInnerTube: InnerTube? = null
+    @Volatile private var resumeSettings: Settings? = null
+    @Volatile private var connectivityCallbackRegistered = false
+    private val resumeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** Guards pending_downloads.json read-modify-write cycles. */
     private val pendingLock = Any()
 
@@ -105,17 +114,21 @@ object DownloadManager {
             return true
         }
         val prefs = runCatching { settings.current() }.getOrNull()
+        resumeInnerTube = innerTube
+        resumeSettings = settings
+        // Persist BEFORE the Wi-Fi check: a waiting download must
+        // survive process death and resume on Wi-Fi / next launch,
+        // not vanish because it never got past the gate.
+        withContext(Dispatchers.IO) { addPending(context, song) }
         if (prefs?.wifiOnlyDownloads == true && !isWifi(context)) {
             setProgress(song.id, 0, "Waiting for Wi-Fi", song.title)
+            ensureConnectivityResume(context)
             return false
         }
         val job = currentCoroutineContext()[Job]
         if (job != null) jobs[song.id] = job
         paused.remove(song.id)
         return try {
-            // Persist before resolving: if the process dies anywhere
-            // from here, resumePending() retries on next launch.
-            withContext(Dispatchers.IO) { addPending(context, song) }
             val stream = try {
                 innerTube.stream(song.id, video = false)
             } catch (e: CancellationException) {
@@ -142,7 +155,7 @@ object DownloadManager {
                 url = null
                 userAgent = ""
             }
-            if (url == null) {
+            if (url == null || !url.startsWith("https://")) {
                 setProgress(song.id, 0, "Failed", song.title)
                 removePendingIfOwner(context, song.id, job)
                 return false
@@ -222,6 +235,9 @@ object DownloadManager {
         settings: Settings,
     ): Int {
         appContext = context.applicationContext
+        resumeInnerTube = innerTube
+        resumeSettings = settings
+        ensureConnectivityResume(context)
         val pending = withContext(Dispatchers.IO) { readPending(context) }
         var resumed = 0
         for (song in pending) {
@@ -269,16 +285,25 @@ object DownloadManager {
             var restartFromZero = false
             val result = http.newCall(request).execute().use { response ->
                 if (response.code == 416) {
-                    // Range beyond the server's file. Complete only if
-                    // the partial is exactly the recorded total; a
-                    // different length means a different encode.
-                    if (attempt == 0 && storedTotal != null &&
-                        target.length() != storedTotal
+                    // Range beyond the server's file. Complete ONLY if
+                    // the partial length equals a known total (sidecar
+                    // meta, or the Content-Range total in this 416).
+                    // With no meta we cannot prove completeness — a
+                    // truncated partial must restart from zero, never
+                    // be marked downloaded.
+                    val rangeTotal = response.header("Content-Range")
+                        ?.substringAfter('/', "")?.trim()?.toLongOrNull()
+                    val knownTotal = storedTotal ?: rangeTotal
+                    if (knownTotal != null && knownTotal > 0 &&
+                        target.length() == knownTotal
                     ) {
+                        return@use true
+                    }
+                    if (attempt == 0 && existing > 0) {
                         restartFromZero = true
                         return@use false
                     }
-                    return@use target.length() > 0
+                    return@use false
                 }
                 if (!response.isSuccessful) return@use false
                 val body = response.body ?: return@use false
@@ -373,7 +398,9 @@ object DownloadManager {
         runCatching {
             val file = pendingFile(context)
             if (!file.exists()) return@runCatching emptyList()
-            Json.parseToJsonElement(file.readText()).jsonArray.mapNotNull { element ->
+            (Json.parseToJsonElement(file.readText()) as?
+                kotlinx.serialization.json.JsonArray).orEmpty()
+                .mapNotNull { element ->
                 val obj = element as? JsonObject ?: return@mapNotNull null
                 val id = obj["id"]?.jsonPrimitive?.contentOrNull
                     ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -454,6 +481,44 @@ object DownloadManager {
             val keptTitle = title.ifBlank { it[songId]?.title ?: "" }
             it + (songId to Progress(songId, percent, state, keptTitle))
         }
+    }
+
+    /**
+     * Resume Wi-Fi-waiting (and any pending) downloads when a Wi-Fi
+     * network appears. Registered once; the callback only fires the
+     * normal pending-resume path, which re-checks the Wi-Fi setting.
+     */
+    private fun ensureConnectivityResume(context: Context) {
+        if (connectivityCallbackRegistered) return
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+            ?: return
+        connectivityCallbackRegistered = true
+        runCatching {
+            manager.registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(
+                        network: android.net.Network,
+                        caps: NetworkCapabilities,
+                    ) {
+                        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                            return
+                        }
+                        val ctx = appContext ?: return
+                        val tube = resumeInnerTube ?: return
+                        val settings = resumeSettings ?: return
+                        if (_progress.value.values.none {
+                                it.state == "Waiting for Wi-Fi"
+                            }
+                        ) {
+                            return
+                        }
+                        resumeScope.launch {
+                            runCatching { resumePending(ctx, tube, settings) }
+                        }
+                    }
+                },
+            )
+        }.onFailure { connectivityCallbackRegistered = false }
     }
 
     private fun isWifi(context: Context): Boolean {

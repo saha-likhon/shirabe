@@ -34,7 +34,9 @@ object Similar {
     data class SimilarTrack(val title: String, val artist: String)
 
     private const val MAX_RESULTS = 15
-    private const val USER_AGENT = "Shirabe/1.1.0 (sahalikhon.official@gmail.com)"
+    private val USER_AGENT =
+        "Shirabe/${com.sahalikhon.shirabe.BuildConfig.VERSION_NAME} " +
+            "(sahalikhon.official@gmail.com)"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -56,7 +58,9 @@ object Similar {
                 }
                 // Keyless chain also covers a Last.fm key that errors
                 // or simply has no similar tracks for this song.
-                val tracks = fromLastFm.ifEmpty { listenBrainzSimilar(title, artist) }
+                val tracks = fromLastFm.ifEmpty {
+                    listenBrainzSimilar(title, artist, song.durationSec)
+                }
                 cleanResults(tracks, title, artist)
             }
         } catch (error: CancellationException) {
@@ -106,10 +110,24 @@ object Similar {
 
     // ---- MusicBrainz + ListenBrainz (keyless) --------------------------
 
-    private fun listenBrainzSimilar(title: String, artist: String): List<SimilarTrack> =
+    private fun listenBrainzSimilar(
+        title: String,
+        artist: String,
+        durationSec: Int,
+    ): List<SimilarTrack> {
+        // Try several MBID candidates best-first: the top MusicBrainz
+        // hit is often a live/remix recording with no ListenBrainz
+        // neighbours, while the studio cut further down has plenty.
+        for (mbid in musicBrainzRecordingIds(title, artist, durationSec).take(4)) {
+            val tracks = runCatching { listenBrainzForMbid(mbid) }
+                .getOrDefault(emptyList())
+            if (tracks.isNotEmpty()) return tracks
+        }
+        return emptyList()
+    }
+
+    private fun listenBrainzForMbid(mbid: String): List<SimilarTrack> =
         runCatching {
-            val mbid = musicBrainzRecordingId(title, artist)
-                ?: return@runCatching emptyList()
             val url = "https://labs.api.listenbrainz.org/similar-recordings/json"
                 .toHttpUrl().newBuilder()
                 .addQueryParameter("recording_mbids", mbid)
@@ -154,15 +172,21 @@ object Similar {
      * MusicBrainz asks for a descriptive User-Agent and ~1 req/sec;
      * a 503 (busy/rate-limited) simply yields null here.
      */
-    private fun musicBrainzRecordingId(title: String, artist: String): String? = runCatching {
+    private fun musicBrainzRecordingIds(
+        title: String,
+        artist: String,
+        durationSec: Int,
+    ): List<String> = runCatching {
         val query = "recording:\"${escapeLucene(title)}\" AND artist:\"${escapeLucene(artist)}\""
         val url = "https://musicbrainz.org/ws/2/recording/".toHttpUrl().newBuilder()
             .addQueryParameter("query", query)
             .addQueryParameter("fmt", "json")
-            .addQueryParameter("limit", "5")
+            .addQueryParameter("limit", "10")
             .build()
-        val root = getJson(url.toString()) as? JsonObject ?: return@runCatching null
-        val recordings = root["recordings"] as? JsonArray ?: return@runCatching null
+        val root = getJson(url.toString()) as? JsonObject
+            ?: return@runCatching emptyList()
+        val recordings = root["recordings"] as? JsonArray
+            ?: return@runCatching emptyList()
         val wantedTitle = normalize(title)
         val wantedArtist = normalize(artist)
         recordings.mapNotNull { element ->
@@ -191,9 +215,35 @@ object Similar {
                 else -> -30
             }
             val searchScore = obj.str("score")?.toIntOrNull() ?: 0
-            (titleScore + artistScore + searchScore / 10) to id
-        }.maxByOrNull { it.first }?.second
-    }.getOrNull()
+            // Prefer the studio recording: penalise live/remix/etc.
+            // disambiguation, reward a length close to the song's.
+            val disambiguation = normalize(obj.str("disambiguation").orEmpty())
+            val variantPenalty = if (
+                listOf(
+                    "live", "remix", "cover", "karaoke", "instrumental",
+                    "acoustic", "demo", "rehearsal",
+                ).any { it in disambiguation.split(' ') }
+            ) {
+                -40
+            } else {
+                0
+            }
+            val lengthMs = obj.str("length")?.toLongOrNull() ?: 0L
+            val lengthScore = if (durationSec > 0 && lengthMs > 0) {
+                val diffSec = kotlin.math.abs(lengthMs / 1000 - durationSec)
+                when {
+                    diffSec <= 3 -> 25
+                    diffSec <= 10 -> 10
+                    diffSec > 30 -> -25
+                    else -> 0
+                }
+            } else {
+                0
+            }
+            (titleScore + artistScore + searchScore / 10 +
+                variantPenalty + lengthScore) to id
+        }.sortedByDescending { it.first }.map { it.second }.distinct()
+    }.getOrDefault(emptyList())
 
     private fun escapeLucene(text: String): String =
         text.replace("\\", " ").replace("\"", " ").trim()

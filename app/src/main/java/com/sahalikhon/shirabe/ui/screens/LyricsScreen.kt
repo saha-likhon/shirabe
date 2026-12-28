@@ -20,6 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -41,7 +47,36 @@ fun LyricsScreen(vm: AppViewModel) {
     val lyrics by vm.lyrics.collectAsState()
     val loading by vm.lyricsLoading.collectAsState()
     val positionMs by vm.positionMs.collectAsState()
+    val isPlaying by vm.isPlaying.collectAsState()
+    val speed by vm.speed.collectAsState()
     val listState = rememberLazyListState()
+    // Interpolated position between the 500 ms polls (speed-aware),
+    // so the karaoke highlight moves smoothly instead of stepping.
+    var displayMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(positionMs, isPlaying, speed) {
+        displayMs = positionMs
+        if (!isPlaying) return@LaunchedEffect
+        val anchorPos = positionMs
+        var anchorFrame = -1L
+        while (true) {
+            withFrameMillis { frame ->
+                if (anchorFrame < 0L) anchorFrame = frame
+                displayMs = anchorPos +
+                    ((frame - anchorFrame) * speed).toLong()
+            }
+        }
+    }
+    // Manual scroll pauses auto-scroll for a few seconds.
+    var autoScrollPausedUntil by remember { mutableLongStateOf(0L) }
+    var autoScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling && !autoScrolling) {
+                autoScrollPausedUntil =
+                    System.currentTimeMillis() + 5_000L
+            }
+        }
+    }
 
     LaunchedEffect(song?.id) {
         if (song != null) vm.loadLyrics()
@@ -73,11 +108,20 @@ fun LyricsScreen(vm: AppViewModel) {
             }
             current.synced && current.lines.isNotEmpty() -> {
                 val lines = current.lines
-                val currentIndex = lines.indexOfLast { it.timeMs <= positionMs }
+                val currentIndex = lines.indexOfLast { it.timeMs <= displayMs }
                 LaunchedEffect(currentIndex) {
-                    if (currentIndex >= 0) {
+                    if (currentIndex >= 0 &&
+                        System.currentTimeMillis() >= autoScrollPausedUntil
+                    ) {
                         val target = (currentIndex - 2).coerceAtLeast(0)
-                        runCatching { listState.animateScrollToItem(target) }
+                        autoScrolling = true
+                        try {
+                            listState.animateScrollToItem(target)
+                        } catch (_: Exception) {
+                            // Interrupted by the user; pause takes over.
+                        } finally {
+                            autoScrolling = false
+                        }
                     }
                 }
                 LazyColumn(
@@ -87,7 +131,10 @@ fun LyricsScreen(vm: AppViewModel) {
                         .padding(horizontal = 24.dp),
                 ) {
                     item { Spacer(Modifier.height(24.dp)) }
-                    itemsIndexed(lines) { index, line ->
+                    itemsIndexed(
+                        lines,
+                        key = { index, line -> "$index-${line.timeMs}" },
+                    ) { index, line ->
                         val isCurrent = index == currentIndex
                         // Neighbours fade with distance from the sung line.
                         val distance = if (currentIndex < 0) 3
@@ -109,7 +156,7 @@ fun LyricsScreen(vm: AppViewModel) {
                             val nextTimeMs = lines.getOrNull(index + 1)?.timeMs
                                 ?: (line.timeMs + 4_000L)
                             val spanMs = (nextTimeMs - line.timeMs).coerceAtLeast(1L)
-                            val fraction = ((positionMs - line.timeMs).toFloat() / spanMs)
+                            val fraction = ((displayMs - line.timeMs).toFloat() / spanMs)
                                 .coerceIn(0f, 1f)
                             val words = displayText.split(' ')
                             buildAnnotatedString {
@@ -126,8 +173,13 @@ fun LyricsScreen(vm: AppViewModel) {
                         }
                         Text(
                             text = text,
-                            style = if (isCurrent) MaterialTheme.typography.headlineSmall
-                            else MaterialTheme.typography.titleMedium,
+                            // Fixed size/line-height for every line:
+                            // the current line must not grow and shove
+                            // its neighbours around.
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                lineHeight = MaterialTheme.typography
+                                    .titleLarge.fontSize * 1.35f,
+                            ),
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCurrent) primary
                             else dim.copy(alpha = alpha),

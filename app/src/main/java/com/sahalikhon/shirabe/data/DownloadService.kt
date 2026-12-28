@@ -75,6 +75,22 @@ class DownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /**
+     * Android 15+ dataSync foreground-service time cap: the system
+     * tells us to stop instead of killing the process. Pending
+     * downloads are persisted, so they resume on next launch / Wi-Fi.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf(startId)
+    }
+
+    @Deprecated("Pre-API-35 timeout callback")
+    override fun onTimeout(startId: Int) {
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()

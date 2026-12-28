@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Equalizer
@@ -120,15 +121,20 @@ fun NowPlayingScreen(vm: AppViewModel) {
                 }
             },
             actions = {
-                IconButton(onClick = { vm.toggleVideoMode() }) {
-                    Icon(
-                        Icons.Filled.OndemandVideo,
-                        contentDescription = "Toggle video",
-                        tint = if (videoMode) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (current != null) {
+                // Device songs have no video stream and are already
+                // on the phone: hide both actions for them.
+                if (current != null && !current.isLocal) {
+                    IconButton(onClick = { vm.toggleVideoMode() }) {
+                        Icon(
+                            Icons.Filled.OndemandVideo,
+                            contentDescription = "Toggle video",
+                            tint = if (videoMode) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                     IconButton(onClick = { vm.download(current) }) {
                         Icon(Icons.Filled.Download, contentDescription = "Download")
                     }
@@ -168,6 +174,16 @@ fun NowPlayingScreen(vm: AppViewModel) {
                                         if (minutes == 0) "Sleep timer: Off"
                                         else "Sleep timer: $minutes minutes",
                                     )
+                                },
+                                trailingIcon = if (minutes == sleepMinutes) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "Selected",
+                                        )
+                                    }
+                                } else {
+                                    null
                                 },
                                 onClick = {
                                     vm.sleepTimer(minutes)
@@ -277,7 +293,9 @@ fun NowPlayingScreen(vm: AppViewModel) {
                         )
                     }
                 }
-                items(similarSongs, key = { it.id }) { item ->
+                itemsIndexed(
+                    similarSongs, key = { index, s -> "$index-${s.id}" },
+                ) { _, item ->
                     ListItem(
                         modifier = Modifier.clickable {
                             showSimilar = false
@@ -559,6 +577,7 @@ private fun SeekSection(vm: AppViewModel) {
     val positionMs by vm.positionMs.collectAsState()
     val durationMs by vm.durationMs.collectAsState()
     val isPlaying by vm.isPlaying.collectAsState()
+    val speed by vm.speed.collectAsState()
     var scrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableFloatStateOf(0f) }
     var pendingSeekMs by remember { mutableLongStateOf(-1L) }
@@ -579,7 +598,7 @@ private fun SeekSection(vm: AppViewModel) {
             pendingSeekMs = -1L
         }
     }
-    LaunchedEffect(positionMs, isPlaying, scrubbing, pendingSeekMs) {
+    LaunchedEffect(positionMs, isPlaying, scrubbing, pendingSeekMs, speed) {
         if (scrubbing) return@LaunchedEffect
         if (pendingSeekMs >= 0L) {
             displayMs = pendingSeekMs
@@ -592,7 +611,9 @@ private fun SeekSection(vm: AppViewModel) {
         while (true) {
             withFrameMillis { frame ->
                 if (anchorFrame < 0L) anchorFrame = frame
-                displayMs = (anchorPos + (frame - anchorFrame))
+                // Speed-aware: at 2x the thumb moves twice as fast.
+                displayMs = (anchorPos +
+                    ((frame - anchorFrame) * speed).toLong())
                     .coerceIn(0L, duration)
             }
         }
@@ -600,7 +621,11 @@ private fun SeekSection(vm: AppViewModel) {
 
     val shownMs = if (scrubbing) (scrubValue * duration).toLong() else displayMs
     Slider(
-        value = if (scrubbing) {
+        // Unknown duration (stream not ready): seeking is meaningless.
+        enabled = durationMs > 0L,
+        value = if (durationMs <= 0L) {
+            0f
+        } else if (scrubbing) {
             scrubValue
         } else {
             (displayMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)

@@ -115,7 +115,7 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     private fun sendCommand(action: String) {
-        val intent = Intent(this, PlaybackService::class.java).setAction(action)
+        val intent = PlaybackService.intent(this, action)
         // Service is already foreground while playing; startService is the
         // plain route, foreground-start is the fallback if it is not.
         runCatching { startService(intent) }
@@ -126,8 +126,7 @@ class LockScreenActivity : ComponentActivity() {
         // Literal action (no PlaybackService.ACTION_SEEK constant yet):
         // the service side must handle "com.sahalikhon.shirabe.SEEK" with
         // a Long extra named "positionMs".
-        val intent = Intent(this, PlaybackService::class.java)
-            .setAction(ACTION_SEEK)
+        val intent = PlaybackService.intent(this, ACTION_SEEK)
             .putExtra(EXTRA_POSITION_MS, positionMs)
         runCatching { startService(intent) }
             .onFailure { runCatching { ContextCompat.startForegroundService(this, intent) } }

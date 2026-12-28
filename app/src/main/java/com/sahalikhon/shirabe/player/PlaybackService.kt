@@ -34,6 +34,7 @@ import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.QueueStore
 import com.sahalikhon.shirabe.data.SavedQueue
 import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.httpsOnlyUrl
 import com.sahalikhon.shirabe.data.JioSaavn
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.SponsorBlock
@@ -110,6 +111,18 @@ class PlaybackService : MediaLibraryService() {
     /** Suppress queue persistence while a restore is rebuilding it. */
     @Volatile private var suppressPersist = false
     @Volatile private var restoredOnce = false
+    /** Bumped by any queue change that is not the restore itself;
+     *  a restore holding an older token aborts instead of appending
+     *  its songs into the user's new queue. */
+    @Volatile private var queueGeneration = 0
+    @Volatile private var restoreApplying = false
+    private val persistSeq = java.util.concurrent.atomic.AtomicLong(0)
+    @Volatile private var lastPersistedSeq = 0L
+    private val persistMutex = Mutex()
+    // Service-side player-error recovery (works with the UI gone):
+    // at most 3 retries per song per 5 minutes.
+    private val errorAttempts = mutableMapOf<String, Pair<Int, Long>>()
+    private val lastClientBySong = mutableMapOf<String, String>()
     @Volatile private var screenReceiverRegistered = false
     @Volatile private var lastLockLaunchMs = 0L
     @Volatile private var floatingRunning = false
@@ -148,6 +161,9 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var statsListenedMs: Long = 0L
     @Volatile private var statsLastTickMs: Long = 0L
     @Volatile private var statsEventRowId: Long = 0L
+    /** Identity of the current stats event; checkpoint/finalize jobs
+     *  capture it and write only if it is still current. */
+    @Volatile private var statsEventToken: Long = 0L
 
     /**
      * Lock-screen player: when the screen turns off while music plays and
@@ -166,7 +182,9 @@ class PlaybackService : MediaLibraryService() {
                 // Throttle: LockScreenActivity turns the screen on, so a
                 // screen-off -> launch -> timeout -> screen-off cycle must
                 // never relaunch in a tight loop.
-                if (prefs.lockScreenPlayer && prefs.visualizerEnabled &&
+                // Gate is the lock-screen toggle ONLY: the visualizer
+                // switch must not silently disable the lock player.
+                if (prefs.lockScreenPlayer &&
                     now - lastLockLaunchMs > 30_000
                 ) {
                     lastLockLaunchMs = now
@@ -325,9 +343,13 @@ class PlaybackService : MediaLibraryService() {
             if (segment != null && segment.startSec != lastSkippedSegmentStart) {
                 lastSkippedSegmentStart = segment.startSec
                 if (durationSec > 0 && segment.endSec >= durationSec - 1.0) {
-                    // Outro runs to the very end: seeking there would
-                    // just end the item; go to the next one instead.
-                    if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+                    // Outro runs to the very end. Repeat-one must loop
+                    // this song, never skip to the next one.
+                    if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+                        player.seekTo(0L)
+                    } else if (player.hasNextMediaItem()) {
+                        player.seekToNextMediaItem()
+                    }
                 } else {
                     player.seekTo((segment.endSec * 1000).toLong() + 80)
                 }
@@ -438,6 +460,7 @@ class PlaybackService : MediaLibraryService() {
     private fun restoreQueueIfNeeded() {
         if (restoredOnce || restoring || player.mediaItemCount > 0) return
         restoring = true
+        val generation = queueGeneration
         scope.launch {
             try {
                 val saved = runCatching { queueStore.load() }.getOrNull()
@@ -458,9 +481,17 @@ class PlaybackService : MediaLibraryService() {
                             ?: if (!path.isNullOrBlank() && File(path).exists()) {
                                 Uri.fromFile(File(path)).toString()
                             } else {
-                                runCatching {
-                                    innerTube.stream(song.id)?.playbackUri()
-                                }.getOrNull() ?: jioSaavnFallback(song)
+                                val info = runCatching {
+                                    (innerTube.streamResult(song.id) as?
+                                        com.sahalikhon.shirabe.data.innertube
+                                            .StreamResult.Success)?.info
+                                }.getOrNull()
+                                if (info != null &&
+                                    info.clientName.isNotBlank()
+                                ) {
+                                    lastClientBySong[song.id] = info.clientName
+                                }
+                                info?.playbackUri() ?: jioSaavnFallback(song)
                             }
                     }
                     // Resolve ONLY the start song first so widget/tile/BT
@@ -482,10 +513,16 @@ class PlaybackService : MediaLibraryService() {
                             break
                         }
                     }
-                    if (startSong != null && startUri != null) {
+                    if (startSong != null && startUri != null &&
+                        generation == queueGeneration
+                    ) {
                         val first = startSong
                         withContext(Dispatchers.Main) {
-                            if (player.mediaItemCount == 0) {
+                            if (player.mediaItemCount == 0 &&
+                                generation == queueGeneration
+                            ) {
+                                restoreApplying = true
+                                try {
                                 player.shuffleModeEnabled = saved.shuffle
                                 player.repeatMode = saved.repeatMode
                                 player.setMediaItem(
@@ -503,19 +540,44 @@ class PlaybackService : MediaLibraryService() {
                                     pendingPlay = false
                                     player.play()
                                 }
+                                } finally {
+                                    restoreApplying = false
+                                }
                             }
                         }
                         val startPos = saved.songs.indexOf(first)
                         for (song in saved.songs.drop(startPos + 1)) {
+                            if (generation != queueGeneration) break
                             val uri = resolve(song) ?: continue
+                            if (generation != queueGeneration) break
                             withContext(Dispatchers.Main) {
-                                player.addMediaItem(song.toPlayableMediaItem(uri))
+                                if (generation == queueGeneration) {
+                                    restoreApplying = true
+                                    try {
+                                        player.addMediaItem(
+                                            song.toPlayableMediaItem(uri),
+                                        )
+                                    } finally {
+                                        restoreApplying = false
+                                    }
+                                }
                             }
                         }
                         for (song in saved.songs.take(startPos).asReversed()) {
+                            if (generation != queueGeneration) break
                             val uri = resolve(song) ?: continue
+                            if (generation != queueGeneration) break
                             withContext(Dispatchers.Main) {
-                                player.addMediaItem(0, song.toPlayableMediaItem(uri))
+                                if (generation == queueGeneration) {
+                                    restoreApplying = true
+                                    try {
+                                        player.addMediaItem(
+                                            0, song.toPlayableMediaItem(uri),
+                                        )
+                                    } finally {
+                                        restoreApplying = false
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -551,7 +613,7 @@ class PlaybackService : MediaLibraryService() {
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
-                    .setArtworkUri(artworkUrl?.let { Uri.parse(it) })
+                    .setArtworkUri(httpsOnlyUrl(artworkUrl)?.let { Uri.parse(it) })
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                     .apply { if (durationSec > 0) setDurationMs(durationSec * 1000L) }
@@ -595,7 +657,17 @@ class PlaybackService : MediaLibraryService() {
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
         )
-        scope.launch { runCatching { queueStore.save(snapshot) } }
+        val seq = persistSeq.incrementAndGet()
+        scope.launch {
+            // Single writer, latest wins: an older snapshot that was
+            // queued behind a newer one is dropped, never written.
+            persistMutex.withLock {
+                if (seq > lastPersistedSeq) {
+                    runCatching { queueStore.save(snapshot) }
+                    lastPersistedSeq = seq
+                }
+            }
+        }
     }
 
 
@@ -604,6 +676,38 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        // Custom ACTION_* commands require our per-install token
+        // (widget/tile/lock-screen intents carry it via intent()).
+        // The service is exported for the media session, so without
+        // this any app could drive playback by guessing the action.
+        if (intent?.action in CUSTOM_ACTIONS &&
+            intent?.getStringExtra(EXTRA_TOKEN) != serviceToken(this)
+        ) {
+            // May have been started as a foreground service: satisfy
+            // the startForeground deadline, then stop.
+            runCatching {
+                val manager = getSystemService(
+                    android.app.NotificationManager::class.java,
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    manager?.createNotificationChannel(
+                        android.app.NotificationChannel(
+                            "playback", "Playback",
+                            android.app.NotificationManager.IMPORTANCE_LOW,
+                        ),
+                    )
+                }
+                startForeground(
+                    NOTIFICATION_ID,
+                    android.app.Notification.Builder(this, "playback")
+                        .setContentTitle("Shirabe")
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .build(),
+                )
+            }
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         // Widget/tile start us as a foreground service; Android kills
         // the process if startForeground() is not called within ~5s,
         // and queue restore (stream resolves) can take longer. Post a
@@ -748,6 +852,7 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         finalizeStatsEvent()
+        statsEventToken++
         statsSongId = newId
         statsTitle = mediaItem?.mediaMetadata?.title?.toString() ?: ""
         statsArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
@@ -765,21 +870,30 @@ class PlaybackService : MediaLibraryService() {
         val title = statsTitle
         val artist = statsArtist
         val startedAt = statsStartedAtMs
+        val token = statsEventToken
+        // Recorded while stats are off: mark never-send at birth, so
+        // turning stats back on later cannot upload off-period plays.
+        val neverSend = !cachedPrefs.anonymousStats
         scope.launch {
             statsMutex.withLock {
+                // Identity check: this job may run after a track
+                // change; it must never write into the new event.
+                if (token != statsEventToken) return@withLock
                 runCatching {
                     val dao = ShirabeDb.get(this@PlaybackService).dao()
-                    if (statsEventRowId == 0L && statsSongId == songId) {
-                        statsEventRowId = dao.insertPlayEvent(
+                    if (statsEventRowId == 0L) {
+                        val rowId = dao.insertPlayEvent(
                             PlayEventEntity(
                                 songId = songId,
                                 title = title,
                                 artist = artist,
                                 startedAt = startedAt,
                                 listenedSec = listenedSec,
+                                sent = neverSend,
                             ),
                         )
-                    } else if (statsEventRowId != 0L) {
+                        if (token == statsEventToken) statsEventRowId = rowId
+                    } else {
                         dao.updatePlayEventListened(statsEventRowId, listenedSec)
                     }
                 }
@@ -794,35 +908,86 @@ class PlaybackService : MediaLibraryService() {
         val title = statsTitle
         val artist = statsArtist
         val startedAt = statsStartedAtMs
-        // Clear first so a second call (end + destroy) is a no-op.
+        val neverSend = !cachedPrefs.anonymousStats
+        // Clear + invalidate identity first so a second call (end +
+        // destroy) is a no-op and queued checkpoints cannot write.
         statsSongId = null
         statsEventRowId = 0L
         statsListenedMs = 0L
         statsLastTickMs = 0L
+        statsEventToken++
         if (listenedSec < 3 && rowId == 0L) return // skipped instantly
         scope.launch {
-            statsMutex.withLock {
-                runCatching {
-                    val dao = ShirabeDb.get(this@PlaybackService).dao()
-                    if (rowId != 0L) {
-                        dao.finalizePlayEvent(rowId, listenedSec)
-                    } else {
-                        dao.insertPlayEvent(
-                            PlayEventEntity(
-                                songId = songId,
-                                title = title,
-                                artist = artist,
-                                startedAt = startedAt,
-                                listenedSec = listenedSec,
-                                finalized = true,
-                            ),
-                        )
-                    }
-                }
-            }
+            finalizeStatsSuspend(
+                songId, title, artist, startedAt, listenedSec, rowId,
+                neverSend,
+            )
             // A finished song is a good moment to flush the queue
             // (throttled + toggle-aware inside).
             runCatching { statsSender.maybeSend() }
+        }
+    }
+
+    private suspend fun finalizeStatsSuspend(
+        songId: String,
+        title: String,
+        artist: String,
+        startedAt: Long,
+        listenedSec: Int,
+        rowId: Long,
+        neverSend: Boolean,
+    ) {
+        statsMutex.withLock {
+            runCatching {
+                val dao = ShirabeDb.get(this@PlaybackService).dao()
+                if (rowId != 0L) {
+                    dao.finalizePlayEvent(rowId, listenedSec)
+                    if (neverSend) {
+                        // Checkpoint was born while stats were on but
+                        // the toggle went off mid-song: purge covers
+                        // queued rows; this row is finalized now, so
+                        // mark it never-send explicitly via purge of
+                        // just-finalized unsent rows when off.
+                        dao.purgeUnsentPlayEvents()
+                    }
+                } else {
+                    dao.insertPlayEvent(
+                        PlayEventEntity(
+                            songId = songId,
+                            title = title,
+                            artist = artist,
+                            startedAt = startedAt,
+                            listenedSec = listenedSec,
+                            finalized = true,
+                            sent = neverSend,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Synchronous flush for onDestroy, before the scope is cancelled. */
+    private fun flushStatsOnDestroy() {
+        val songId = statsSongId ?: return
+        val listenedSec = (statsListenedMs / 1000L).toInt()
+        val rowId = statsEventRowId
+        if (listenedSec < 3 && rowId == 0L) return
+        val title = statsTitle
+        val artist = statsArtist
+        val startedAt = statsStartedAtMs
+        val neverSend = !cachedPrefs.anonymousStats
+        statsSongId = null
+        statsEventToken++
+        runCatching {
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                kotlinx.coroutines.withTimeoutOrNull(2_000) {
+                    finalizeStatsSuspend(
+                        songId, title, artist, startedAt, listenedSec,
+                        rowId, neverSend,
+                    )
+                }
+            }
         }
     }
 
@@ -840,7 +1005,9 @@ class PlaybackService : MediaLibraryService() {
             screenReceiverRegistered = false
         }
         runCatching { stopService(Intent(this, FloatingVisualizerService::class.java)) }
-        finalizeStatsEvent()
+        // Flush BEFORE cancelling the scope, or the finalize job is
+        // cancelled with it and the last play is lost.
+        flushStatsOnDestroy()
         scope.cancel()
         runCatching { AudioEffects.release() }
         mediaSession?.run {
@@ -858,6 +1025,11 @@ class PlaybackService : MediaLibraryService() {
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playerPlaying = isPlaying
+            if (isPlaying) {
+                player.currentMediaItem?.mediaId?.let {
+                    errorAttempts.remove(it)
+                }
+            }
             if (!isPlaying) resetVolume()
             PlayerState.setPlaying(isPlaying)
             refreshWidget()
@@ -870,6 +1042,9 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            // Any queue change not made by the restore itself aborts
+            // an in-flight restore (generation token check there).
+            if (!restoreApplying) queueGeneration++
             persistQueue()
         }
 
@@ -912,9 +1087,87 @@ class PlaybackService : MediaLibraryService() {
             onItemChanged(mediaItem, reason)
         }
 
+        override fun onPlayerError(
+            error: androidx.media3.common.PlaybackException,
+        ) {
+            recoverFromPlayerError(error)
+        }
+
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                 runCatching { AudioEffects.attach(this@PlaybackService, audioSessionId) }
+            }
+        }
+    }
+
+    /**
+     * Service-side source-error recovery: re-resolve the current song
+     * through a different client and swap the item in place. Lives
+     * here (not only in the ViewModel) so playback recovers with the
+     * UI gone. Time-based cap: 3 retries per song per 5 minutes, and
+     * a paused player (playWhenReady=false) is never force-played.
+     */
+    private fun recoverFromPlayerError(
+        error: androidx.media3.common.PlaybackException,
+    ) {
+        if (!::player.isInitialized) return
+        val item = player.currentMediaItem ?: return
+        val songId = item.mediaId
+        if (songId.isBlank() || songId.startsWith("local:")) return
+        val now = SystemClock.elapsedRealtime()
+        val (count, firstMs) = errorAttempts[songId] ?: (0 to now)
+        val inWindow = now - firstMs < 5 * 60_000L
+        val attempts = if (inWindow) count + 1 else 1
+        errorAttempts[songId] = attempts to if (inWindow) firstMs else now
+        if (attempts > 3) {
+            android.util.Log.w(
+                "ShirabeService",
+                "player error recovery cap reached for $songId",
+                error,
+            )
+            return
+        }
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val wasPlayWhenReady = player.playWhenReady
+        val md = item.mediaMetadata
+        val song = Song(
+            id = songId,
+            title = md.title?.toString() ?: "",
+            artist = md.artist?.toString() ?: "",
+            album = md.albumTitle?.toString(),
+            artworkUrl = md.artworkUri?.toString(),
+            durationSec = md.extras?.getInt("durationSec") ?: 0,
+        )
+        scope.launch {
+            innerTube.invalidateStream(songId)
+            val exclude = setOfNotNull(lastClientBySong[songId])
+            val info = runCatching {
+                (innerTube.streamResult(
+                    songId,
+                    excludeClients = exclude,
+                    forceFresh = true,
+                ) as? com.sahalikhon.shirabe.data.innertube
+                    .StreamResult.Success)?.info
+            }.getOrNull()
+            if (info != null && info.clientName.isNotBlank()) {
+                lastClientBySong[songId] = info.clientName
+            }
+            val uri = info?.playbackUri() ?: jioSaavnFallback(song)
+                ?: return@launch
+            withContext(Dispatchers.Main) {
+                // Only if the user has not moved to another song.
+                if (player.currentMediaItem?.mediaId != songId) {
+                    return@withContext
+                }
+                runCatching {
+                    player.replaceMediaItem(
+                        index, song.toPlayableMediaItem(uri),
+                    )
+                    player.seekTo(index, position)
+                    player.prepare()
+                    if (wasPlayWhenReady) player.play()
+                }
             }
         }
     }
@@ -954,6 +1207,37 @@ class PlaybackService : MediaLibraryService() {
     // -- Android Auto / media browser tree ---------------------------------
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+
+        /**
+         * Controller allowlist: our own app, the system UI / media
+         * button host, Android Auto and Bluetooth. Any other app
+         * gets a connection with no commands, so it cannot drive
+         * playback or browse the library through the exported
+         * session service.
+         */
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val pkg = controller.packageName
+            val allowed = pkg == packageName ||
+                pkg == "android" ||
+                pkg == "com.android.systemui" ||
+                pkg == "com.android.bluetooth" ||
+                pkg == "com.google.android.projection.gearhead" ||
+                pkg == "com.google.android.gms" ||
+                pkg.startsWith("com.google.android.apps.auto")
+            return if (allowed) {
+                super.onConnect(session, controller)
+            } else {
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        androidx.media3.session.SessionCommands.EMPTY,
+                    )
+                    .setAvailablePlayerCommands(Player.Commands.EMPTY)
+                    .build()
+            }
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -1114,7 +1398,7 @@ class PlaybackService : MediaLibraryService() {
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(artworkUrl?.let { Uri.parse(it) })
+            .setArtworkUri(httpsOnlyUrl(artworkUrl)?.let { Uri.parse(it) })
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -1144,8 +1428,28 @@ class PlaybackService : MediaLibraryService() {
         private const val RECENT_ID = "recent"
         private const val PLAYLIST_PREFIX = "playlist:"
 
+        private const val EXTRA_TOKEN = "shirabe_service_token"
+        private val CUSTOM_ACTIONS = setOf(
+            ACTION_TOGGLE, ACTION_NEXT, ACTION_PREV, ACTION_STOP, ACTION_SEEK,
+        )
+
+        /** Per-install random token for custom service commands. */
+        fun serviceToken(context: Context): String {
+            val prefs = context.getSharedPreferences(
+                "service_token", Context.MODE_PRIVATE,
+            )
+            var token = prefs.getString("token", null)
+            if (token.isNullOrBlank()) {
+                token = java.util.UUID.randomUUID().toString()
+                prefs.edit().putString("token", token).apply()
+            }
+            return token
+        }
+
         fun intent(context: Context, action: String): Intent =
-            Intent(context, PlaybackService::class.java).setAction(action)
+            Intent(context, PlaybackService::class.java)
+                .setAction(action)
+                .putExtra(EXTRA_TOKEN, serviceToken(context))
 
         fun toggleIntent(context: Context): Intent = intent(context, ACTION_TOGGLE)
         fun nextIntent(context: Context): Intent = intent(context, ACTION_NEXT)

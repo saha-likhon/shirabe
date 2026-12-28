@@ -1,5 +1,8 @@
 -- Shirabe stats schema (Cloudflare D1 / SQLite).
--- Privacy: anonymous install IDs and song-play events only.
+-- Privacy: anonymous install IDs and song-play events only. Events
+-- include a random per-event UUID (idempotency), song ID ("local"
+-- for device songs), title/artist (including device songs), the
+-- exact start timestamp, and listened seconds.
 -- No IP addresses, names, or email addresses are stored.
 -- All timestamps are epoch milliseconds; `day` is the UTC calendar
 -- day (YYYY-MM-DD) of `started_at`, precomputed for daily aggregation.
@@ -21,8 +24,15 @@ CREATE TABLE IF NOT EXISTS events (
   artist       TEXT NOT NULL DEFAULT '',
   started_at   INTEGER NOT NULL,
   listened_sec INTEGER NOT NULL,
-  day          TEXT NOT NULL
+  day          TEXT NOT NULL,
+  event_uuid   TEXT
 );
+
+-- Idempotency: one row per client event UUID. Partial, so legacy
+-- rows without a UUID never collide.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_uuid
+  ON events (event_uuid)
+  WHERE event_uuid IS NOT NULL AND event_uuid <> '';
 
 -- Running aggregate per (song_id, title, artist), updated on ingest so
 -- top-songs / top-artists queries never scan the full events table.
@@ -44,6 +54,20 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   count        INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (install_id, window_start)
 );
+
+-- song_plays is maintained by this trigger (not by the Worker), so
+-- INSERT OR IGNORE retries cannot double-count the aggregate.
+CREATE TRIGGER IF NOT EXISTS trg_events_song_plays
+AFTER INSERT ON events BEGIN
+  INSERT INTO song_plays
+    (song_id, title, artist, plays, listening_sec, last_played)
+  VALUES (NEW.song_id, NEW.title, NEW.artist, 1,
+          NEW.listened_sec, NEW.started_at)
+  ON CONFLICT (song_id, title, artist) DO UPDATE SET
+    plays = plays + 1,
+    listening_sec = listening_sec + excluded.listening_sec,
+    last_played = MAX(last_played, excluded.last_played);
+END;
 
 CREATE INDEX IF NOT EXISTS idx_events_day ON events (day);
 CREATE INDEX IF NOT EXISTS idx_events_install_started ON events (install_id, started_at);

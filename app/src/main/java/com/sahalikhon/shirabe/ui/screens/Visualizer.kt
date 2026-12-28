@@ -47,9 +47,17 @@ fun BottomVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Hidden while idle/paused: an always-on row of green dots above
-    // the mini-player looked broken when nothing was playing.
-    if (!prefs.visualizerEnabled || !isPlaying) return
+    if (!prefs.visualizerEnabled) return
+    val reservedHeightDp =
+        (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
+    if (!isPlaying) {
+        // Reserve the height while paused so the mini-player /
+        // transport do not jump when playback starts or stops.
+        androidx.compose.foundation.layout.Box(
+            modifier.fillMaxWidth().height(reservedHeightDp.dp),
+        )
+        return
+    }
     // State object (not delegated value): levels are read inside the
     // Canvas draw block, so 60 fps publishes redraw only the wave
     // instead of recomposing this whole subtree every frame.
@@ -58,7 +66,7 @@ fun BottomVisualizer(
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
     }
-    val heightDp = (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
+    val heightDp = reservedHeightDp
     VisualizerCanvas(
         magnitudesState = magnitudesState,
         style = prefs.visualizerStyle,

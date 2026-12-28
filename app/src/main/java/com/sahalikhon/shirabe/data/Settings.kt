@@ -80,6 +80,12 @@ class Settings(private val context: Context) {
         val anonymousStats: Boolean = true,
         val statsInstallId: String = "",
         val statsLastSentMs: Long = 0L,
+        /** One-time local stats seeding done (see StatsSender). */
+        val statsSeeded: Boolean = false,
+        /** EQ preset identity: "builtin:<name>"/"device:<i>"/"custom:<name>", "" = Custom. */
+        val eqPresetKey: String = "",
+        /** Home sign-in card dismissed for good. */
+        val signInCardDismissed: Boolean = false,
     )
 
     private object Keys {
@@ -122,6 +128,9 @@ class Settings(private val context: Context) {
         val anonymousStats = booleanPreferencesKey("anonymous_stats")
         val statsInstallId = stringPreferencesKey("stats_install_id")
         val statsLastSentMs = longPreferencesKey("stats_last_sent_ms")
+        val statsSeeded = booleanPreferencesKey("stats_seeded")
+        val eqPresetKey = stringPreferencesKey("eq_preset_key")
+        val signInCardDismissed = booleanPreferencesKey("sign_in_card_dismissed")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -169,6 +178,9 @@ class Settings(private val context: Context) {
             anonymousStats = p[Keys.anonymousStats] ?: true,
             statsInstallId = p[Keys.statsInstallId] ?: "",
             statsLastSentMs = p[Keys.statsLastSentMs] ?: 0L,
+            statsSeeded = p[Keys.statsSeeded] ?: false,
+            eqPresetKey = p[Keys.eqPresetKey] ?: "",
+            signInCardDismissed = p[Keys.signInCardDismissed] ?: false,
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -221,6 +233,10 @@ class Settings(private val context: Context) {
     suspend fun setAnonymousStats(v: Boolean) = edit { it[Keys.anonymousStats] = v }
     suspend fun setStatsInstallId(v: String) = edit { it[Keys.statsInstallId] = v }
     suspend fun setStatsLastSentMs(v: Long) = edit { it[Keys.statsLastSentMs] = v }
+    suspend fun setStatsSeeded(v: Boolean) = edit { it[Keys.statsSeeded] = v }
+    suspend fun setEqPresetKey(v: String) = edit { it[Keys.eqPresetKey] = v }
+    suspend fun setSignInCardDismissed(v: Boolean) =
+        edit { it[Keys.signInCardDismissed] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""
