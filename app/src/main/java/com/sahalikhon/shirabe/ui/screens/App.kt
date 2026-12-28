@@ -119,6 +119,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import coil.compose.AsyncImage
+import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.ArtistItem
@@ -172,6 +173,21 @@ fun ShirabeRoot(vm: AppViewModel) {
 
     // First launch: welcome/terms + music-source choice, once.
     val prefsLoaded by vm.prefsLoaded.collectAsState()
+    // What's New: shown once after an update. A fresh install (still
+    // on onboarding) marks the version seen silently instead.
+    LaunchedEffect(
+        prefsLoaded,
+        prefs.onboardingAccepted,
+        prefs.whatsNewSeenVersion,
+    ) {
+        if (prefsLoaded && !prefs.onboardingAccepted &&
+            prefs.whatsNewSeenVersion != BuildConfig.VERSION_NAME
+        ) {
+            vm.updateSettings {
+                it.setWhatsNewSeenVersion(BuildConfig.VERSION_NAME)
+            }
+        }
+    }
     if (!prefsLoaded) {
         Box(
             Modifier
@@ -189,6 +205,16 @@ fun ShirabeRoot(vm: AppViewModel) {
             OnboardingScreen(vm)
         }
         return
+    }
+
+    if (prefs.whatsNewSeenVersion != BuildConfig.VERSION_NAME) {
+        WhatsNewDialog(
+            onDismiss = {
+                vm.updateSettings {
+                    it.setWhatsNewSeenVersion(BuildConfig.VERSION_NAME)
+                }
+            },
+        )
     }
 
     // Ask for music access on app launch too (not only in Library),
@@ -312,6 +338,75 @@ fun ShirabeRoot(vm: AppViewModel) {
               }
             }
         }
+}
+
+/** What's New cards, shown once per app version after an update. */
+@Composable
+private fun WhatsNewDialog(onDismiss: () -> Unit) {
+    val cards = listOf(
+        "Make it yours" to
+            "Pick an accent colour and a player design — Classic, " +
+            "Vinyl or Minimal — in Settings > Appearance.",
+        "Floating mini player" to
+            "A small draggable player that stays over other apps. " +
+            "Turn it on in Settings > Appearance or Now Playing.",
+        "A-B repeat and bookmarks" to
+            "Loop any section of a song, and bookmark favourite " +
+            "moments to jump back to them from Now Playing.",
+        "Swipe the cover" to
+            "Drag the album cover left or right in Now Playing " +
+            "for the next or previous song.",
+        "Share any song" to
+            "Share a song.link page that opens in Spotify, Apple " +
+            "Music, YouTube and more, from Now Playing.",
+        "Queue history and Last.fm" to
+            "Replay queues you played before, and scrobble to " +
+            "Last.fm with your own API keys in Settings > Playback.",
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("What's new in Shirabe ${BuildConfig.VERSION_NAME}")
+        },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                cards.forEach { (title, body) ->
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme
+                                .surfaceContainerHigh,
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                body,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Got it") }
+        },
+    )
 }
 
 /** The routed screen, shared by single-pane and tablet two-pane. */

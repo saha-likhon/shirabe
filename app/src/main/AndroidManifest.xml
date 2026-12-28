@@ -21,7 +21,7 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- Floating visualizer overlay (user-granted in system settings) -->
+    <!-- Floating visualizer / mini-player overlays (user-granted) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
@@ -92,6 +92,11 @@
 
         <service
             android:name=".player.FloatingVisualizerService"
+            android:exported="false" />
+
+        <!-- Floating mini player overlay (user-granted, off by default) -->
+        <service
+            android:name=".player.FloatingMiniPlayerService"
             android:exported="false" />
 
         <service

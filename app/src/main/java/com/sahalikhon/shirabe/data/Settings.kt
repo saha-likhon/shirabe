@@ -29,6 +29,12 @@ enum class VisualizerStyle { BEAM, BOX }
 enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 
+/** Accent colour choice; LIME is the olive-lime identity default. */
+enum class AccentChoice { LIME, MINT, SKY, VIOLET, ROSE, AMBER }
+
+/** Now Playing layout designs. */
+enum class PlayerDesign { CLASSIC, VINYL, MINIMAL }
+
 /** Where offline songs come from, chosen in onboarding / Settings. */
 enum class MusicSourceChoice { UNDECIDED, ALL_AUDIO, FOLDER, SKIPPED }
 
@@ -105,6 +111,17 @@ class Settings(private val context: Context) {
         val musicHapticsIntensity: Int = 50,
         /** Resume position for songs longer than 10 minutes. */
         val resumeLongSongs: Boolean = true,
+        // ---- Player extras pack ----
+        val accentChoice: AccentChoice = AccentChoice.LIME,
+        val playerDesign: PlayerDesign = PlayerDesign.CLASSIC,
+        /** Floating mini-player overlay over other apps. */
+        val floatingMiniPlayer: Boolean = false,
+        /** Last.fm scrobbling (user's own API credentials). */
+        val lastFmScrobble: Boolean = false,
+        val lastFmSecret: String = "",
+        val lastFmSessionKey: String = "",
+        /** App version whose What's New cards were already shown. */
+        val whatsNewSeenVersion: String = "",
     )
 
     private object Keys {
@@ -160,6 +177,13 @@ class Settings(private val context: Context) {
         val musicHaptics = booleanPreferencesKey("music_haptics")
         val musicHapticsIntensity = intPreferencesKey("music_haptics_intensity")
         val resumeLongSongs = booleanPreferencesKey("resume_long_songs")
+        val accentChoice = stringPreferencesKey("accent_choice")
+        val playerDesign = stringPreferencesKey("player_design")
+        val floatingMiniPlayer = booleanPreferencesKey("floating_mini_player")
+        val lastFmScrobble = booleanPreferencesKey("lastfm_scrobble")
+        val lastFmSecret = stringPreferencesKey("lastfm_secret")
+        val lastFmSessionKey = stringPreferencesKey("lastfm_session_key")
+        val whatsNewSeenVersion = stringPreferencesKey("whats_new_seen_version")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -222,6 +246,17 @@ class Settings(private val context: Context) {
             musicHapticsIntensity = (p[Keys.musicHapticsIntensity] ?: 50)
                 .coerceIn(0, 100),
             resumeLongSongs = p[Keys.resumeLongSongs] ?: true,
+            accentChoice = runCatching {
+                AccentChoice.valueOf(p[Keys.accentChoice] ?: "LIME")
+            }.getOrDefault(AccentChoice.LIME),
+            playerDesign = runCatching {
+                PlayerDesign.valueOf(p[Keys.playerDesign] ?: "CLASSIC")
+            }.getOrDefault(PlayerDesign.CLASSIC),
+            floatingMiniPlayer = p[Keys.floatingMiniPlayer] ?: false,
+            lastFmScrobble = p[Keys.lastFmScrobble] ?: false,
+            lastFmSecret = p[Keys.lastFmSecret] ?: "",
+            lastFmSessionKey = p[Keys.lastFmSessionKey] ?: "",
+            whatsNewSeenVersion = p[Keys.whatsNewSeenVersion] ?: "",
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -296,6 +331,20 @@ class Settings(private val context: Context) {
         edit { it[Keys.musicHapticsIntensity] = v.coerceIn(0, 100) }
     suspend fun setResumeLongSongs(v: Boolean) =
         edit { it[Keys.resumeLongSongs] = v }
+    suspend fun setAccentChoice(v: AccentChoice) =
+        edit { it[Keys.accentChoice] = v.name }
+    suspend fun setPlayerDesign(v: PlayerDesign) =
+        edit { it[Keys.playerDesign] = v.name }
+    suspend fun setFloatingMiniPlayer(v: Boolean) =
+        edit { it[Keys.floatingMiniPlayer] = v }
+    suspend fun setLastFmScrobble(v: Boolean) =
+        edit { it[Keys.lastFmScrobble] = v }
+    suspend fun setLastFmSecret(v: String) =
+        edit { it[Keys.lastFmSecret] = v.trim() }
+    suspend fun setLastFmSessionKey(v: String) =
+        edit { it[Keys.lastFmSessionKey] = v.trim() }
+    suspend fun setWhatsNewSeenVersion(v: String) =
+        edit { it[Keys.whatsNewSeenVersion] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

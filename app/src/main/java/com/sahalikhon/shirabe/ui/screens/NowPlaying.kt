@@ -1,9 +1,14 @@
 package com.sahalikhon.shirabe.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,10 +23,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -66,7 +77,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +90,7 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.PlayerDesign
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.features.PlayingIndicator
 import com.sahalikhon.shirabe.features.ShirabeExpressive
@@ -114,6 +128,13 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
 
     var showQueue by remember { mutableStateOf(false) }
     var showSimilar by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
+    var showQueueHistory by remember { mutableStateOf(false) }
+    val bookmarks by vm.bookmarks.collectAsState()
+    val queueHistory by vm.queueHistory.collectAsState()
+    val abStartMs by vm.abStartMs.collectAsState()
+    val abEndMs by vm.abEndMs.collectAsState()
+    val context = LocalContext.current
     var speedMenu by remember { mutableStateOf(false) }
     var overflowMenu by remember { mutableStateOf(false) }
 
@@ -173,6 +194,117 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             onClick = {
                                 overflowMenu = false
                                 vm.go(Screen.Lyrics)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Share song link") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Share, contentDescription = null)
+                            },
+                            onClick = {
+                                overflowMenu = false
+                                val target = current
+                                if (target != null) {
+                                    vm.notify("Finding a share link…")
+                                    vm.shareSongLink(target) { link ->
+                                        if (link == null) {
+                                            vm.notify(
+                                                "No share link for device songs",
+                                            )
+                                        } else {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent.createChooser(
+                                                        Intent(Intent.ACTION_SEND)
+                                                            .setType("text/plain")
+                                                            .putExtra(
+                                                                Intent.EXTRA_TEXT,
+                                                                "${target.title} — " +
+                                                                    "${target.artist}\n$link",
+                                                            ),
+                                                        "Share song link",
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Player design: " + when (prefs.playerDesign) {
+                                        PlayerDesign.CLASSIC -> "Classic"
+                                        PlayerDesign.VINYL -> "Vinyl"
+                                        PlayerDesign.MINIMAL -> "Minimal"
+                                    } + " (tap to change)",
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Palette, contentDescription = null)
+                            },
+                            onClick = {
+                                val nextDesign = when (prefs.playerDesign) {
+                                    PlayerDesign.CLASSIC -> PlayerDesign.VINYL
+                                    PlayerDesign.VINYL -> PlayerDesign.MINIMAL
+                                    PlayerDesign.MINIMAL -> PlayerDesign.CLASSIC
+                                }
+                                vm.updateSettings { it.setPlayerDesign(nextDesign) }
+                                overflowMenu = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (prefs.floatingMiniPlayer) {
+                                        "Floating mini player: On"
+                                    } else {
+                                        "Floating mini player: Off"
+                                    },
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.OndemandVideo,
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon = if (prefs.floatingMiniPlayer) {
+                                {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = "On",
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                val turnOn = !prefs.floatingMiniPlayer
+                                vm.updateSettings {
+                                    it.setFloatingMiniPlayer(turnOn)
+                                }
+                                overflowMenu = false
+                                if (turnOn &&
+                                    !AndroidSettings.canDrawOverlays(context)
+                                ) {
+                                    vm.notify(
+                                        "Allow Shirabe to display over " +
+                                            "other apps for the floating player",
+                                    )
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                AndroidSettings
+                                                    .ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                Uri.parse(
+                                                    "package:${context.packageName}",
+                                                ),
+                                            ),
+                                        )
+                                    }
+                                }
                             },
                         )
                         listOf(0, 5, 10, 15, 30, 45, 60).forEach { minutes ->
@@ -336,6 +468,150 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     )
                 }
             }
+        } else if (showBookmarks) {
+            Text(
+                "Bookmarks",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            LazyColumn(Modifier.weight(1f)) {
+                if (bookmarks.isEmpty()) {
+                    item {
+                        Text(
+                            "No bookmarks yet. Tap Bookmark while a song " +
+                                "plays to save that moment.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp, vertical = 12.dp,
+                            ),
+                        )
+                    }
+                }
+                items(
+                    bookmarks,
+                    key = { "${it.songId}-${it.positionMs}-${it.createdAtMs}" },
+                ) { bookmark ->
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            showBookmarks = false
+                            vm.jumpToBookmark(bookmark)
+                        },
+                        leadingContent = {
+                            AsyncImage(
+                                model = bookmark.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                bookmark.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                "${bookmark.artist} • at " +
+                                    formatMs(bookmark.positionMs),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailingContent = {
+                            IconButton(
+                                onClick = { vm.removeBookmark(bookmark) },
+                            ) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Delete bookmark",
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        } else if (showQueueHistory) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Queue history",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (queueHistory.isNotEmpty()) {
+                    AssistChip(
+                        shape = ShirabeExpressive.pillShape,
+                        onClick = { vm.clearQueueHistory() },
+                        label = { Text("Clear") },
+                    )
+                }
+            }
+            LazyColumn(Modifier.weight(1f)) {
+                if (queueHistory.isEmpty()) {
+                    item {
+                        Text(
+                            "Queues you play (albums, playlists, lists) " +
+                                "will appear here so you can replay them.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp, vertical = 12.dp,
+                            ),
+                        )
+                    }
+                }
+                itemsIndexed(
+                    queueHistory,
+                    key = { index, entry -> "$index-${entry.playedAtMs}" },
+                ) { _, entry ->
+                    val headline = entry.headline
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            showQueueHistory = false
+                            vm.replayQueue(entry)
+                        },
+                        leadingContent = {
+                            AsyncImage(
+                                model = headline?.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                headline?.title ?: "Queue",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                "${entry.songs.size} songs • " +
+                                    java.text.SimpleDateFormat(
+                                        "d MMM, h:mm a",
+                                        java.util.Locale.ENGLISH,
+                                    ).format(java.util.Date(entry.playedAtMs)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
         } else {
             Column(
                 Modifier
@@ -344,6 +620,23 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(8.dp))
+                // Cover swipe: drag left for next, right for previous.
+                val coverSwipe = Modifier.pointerInput(current.id) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onDragEnd = {
+                            when {
+                                totalDrag < -90f -> vm.next()
+                                totalDrag > 90f -> vm.prev()
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -364,29 +657,80 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                                 .clip(RoundedCornerShape(16.dp)),
                         )
                     } else {
-                        AsyncImage(
-                            model = current.artworkUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                // M3 Expressive hero silhouette.
-                                .clip(ShirabeExpressive.heroShape),
-                        )
+                        when (prefs.playerDesign) {
+                            PlayerDesign.CLASSIC -> AsyncImage(
+                                model = current.artworkUrl,
+                                contentDescription = "Album cover. " +
+                                    "Swipe left or right to change song.",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(coverSwipe)
+                                    // M3 Expressive hero silhouette.
+                                    .clip(ShirabeExpressive.heroShape),
+                            )
+                            PlayerDesign.VINYL -> AsyncImage(
+                                model = current.artworkUrl,
+                                contentDescription = "Album cover. " +
+                                    "Swipe left or right to change song.",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.86f)
+                                    .aspectRatio(1f)
+                                    .then(coverSwipe)
+                                    .clip(CircleShape),
+                            )
+                            PlayerDesign.MINIMAL -> AsyncImage(
+                                model = current.artworkUrl,
+                                contentDescription = "Album cover. " +
+                                    "Swipe left or right to change song.",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(190.dp)
+                                    .then(coverSwipe)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                        }
                     }
+                }
+                if (!videoMode) {
+                    Text(
+                        "Swipe the cover for next / previous",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f).height(84.dp)) {
+                    Column(
+                        Modifier.weight(1f).height(84.dp),
+                        horizontalAlignment = if (
+                            prefs.playerDesign == PlayerDesign.VINYL
+                        ) {
+                            Alignment.CenterHorizontally
+                        } else {
+                            Alignment.Start
+                        },
+                    ) {
                         Text(
                             current.title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            textAlign = if (
+                                prefs.playerDesign == PlayerDesign.VINYL
+                            ) {
+                                TextAlign.Center
+                            } else {
+                                TextAlign.Start
+                            },
                         )
                         Text(
                             current.artist,
@@ -394,6 +738,13 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            textAlign = if (
+                                prefs.playerDesign == PlayerDesign.VINYL
+                            ) {
+                                TextAlign.Center
+                            } else {
+                                TextAlign.Start
+                            },
                         )
                     }
                     IconButton(onClick = { vm.go(Screen.Lyrics) }) {
@@ -433,7 +784,11 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     selected = showQueue,
                     onClick = {
                         showQueue = !showQueue
-                        if (showQueue) showSimilar = false
+                        if (showQueue) {
+                            showSimilar = false
+                            showBookmarks = false
+                            showQueueHistory = false
+                        }
                     },
                     label = { Text(stringResource(R.string.up_next, queue.size)) },
                 )
@@ -446,6 +801,8 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                         } else {
                             showSimilar = true
                             showQueue = false
+                            showBookmarks = false
+                            showQueueHistory = false
                             vm.loadSimilar()
                         }
                     },
@@ -509,6 +866,89 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     selected = reverse,
                     onClick = { vm.setReverse(!reverse) },
                     label = { Text(stringResource(R.string.reverse)) },
+                )
+                FilterChip(
+                    shape = ShirabeExpressive.pillShape,
+                    selected = abStartMs != null,
+                    onClick = { vm.cycleAbRepeat() },
+                    label = {
+                        Text(
+                            when {
+                                abStartMs == null -> "A-B repeat"
+                                abEndMs == null ->
+                                    "A ${formatMs(abStartMs ?: 0L)} • set B"
+                                else -> "A-B ${formatMs(abStartMs ?: 0L)}–" +
+                                    "${formatMs(abEndMs ?: 0L)} • tap to clear"
+                            },
+                        )
+                    },
+                )
+                AssistChip(
+                    shape = ShirabeExpressive.pillShape,
+                    onClick = { vm.addBookmark() },
+                    label = { Text("Bookmark") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.Bookmark,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+                FilterChip(
+                    shape = ShirabeExpressive.pillShape,
+                    selected = showBookmarks,
+                    onClick = {
+                        showBookmarks = !showBookmarks
+                        if (showBookmarks) {
+                            showQueue = false
+                            showSimilar = false
+                            showQueueHistory = false
+                            vm.refreshBookmarks()
+                        }
+                    },
+                    label = { Text("Bookmarks (${bookmarks.size})") },
+                )
+                FilterChip(
+                    shape = ShirabeExpressive.pillShape,
+                    selected = showQueueHistory,
+                    onClick = {
+                        showQueueHistory = !showQueueHistory
+                        if (showQueueHistory) {
+                            showQueue = false
+                            showSimilar = false
+                            showBookmarks = false
+                            vm.refreshQueueHistory()
+                        }
+                    },
+                    label = { Text("Queue history") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+                AssistChip(
+                    shape = ShirabeExpressive.pillShape,
+                    onClick = {
+                        val nextDesign = when (prefs.playerDesign) {
+                            PlayerDesign.CLASSIC -> PlayerDesign.VINYL
+                            PlayerDesign.VINYL -> PlayerDesign.MINIMAL
+                            PlayerDesign.MINIMAL -> PlayerDesign.CLASSIC
+                        }
+                        vm.updateSettings { it.setPlayerDesign(nextDesign) }
+                    },
+                    label = {
+                        Text(
+                            "Design: " + when (prefs.playerDesign) {
+                                PlayerDesign.CLASSIC -> "Classic"
+                                PlayerDesign.VINYL -> "Vinyl"
+                                PlayerDesign.MINIMAL -> "Minimal"
+                            },
+                        )
+                    },
                 )
             }
             Spacer(Modifier.height(8.dp))
