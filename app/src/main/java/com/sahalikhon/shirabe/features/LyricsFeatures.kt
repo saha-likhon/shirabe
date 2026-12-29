@@ -58,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -125,6 +127,48 @@ enum class ShareCardStyle(val label: String, val wallpaper: String? = null) {
     Ocean("Ocean", "wallpapers/ocean_deep.png"),
     Violet("Violet", "wallpapers/violet_dusk.png"),
     Golden("Golden", "wallpapers/golden_hour.png"),
+    CobaltSheet("Cobalt Sheet"),
+    VermilionSerif("Vermilion Serif"),
+    MarigoldTicket("Marigold Ticket"),
+}
+
+/** Claude designs 2/3/4 picked by Saha (Lime Liner dropped):
+ *  Cobalt Sheet white + cobalt footer, Vermilion Serif red +
+ *  italic serif cream, Marigold Ticket yellow + black strip.
+ *  Bengali lines stay Hind Siliguri in every style. */
+private data class CardPalette(
+    val bg: Int, val text: Int, val dim: Int, val brand: Int,
+    val rule: Int, val footerBand: Int? = null,
+    val footerText: Int = text, val footerDim: Int = dim,
+)
+
+private fun cardPalette(style: ShareCardStyle): CardPalette = when (style) {
+    ShareCardStyle.CobaltSheet -> CardPalette(
+        bg = 0xFFFFFFFF.toInt(), text = 0xFF101828.toInt(),
+        dim = 0xFF5B6B82.toInt(), brand = 0xFF0047AB.toInt(),
+        rule = 0xFFFFFFFF.toInt(), footerBand = 0xFF0047AB.toInt(),
+        footerText = 0xFFFFFFFF.toInt(), footerDim = 0xFFC7D8F5.toInt(),
+    )
+    ShareCardStyle.VermilionSerif -> CardPalette(
+        bg = 0xFFD9381E.toInt(), text = 0xFFFFF3E0.toInt(),
+        dim = 0xFFFFD9C4.toInt(), brand = 0xFFFFF3E0.toInt(),
+        rule = 0xFFFFF3E0.toInt(),
+    )
+    ShareCardStyle.MarigoldTicket -> CardPalette(
+        bg = 0xFFF5B301.toInt(), text = 0xFF17130A.toInt(),
+        dim = 0xFF5C4A12.toInt(), brand = 0xFF17130A.toInt(),
+        rule = 0xFFF5B301.toInt(), footerBand = 0xFF111111.toInt(),
+        footerText = 0xFFF5B301.toInt(), footerDim = 0xFFE8E2D4.toInt(),
+    )
+    ShareCardStyle.Lime -> CardPalette(
+        bg = CARD_ACCENT, text = CARD_ON_ACCENT,
+        dim = 0xFF3E4A24.toInt(), brand = CARD_ON_ACCENT,
+        rule = CARD_ON_ACCENT,
+    )
+    else -> CardPalette(
+        bg = CARD_BG, text = CARD_TEXT, dim = CARD_SECONDARY,
+        brand = CARD_ACCENT, rule = CARD_ACCENT,
+    )
 }
 
 /** Lyric lines as shareable text rows: synced lines when present,
@@ -190,8 +234,9 @@ fun LyricsSharePicker(
         }
         Spacer(Modifier.height(12.dp))
         // Premium preview, mirroring the rendered bitmap.
-        val previewText = if (cardStyle == ShareCardStyle.Lime) Color(0xFF171F0B) else TextDark
-        val previewDim = if (cardStyle == ShareCardStyle.Lime) Color(0xFF3E4A24) else TextDarkSecondary
+        val palette = cardPalette(cardStyle)
+        val previewText = Color(palette.text)
+        val previewDim = Color(palette.dim)
         // Wallpaper preview parity: the same bundled wallpaper the
         // renderer draws, with the same dark overlay.
         val wallpaperBitmap = remember(cardStyle) {
@@ -207,7 +252,7 @@ fun LyricsSharePicker(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (cardStyle == ShareCardStyle.Lime) Accent else BgDark),
+                .background(Color(palette.bg)),
         ) {
             if (wallpaperBitmap != null) {
                 androidx.compose.foundation.Image(
@@ -234,7 +279,7 @@ fun LyricsSharePicker(
             Column(Modifier.padding(22.dp)) {
                 Text(
                     "SHIRABE  •  LYRICS",
-                    color = if (cardStyle == ShareCardStyle.Lime) previewText else Accent,
+                    color = Color(palette.brand),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -250,7 +295,15 @@ fun LyricsSharePicker(
                         Text(
                             line,
                             color = previewText,
-                            fontFamily = if (line.hasBengali()) HindSiliguri else BebasNeue,
+                            fontFamily = when {
+                                line.hasBengali() -> HindSiliguri
+                                cardStyle == ShareCardStyle.VermilionSerif ->
+                                    FontFamily.Serif
+                                else -> BebasNeue
+                            },
+                            fontStyle = if (!line.hasBengali() &&
+                                cardStyle == ShareCardStyle.VermilionSerif
+                            ) FontStyle.Italic else FontStyle.Normal,
                             fontSize = if (line.hasBengali()) 24.sp else 30.sp,
                             lineHeight = if (line.hasBengali()) 32.sp else 32.sp,
                             fontWeight = FontWeight.Bold,
@@ -260,14 +313,23 @@ fun LyricsSharePicker(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth()
+                        .then(
+                            if (palette.footerBand != null) {
+                                Modifier.clip(RoundedCornerShape(12.dp))
+                                    .background(Color(palette.footerBand))
+                                    .padding(12.dp)
+                            } else Modifier
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             song.title,
-                            color = if (cardStyle == ShareCardStyle.Lime) previewText else Accent,
+                            color = if (palette.footerBand != null) {
+                                Color(palette.footerText)
+                            } else Color(palette.brand),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -276,7 +338,9 @@ fun LyricsSharePicker(
                         )
                         Text(
                             song.artist,
-                            color = previewDim,
+                            color = if (palette.footerBand != null) {
+                                Color(palette.footerDim)
+                            } else previewDim,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style
@@ -518,28 +582,28 @@ fun renderLyricsShareCard(
     ) ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     val bebasTypeface = ResourcesCompat.getFont(context, R.font.bebas_neue)
         ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    val palette = cardPalette(style)
+    val serifTypeface = Typeface.create(
+        Typeface.SERIF, Typeface.BOLD_ITALIC,
+    )
     for (scale in listOf(0.068f, 0.060f, 0.052f, 0.046f, 0.040f, 0.034f)) {
         // Per line, not per card: Bengali lines in Hind Siliguri,
         // English lines in Bebas Neue, mixed lines get both via
         // typeface spans (Bebas has no Bengali glyphs).
         lineLayouts = lines.map { line ->
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (style == ShareCardStyle.Lime) {
-                    CARD_ON_ACCENT
-                } else {
-                    CARD_TEXT
-                }
+                color = palette.text
                 textSize = widthPx * scale
-                typeface = if (line.hasBengali()) {
-                    hindTypeface
-                } else {
-                    bebasTypeface
+                typeface = when {
+                    line.hasBengali() -> hindTypeface
+                    style == ShareCardStyle.VermilionSerif -> serifTypeface
+                    else -> bebasTypeface
                 }
             }
             val text: CharSequence = if (line.hasBengali() &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             ) {
-                mixedScriptText(line, bebasTypeface)
+                mixedScriptText(line, if (style == ShareCardStyle.VermilionSerif) serifTypeface else bebasTypeface)
             } else {
                 line
             }
@@ -565,7 +629,7 @@ fun renderLyricsShareCard(
     drawShareCardBackground(canvas, widthPx, heightPx, style, artwork, wallpaper)
 
     val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_ACCENT
+        color = palette.brand
         textSize = widthPx * 0.034f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         letterSpacing = 0.28f
@@ -583,7 +647,7 @@ fun renderLyricsShareCard(
 
     val footerTop = heightPx - footerHeight + widthPx * 0.045f
     val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_ACCENT
+        color = palette.rule
         strokeWidth = widthPx * 0.006f
     }
     canvas.drawLine(
@@ -612,7 +676,7 @@ fun renderLyricsShareCard(
         canvas.restore()
     }
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (style == ShareCardStyle.Lime) CARD_ON_ACCENT else CARD_TEXT
+        color = palette.footerText
         textSize = widthPx * 0.042f
         typeface = if (song.title.hasBengali()) {
             ResourcesCompat.getFont(context, R.font.hind_siliguri_bold)
@@ -632,7 +696,7 @@ fun renderLyricsShareCard(
     )
     if (song.artist.isNotBlank()) {
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (style == ShareCardStyle.Lime) 0xFF3E4A24.toInt() else CARD_SECONDARY
+            color = palette.footerDim
             typeface = if (song.artist.hasBengali()) {
                 ResourcesCompat.getFont(context, R.font.hind_siliguri_semibold)
                     ?: Typeface.DEFAULT
@@ -679,6 +743,43 @@ internal fun drawShareCardBackground(
             canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply { color = 0x66000000 })
             return
         }
+    }
+    val palette = cardPalette(style)
+    if (style == ShareCardStyle.CobaltSheet ||
+        style == ShareCardStyle.VermilionSerif ||
+        style == ShareCardStyle.MarigoldTicket
+    ) {
+        canvas.drawColor(palette.bg)
+        if (style == ShareCardStyle.VermilionSerif) {
+            val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFF3E0.toInt(); alpha = 30
+            }
+            canvas.drawCircle(widthPx * 0.92f, heightPx * 0.04f, widthPx * 0.42f, glow)
+        }
+        if (style == ShareCardStyle.CobaltSheet) {
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.brand }
+            canvas.drawRoundRect(
+                RectF(0f, 0f, widthPx * 0.014f, heightPx.toFloat()),
+                widthPx * 0.007f, widthPx * 0.007f, edge,
+            )
+        }
+        palette.footerBand?.let { band ->
+            val bandTop = heightPx - widthPx * 0.20f
+            canvas.drawRect(
+                0f, bandTop, widthPx.toFloat(), heightPx.toFloat(),
+                Paint().apply { color = band },
+            )
+            if (style == ShareCardStyle.MarigoldTicket) {
+                // Ticket perforation notches on the strip edge.
+                val notch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.bg }
+                var x = widthPx * 0.06f
+                while (x < widthPx) {
+                    canvas.drawCircle(x, bandTop, widthPx * 0.012f, notch)
+                    x += widthPx * 0.06f
+                }
+            }
+        }
+        return
     }
     if (style == ShareCardStyle.Lime) {
         canvas.drawColor(CARD_ACCENT)
