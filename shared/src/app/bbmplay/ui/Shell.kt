@@ -261,11 +261,12 @@ private fun WideShell(app: Bbm) {
     val dir = LocalLayoutDirection.current; val cut = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues(); val l = cut.calculateLeftPadding(dir); val r = cut.calculateRightPadding(dir)
     BoxWithConstraints(Modifier.fillMaxSize()) { val side = app.nav.side.takeIf { it != "cover" }; val room = maxWidth >= 1180.dp && side != null && q.current != null; val rail = LocalForm.current == Form.Desk && maxWidth >= 980.dp && !low; val flat = rail || low || maxWidth >= 1180.dp; val m = if (low) 8.dp else 14.dp; val tall = if (low) 58.dp else 78.dp
         val list = if (low) tabs else tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val lift = foot + m + if (rail && q.current == null) 0.dp else if (flat || q.current == null) tall else tall * 2 + 9.dp
+        val showListening = rail && maxWidth >= 1320.dp && side == null && q.current != null
         Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora()
             Row(Modifier.fillMaxSize().padding(start = l, end = r)) {
                 if (rail) DesktopLibrary(app, Modifier.padding(start = m, top = head + m, bottom = lift + m).width(210.dp).fillMaxHeight())
                 CompositionLocalProvider(LocalLibraryRail provides rail, LocalHead provides head + if (low) 0.dp else 8.dp, LocalFoot provides lift) { Pages(app, Modifier.weight(1f).fillMaxHeight().nestedScroll(fold)) }
-                if (rail && maxWidth >= 1320.dp && side == null && q.current != null) {
+                if (showListening) {
                     ListeningPane(app, Modifier.padding(top = head + m, bottom = lift + m, end = m).width(290.dp).fillMaxHeight())
                 }
                 AnimatedVisibility(room, enter = expandHorizontally(spring(0.9f, 320f)) + fadeIn(), exit = shrinkHorizontally(spring(1f, 420f)) + fadeOut()) { val t = q.current; Box(Modifier.width(380.dp).fillMaxHeight().padding(top = head + m, bottom = lift + m, end = m).clip(RoundedCornerShape(28.dp)).then(if (side == "lyrics") Modifier else Modifier.background(p.panel.part(0.7f)).border(1.dp, p.line, RoundedCornerShape(28.dp)))) { if (t != null) { if (side == "queue") QueueView(Modifier.padding(top = 10.dp)) else { Fluid(rememberTones(t.art)); OnStage {

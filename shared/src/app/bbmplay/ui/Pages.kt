@@ -448,6 +448,8 @@ fun TopHit(e: Entry, onClick: () -> Unit) { val sh = RoundedCornerShape(26.dp); 
 @Composable
 private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: String? = null, by: Ref? = null, own: String? = null, shelves: List<Shelf> = emptyList(), numbers: Boolean, state: Load<*>, again: () -> Unit, st: LazyListState = rememberLazyListState(), more: Boolean = false, picture: (@Composable (Dp) -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
     val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; val menu = LocalMenu.current; val art = c.art ?: tracks.firstOrNull()?.art; var find by remember { mutableStateOf("") }; var finding by remember { mutableStateOf(false) }; OnBack(finding) { finding = false; find = "" }; var full by remember { mutableStateOf(false) }
+    val picks = remember(c.id) { SongPicks() }
+    OnBack(picks.active) { picks.clear() }
     BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
         Rows(Modifier.fillMaxSize(), st, pads()) {
             item {
@@ -464,10 +466,14 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
                 if (wide) Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 14.dp), verticalAlignment = Alignment.Bottom) { pic(); Spacer(Modifier.width(30.dp)); Box(Modifier.weight(1f)) { info(Alignment.Start) } } else Column(Modifier.fillMaxWidth().padding(horizontal = side()), horizontalAlignment = Alignment.CenterHorizontally) { pic(); Spacer(Modifier.height(20.dp)); info(Alignment.CenterHorizontally) }
                 if (finding) Field(find, "Find in this list", Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { find = it }
                 if (!about.isNullOrBlank()) Box(Modifier.padding(horizontal = side(), vertical = 10.dp).tap(RoundedCornerShape(10.dp), sink = 0.99f) { full = !full }) { T(about, Type.body, color = p.soft, lines = if (full) 60 else 2) }
-                extra?.invoke(); Spacer(Modifier.height(12.dp))
+                extra?.invoke(); if (shown.isNotEmpty() || picks.active) SelectionBar(picks, shown, c.title); Spacer(Modifier.height(12.dp))
             }
             if (state is Load.Busy) item { Busy() }; if (state is Load.Failed) item { Sorry(state.why, again = again) }
-            items(shown.size) { i -> val t = shown[i]; SongRow(t, number = if (numbers) i + 1 else null, art = !numbers, sub = t.artist.takeIf { numbers && it.isNotEmpty() }) { app.player.play(shown, i, c.title) } }
+            items(shown.size, { "track:" + it + ":" + shown[it].id }) { i ->
+                val t = shown[i]
+                if (picks.active) PickRow(picks, t)
+                else SongRow(t, number = if (numbers) i + 1 else null, art = !numbers, sub = t.artist.takeIf { numbers && it.isNotEmpty() }) { app.player.play(shown, i, c.title) }
+            }
             if (state is Load.Done && tracks.isEmpty()) item { Sorry("Nothing in here yet", Icons.Rounded.MusicOff, null) }
             if (more) item { Busy() }
             items(shelves.size) { Box(Modifier.padding(top = 24.dp)) { ShelfView(shelves[it]) } }
@@ -1090,6 +1096,8 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     val tracks = result?.songs.orEmpty()
     val title = group ?: "On this device"
     val browsing = tab != 0 && group == null
+    val picks = remember(tab, group) { SongPicks() }
+    OnBack(picks.active) { picks.clear() }
     Rows(Modifier.fillMaxSize(), state, pads()) {
         item {
             PageTop("On this device", sub = if (app.scanning) "Scanning…" else songCount(all.size)) {
@@ -1116,7 +1124,8 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
         }
         if (all.isNotEmpty()) item {
             Column(Modifier.padding(horizontal = side(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (tracks.isNotEmpty()) BigPlay(tracks, title)
+            if (tracks.isNotEmpty() && !picks.active) BigPlay(tracks, title)
+            if (!browsing) SelectionBar(picks, tracks, title, 0.dp)
             Row(Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!app.scanning && library.settings.findCovers) {
@@ -1134,6 +1143,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
                 val shape = RoundedCornerShape(22.dp)
                 Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).raisedCard(shape)
                     .tap(shape, label = name) { group = name; query = "" }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VisibleCover(songs.first())
                     Art(songs.first().art, Modifier.size(58.dp), if (tab == 2) CircleShape else RoundedCornerShape(15.dp), 160)
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         T(name, Type.item)
@@ -1144,8 +1154,66 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
             }
             else -> items(tracks.size) { i ->
                 val t = tracks[i]
-                SongRow(t, sub = listOfNotNull(t.artist.takeIf { it.isNotBlank() }, t.album?.name, t.year, t.quality).joinToString(" · ")) { app.player.play(tracks, i, title) }
+                VisibleCover(t)
+                if (picks.active) PickRow(picks, t) else SongRow(t, sub = listOfNotNull(t.artist.takeIf { it.isNotBlank() }, t.album?.name, t.year, t.quality).joinToString(" · ")) { app.player.play(tracks, i, title) }
             }
         }
+    }
+}
+
+internal class SongPicks {
+    var active by mutableStateOf(false)
+    val chosen = mutableStateMapOf<String, Track>()
+    fun clear() { active = false; chosen.clear() }
+    fun toggle(t: Track) { if (chosen.remove(t.id) == null) chosen[t.id] = t }
+    fun ordered(songs: List<Track>): List<Track> {
+        val remaining = chosen.toMutableMap()
+        return songs.filter { remaining.remove(it.id) != null } + remaining.values
+    }
+}
+
+@Composable private fun SelectionBar(picks: SongPicks, songs: List<Track>, title: String, pad: Dp = side()) {
+    val app = LocalApp.current
+    val menu = LocalMenu.current
+    Row(Modifier.padding(horizontal = pad, vertical = 4.dp).horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!picks.active) Pill("Select songs", Icons.Rounded.Check) { picks.active = true }
+        else {
+            Pill("Cancel", Icons.Rounded.Close) { picks.clear() }
+            T(picks.chosen.size.toString() + " selected", Type.small)
+            if (picks.chosen.isNotEmpty()) {
+                Pill("Play", Icons.Rounded.PlayArrow, filled = true) { app.player.play(picks.ordered(songs), 0, title, once = true); picks.clear() }
+                Pill("Queue", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.add(picks.ordered(songs)); picks.clear() }
+                Pill("Add to playlist", Icons.Rounded.Add) { menu(Menu.Add(picks.ordered(songs))); picks.clear() }
+            }
+            Pill("Select all") { picks.chosen.putAll(songs.associateBy { it.id }) }
+        }
+    }
+}
+
+@Composable private fun PickRow(picks: SongPicks, t: Track) {
+    val checked = picks.chosen.containsKey(t.id)
+    val p = paint
+    Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 5.dp)
+        .raisedCard(RoundedCornerShape(20.dp)).background(if (checked) p.text.copy(.10f) else Color.Transparent)
+        .semantics { selected = checked }.tap(label = t.title) { picks.toggle(t) }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Art(t.art, Modifier.size(44.dp), RoundedCornerShape(12.dp), 120)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            T(t.title, Type.item)
+            T(t.artist, Type.small, color = p.soft)
+        }
+        Box(Modifier.size(28.dp).border(1.dp, p.soft, CircleShape)
+            .background(if (checked) p.text else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            if (checked) Ic(Icons.Rounded.Check, 18.dp, p.ground)
+        }
+    }
+}
+
+@Composable private fun VisibleCover(t: Track) {
+    val app = LocalApp.current
+    LaunchedEffect(t.id, t.art) {
+        delay(850)
+        app.visibleCover(t)
     }
 }
