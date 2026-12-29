@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -280,11 +281,20 @@ fun LyricsSharePicker(
                 Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
             }
             Column(Modifier.padding(22.dp)) {
+                // Vermilion render centres brand + lyrics; mirror
+                // that in the preview so it matches the shared card.
+                val vermilion = cardStyle == ShareCardStyle.VermilionSerif
                 Text(
                     "SHIRABE  •  LYRICS",
                     color = Color(palette.brand),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
+                    textAlign = if (vermilion) TextAlign.Center else null,
+                    modifier = if (vermilion) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier
+                    },
                 )
                 Spacer(Modifier.height(10.dp))
                 if (selectedLines.isEmpty()) {
@@ -313,7 +323,20 @@ fun LyricsSharePicker(
                             fontSize = if (line.hasBengali()) 24.sp else 30.sp,
                             lineHeight = if (line.hasBengali()) 32.sp else 32.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(vertical = 2.dp),
+                            textAlign = if (vermilion) {
+                                TextAlign.Center
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .padding(vertical = 2.dp)
+                                .then(
+                                    if (vermilion) {
+                                        Modifier.fillMaxWidth()
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         )
                     }
                 }
