@@ -75,6 +75,9 @@ fun BottomVisualizer(
     // Canvas draw block, so 60 fps publishes redraw only the wave
     // instead of recomposing this whole subtree every frame.
     val magnitudesState = VisualizerBus.levels.collectAsState()
+    LaunchedEffect(isPlaying) {
+        android.util.Log.i("ShirabeViz", "visualizer playing=$isPlaying overlay=$overlay")
+    }
     DisposableEffect(Unit) {
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
