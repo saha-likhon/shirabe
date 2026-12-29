@@ -5,8 +5,10 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,17 +16,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +61,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +93,7 @@ import com.sahalikhon.shirabe.features.SmartPlaylist
 import com.sahalikhon.shirabe.features.SmartPlaylists
 import com.sahalikhon.shirabe.features.SmartPlaylistsSection
 import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.ui.theme.BebasNeue
 import kotlinx.coroutines.launch
 
 /**
@@ -315,31 +342,14 @@ fun ToolsScreen(vm: AppViewModel) {
                 .verticalScroll(atelierScroll)
                 .padding(bottom = 32.dp),
         ) {
-            Text(
-                "Your music workshop: download, organize, back up and recap — everything in one place.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            AtelierHero(
+                deviceCount = deviceSongs.size,
+                downloadedCount = downloaded.size,
+                likedCount = liked.size,
             )
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(
-                    "Download", "Playlists", "Folders", "Duplicates",
-                    "Backup", "Export", "Edit", "Rewind", "Lyrics",
-                ).forEach { label ->
-                    AssistChip(
-                        onClick = {
-                            val target = sectionOffsets[label] ?: 0
-                            scope.launch { atelierScroll.animateScrollTo(target) }
-                        },
-                        label = { Text(label) },
-                    )
-                }
+            AtelierQuickGrid { label ->
+                val target = sectionOffsets[label] ?: 0
+                scope.launch { atelierScroll.animateScrollTo(target) }
             }
             if (busyLabel != null || status != null) {
                 Card(
@@ -361,6 +371,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
 
+            AtelierGroupHeader(Icons.Filled.CloudDownload, "Download", "Bring music in from anywhere")
             ToolsSectionTitle("Download from a link") { sectionOffsets["Download"] = it }
             PasteLinkBar(
                 busy = linkBusy,
@@ -390,6 +401,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 },
             )
 
+            AtelierGroupHeader(Icons.Filled.LibraryMusic, "Library tools", "Organize what is already yours")
             ToolsSectionTitle("Smart playlists") { sectionOffsets["Playlists"] = it }
             if (smartLoading) {
                 ToolsLoadingRow("Loading smart playlists...")
@@ -486,82 +498,6 @@ fun ToolsScreen(vm: AppViewModel) {
                 )
             }
 
-            ToolsSectionTitle("Backup and restore") { sectionOffsets["Backup"] = it }
-            Text(
-                "Export your library, playlists and settings to a JSON " +
-                    "file, or merge a backup back in. Importing never " +
-                    "deletes what is already here.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = {
-                        backupExportLauncher.launch(ShirabeBackup.SUGGESTED_FILE_NAME)
-                    },
-                ) { Text("Export backup") }
-                OutlinedButton(
-                    onClick = {
-                        backupImportLauncher.launch(arrayOf("application/json", "*/*"))
-                    },
-                ) { Text("Import backup") }
-            }
-
-            ToolsSectionTitle("Playlists (M3U8)") { sectionOffsets["Export"] = it }
-            Text(
-                "Export your library as an M3U8 playlist other players " +
-                    "can open, or import one as a new playlist.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = {
-                        if (exportableSongs().isEmpty()) {
-                            status = "Nothing to export yet: your " +
-                                "library is empty, so no playlist " +
-                                "file was created."
-                        } else {
-                            m3u8ExportLauncher.launch(
-                                "shirabe-library.m3u8",
-                            )
-                        }
-                    },
-                ) { Text("Export M3U8") }
-                OutlinedButton(
-                    onClick = {
-                        m3u8ImportLauncher.launch(
-                            arrayOf(M3u8.MIME_TYPE, "audio/mpegurl", "*/*"),
-                        )
-                    },
-                ) { Text("Import M3U8") }
-            }
-
-            ToolsSectionTitle("Export collection to a folder")
-            Text(
-                "Copy device and downloaded songs into Artist/Album " +
-                    "folders you pick, with a playlist file, ready to " +
-                    "move to another phone or computer.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = { collectionExportLauncher.launch(null) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) { Text("Choose folder and export") }
-
             ToolsSectionTitle("Edit song details") { sectionOffsets["Edit"] = it }
             Text(
                 "Pick a song from this device to edit its title, " +
@@ -638,17 +574,82 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
 
-            Spacer(
-                Modifier
-                    .height(16.dp)
-                    .onGloballyPositioned {
-                        sectionOffsets["Rewind"] = it.positionInParent().y.toInt()
-                    },
-            )
-            ToolsSectionTitle("Rewind recap")
-            RewindRecapSection(
+            AtelierGroupHeader(Icons.Filled.Create, "Create", "Back up, export and make it yours")
+            ToolsSectionTitle("Backup and restore") { sectionOffsets["Backup"] = it }
+            Text(
+                "Export your library, playlists and settings to a JSON " +
+                    "file, or merge a backup back in. Importing never " +
+                    "deletes what is already here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = {
+                        backupExportLauncher.launch(ShirabeBackup.SUGGESTED_FILE_NAME)
+                    },
+                ) { Text("Export backup") }
+                OutlinedButton(
+                    onClick = {
+                        backupImportLauncher.launch(arrayOf("application/json", "*/*"))
+                    },
+                ) { Text("Import backup") }
+            }
+
+            ToolsSectionTitle("Playlists (M3U8)") { sectionOffsets["Export"] = it }
+            Text(
+                "Export your library as an M3U8 playlist other players " +
+                    "can open, or import one as a new playlist.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = {
+                        if (exportableSongs().isEmpty()) {
+                            status = "Nothing to export yet: your " +
+                                "library is empty, so no playlist " +
+                                "file was created."
+                        } else {
+                            m3u8ExportLauncher.launch(
+                                "shirabe-library.m3u8",
+                            )
+                        }
+                    },
+                ) { Text("Export M3U8") }
+                OutlinedButton(
+                    onClick = {
+                        m3u8ImportLauncher.launch(
+                            arrayOf(M3u8.MIME_TYPE, "audio/mpegurl", "*/*"),
+                        )
+                    },
+                ) { Text("Import M3U8") }
+            }
+
+            ToolsSectionTitle("Export collection to a folder")
+            Text(
+                "Copy device and downloaded songs into Artist/Album " +
+                    "folders you pick, with a playlist file, ready to " +
+                    "move to another phone or computer.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { collectionExportLauncher.launch(null) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) { Text("Choose folder and export") }
 
             Spacer(
                 Modifier
@@ -666,6 +667,19 @@ fun ToolsScreen(vm: AppViewModel) {
                     vm.loadLyrics(forceRefresh = true)
                 },
             )
+            AtelierGroupHeader(Icons.Filled.Insights, "Stats", "Your listening, recapped")
+            Spacer(
+                Modifier
+                    .height(16.dp)
+                    .onGloballyPositioned {
+                        sectionOffsets["Rewind"] = it.positionInParent().y.toInt()
+                    },
+            )
+            ToolsSectionTitle("Rewind recap")
+            RewindRecapSection(
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
         }
     }
 
@@ -693,17 +707,176 @@ private fun ToolsSectionTitle(
     title: String,
     onPositioned: (Int) -> Unit = {},
 ) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
+    Row(
+        Modifier
             .onGloballyPositioned { onPositioned(it.positionInParent().y.toInt()) }
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
-    )
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(width = 4.dp, height = 22.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
 }
 
 @Composable
+private fun AtelierHero(deviceCount: Int, downloadedCount: Int, likedCount: Int) {
+    val primary = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 12.dp, bottomEnd = 32.dp, bottomStart = 12.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(primary.copy(alpha = 0.85f), surface, surface),
+                ),
+            )
+            .padding(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(
+                    "YOUR MUSIC WORKSHOP",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Text(
+                "ATELIER",
+                fontFamily = BebasNeue,
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                "Download, organize, create and recap — everything in one place, two taps away.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AtelierStatPill("$deviceCount on device")
+                AtelierStatPill("$downloadedCount downloaded")
+                AtelierStatPill("$likedCount liked")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AtelierStatPill(text: String) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private data class AtelierAction(val label: String, val icon: ImageVector)
+
+@Composable
+private fun AtelierQuickGrid(onTap: (String) -> Unit) {
+    val actions = listOf(
+        AtelierAction("Download", Icons.Filled.Download),
+        AtelierAction("Playlists", Icons.Filled.QueueMusic),
+        AtelierAction("Folders", Icons.Filled.Folder),
+        AtelierAction("Duplicates", Icons.Filled.ContentCopy),
+        AtelierAction("Backup", Icons.Filled.Backup),
+        AtelierAction("Export", Icons.Filled.IosShare),
+        AtelierAction("Edit", Icons.Filled.Edit),
+        AtelierAction("Rewind", Icons.Filled.History),
+        AtelierAction("Lyrics", Icons.Filled.Lyrics),
+    )
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        actions.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { action ->
+                    Card(
+                        onClick = { onTap(action.label) },
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 8.dp, bottomEnd = 20.dp, bottomStart = 8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            Modifier.padding(vertical = 14.dp).fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    action.icon,
+                                    contentDescription = action.label,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Text(
+                                action.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AtelierGroupHeader(icon: ImageVector, title: String, subtitle: String) {
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 6.dp, bottomEnd = 16.dp, bottomStart = 6.dp))
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+        }
+        Column {
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 private fun ToolsLoadingRow(label: String) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
