@@ -127,7 +127,7 @@ class Bbm(val platform: Platform) {
     init {
         library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
-        scope.launch { delay(650); while (true) { if (library.data.value.settings.updates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
+        scope.launch { while (true) { if (library.data.value.settings.updates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
     }
     init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
         val art = withContext(Dispatchers.IO) { platform.hasArt(t) }; if (art && t.artists.isNotEmpty()) return@collectLatest
