@@ -144,21 +144,21 @@ private data class CardPalette(
 
 private fun cardPalette(style: ShareCardStyle): CardPalette = when (style) {
     ShareCardStyle.CobaltSheet -> CardPalette(
-        bg = 0xFFFFFFFF.toInt(), text = 0xFF101828.toInt(),
-        dim = 0xFF5B6B82.toInt(), brand = 0xFF0047AB.toInt(),
-        rule = 0xFFFFFFFF.toInt(), footerBand = 0xFF0047AB.toInt(),
+        bg = 0xFFEEF1F6.toInt(), text = 0xFF141A2E.toInt(),
+        dim = 0xFF5B6B82.toInt(), brand = 0xFF2447D6.toInt(),
+        rule = 0xFFFFFFFF.toInt(), footerBand = 0xFF2447D6.toInt(),
         footerText = 0xFFFFFFFF.toInt(), footerDim = 0xFFC7D8F5.toInt(),
     )
     ShareCardStyle.VermilionSerif -> CardPalette(
-        bg = 0xFFD9381E.toInt(), text = 0xFFFFF3E0.toInt(),
+        bg = 0xFFBE3A22.toInt(), text = 0xFFFFFBF5.toInt(),
         dim = 0xFFFFD9C4.toInt(), brand = 0xFFFFF3E0.toInt(),
         rule = 0xFFFFF3E0.toInt(),
     )
     ShareCardStyle.MarigoldTicket -> CardPalette(
-        bg = 0xFFF5B301.toInt(), text = 0xFF17130A.toInt(),
+        bg = 0xFFFFC02E.toInt(), text = 0xFF17130A.toInt(),
         dim = 0xFF5C4A12.toInt(), brand = 0xFF17130A.toInt(),
-        rule = 0xFFF5B301.toInt(), footerBand = 0xFF111111.toInt(),
-        footerText = 0xFFF5B301.toInt(), footerDim = 0xFFE8E2D4.toInt(),
+        rule = 0xFFFFC02E.toInt(), footerBand = 0xFF17130A.toInt(),
+        footerText = 0xFFFFFFFF.toInt(), footerDim = 0xFFE8E2D4.toInt(),
     )
     ShareCardStyle.Lime -> CardPalette(
         bg = CARD_ACCENT, text = CARD_ON_ACCENT,
@@ -299,6 +299,9 @@ fun LyricsSharePicker(
                                 line.hasBengali() -> HindSiliguri
                                 cardStyle == ShareCardStyle.VermilionSerif ->
                                     FontFamily.Serif
+                                cardStyle == ShareCardStyle.CobaltSheet ||
+                                    cardStyle == ShareCardStyle.MarigoldTicket ->
+                                    FontFamily.SansSerif
                                 else -> BebasNeue
                             },
                             fontStyle = if (!line.hasBengali() &&
@@ -586,6 +589,9 @@ fun renderLyricsShareCard(
     val serifTypeface = Typeface.create(
         Typeface.SERIF, Typeface.BOLD_ITALIC,
     )
+    val jakartaTypeface = ResourcesCompat.getFont(
+        context, R.font.jakarta_extrabold,
+    ) ?: bebasTypeface
     for (scale in listOf(0.068f, 0.060f, 0.052f, 0.046f, 0.040f, 0.034f)) {
         // Per line, not per card: Bengali lines in Hind Siliguri,
         // English lines in Bebas Neue, mixed lines get both via
@@ -597,19 +603,21 @@ fun renderLyricsShareCard(
                 typeface = when {
                     line.hasBengali() -> hindTypeface
                     style == ShareCardStyle.VermilionSerif -> serifTypeface
+                    style == ShareCardStyle.CobaltSheet ||
+                        style == ShareCardStyle.MarigoldTicket -> jakartaTypeface
                     else -> bebasTypeface
                 }
             }
             val text: CharSequence = if (line.hasBengali() &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             ) {
-                mixedScriptText(line, if (style == ShareCardStyle.VermilionSerif) serifTypeface else bebasTypeface)
+                mixedScriptText(line, when (style) { ShareCardStyle.VermilionSerif -> serifTypeface; ShareCardStyle.CobaltSheet, ShareCardStyle.MarigoldTicket -> jakartaTypeface; else -> bebasTypeface })
             } else {
                 line
             }
             StaticLayout.Builder
                 .obtain(text, 0, text.length, paint, contentWidth)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setAlignment(if (style == ShareCardStyle.VermilionSerif) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(0f, 1.18f)
                 .build()
         }
@@ -634,7 +642,16 @@ fun renderLyricsShareCard(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         letterSpacing = 0.28f
     }
-    canvas.drawText("SHIRABE  •  LYRICS", padding, padding + brandPaint.textSize, brandPaint)
+    if (style == ShareCardStyle.MarigoldTicket) {
+        brandPaint.color = 0xFFFFC02E.toInt()
+        canvas.drawText("SHIRABE  •  LYRICS", padding, heightPx - widthPx * 0.045f, brandPaint)
+    } else if (style == ShareCardStyle.VermilionSerif) {
+        brandPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val brand = "SHIRABE  •  LYRICS"
+        canvas.drawText(brand, (widthPx - brandPaint.measureText(brand)) / 2f, padding + brandPaint.textSize, brandPaint)
+    } else {
+        canvas.drawText("SHIRABE  •  LYRICS", padding, padding + brandPaint.textSize, brandPaint)
+    }
 
     var y = headerHeight
     lineLayouts.forEach { layout ->
@@ -665,11 +682,15 @@ fun renderLyricsShareCard(
         if (thumbSize > 0f) thumbSize + widthPx * 0.04f else 0f
     if (artwork != null) {
         val thumb = thumbSize
-        val left = widthPx - padding - thumb
+        val left = when (style) {
+            ShareCardStyle.MarigoldTicket -> padding
+            ShareCardStyle.VermilionSerif -> (widthPx - thumb) / 2f
+            else -> widthPx - padding - thumb
+        }
         val top = heightPx - footerHeight + widthPx * 0.02f
         canvas.save()
         val clip = Path().apply {
-            addRoundRect(RectF(left, top, left + thumb, top + thumb), widthPx * 0.03f, widthPx * 0.03f, Path.Direction.CW)
+            if (style == ShareCardStyle.VermilionSerif) addCircle(left + thumb / 2f, top + thumb / 2f, thumb / 2f, Path.Direction.CW) else addRoundRect(RectF(left, top, left + thumb, top + thumb), widthPx * 0.03f, widthPx * 0.03f, Path.Direction.CW)
         }
         canvas.clipPath(clip)
         canvas.drawBitmap(artwork, null, RectF(left, top, left + thumb, top + thumb), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -686,10 +707,16 @@ fun renderLyricsShareCard(
                 ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
+    val footerTextX = if (style == ShareCardStyle.MarigoldTicket && thumbSize > 0f) {
+        padding + thumbSize + widthPx * 0.04f
+    } else padding
+    if (style == ShareCardStyle.VermilionSerif) {
+        titlePaint.textAlign = Paint.Align.CENTER
+    }
     drawEllipsized(
         canvas,
         song.title,
-        padding,
+        if (style == ShareCardStyle.VermilionSerif) widthPx / 2f else footerTextX,
         footerTop + widthPx * 0.075f,
         footerTextWidth,
         titlePaint,
@@ -706,10 +733,13 @@ fun renderLyricsShareCard(
             }
             textSize = widthPx * 0.036f
         }
+        if (style == ShareCardStyle.VermilionSerif) {
+            artistPaint.textAlign = Paint.Align.CENTER
+        }
         drawEllipsized(
             canvas,
             song.artist,
-            padding,
+            if (style == ShareCardStyle.VermilionSerif) widthPx / 2f else footerTextX,
             footerTop + widthPx * 0.128f,
             footerTextWidth,
             artistPaint,
@@ -749,19 +779,22 @@ internal fun drawShareCardBackground(
         style == ShareCardStyle.VermilionSerif ||
         style == ShareCardStyle.MarigoldTicket
     ) {
-        canvas.drawColor(palette.bg)
+        if (style == ShareCardStyle.MarigoldTicket) {
+            canvas.drawColor(0xFF17130A.toInt())
+            canvas.drawRoundRect(
+                RectF(0f, 0f, widthPx.toFloat(), heightPx - widthPx * 0.20f),
+                widthPx * 0.045f, widthPx * 0.045f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.bg },
+            )
+            canvas.drawRect(0f, 0f, widthPx.toFloat(), widthPx * 0.045f, Paint().apply { color = palette.bg })
+        } else {
+            canvas.drawColor(palette.bg)
+        }
         if (style == ShareCardStyle.VermilionSerif) {
             val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFFFFF3E0.toInt(); alpha = 30
             }
             canvas.drawCircle(widthPx * 0.92f, heightPx * 0.04f, widthPx * 0.42f, glow)
-        }
-        if (style == ShareCardStyle.CobaltSheet) {
-            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.brand }
-            canvas.drawRoundRect(
-                RectF(0f, 0f, widthPx * 0.014f, heightPx.toFloat()),
-                widthPx * 0.007f, widthPx * 0.007f, edge,
-            )
         }
         palette.footerBand?.let { band ->
             val bandTop = heightPx - widthPx * 0.20f
@@ -769,14 +802,6 @@ internal fun drawShareCardBackground(
                 0f, bandTop, widthPx.toFloat(), heightPx.toFloat(),
                 Paint().apply { color = band },
             )
-            if (style == ShareCardStyle.MarigoldTicket) {
-                // Ticket perforation notches on the strip edge.
-                val notch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.bg }
-                var x = widthPx * 0.06f
-                while (x < widthPx) {
-                    canvas.drawCircle(x, bandTop, widthPx * 0.012f, notch)
-                    x += widthPx * 0.06f
-                }
             }
         }
         return
