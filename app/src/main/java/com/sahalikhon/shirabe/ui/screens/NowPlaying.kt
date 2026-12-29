@@ -59,6 +59,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,7 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.LocalAudioInfo
 import com.sahalikhon.shirabe.data.PlayerDesign
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.features.AnimatedLikeButton
@@ -819,6 +821,35 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             },
                         )
                     }
+                    // Local file facts: codec, bit depth, sample rate.
+                    val localUri = current.localContentUri()
+                    var audioInfo by remember(current.id) {
+                        mutableStateOf<LocalAudioInfo.Info?>(null)
+                    }
+                    LaunchedEffect(current.id, localUri) {
+                        audioInfo = if (localUri != null) {
+                            runCatching {
+                                LocalAudioInfo.probe(context, localUri)
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                    }
+                    val infoLabel = audioInfo?.label()
+                        ?: current.format?.takeIf { current.isLocal }
+                    if (infoLabel != null) {
+                        Text(
+                            infoLabel + if (prefs.losslessMode || prefs.masterBypass) {
+                                " · untouched"
+                            } else {
+                                ""
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     val liked = current.id in likedIds
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1020,6 +1051,82 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                 )
             }
             Spacer(Modifier.height(8.dp))
+
+            // Sound modes + night volume + master, one tap each.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "SLOWED" to "Slowed + reverb",
+                    "SPED" to "Sped up",
+                    "EIGHT_D" to "8D",
+                    "SING_ALONG" to "Sing-along",
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        shape = ShirabeExpressive.pillShape,
+                        selected = prefs.soundMode == key,
+                        onClick = {
+                            vm.setSoundMode(
+                                if (prefs.soundMode == key) "NONE" else key,
+                            )
+                        },
+                        label = { Text(label) },
+                    )
+                }
+                FilterChip(
+                    shape = ShirabeExpressive.pillShape,
+                    selected = prefs.nightEnabled,
+                    onClick = {
+                        vm.updateSettings {
+                            it.setNightEnabled(!prefs.nightEnabled)
+                        }
+                    },
+                    label = { Text("Night ${prefs.nightVolumePct}%") },
+                )
+                FilterChip(
+                    shape = ShirabeExpressive.pillShape,
+                    selected = prefs.masterBypass,
+                    onClick = {
+                        vm.updateSettings {
+                            it.setMasterBypass(!prefs.masterBypass)
+                        }
+                    },
+                    label = { Text("Master") },
+                )
+            }
+            if (prefs.nightEnabled) {
+                var nightPct by remember(prefs.nightVolumePct) {
+                    mutableFloatStateOf(prefs.nightVolumePct.toFloat())
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Night volume ${nightPct.toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Slider(
+                        value = nightPct,
+                        onValueChange = { nightPct = it },
+                        onValueChangeFinished = {
+                            vm.updateSettings {
+                                it.setNightVolumePct(nightPct.toInt())
+                            }
+                        },
+                        valueRange = 1f..100f,
+                        steps = 98,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
 
             // Transport: shuffle / previous / play / next / repeat.
             Row(

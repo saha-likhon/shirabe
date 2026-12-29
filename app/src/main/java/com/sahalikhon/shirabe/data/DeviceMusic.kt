@@ -138,6 +138,7 @@ object DeviceMusic {
                             durationSec = 0,
                             artworkUrl = null,
                             localUri = docUri.toString(),
+                            format = LocalAudioInfo.codecForMime(mime, name),
                         )
                     }
                 }
@@ -158,6 +159,7 @@ object DeviceMusic {
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.MIME_TYPE,
         )
         if (Build.VERSION.SDK_INT >= 29) {
             columns += MediaStore.Audio.Media.RELATIVE_PATH
@@ -193,6 +195,7 @@ object DeviceMusic {
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
             val relCol = if (Build.VERSION.SDK_INT >= 29) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
             } else {
@@ -247,6 +250,10 @@ object DeviceMusic {
                         null
                     },
                     localUri = ContentUris.withAppendedId(audio, mediaId).toString(),
+                    format = LocalAudioInfo.codecForMime(
+                        if (mimeCol >= 0) cursor.getString(mimeCol) else null,
+                        cursor.getString(nameCol),
+                    ),
                 )
             }
         }

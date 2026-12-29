@@ -168,6 +168,12 @@ private val settingsSearchEntries = listOf(
     SettingsSearchEntry("Account", SettingsSection.ACCOUNT, "account sign in cookie youtube"),
     SettingsSearchEntry("Playback & downloads", SettingsSection.PLAYBACK, "playback downloads crossfade sponsorblock wifi speed pitch equalizer lastfm scrobble"),
     SettingsSearchEntry("Anonymous stats", SettingsSection.STATS, "stats anonymous usage privacy"),
+    SettingsSearchEntry("Master preset", SettingsSection.PLAYBACK, "master preset all effects off best quality bypass"),
+    SettingsSearchEntry("Lossless untouched path", SettingsSection.PLAYBACK, "lossless flac untouched bypass bit perfect"),
+    SettingsSearchEntry("Night listening", SettingsSection.PLAYBACK, "night volume fine 1 percent quiet"),
+    SettingsSearchEntry("Car mode EQ", SettingsSection.PLAYBACK, "car android auto bluetooth eq preset"),
+    SettingsSearchEntry("USB DAC exact output", SettingsSection.PLAYBACK, "usb dac exact bit perfect output"),
+    SettingsSearchEntry("Headphone correction", SettingsSection.PLAYBACK, "autoeq headphone correction parametric eq"),
     SettingsSearchEntry("Backup", SettingsSection.BACKUP, "backup restore export import"),
     SettingsSearchEntry("About", SettingsSection.ABOUT, "about version licence license"),
 )
@@ -1278,7 +1284,9 @@ private fun AboutSection() {
         )
     }
     ListItem(
-        headlineContent = { Text("Credits: Metrolist and Hibiki (GPL-3.0)") },
+        headlineContent = {
+            Text("Credits: Metrolist, Hibiki (GPL-3.0), AutoEq (MIT)")
+        },
         supportingContent = { Text("Shirabe is free and open-source under GPL-3.0") },
     )
     ListItem(
@@ -1760,6 +1768,8 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
         modifier = Modifier.fillMaxWidth(),
     )
 
+    Spacer(Modifier.height(16.dp))
+    SoundSettingsSection(vm)
     Spacer(Modifier.height(8.dp))
     OutlinedButton(onClick = { vm.go(Screen.Equalizer) }) {
         Text(stringResource(R.string.equalizer))

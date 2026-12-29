@@ -579,6 +579,7 @@ fun EqualizerScreen(vm: AppViewModel) {
                     markCustom()
                 },
             )
+            SoundLabSection(vm)
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.eq_tip),

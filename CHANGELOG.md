@@ -15,6 +15,22 @@ or the [website](https://getshirabe.asf.run).
 - Settings search with jump-to-option highlighting.
 - Home now-playing card with elapsed/total time and seek slider.
 - Animated heart burst when liking a song.
+- Sound Lab (Equalizer + Atelier > Sound): car mode EQ with
+  Android Auto / car Bluetooth detection, manual toggle and a
+  separate preset that restores normal tuning on disconnect;
+  AutoEq headphone correction (bundled index of ~2,800
+  oratory1990/crinacle models, 22 popular profiles offline,
+  the rest fetched once from the free AutoEq repo and cached);
+  draggable 5-band parametric EQ with saved presets; bass,
+  clarity, stereo width and room controls.
+- Listening modes: slowed + reverb, sped up, 8D panning and
+  sing-along vocal reduction; night listening volume down to
+  1% in 1% steps.
+- Master preset (all effects off, restore on toggle off),
+  lossless untouched path, Library Lossless/FLAC filter,
+  bit depth / sample rate for local files, and USB DAC exact
+  output with Android 14+ bit-perfect mixer attributes where
+  the phone exposes them.
 
 ## v1.1.0 — 2026-12-29
 

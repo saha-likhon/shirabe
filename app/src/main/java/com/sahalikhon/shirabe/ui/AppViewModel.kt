@@ -858,6 +858,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())
             }
+            if (previous.soundMode != it.soundMode ||
+                previous.masterBypass != it.masterBypass ||
+                previous.losslessMode != it.losslessMode
+            ) {
+                applyPlaybackParameters()
+            }
             if (previous.accentChoice != it.accentChoice ||
                 previous.dynamicColor != it.dynamicColor
             ) {
@@ -1487,11 +1493,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * back to 1f). Pitch factor for n semitones is 2^(n/12).
      */
     private fun applyPlaybackParameters() {
-        val pitchFactor = 2.0.pow(_pitch.value / 12.0).toFloat()
+        val prefs = _prefs.value
+        // Master/lossless: untouched speed and pitch too.
+        // Sound modes layer their own speed/pitch preset on top of
+        // the user's sliders; turning the mode off restores them.
+        val (speedFactor, pitchFactor) = when {
+            prefs.masterBypass || prefs.losslessMode -> 1f to 1f
+            prefs.soundMode == "SLOWED" -> 0.85f to 0.92f
+            prefs.soundMode == "SPED" -> 1.25f to 1.12f
+            else -> _speed.value.coerceIn(0.25f, 2f) to
+                2.0.pow(_pitch.value / 12.0).toFloat()
+        }
         runCatching {
             controller?.playbackParameters =
-                PlaybackParameters(_speed.value.coerceIn(0.25f, 2f), pitchFactor)
+                PlaybackParameters(speedFactor, pitchFactor)
         }
+    }
+
+    /** Sound-lab mode chip (NONE/SLOWED/SPED/EIGHT_D/SING_ALONG). */
+    fun setSoundMode(mode: String) {
+        updateSettings { it.setSoundMode(mode) }
     }
 
     fun setSpeed(speed: Float) {
