@@ -14,7 +14,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -59,6 +58,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -69,7 +69,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -81,10 +80,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -116,10 +118,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,6 +148,8 @@ import com.sahalikhon.shirabe.features.ConcertRepo
 import com.sahalikhon.shirabe.features.LinkDownloads
 import com.sahalikhon.shirabe.features.PasteLinkBar
 import com.sahalikhon.shirabe.features.PlayingIndicator
+import com.sahalikhon.shirabe.features.ShirabeExpressive
+import com.sahalikhon.shirabe.ui.theme.BebasNeue
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
 import java.util.Calendar
@@ -283,7 +288,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 onClick = { vm.goRoot(Screen.Home) },
                                 icon = { Icon(Icons.Filled.Language, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_online)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Library ||
@@ -293,21 +298,21 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 onClick = { vm.goRoot(Screen.Library) },
                                 icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_library)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Tools,
                                 onClick = { vm.goRoot(Screen.Tools) },
                                 icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
                                 label = { Text("Atelier") },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Equalizer,
                                 onClick = { vm.goRoot(Screen.Equalizer) },
                                 icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_equalizer)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                         }
                     }
@@ -465,7 +470,7 @@ private fun MiniPlayer(vm: AppViewModel) {
         // Figma glass mini-player: floating rounded card, 12dp radius.
         color = MaterialTheme.colorScheme.surfaceContainerLow
             .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 12.dp, bottomEnd = 24.dp, bottomStart = 12.dp),
+        shape = ShirabeExpressive.cardShape,
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
         modifier = Modifier
@@ -483,8 +488,8 @@ private fun MiniPlayer(vm: AppViewModel) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 6.dp, bottomEnd = 16.dp, bottomStart = 6.dp)),
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 8.dp, bottomEnd = 18.dp, bottomStart = 8.dp)),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -502,10 +507,15 @@ private fun MiniPlayer(vm: AppViewModel) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = { vm.prev() }) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous")
-                }
-                IconButton(onClick = { vm.togglePlay() }) {
+                FilledIconButton(
+                    onClick = { vm.togglePlay() },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.size(46.dp),
+                ) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
@@ -523,9 +533,12 @@ private fun MiniPlayer(vm: AppViewModel) {
                         0f
                     }
                 },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    .copy(alpha = 0.25f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp),
+                    .height(3.dp),
             )
         }
     }
@@ -601,8 +614,18 @@ fun SongRow(
     var menuOpen by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
 
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = ShirabeExpressive.cardShape,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
     ListItem(
-        modifier = modifier.clickable { onClick() },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+        ),
+        modifier = Modifier.clickable { onClick() },
         leadingContent = {
             Box {
                 AsyncImage(
@@ -611,7 +634,7 @@ fun SongRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(52.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 8.dp, bottomEnd = 18.dp, bottomStart = 8.dp)),
                 )
                 if (isCurrent) {
                     // Animated equalizer overlay on the current
@@ -652,6 +675,10 @@ fun SongRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCurrent) {
+                    PlayingIndicator(isPlaying = showPlaying)
+                    Spacer(Modifier.width(4.dp))
+                }
                 if (resolving) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
@@ -715,6 +742,7 @@ fun SongRow(
             }
         },
     )
+    }
     if (playlistDialog) {
         AddToPlaylistDialog(vm, song) { playlistDialog = false }
     }
@@ -926,9 +954,11 @@ fun HomeSkeleton() {
 }
 
 /**
- * Online tab: header (app icon + name + tagline + settings gear), Online card,
- * Your Library / Downloads chips + refresh, search bar (opens [Screen.Search]),
- * sign-in warning card, then Recent rows and the home shelves.
+ * Online tab, Lovable preview layout: time greeting + "Find your
+ * sound", settings + lime avatar, pill search (opens [Screen.Search]),
+ * FEATURED MIX lime card and "Trending now" rows from the first home
+ * shelf's real data, then the existing chips, sign-in card, Recent
+ * rows and the remaining shelves below — no feature loss.
  */
 @Composable
 fun HomeScreen(vm: AppViewModel) {
@@ -937,37 +967,70 @@ fun HomeScreen(vm: AppViewModel) {
     val homeLoading by vm.homeLoading.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val guestDismissed = prefs.signInCardDismissed
+    val greeting = remember {
+        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..21 -> "Good evening"
+            else -> "Good night"
+        }
+    }
+    // Featured/trending come from the first shelf that has songs;
+    // that shelf's albums/artists (if any) still render below.
+    val featuredShelf = shelves.firstOrNull { it.songs.isNotEmpty() }
+    val featuredAlbum = if (featuredShelf == null) {
+        shelves.firstOrNull { it.albums.isNotEmpty() }?.albums?.firstOrNull()
+    } else {
+        null
+    }
+    var showAllTrending by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = stringResource(R.string.app_icon_desc),
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    greeting,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    stringResource(R.string.about_tagline),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Find your sound",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = { vm.go(Screen.Settings) }) {
+            FilledIconButton(
+                onClick = { vm.go(Screen.Settings) },
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.size(44.dp),
+            ) {
                 Icon(
                     Icons.Filled.Settings,
                     contentDescription = stringResource(R.string.nav_settings),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable { vm.go(Screen.Settings) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "S",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         }
@@ -975,35 +1038,176 @@ fun HomeScreen(vm: AppViewModel) {
         LoadingOrError(loading = false, error = homeError)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Card(
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .clickable { vm.go(Screen.Search) },
                 ) {
                     Row(
-                        Modifier.padding(16.dp),
+                        Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Filled.Cloud,
+                            Icons.Filled.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.nav_online),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(R.string.online_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Songs, artists, albums",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Mic,
+                                contentDescription = "Voice search",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
+                }
+            }
+            if (featuredShelf != null || featuredAlbum != null) {
+                item {
+                    val primary = MaterialTheme.colorScheme.primary
+                    val onPrimary = MaterialTheme.colorScheme.onPrimary
+                    val title = featuredShelf?.title ?: featuredAlbum?.title ?: ""
+                    val info = if (featuredShelf != null) {
+                        val totalSec = featuredShelf.songs.sumOf { it.durationSec }
+                        val length = when {
+                            totalSec <= 0 -> ""
+                            totalSec >= 3600 ->
+                                " • ${totalSec / 3600} h ${(totalSec % 3600) / 60} min"
+                            else -> " • ${totalSec / 60} min"
+                        }
+                        "${featuredShelf.songs.size} tracks$length"
+                    } else {
+                        listOfNotNull(
+                            featuredAlbum?.artist,
+                            featuredAlbum?.year,
+                        ).joinToString(" • ")
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .clip(ShirabeExpressive.cardShape)
+                            .background(
+                                Brush.linearGradient(
+                                    0f to primary,
+                                    0.72f to primary.copy(alpha = 0.82f),
+                                    1f to MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                            )
+                            .clickable {
+                                if (featuredShelf != null) {
+                                    vm.playSongs(featuredShelf.songs, 0)
+                                } else if (featuredAlbum != null) {
+                                    vm.openAlbum(featuredAlbum.id)
+                                }
+                            }
+                            .padding(20.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth(0.82f)) {
+                            Text(
+                                "FEATURED MIX",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = onPrimary.copy(alpha = 0.75f),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                title.uppercase(),
+                                fontFamily = BebasNeue,
+                                fontSize = 40.sp,
+                                lineHeight = 40.sp,
+                                color = onPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                info,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onPrimary.copy(alpha = 0.8f),
+                            )
+                        }
+                        FilledIconButton(
+                            onClick = {
+                                if (featuredShelf != null) {
+                                    vm.playSongs(featuredShelf.songs, 0)
+                                } else if (featuredAlbum != null) {
+                                    vm.openAlbum(featuredAlbum.id)
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = Color(0xFF171F0B),
+                                contentColor = primary,
+                            ),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(52.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = "Play featured mix",
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            if (featuredShelf != null) {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Trending now",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (featuredShelf.songs.size > 5) {
+                            Text(
+                                if (showAllTrending) "Show less" else "See all",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    showAllTrending = !showAllTrending
+                                },
+                            )
+                        }
+                    }
+                }
+                val trending = if (showAllTrending) {
+                    featuredShelf.songs
+                } else {
+                    featuredShelf.songs.take(5)
+                }
+                itemsIndexed(
+                    trending, key = { index, s -> "trending-$index-${s.id}" },
+                ) { index, song ->
+                    SongRow(
+                        vm, song,
+                        onClick = { vm.playSongs(featuredShelf.songs, index) },
+                    )
                 }
             }
             item {
@@ -1034,33 +1238,6 @@ fun HomeScreen(vm: AppViewModel) {
                         Icon(
                             Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.refresh),
-                        )
-                    }
-                }
-            }
-            item {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                        .clickable { vm.go(Screen.Search) },
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.search_online_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -1119,7 +1296,17 @@ fun HomeScreen(vm: AppViewModel) {
                     SongRow(vm, song, onClick = { vm.playSongs(recent, index) })
                 }
             }
-            shelves.forEachIndexed { shelfIndex, shelf ->
+            // Remaining shelves; the featured shelf's songs already
+            // showed as Trending, its albums/artists still render.
+            val remainingShelves = shelves.mapNotNull { shelf ->
+                when {
+                    shelf !== featuredShelf -> shelf
+                    shelf.albums.isNotEmpty() || shelf.artists.isNotEmpty() ->
+                        shelf.copy(songs = emptyList())
+                    else -> null
+                }
+            }
+            remainingShelves.forEachIndexed { shelfIndex, shelf ->
                 item(key = "shelf-$shelfIndex-" + shelf.title) {
                     ShelfSection(vm, shelf)
                 }

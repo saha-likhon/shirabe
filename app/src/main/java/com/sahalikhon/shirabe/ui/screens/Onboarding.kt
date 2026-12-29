@@ -1,10 +1,14 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
@@ -29,16 +34,18 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,11 +60,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.DeviceMusic
+import androidx.core.content.ContextCompat
 import com.sahalikhon.shirabe.data.MusicSourceChoice
+import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.theme.BebasNeue
 
@@ -220,6 +233,74 @@ private fun OnboardingHeader(title: String, subtitle: String) {
     }
 }
 
+/** Permission/source ticket row: lime circle icon, Allow/Allowed pill. */
+@Composable
+private fun TicketCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    allowed: Boolean,
+    onAllow: () -> Unit,
+) {
+    Card(
+        shape = ShirabeExpressive.cardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .padding(11.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Surface(
+                shape = CircleShape,
+                color = if (allowed) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                modifier = Modifier.clickable { onAllow() },
+            ) {
+                Text(
+                    if (allowed) "Allowed" else "Allow",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (allowed) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun OnboardingScreen(vm: AppViewModel) {
     val context = LocalContext.current
@@ -227,11 +308,28 @@ fun OnboardingScreen(vm: AppViewModel) {
     // Back from source-choice returns to the terms step, not exit.
     BackHandler(enabled = step == 1) { step = 0 }
 
+    // Ticket states: Allow marks the ticket, the big Continue pill
+    // finishes onboarding with the chosen source.
+    var musicAllowed by rememberSaveable {
+        mutableStateOf(DeviceMusic.hasPermission(context))
+    }
+    var notificationsAllowed by rememberSaveable {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var folderUri by rememberSaveable { mutableStateOf("") }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        vm.completeOnboarding(MusicSourceChoice.ALL_AUDIO, granted = granted)
-    }
+    ) { granted -> musicAllowed = granted }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> notificationsAllowed = granted }
     val folderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -242,21 +340,51 @@ fun OnboardingScreen(vm: AppViewModel) {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
-            vm.completeOnboarding(
+            folderUri = uri.toString()
+        }
+    }
+    val finish: () -> Unit = {
+        when {
+            folderUri.isNotBlank() -> vm.completeOnboarding(
                 MusicSourceChoice.FOLDER,
-                folderUri = uri.toString(),
+                folderUri = folderUri,
             )
+            musicAllowed -> vm.completeOnboarding(
+                MusicSourceChoice.ALL_AUDIO,
+                granted = true,
+            )
+            else -> vm.completeOnboarding(MusicSourceChoice.SKIPPED)
         }
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(
-                if (step == 0) Color(0xFF10110F) else Color(0xFF16210F),
-            )
+            .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding(),
     ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Step ${step + 1} of 2",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (step == 1) {
+                TextButton(
+                    onClick = {
+                        vm.completeOnboarding(MusicSourceChoice.SKIPPED)
+                    },
+                ) {
+                    Text("Skip")
+                }
+            }
+        }
         // Wavy expressive progress (own design, olive-lime identity)
         Canvas(
             Modifier
@@ -284,168 +412,128 @@ fun OnboardingScreen(vm: AppViewModel) {
             }
             drawPath(donePath, Color(0xFFD7FA77), style = Stroke(width = 8f))
         }
-    LazyColumn(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-    ) {
-        item {
-            Spacer(Modifier.height(36.dp))
-            if (step == 0) {
-                OnboardingHeader(
-                    title = "Welcome to Shirabe",
-                    subtitle = "Your music, tuned to you.\n" +
-                        "A minute of plain talk before the first song.",
-                )
-                Spacer(Modifier.height(24.dp))
-                TermsCards()
-                Spacer(Modifier.height(12.dp))
+        LazyColumn(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+        ) {
+            item {
+                Spacer(Modifier.height(28.dp))
+                if (step == 0) {
+                    OnboardingHeader(
+                        title = "Welcome to Shirabe",
+                        subtitle = "Your music, tuned to you.\n" +
+                            "A minute of plain talk before the first song.",
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    TermsCards()
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "You can read all of this again anytime in Settings > About.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    val accentColor = MaterialTheme.colorScheme.primary
+                    Text(
+                        buildAnnotatedString {
+                            append("ONE TAP\nTO HEAR\n")
+                            withStyle(SpanStyle(color = accentColor)) {
+                                append("EVERYTHING")
+                            }
+                        },
+                        fontFamily = BebasNeue,
+                        fontSize = 64.sp,
+                        lineHeight = 62.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Shirabe needs a few permissions to find " +
+                            "your music and keep it playing. Pick a " +
+                            "source now, change your mind whenever — " +
+                            "the same choice lives in Settings > Library.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    TicketCard(
+                        icon = Icons.Filled.LibraryMusic,
+                        title = "Music & audio",
+                        subtitle = "Scan your songs — every song on " +
+                            "this phone and SD card, automatically",
+                        allowed = musicAllowed,
+                        onAllow = {
+                            if (!musicAllowed) {
+                                permissionLauncher.launch(
+                                    DeviceMusic.permission,
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TicketCard(
+                        icon = Icons.Filled.Notifications,
+                        title = "Notifications",
+                        subtitle = "Playback controls where you can reach them",
+                        allowed = notificationsAllowed,
+                        onAllow = {
+                            if (!notificationsAllowed &&
+                                Build.VERSION.SDK_INT >= 33
+                            ) {
+                                notificationLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TicketCard(
+                        icon = Icons.Filled.Folder,
+                        title = "Folders",
+                        subtitle = "Pick your folders — only the songs " +
+                            "inside them will show up",
+                        allowed = folderUri.isNotBlank(),
+                        onAllow = { folderLauncher.launch(null) },
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+        // Sticky bottom action: always reachable without scrolling
+        // through every card first.
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Button(
+                onClick = { if (step == 0) step = 1 else finish() },
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+            ) {
                 Text(
-                    "You can read all of this again anytime in Settings > About.",
+                    "Continue",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (step == 1) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "You can change these later in Settings",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else {
-                OnboardingHeader(
-                    title = "Where should your songs come from?",
-                    subtitle = "Pick a source now, change your mind " +
-                        "whenever — the same choice lives in " +
-                        "Settings > Library.",
-                )
-                Spacer(Modifier.height(24.dp))
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.Folder,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                "Just one folder",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Point Shirabe at a single folder and only " +
-                                "the songs inside it will show up. " +
-                                "Nothing outside it is touched.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { folderLauncher.launch(null) },
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                ) {
-                    Text(
-                        "Choose a folder",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.LibraryMusic,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                "Every song on this phone",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Let Shirabe look across your phone and SD " +
-                                "card and gather every song it finds, " +
-                                "automatically.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = { permissionLauncher.launch(DeviceMusic.permission) },
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                ) {
-                    Text(
-                        "Allow all audio",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                TextButton(
-                    onClick = { vm.completeOnboarding(MusicSourceChoice.SKIPPED) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        "Skip for now",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-            Spacer(Modifier.height(36.dp))
-        }
-    }
-    // Sticky bottom action: always reachable without scrolling
-    // through every card first.
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        if (step == 0) {
-            Button(
-                onClick = { step = 1 },
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-            ) {
-                Text(
-                    "Sounds good — start listening",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        } else {
-            TextButton(
-                onClick = { vm.completeOnboarding(MusicSourceChoice.SKIPPED) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    "Skip for now",
-                    style = MaterialTheme.typography.labelLarge,
-                )
             }
         }
-    }
     }
 }
