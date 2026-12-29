@@ -16,6 +16,59 @@ internal fun flacDetails(input: java.io.InputStream): String? {
     return "FLAC $bits-bit " + (hz / 1000.0).toString().removeSuffix(".0") + " kHz"
 }
 
+// Check native FLAC structure before storing a personal server response.
+// This is not a full decode or proof of the original recording's provenance.
+internal fun serverFlacDetails(input: java.io.InputStream): String? {
+    val stream = java.io.DataInputStream(input.buffered())
+    fun skipBytesExactly(count: Int) {
+        var left = count
+        while (left > 0) {
+            val n = stream.skipBytes(left)
+            if (n == 0) throw java.io.EOFException()
+            left -= n
+        }
+    }
+    return try {
+        val prefix = ByteArray(42)
+        stream.readFully(prefix, 0, 3)
+        if (String(prefix, 0, 3, Charsets.US_ASCII) == "ID3") {
+            val version = stream.readUnsignedByte()
+            if (version !in 2..4) return null
+            stream.readUnsignedByte()
+            val flags = stream.readUnsignedByte()
+            var size = 0
+            repeat(4) {
+                val part = stream.readUnsignedByte()
+                if (part > 127) return null
+                size = size * 128 + part
+            }
+            skipBytesExactly(size + if (version == 4 && (flags and 16) != 0) 10 else 0)
+            stream.readFully(prefix)
+        } else stream.readFully(prefix, 3, 39)
+        val details = flacDetails(prefix.inputStream()) ?: return null
+        fun u16(at: Int) = ((prefix[at].toInt() and 255) shl 8) or (prefix[at + 1].toInt() and 255)
+        if (u16(8) < 16 || u16(10) < u16(8)) return null
+        var last = prefix[4].toInt() < 0
+        while (!last) {
+            val block = stream.readInt()
+            val type = (block ushr 24) and 127
+            if (type == 0 || type == 127) return null
+            last = block < 0
+            skipBytesExactly(block and 0xffffff)
+        }
+        val sync = stream.readUnsignedShort()
+        val format = stream.readUnsignedByte()
+        val channels = stream.readUnsignedByte()
+        if ((sync and 0xfffe) != 0xfff8 || format < 16 || (format and 15) == 15 ||
+            channels >= 176 || (channels and 1) != 0 || (channels and 14) == 6) return null
+        // Even the shortest frame needs a sample/frame number, header CRC,
+        // at least one subframe and a two-byte footer.
+        val minFrameSize = (u16(12) shl 8) or (prefix[14].toInt() and 255)
+        skipBytesExactly(maxOf(10, minFrameSize) - 5)
+        if (stream.read() == -1) null else details
+    } catch (_: java.io.EOFException) { null }
+}
+
 private val losslessToken = Regex("""(?i)\b(?:flac|alac|wav|wave|aiff|lossless|ape|tta|tak|shorten|truehd|mlp|dts-hd ma|dsd\d*)\b""")
 private val highDepth = Regex("""(?i)\b(?:24|32)[ -]bit\b""")
 
