@@ -107,3 +107,22 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Build TV APK
+        env:
+          GRADLE_OPTS: -Xmx3g -Dfile.encoding=UTF-8
+          SHIRABE_KEYSTORE_PATH: /tmp/release.keystore
+          SHIRABE_KEYSTORE_PASSWORD: ${{ secrets.SHIRABE_KEYSTORE_PASSWORD }}
+          SHIRABE_KEY_ALIAS: shirabe
+          SHIRABE_KEY_PASSWORD: ${{ secrets.SHIRABE_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleTv --stacktrace
+
+      - name: Upload TV APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-tv-apk
+          path: app/build/outputs/apk/tv/*.apk
+          if-no-files-found: error
+          retention-days: 30
