@@ -177,6 +177,7 @@ import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.ui.theme.BebasNeue
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
+import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.util.Calendar
@@ -210,6 +211,14 @@ fun ShirabeRoot(vm: AppViewModel) {
         val text = message ?: return@LaunchedEffect
         snackbar.showSnackbar(text)
         vm.clearMessage()
+    }
+
+    // Widget palette mirrors accent + dynamic color; repaint it
+    // whichever screen changed them (Settings or Atelier theme
+    // packs), not only from Settings > Appearance.
+    val widgetContext = LocalContext.current
+    LaunchedEffect(prefs.accentChoice, prefs.dynamicColor) {
+        runCatching { ShirabeWidgetProvider.updateAll(widgetContext) }
     }
 
     // First launch: welcome/terms + music-source choice, once.
@@ -759,7 +768,7 @@ private fun MiniPlayer(vm: AppViewModel) {
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    modifier = Modifier.size(46.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
