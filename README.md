@@ -40,7 +40,7 @@ No. Search, streaming, lyrics and downloads work signed-out. Optional YouTube Mu
 
 #### Where are my listening statistics stored?
 
-Your plays, listening time, top songs and artists, and your Rewind recap live on your device. Anonymous usage stats can be turned off in Settings.
+Your plays, listening time, top songs and artists, and your Rewind recap live on your device. Anonymous usage stats are on by default and can be turned off in Settings. Each play sends a random install ID, a random event ID, the song ID (device songs send only the word "local"), song title and artist including device songs, the exact start date and time, seconds listened, app and Android version, and country from your locale — never name, email, phone or file paths.
 
 **Sound and lyrics**
 
@@ -56,7 +56,7 @@ From LRCLIB and Lyrics.ovh, tried in order, with an offline cache. Translation a
 
 #### Is this app safe?
 
-Shirabe is open source, so its code and build workflows can be inspected directly in this repository. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
+Shirabe is open source, so its code and build workflows can be inspected directly in this repository. No ads. Anonymous usage stats are on by default and can be turned off in Settings. Each play sends a random install ID, a random event ID, the song ID (device songs send only the word "local"), song title and artist including device songs, the exact start date and time, seconds listened, app and Android version, and country from your locale — never name, email, phone or file paths.
 
 #### Which Android versions are supported?
 

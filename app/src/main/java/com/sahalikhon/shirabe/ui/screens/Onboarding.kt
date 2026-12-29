@@ -94,7 +94,9 @@ private val termCards = listOf(
             "automatically while you use them (the main ones are " +
             "in the \"Who Shirabe talks to online\" card below; " +
             "Settings has the fuller details). " +
-            "There are no ads and no personal tracking. Signing in " +
+            "There are no ads. Anonymous usage stats are on by " +
+            "default and can be turned off in Settings, where exactly " +
+            "what is sent is listed. Signing in " +
             "to YouTube Music is entirely your call: it may go against " +
             "YouTube's Terms of Service, so the choice — and the risk — " +
             "is yours alone.",
