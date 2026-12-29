@@ -8,7 +8,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,8 +22,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -35,7 +38,7 @@ import com.sahalikhon.shirabe.player.VisualizerBus
 import kotlin.math.pow
 
 /** Shared idle levels; avoids allocating in the draw block. */
-private val EMPTY_LEVELS = FloatArray(VisualizerBus.BAR_COUNT) { 0.04f }
+private val EMPTY_LEVELS_ZERO = FloatArray(VisualizerBus.BAR_COUNT)
 
 /** Height (dp) of the bottom wave at 100% size. */
 const val VISUALIZER_BASE_DP = 88
@@ -53,17 +56,19 @@ fun BottomVisualizer(
     prefs: Settings.Prefs,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    overlay: Boolean = true,
 ) {
     if (!prefs.visualizerEnabled) return
     val reservedHeightDp =
         (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
-    // Stable height, transparent surface: collapsing on pause/seek
-    // made the whole player jump (seek glitch) and the reserved
-    // strip read as an opaque empty card. Bars simply fade down
-    // while paused; layout never moves.
+    // Transparent overlay, zero layout height: the wave draws upward
+    // over the content above it and reserves no strip, so there is
+    // no visible box/card and nothing jumps on pause or seek.
+    // Paused = fully faded out (bars also decay to zero in the
+    // canvas); a dim frozen wave read as a glitch on the phone.
     val vizAlpha by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.30f,
-        animationSpec = tween(320),
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = tween(260),
         label = "vizAlpha",
     )
     // State object (not delegated value): levels are read inside the
@@ -74,17 +79,26 @@ fun BottomVisualizer(
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
     }
-    VisualizerCanvas(
-        magnitudesState = magnitudesState,
-        style = prefs.visualizerStyle,
-        colorMode = prefs.visualizerColorMode,
-        speedPct = prefs.visualizerSpeedPct,
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(reservedHeightDp.dp)
-            .background(Color.Transparent)
-            .alpha(vizAlpha),
-    )
+            .height(if (overlay) 0.dp else reservedHeightDp.dp),
+    ) {
+        VisualizerCanvas(
+            magnitudesState = magnitudesState,
+            style = prefs.visualizerStyle,
+            colorMode = prefs.visualizerColorMode,
+            speedPct = prefs.visualizerSpeedPct,
+            isPlaying = isPlaying,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(0.dp)
+                .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                .height(reservedHeightDp.dp)
+                .alpha(vizAlpha),
+        )
+    }
 }
 
 /** Shared canvas for in-app / preview waves. */
@@ -95,6 +109,7 @@ fun VisualizerCanvas(
     colorMode: VisualizerColorMode,
     speedPct: Int,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
 ) {
     val baseColor = MaterialTheme.colorScheme.primary
     // Exponent depends only on the speed setting: compute once, not
@@ -118,6 +133,7 @@ fun VisualizerCanvas(
     // Per-frame interpolation toward the latest FFT levels so bars
     // glide instead of snapping between publishes.
     val displayed = remember { FloatArray(VisualizerBus.BAR_COUNT) }
+    val playingNow by rememberUpdatedState(isPlaying)
     var frameTick by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = 0L
@@ -125,7 +141,9 @@ fun VisualizerCanvas(
             withFrameMillis { now ->
                 val dt = if (last == 0L) 16f else (now - last).coerceIn(1, 50).toFloat()
                 last = now
-                val target = magnitudesState.value
+                // Paused: ignore the frozen last FFT frame and
+                // decay every bar to zero, then alpha hides it.
+                val target = if (playingNow) magnitudesState.value else EMPTY_LEVELS_ZERO
                 val attack = 1f - kotlin.math.exp(-dt / 32f)
                 val decay = 1f - kotlin.math.exp(-dt / 115f)
                 for (i in displayed.indices) {
