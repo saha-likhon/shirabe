@@ -415,14 +415,10 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     SettingsLabel("Theme pack")
     val themePack = listOf(
         Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
-        Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFFB59A)),
-        Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF8FE3E0)),
-        Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
-        Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
-        Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
-        Triple(AccentChoice.MONO, "Mono", Color(0xFFE8E8E8)),
-        Triple(AccentChoice.MINT, "Mint", Color(0xFF7BF1C0)),
-        Triple(AccentChoice.SKY, "Sky", Color(0xFF8FD3FF)),
+        Triple(AccentChoice.SAPPHIRE, "Sapphire Night", Color(0xFF8EBBFF)),
+        Triple(AccentChoice.AMETHYST, "Amethyst Smoke", Color(0xFFCDB4FF)),
+        Triple(AccentChoice.SOLAR, "Solar Flare", Color(0xFFFF9A4D)),
+        Triple(AccentChoice.INDIGO, "Indigo Wave", Color(0xFF93A5FF)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         themePack.chunked(3).forEach { row ->

@@ -190,14 +190,10 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
                 .getString("accent_choice", "LIME")
         }.getOrNull() ?: "LIME"
         return when (name) {
-            "MINT" -> Triple(0xFF7BF1C0.toInt(), 0xFF06281A.toInt(), R.drawable.widget_play_mint)
-            "SKY" -> Triple(0xFF8FD3FF.toInt(), 0xFF06283D.toInt(), R.drawable.widget_play_sky)
-            "VIOLET" -> Triple(0xFFCDB4FF.toInt(), 0xFF2A1452.toInt(), R.drawable.widget_play_violet)
-            "ROSE" -> Triple(0xFFFFB3C7.toInt(), 0xFF471222.toInt(), R.drawable.widget_play_rose)
-            "AMBER" -> Triple(0xFFFFD479.toInt(), 0xFF3A2803.toInt(), R.drawable.widget_play_amber)
-            "SUNSET" -> Triple(0xFFFFB59A.toInt(), 0xFF4A1D08.toInt(), R.drawable.widget_play_sunset)
-            "OCEAN" -> Triple(0xFF8FE3E0.toInt(), 0xFF06333A.toInt(), R.drawable.widget_play_ocean)
-            "MONO" -> Triple(0xFFE8E8E8.toInt(), 0xFF1A1A1A.toInt(), R.drawable.widget_play_mono)
+            "SAPPHIRE" -> Triple(0xFF8EBBFF.toInt(), 0xFF0A1E42.toInt(), R.drawable.widget_play_sky)
+            "AMETHYST" -> Triple(0xFFCDB4FF.toInt(), 0xFF2A1452.toInt(), R.drawable.widget_play_violet)
+            "SOLAR" -> Triple(0xFFFF9A4D.toInt(), 0xFF421D00.toInt(), R.drawable.widget_play_sunset)
+            "INDIGO" -> Triple(0xFF93A5FF.toInt(), 0xFF141B4D.toInt(), R.drawable.widget_play_ocean)
             else -> Triple(WidgetPalette.ACCENT, 0xFF171F0B.toInt(), R.drawable.widget_play_background)
         }
     }
