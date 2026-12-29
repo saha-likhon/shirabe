@@ -51,6 +51,7 @@ data class LibraryData(
     /** Songs that were left soon after they began: stations learn from them. */
     val passed: List<Passed> = emptyList(),
     val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false,
+    val queuedSongs: List<Track> = emptyList(),
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
 /** One listening: short names, because there are many. */
@@ -121,6 +122,9 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun keepSound(name: String, s: SoundSettings) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name } + OwnSound(name, s)) }
     fun dropSound(name: String) = change { d -> d.copy(sounds = d.sounds.filter { it.name != name }) }
     fun keepCurve(c: EqCurve) = change { d -> d.copy(curves = listOf(c) + d.curves.filter { it.name != c.name }) }
+    fun editQueued(edit: (List<Track>) -> List<Track>) = change { d ->
+        d.copy(queuedSongs = edit(d.queuedSongs))
+    }
     fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once) } }
 
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }

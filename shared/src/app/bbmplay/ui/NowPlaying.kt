@@ -164,7 +164,7 @@ private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit)
     val shape = CircleShape
     Row(Modifier.widthIn(max = if (big) 226.dp else 176.dp)
         .tap(shape, label = "Open $kind, $name", onClick = action)
-        .heightIn(min = 44.dp).padding(horizontal = 4.dp),
+        .heightIn(min = 44.dp).padding(vertical = 4.dp).background(Color.White.copy(.10f), shape).border(1.dp, Color.White.copy(.14f), shape).padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
         T(name, Type.item.copy(fontWeight = FontWeight.Medium, fontSize = if (big) 17.sp else 15.sp),
             Modifier.weight(1f, false), Color.White.copy(.84f))
@@ -173,7 +173,7 @@ private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit)
 }
 
 @Composable
-fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
+fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Boolean = false) {
     val nav = LocalApp.current.nav
     AnimatedContent(t, modifier, contentKey = { it.id }, transitionSpec = {
         (fadeIn(tween(260, 80)) + slideInVertically(spring(0.85f, 300f)) { it / 4 }) togetherWith
@@ -195,8 +195,11 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
             }
         }
         Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             T(title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp),
-                modifier = Modifier.basicMarquee(iterations = if (LocalStill.current) 0 else 2))
+                modifier = Modifier.weight(1f).basicMarquee(iterations = if (LocalStill.current) 0 else 2))
+                if (like) Heart(x, 46.dp)
+            }
             if (x.live) Names(x)
             else if (artists.isNotEmpty() || film != null || album != null) key(x.id) {
                 LazyRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -343,7 +346,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
             AnimatedContent(view, Modifier.weight(1f).pointerInput(Unit) { // Sideways from one face to the next and back.
                 var x = 0f; detectHorizontalDragGestures(onDragStart = { x = 0f }, onDragEnd = { if (abs(x) > 56.dp.toPx()) { val l = listOf("cover", "lyrics", "queue"); val at = l.indexOf(nav.side).coerceAtLeast(0); val to = at + if (x < 0) 1 else -1; if (to in l.indices) { nav.side = l[to]; app.platform.tick() } } }) { c, d -> c.consume(); x += d } }, transitionSpec = { (fadeIn(tween(260)) + scaleIn(spring(0.9f, 300f), 0.97f)) togetherWith fadeOut(tween(160)) }, label = "view") { v -> when (v) { "queue" -> Column { Small(t); QueueView(Modifier.weight(1f)) }; "lyrics" -> Column { Small(t); LyricsView(t, Modifier.weight(1f), size = if (small) 23f else 27f) }
                 else -> Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) { val side = min((w - 52.dp).value, (h - if (small) 306.dp else 368.dp).value).coerceIn(92f, 460f).dp; StageView(t, side, Modifier.tap(RoundedCornerShape(28.dp), sink = 0.985f, ring = false, label = "Show lyrics") { nav.side = "lyrics" })
-                    Column { Row(verticalAlignment = Alignment.CenterVertically) { TitleBlock(t, w > 500.dp, Modifier.weight(1f)); Heart(t, 48.dp) }; if (!small) { if (has) Spacer(Modifier.height(12.dp)); line() } } } } }
+                    Column { TitleBlock(t, w > 500.dp, Modifier.fillMaxWidth(), like = true); if (!small) { if (has) Spacer(Modifier.height(12.dp)); line() } } } } }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WaveBar(Modifier.widthIn(max = 520.dp), tall = if (small) 28.dp else 36.dp)
                 Spacer(Modifier.height(if (small) 2.dp else 8.dp))
@@ -399,6 +402,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundB(Icons.Rounded.KeyboardArrowDown, "Close the player", 48.dp, 30.dp, onClick = close)
         Spacer(Modifier.weight(1f))
+        Row(Modifier.background(Color.White.copy(.085f), CircleShape).border(1.dp, Color.White.copy(.12f), CircleShape), verticalAlignment = Alignment.CenterVertically) {
         if (!t.live && t.source != Source.File) {
             val saved = t.id in data.downloads
             val job = app.downloads.jobs.firstOrNull { it.track.id == t.id && it.failed == null }
@@ -413,6 +417,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
             if (LocalForm.current == Form.Desk) "Controls" else "1-wave volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
         if (app.platform.floats) RoundB(Icons.Rounded.PictureInPictureAlt, "Small player", 48.dp, 23.dp) { app.platform.float() }
         RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 25.dp) { menu(Menu.ForSong(t, playing = true)) }
+        }
     }
 }
 

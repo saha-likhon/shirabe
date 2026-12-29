@@ -106,12 +106,12 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
 
     // ---- starting
-    fun play(tracks: List<Track>, at: Int = 0, from: String = "", shuffle: Boolean = false, station: String? = null) {
+    fun play(tracks: List<Track>, at: Int = 0, from: String = "", shuffle: Boolean = false, station: String? = null, once: Boolean = false) {
         if (tracks.isEmpty()) return
         this.station = station; stationSeed = null; growing?.cancel()
         order = tracks
         val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
-        leave(); retried = null; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, _queue.value.repeat)
+        leave(); retried = null; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, if (once) Repeat.Off else _queue.value.repeat, once)
         start(0)
     }
     /** One song, and a station of songs like it behind. */
@@ -179,7 +179,16 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     /** The same song with better names or a better picture. */
     fun better(t: Track) { _queue.update { q -> q.copy(tracks = q.tracks.map { if (it.id == t.id) t else it }) }; order = order.map { if (it.id == t.id) t else it } }
     fun playNext(t: List<Track>) = insert(t, _queue.value.index + 1)
-    fun add(t: List<Track>) = insert(t, _queue.value.tracks.size)
+    fun add(t: List<Track>) {
+        if (t.isEmpty()) return
+        library.editQueued { it + t }
+        if (_queue.value.current == null) play(t, from = "Queued songs", once = true)
+        else insert(t, _queue.value.tracks.size)
+    }
+    fun playQueued(at: Int = 0) {
+        val songs = library.data.value.queuedSongs
+        if (at in songs.indices) play(songs, at, "Queued songs", once = true)
+    }
     private fun insert(t: List<Track>, at: Int) {
         if (_queue.value.index < 0) return play(t)
         _queue.update { q -> val l = q.tracks.toMutableList(); l.addAll(at, t); q.copy(tracks = l) }; order = if (_queue.value.shuffled) order + t else _queue.value.tracks; again(); remember()
