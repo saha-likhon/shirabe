@@ -43,11 +43,11 @@ private val Inter = FontFamily(
 val ShirabeTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold,
-        fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-1).sp,
+        fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-1).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold,
-        fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp,
+        fontSize = 37.sp, lineHeight = 42.sp, letterSpacing = (-0.8).sp,
     ),
     displaySmall = TextStyle(
         fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold,
@@ -55,7 +55,7 @@ val ShirabeTypography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold,
-        fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp,
+        fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.6).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = Jakarta, fontWeight = FontWeight.ExtraBold,

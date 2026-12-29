@@ -929,6 +929,7 @@ private fun AtelierGroupHeader(icon: ImageVector, title: String, subtitle: Strin
     }
 }
 
+@Composable
 private fun ToolsLoadingRow(label: String) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
