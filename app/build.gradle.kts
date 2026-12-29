@@ -32,12 +32,6 @@ android {
     }
 
     buildTypes {
-        create("tv") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".tv"
-            versionNameSuffix = "-tv"
-            matchingFallbacks += listOf("release")
-        }
         release {
             signingConfig = if (
                 System.getenv("SHIRABE_KEYSTORE_PATH").isNullOrBlank()
@@ -52,6 +46,27 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("tv") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".tv"
+            versionNameSuffix = "-tv"
+            matchingFallbacks += listOf("release")
+            // Explicit: initWith alone previously left TV unsigned/unminified
+            signingConfig = getByName("release").signingConfig
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
+    sourceSets {
+        getByName("tv") {
+            // Lyrics-card wallpapers (12 MB) are phone-only; TV stays small.
+            assets.excludes += "wallpapers/**"
         }
     }
 
