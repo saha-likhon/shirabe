@@ -345,11 +345,18 @@ fun ShirabeRoot(vm: AppViewModel) {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = {
-                        (slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 320f)) { it / 8 } + fadeIn()) togetherWith
-                            (slideOutHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { -it / 10 } + fadeOut())
+                        fadeIn(spring(dampingRatio = 0.9f, stiffness = 500f)) togetherWith
+                            fadeOut(spring(dampingRatio = 0.9f, stiffness = 500f))
                     },
                     label = "screenTransition",
                 ) { targetScreen ->
+                // Opaque clipped surface per screen: outgoing and
+                // incoming screens must never ghost through each other.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
                 when (val s = targetScreen) {
                     Screen.Home -> HomeScreen(vm)
                     Screen.Search -> SearchScreen(vm)
@@ -366,6 +373,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Stats -> StatsScreen(vm)
                     Screen.Tools -> ToolsScreen(vm)
+                }
                 }
                 }
               }
@@ -635,7 +643,20 @@ fun SongRow(
         ),
         modifier = Modifier.clickable { onClick() },
         leadingContent = {
-            Box {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 8.dp, bottomEnd = 18.dp, bottomStart = 8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (song.artworkUrl.isNullOrBlank()) {
+                    Icon(
+                        Icons.Filled.LibraryMusic,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 AsyncImage(
                     model = song.artworkUrl,
                     contentDescription = null,
@@ -1894,7 +1915,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             itemsIndexed(
-                songs, key = { index, s -> "lib-$index-${s.id}" },
+                songs, key = { _, s -> "lib-$source-${s.id}" },
             ) { index, song ->
                 SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
             }
