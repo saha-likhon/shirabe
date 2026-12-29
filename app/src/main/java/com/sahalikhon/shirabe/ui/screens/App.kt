@@ -1625,7 +1625,7 @@ fun LibraryScreen(vm: AppViewModel) {
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
-    val allSongs = (liked + history + downloaded).map { it.toSong() }.distinctBy { it.id }
+    val allSongs = ((liked + history + downloaded).map { it.toSong() } + deviceSongs).distinctBy { it.id }
     val baseSongs = if (source == 1) {
         when (filter) {
             1 -> deviceSongs.filter { it.id in likedIds }
