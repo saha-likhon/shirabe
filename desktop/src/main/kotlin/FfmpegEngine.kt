@@ -159,13 +159,13 @@ class FfmpegEngine(private val ffmpeg: String, private val cache: SongCache, pri
                     if (x1 >= 1f || f.over) { f.close(); fading = null }
                     g = 1f
                 } else if (on && fade > 0 && a != null && a.ready && a.error == null && v.lengthMs > fade * 3 && left in 1..fade) {
-                    fading = v; now = a; after = null; fadeAt = 0f; tell = { listener?.advanced() }; return@synchronized
+                    fading = v; now = a; after = null; wanted = null; fadeAt = 0f; tell = { listener?.advanced() }; return@synchronized
                 } else {
                     var got = v.take(b, 0, n, 1f, 1f)
                     if (v.over) {
                         val measuredEnd = v
                         if (v.cut || v.p.track.live) { broke = v.positionMs; now = null; on = false; v.close(); tell = { listener?.failed(v.p.track, v.error ?: v.entry?.error?.message ?: "The connection broke off") } }
-                        else if (a != null && a.error == null) { got += a.take(b, got, n - got, 1f, 1f); now = a; after = null; measuredEnd.close(); tell = { listener?.advanced() } }
+                        else if (a != null && a.error == null) { got += a.take(b, got, n - got, 1f, 1f); now = a; after = null; wanted = null; measuredEnd.close(); tell = { listener?.advanced() } }
                         else { broke = v.positionMs; now = null; on = false; v.close(); after?.close(); after = null; tell = { listener?.ended() } }
                     } else if (got == 0) { v.ready = false; if (!v.over) { lock.wait(5); v.ready = v.hasMore() }; return@synchronized }
                 }
