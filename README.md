@@ -8,39 +8,19 @@
 
 A free, open-source music player for Android.
 Stream online, play the songs already on your phone, shape the sound —
-in one fast app. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
+in one fast app. No ads, no subscription.
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg)](LICENSE)
 [![Android 7.0–16](https://img.shields.io/badge/Android-7.0%20to%2016-brightgreen.svg)](#requirements)
 [![Version 1.1.0](https://img.shields.io/badge/Version-1.1.0-blue.svg)](#download)
 [![Build](https://github.com/saha-likhon/shirabe/actions/workflows/build.yml/badge.svg)](https://github.com/saha-likhon/shirabe/actions)
-[![Website](https://img.shields.io/badge/Website-saha--likhon.github.io%2Fshirabe-d7fa77.svg)](https://saha-likhon.github.io/shirabe/)
+[![Website](https://img.shields.io/badge/Website-getshirabe.asf.run-d7fa77.svg)](https://getshirabe.asf.run)
 
-### [🌐 Website](https://saha-likhon.github.io/shirabe/) · [⬇️ Download v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases)
+### [🌐 Website](https://getshirabe.asf.run) · [⬇️ Download v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk) · [📦 All releases](https://github.com/saha-likhon/shirabe/releases) · [💬 Report a bug](https://github.com/saha-likhon/shirabe/issues/new/choose)
 
 </div>
 
 ---
-
-## Highlights
-
-- 🎧 **Online + offline in one library** — stream from YouTube Music with
-  Shirabe's own InnerTube client, or play songs stored on your phone
-  (all audio, or just one folder you choose), no internet needed.
-- 🎤 **Synced lyrics** with tap-to-seek, plain-lyrics fallback, an
-  offline cache and shareable lyric cards.
-- 🎛️ **Studio equalizer** — draggable band curve, built-in / device /
-  saved presets, preamp, bass boost, virtualizer and loudness.
-- 🌈 **Live visualizer** in the player, on the lock screen, and as an
-  optional floating overlay.
-- ⬇️ **Offline downloads** with a queue, progress, pause/resume/cancel
-  and a Wi-Fi-only option — single songs, albums, playlists and
-  pasted links.
-- 🔒 **No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.** Your library,
-  playlists, likes and downloads stay on your device. Sign-in is
-  optional; the app works fully signed-out.
-
-![What's in Shirabe](docs/readme/features.png)
 
 ## Screenshots
 
@@ -48,56 +28,31 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 
 ![Make it yours](docs/readme/strip-yours.png)
 
+---
+
 ## Features
 
-### Playback
-- Streaming playback with queue, autoplay (related tracks), shuffle,
-  repeat, seek, ±10s chips, speed (0.25×–2×), pitch (±12 semitones),
-  sleep timer and a video mode
-- Background playback with media notification, lock-screen player and
-  artwork, queue persistence across process death
-- Home-screen widget, Quick Settings tile and app shortcuts
-- Android Auto browsing (liked, playlists, recently played)
-- Open shared YouTube / YouTube Music links with Shirabe
+| **Online + offline player**<br>Stream from YouTube Music with Shirabe's own InnerTube client, or play the songs already on your phone — all audio, or just one folder you choose. Queue, autoplay, shuffle, repeat, speed and pitch control, sleep timer with fade, waveform seek bar, cover swipe and a floating mini player. | **Synced lyrics**<br>Karaoke-style line-by-line lyrics with tap-to-seek, translation and romanization, plain-lyrics fallback and an offline cache. Turn any line into a shareable lyrics card in 12 styles, with proper Bengali and English typography. |
+|---|---|
+| **Downloads**<br>Save single songs, whole albums, playlists or a pasted link for offline listening. Queue with progress, pause, resume and cancel, plus a Wi-Fi-only option. | **Equalizer and visualizer**<br>Studio equalizer with a draggable band curve, built-in, device and saved presets, preamp, bass boost, virtualizer and loudness — applied live. FFT visualizer in the player, on the lock screen, or as a floating overlay. |
+| **Your library, organized**<br>All songs, Favorites, Recent, Device and Downloads in one place. Playlists with full editing, smart playlists, folder browse, duplicate review, backup/restore, M3U8 and collection export — all tools gathered in the Atelier tab. | **Make it yours**<br>11 theme packs, Light, Dark and AMOLED modes, accent colours, optional Material You dynamic color and three player designs. Home-screen widget, Quick Settings tile and app shortcuts included. |
+| **Listening stats and Rewind**<br>Your plays and listening time, top songs and artists, and a Rewind recap — on your device. Anonymous usage stats can be turned off in Settings. | **Free and open source**<br>No ads, no subscription, no personal tracking. Sign-in is optional and the app works fully signed-out. Android 7.0 to 16, GPL-3.0. |
 
-### Library
-- Search songs, albums and artists; home shelves; album and artist pages
-- Likes, listening history, playlists with full editing and reordering,
-  saved albums, followed artists
-- Atelier workshop: smart playlists, folder browse, duplicate review,
-  backup/restore, M3U8 and collection export, Rewind recap
-- JSON backup / restore of your library, playlists and settings
-  (sign-in cookie and API keys are never included)
-- Offline device music: all-audio scan or a single chosen folder,
-  changeable anytime in Settings
-- First-launch Welcome/terms and music-source choice
+![What's in Shirabe](docs/readme/features.png)
 
-### Sound & look
-- Equalizer with presets (built-in, device, custom saved), export/import,
-  preamp, bass, virtualizer, loudness — applied live
-- FFT visualizer (in-app, lock screen, optional floating overlay)
-- Olive-black + lime design in Light, Dark and AMOLED themes, accent
-  theme packs, optional Material You dynamic color, three player
-  designs, Plus Jakarta Sans + Inter typography, English UI
-
-### Account & updates
-- Optional YouTube Music sign-in for account library and like sync;
-  cookies are kept only on your device and excluded from backups
-- In-app update check against GitHub Releases (on by default, at most
-  every 3 hours; turn it off in Settings > Updates)
+---
 
 ## Download
 
 **[⬇️ Download Shirabe v1.1.0 APK](https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk)**
-(Android 7.0–16) — or browse
-[all releases](https://github.com/saha-likhon/shirabe/releases) and the
-[website](https://saha-likhon.github.io/shirabe/).
+(Android 7.0–16) — or get it from the [website](https://getshirabe.asf.run)
+and browse [all releases](https://github.com/saha-likhon/shirabe/releases).
 
 Install: open the APK on your phone (allow installing from your
 browser/files app if asked), then choose where your songs come from.
-You can also build it yourself (below). Every push to `main` builds the
-permanently signed release APK in GitHub Actions
-(`shirabe-release-apk` artifact).
+You can also build it yourself (see [Development](#development)).
+Every push to `main` builds the permanently signed release APK in
+GitHub Actions (`shirabe-release-apk` artifact).
 
 ## Requirements
 
@@ -105,7 +60,12 @@ permanently signed release APK in GitHub Actions
 - Package: `com.sahalikhon.shirabe`
 - Version: **1.1.0**
 
-## Build
+---
+
+## Development
+
+Shirabe is a native Android app: Kotlin, Jetpack Compose, Material 3,
+Media3 (ExoPlayer + MediaSession), MVVM, Room and DataStore.
 
 Requirements: JDK 17 and the Android SDK (platform 37 to compile,
 build-tools 36.1.0). The app itself runs on Android 7.0–16.
@@ -117,11 +77,100 @@ cd shirabe
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Stack: Kotlin, Jetpack Compose, Material 3, Media3 (ExoPlayer +
-MediaSession), MVVM, Room, DataStore.
-
-See [PLAN.md](PLAN.md) for the feature plan and
+See the [Contributing Guide](CONTRIBUTING.md) for setup and pull
+request guidelines, [CHANGELOG.md](CHANGELOG.md) for release history,
+[PLAN.md](PLAN.md) for the feature plan and
 [PROGRESS.md](PROGRESS.md) for development status.
+
+---
+
+## FAQ
+
+**Playing music**
+
+#### Can I play music I already have on my phone?
+
+Yes. On first launch, choose all audio on the phone or just one
+folder. Your songs appear in the Library under All songs and Device,
+next to Favorites, Recent and Downloads. You can change the source
+anytime in Settings > Library.
+
+#### Do I need to sign in?
+
+No. Search, streaming, lyrics and downloads work signed-out.
+Optional YouTube Music sign-in adds your account library and like
+sync; the cookie stays only on your phone and is excluded from
+backups.
+
+#### Why did a song fail to play?
+
+Streaming depends on the service, so an occasional track can fail.
+Shirabe retries with other stream formats and can fall back to
+another source (turn it off in Settings if you prefer). If it keeps
+happening, please [open an issue](https://github.com/saha-likhon/shirabe/issues/new/choose)
+with the song name and your Android version.
+
+**Downloads and library**
+
+#### Can I download whole albums and playlists?
+
+Yes — albums, playlists and pasted YouTube / YouTube Music links.
+Downloads run in a queue with progress, pause, resume and cancel,
+and can be limited to Wi-Fi.
+
+#### Where are my playlists and settings stored?
+
+On your device. You can export a JSON backup of your library,
+playlists and settings from the Atelier tab and restore it later;
+sign-in cookies and API keys are never included.
+
+**Lyrics and sound**
+
+#### Where do the lyrics come from?
+
+From LRCLIB and Lyrics.ovh, tried in order, with an offline cache.
+Translation and romanization are optional and only run when you turn
+them on in the lyrics screen.
+
+#### Does the equalizer apply live?
+
+Yes. Bands, presets, preamp, bass boost, virtualizer and loudness
+are applied while the song plays.
+
+**Installing and safety**
+
+#### Is this app safe?
+
+Shirabe is open source, so its code and build workflows can be
+inspected directly in this repository. No ads, no personal tracking.
+Anonymous usage stats can be turned off in Settings.
+
+#### Which Android versions are supported?
+
+Android 7.0 to Android 16. Newer phones run it too; the app targets
+Android 16.
+
+#### How do I check that an APK comes from here?
+
+Every official APK shares the same package name and signing
+certificate SHA-256 fingerprint:
+
+```
+com.sahalikhon.shirabe
+24:1D:62:4F:26:D0:37:60:F4:45:40:AA:57:28:0C:0E:5C:3F:06:3A:F4:8F:C2:1B:D9:7B:2E:31:D5:04:4E:CE
+```
+
+On a computer, with the Android SDK Build Tools:
+
+```bash
+aapt2 dump packagename shirabe-v1.1.0.apk
+apksigner verify --print-certs shirabe-v1.1.0.apk
+```
+
+Compare the package name and certificate SHA-256 digest with the two
+lines above. If either differs, do not install the APK.
+
+---
 
 ## Permissions
 
@@ -140,7 +189,8 @@ See [PLAN.md](PLAN.md) for the feature plan and
 ## Privacy
 
 Shirabe does not host or distribute any music. Streaming uses the
-InnerTube protocol against YouTube Music. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.
+InnerTube protocol against YouTube Music. No ads, no personal
+tracking. Anonymous usage stats can be turned off in Settings.
 Library data stays on your device, and the sign-in cookie, settings,
 queue, database and crash log are excluded from Android backups.
 
@@ -167,10 +217,32 @@ Network contacts:
   the app only if you add your own Bandsintown app ID in
   Settings.
 
+---
+
+## Contributors
+
+Thank you to everyone who reports bugs, suggests features and spreads
+the word. To help, start with the [Contributing Guide](CONTRIBUTING.md).
+
+Developer: **Rakesh Saha Likhon** ·
+[Telegram](https://t.me/saha807) · sahalikhon.official@gmail.com
+
+## API Credits
+
+Shirabe uses [LRCLIB](https://lrclib.net), [Lyrics.ovh](https://lyrics.ovh),
+[SponsorBlock](https://sponsor.ajay.app), [MusicBrainz](https://musicbrainz.org),
+[ListenBrainz](https://listenbrainz.org) and, with your own key,
+[Last.fm](https://www.last.fm). Thank you to these projects.
+
+---
+
 ## Disclaimer
 
-Shirabe is not affiliated with YouTube or Google. Streaming availability
-can change if the service changes. Use at your own responsibility.
+Shirabe is not affiliated with YouTube or Google. Streaming
+availability can change if the service changes. This repository and
+its contents are provided for educational and research purposes. The
+software is provided "as-is" without warranty of any kind, express or
+implied, as stated in the license. Use at your own responsibility.
 
 Third-party: yt-dlp EJS solver (Unlicense) with meriyah (ISC) and
 astring (MIT) for stream signature deciphering, bundled in
