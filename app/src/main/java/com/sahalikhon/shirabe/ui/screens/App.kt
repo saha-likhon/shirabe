@@ -3,6 +3,7 @@ package com.sahalikhon.shirabe.ui.screens
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
@@ -1436,6 +1437,14 @@ fun HomeScreen(vm: AppViewModel) {
  *  the recognizer app owns the mic). Returns a launch lambda. */
 @Composable
 private fun rememberVoiceSearch(onText: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    fun unavailable() {
+        Toast.makeText(
+            context,
+            "Voice search is not available on this device",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -1443,17 +1452,28 @@ private fun rememberVoiceSearch(onText: (String) -> Unit): () -> Unit {
             val text = result.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()?.trim().orEmpty()
-            if (text.isNotBlank()) onText(text)
+            if (text.isNotBlank()) {
+                onText(text)
+            } else {
+                Toast.makeText(
+                    context,
+                    "Did not catch that — try again",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
     return {
-        runCatching {
-            launcher.launch(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a song, artist or album")
-                },
-            )
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a song, artist or album")
+        }
+        // No recogniser on the device: say so instead of failing silently.
+        if (intent.resolveActivity(context.packageManager) == null) {
+            unavailable()
+        } else {
+            runCatching { launcher.launch(intent) }
+                .onFailure { unavailable() }
         }
     }
 }
@@ -1472,6 +1492,13 @@ fun SearchScreen(vm: AppViewModel) {
     var linkBusy by remember { mutableStateOf(false) }
     var linkStatus by remember { mutableStateOf<String?>(null) }
     val voiceSearch = rememberVoiceSearch { text -> query = text; vm.search(text) }
+    // Voice search from Home runs the search before this screen opens;
+    // mirror that query into the box instead of leaving it blank.
+    LaunchedEffect(searchedQuery) {
+        if (searchedQuery.isNotBlank() && query != searchedQuery) {
+            query = searchedQuery
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(

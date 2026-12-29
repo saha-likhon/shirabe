@@ -1662,7 +1662,7 @@ class PlaybackService : MediaLibraryService() {
                 ::player.isInitialized && player.isPlaying
             }
             val want = prefs != null && prefs.visualizerEnabled &&
-                prefs.floatingVisualizer && playing && !AppForeground.isForeground &&
+                prefs.floatingVisualizer && playing &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             if (want == floatingRunning) return@launch
@@ -1689,7 +1689,7 @@ class PlaybackService : MediaLibraryService() {
             val prefs = runCatching {
                 Settings(this@PlaybackService).current()
             }.getOrNull() ?: return@launch
-            if (prefs.floatingMiniPlayer && !AppForeground.isForeground &&
+            if (prefs.floatingMiniPlayer &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             ) {
