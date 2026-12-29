@@ -64,11 +64,12 @@ Android 7.0 to Android 16. Newer phones run it too; the app targets Android 16. 
 
 #### How do I check that an APK comes from here?
 
-Every official APK shares the same package name and signing certificate SHA-256 fingerprint:
+Every official APK shares the same package name and signing certificate SHA-256 fingerprint (shown on two lines so it fits a phone screen — join them with no space to compare):
 
 ```
 com.sahalikhon.shirabe
-24:1D:62:4F:26:D0:37:60:F4:45:40:AA:57:28:0C:0E:5C:3F:06:3A:F4:8F:C2:1B:D9:7B:2E:31:D5:04:4E:CE
+24:1D:62:4F:26:D0:37:60:F4:45:40:AA:57:28:0C:0E:
+5C:3F:06:3A:F4:8F:C2:1B:D9:7B:2E:31:D5:04:4E:CE
 ```
 
 On a computer, with the Android SDK Build Tools:
@@ -78,11 +79,13 @@ aapt2 dump packagename shirabe-v1.1.0.apk
 apksigner verify --print-certs shirabe-v1.1.0.apk
 ```
 
-Compare the package name and certificate SHA-256 digest with the two lines above. If either differs, do not install the APK.
+Compare the package name and certificate SHA-256 digest with the lines above. If either differs, do not install the APK.
 
 ![Made together](docs/readme/banner-together.svg)
 
-[![Contributors](https://contrib.rocks/image?repo=saha-likhon/shirabe)](https://github.com/saha-likhon/shirabe/graphs/contributors)
+<p align="center">
+  <a href="https://github.com/saha-likhon/shirabe/graphs/contributors"><img src="https://contrib.rocks/image?repo=saha-likhon/shirabe" alt="Contributors" /></a>
+</p>
 
 Thank you to everyone who reports bugs, suggests features and spreads the word. To help, start with the [Contributing Guide](CONTRIBUTING.md). Shirabe is a native Android app — Kotlin, Jetpack Compose, Material 3 and Media3 — and every push to `main` builds the permanently signed release APK in [GitHub Actions](https://github.com/saha-likhon/shirabe/actions). Developer: **Rakesh Saha Likhon** · [Telegram](https://t.me/saha807) · sahalikhon.official@gmail.com
 
