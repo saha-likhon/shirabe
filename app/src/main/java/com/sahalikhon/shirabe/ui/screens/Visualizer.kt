@@ -10,7 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,11 +39,16 @@ import kotlin.math.pow
 /** Shared idle levels; avoids allocating in the draw block. */
 private val EMPTY_LEVELS_ZERO = FloatArray(VisualizerBus.BAR_COUNT)
 
-/** Height (dp) of the bottom wave at 100% size. */
-const val VISUALIZER_BASE_DP = 88
+/**
+ * Height (dp) of the bottom wave strip at 100% size. The strip is
+ * reserved in layout (never an upward overlay), capped at 48dp, so
+ * bars can never cover controls or text on Home / Now Playing.
+ */
+const val VISUALIZER_BASE_DP = 44
+const val VISUALIZER_MAX_DP = 48
 
 /**
- * Bottom FFT wave (Beam = smooth bars, Box = LED-stacked cubes), fed by
+ * Bottom FFT wave (smooth rounded bars; Box is a wider bar), fed by
  * [VisualizerBus] from the player's own PCM — no microphone permission.
  * Style/colour/size/speed come from Settings; the master
  * [Settings.Prefs.visualizerEnabled] switch gates every surface.
@@ -60,12 +64,13 @@ fun BottomVisualizer(
 ) {
     if (!prefs.visualizerEnabled) return
     val reservedHeightDp =
-        (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
-    // Transparent overlay, zero layout height: the wave draws upward
-    // over the content above it and reserves no strip, so there is
-    // no visible box/card and nothing jumps on pause or seek.
-    // Paused = fully faded out (bars also decay to zero in the
-    // canvas); a dim frozen wave read as a glitch on the phone.
+        (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100)
+            .coerceIn(24, VISUALIZER_MAX_DP)
+    // Reserved thin strip at the very bottom edge: transparent
+    // background, low-alpha bars, and the height is held while
+    // paused (alpha fades out) so nothing shifts or is covered.
+    // The old zero-height upward overlay drew tall opaque dotted
+    // blocks over Lyrics/Share and Home content (phone report).
     val vizAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
         animationSpec = tween(260),
@@ -85,7 +90,7 @@ fun BottomVisualizer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(if (overlay) 0.dp else reservedHeightDp.dp),
+            .height(reservedHeightDp.dp),
     ) {
         VisualizerCanvas(
             magnitudesState = magnitudesState,
@@ -96,8 +101,6 @@ fun BottomVisualizer(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(0.dp)
-                .wrapContentHeight(Alignment.Bottom, unbounded = true)
                 .height(reservedHeightDp.dp)
                 .alpha(vizAlpha),
         )
@@ -165,48 +168,42 @@ fun VisualizerCanvas(
         values.forEachIndexed { index, raw ->
             val level = raw.coerceIn(0f, 1f).pow(exponent)
             if (level < 0.02f) return@forEachIndexed
+            // Low alpha in both themes: a subtle beat strip, never
+            // opaque blocks over text or controls.
             val color = if (colorMode == VisualizerColorMode.AUTO_RGB) {
-                Color.hsv((hueShift + index * 360f / values.size) % 360f, 0.65f, 0.9f)
+                Color.hsv(
+                    (hueShift + index * 360f / values.size) % 360f,
+                    0.65f, 0.9f,
+                ).copy(alpha = 0.45f)
             } else {
-                baseColor
+                baseColor.copy(alpha = 0.35f)
             }
-            when (style) {
-                VisualizerStyle.BEAM -> {
-                    val barWidth = slot * 0.55f
-                    val barHeight = (level * size.height).coerceAtLeast(3f)
-                    // Bass glow: low bars get a soft halo so kick/bass
-                    // hits read as a pulse, not just taller bars.
-                    if (index < 8 && level > 0.35f) {
-                        drawRoundRect(
-                            color = color.copy(alpha = 0.20f * level),
-                            topLeft = Offset(index * slot, size.height - barHeight),
-                            size = Size(slot, barHeight),
-                            cornerRadius = CornerRadius(slot / 2, slot / 2),
-                        )
-                    }
-                    drawRoundRect(
-                        color = color,
-                        topLeft = Offset(index * slot + (slot - barWidth) / 2, size.height - barHeight),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(barWidth / 2, barWidth / 2),
-                    )
-                }
-                VisualizerStyle.BOX -> {
-                    val cell = slot * 0.62f
-                    val gap = cell * 0.35f
-                    val rows = ((level * size.height) / (cell + gap)).toInt().coerceAtLeast(1)
-                    for (row in 0 until rows) {
-                        val y = size.height - (row + 1) * (cell + gap) + gap
-                        if (y < -cell) break
-                        drawRoundRect(
-                            color = color,
-                            topLeft = Offset(index * slot + (slot - cell) / 2, y),
-                            size = Size(cell, cell),
-                            cornerRadius = CornerRadius(cell * 0.25f, cell * 0.25f),
-                        )
-                    }
-                }
+            // Both styles are smooth rounded bars now (Box = wider);
+            // the old LED-stacked dotted cubes covered content.
+            val barWidth = slot * when (style) {
+                VisualizerStyle.BEAM -> 0.50f
+                VisualizerStyle.BOX -> 0.72f
             }
+            val barHeight = (level * size.height).coerceAtLeast(3f)
+            // Bass glow: low bars get a soft halo so kick/bass
+            // hits read as a pulse, not just taller bars.
+            if (index < 8 && level > 0.35f) {
+                drawRoundRect(
+                    color = color.copy(alpha = 0.14f * level),
+                    topLeft = Offset(index * slot, size.height - barHeight),
+                    size = Size(slot, barHeight),
+                    cornerRadius = CornerRadius(slot / 2, slot / 2),
+                )
+            }
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(
+                    index * slot + (slot - barWidth) / 2,
+                    size.height - barHeight,
+                ),
+                size = Size(barWidth, barHeight),
+                cornerRadius = CornerRadius(barWidth / 2, barWidth / 2),
+            )
         }
     }
 }
