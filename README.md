@@ -160,21 +160,6 @@ Network contacts (no ads; anonymous stats disclosed below):
 - **GitHub Releases** — update check (at most once every 3 hours
   while the app is used; nothing downloads or installs itself).
 - **Album-art image servers** — artwork thumbnails.
-- **Shirabe anonymous stats server**
-  (`shirabe-stats.sahalikhon-official.workers.dev`) — anonymous
-  listening stats. Exactly what each play event sends: a random
-  install ID (resettable in Settings), a random per-event ID,
-  the song ID (YouTube video ID; device songs send only the
-  word `local`), the song title and artist — including songs
-  stored on your phone — the exact date and time playback
-  started, and seconds listened. Each request also sends the
-  app version, Android version, and country from your phone
-  locale (never GPS). Never name, email, phone, file paths or
-  hardware identifiers. On by default, disclosed in Settings,
-  and can be turned off there anytime; turning it off removes
-  unsent events from the upload queue (they stay only in Your
-  Stats on the phone), and plays while it is off are never
-  uploaded later.
 - **Lyrics translation** (Google Translate unofficial endpoint,
   MyMemory fallback) — lyric lines, only when you turn
   translation/romanization on in the lyrics screen.
