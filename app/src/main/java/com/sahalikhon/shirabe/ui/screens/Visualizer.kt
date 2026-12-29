@@ -15,6 +15,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -50,14 +55,14 @@ fun BottomVisualizer(
     if (!prefs.visualizerEnabled) return
     val reservedHeightDp =
         (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
-    if (!isPlaying) {
-        // Reserve the height while paused so the mini-player /
-        // transport do not jump when playback starts or stops.
-        androidx.compose.foundation.layout.Box(
-            modifier.fillMaxWidth().height(reservedHeightDp.dp),
-        )
-        return
-    }
+    // Collapse smoothly while paused instead of reserving a big
+    // empty block above the mini-player (looked like an empty card).
+    val animatedHeight by animateDpAsState(
+        targetValue = if (isPlaying) reservedHeightDp.dp else 0.dp,
+        animationSpec = tween(280),
+        label = "vizHeight",
+    )
+    if (!isPlaying && animatedHeight == 0.dp) return
     // State object (not delegated value): levels are read inside the
     // Canvas draw block, so 60 fps publishes redraw only the wave
     // instead of recomposing this whole subtree every frame.
@@ -66,7 +71,7 @@ fun BottomVisualizer(
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
     }
-    val heightDp = reservedHeightDp
+    val heightDp = animatedHeight.value.toInt().coerceAtLeast(1)
     VisualizerCanvas(
         magnitudesState = magnitudesState,
         style = prefs.visualizerStyle,
@@ -106,10 +111,31 @@ fun VisualizerCanvas(
         ),
         label = "vizHue",
     )
+    // Per-frame interpolation toward the latest FFT levels so bars
+    // glide instead of snapping between publishes.
+    val displayed = remember { FloatArray(VisualizerBus.BAR_COUNT) }
+    var frameTick by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameMillis { now ->
+                val dt = if (last == 0L) 16f else (now - last).coerceIn(1, 50).toFloat()
+                last = now
+                val target = magnitudesState.value
+                val attack = 1f - kotlin.math.exp(-dt / 55f)
+                val decay = 1f - kotlin.math.exp(-dt / 150f)
+                for (i in displayed.indices) {
+                    val t = if (i < target.size) target[i] else 0f
+                    val rate = if (t > displayed[i]) attack else decay
+                    displayed[i] += (t - displayed[i]) * rate
+                }
+                frameTick = now.toFloat()
+            }
+        }
+    }
     Canvas(modifier) {
-        // Draw-phase read: invalidates only this Canvas on publish.
-        val magnitudes = magnitudesState.value
-        val values = if (magnitudes.isEmpty()) EMPTY_LEVELS else magnitudes
+        frameTick // redraw every frame while visible
+        val values = displayed
         val slot = size.width / values.size
         values.forEachIndexed { index, raw ->
             val level = raw.coerceIn(0f, 1f).pow(exponent)

@@ -448,7 +448,7 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
                             .clickable {
                                 vm.updateSettings { it.setAccentChoice(choice) }
                             }
-                            .padding(vertical = 12.dp),
+                            .padding(horizontal = 6.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -465,7 +465,14 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
                                 )
                             }
                         }
-                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
