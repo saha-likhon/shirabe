@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -556,6 +557,34 @@ class PlaybackService : MediaLibraryService() {
         // Sound lab: processor state, master bypass, car EQ,
         // night volume and USB exact output follow prefs live.
         SoundEngine.applyPrefs(prefs)
+        // Speed/pitch live in the service too: widget/tile/BT
+        // playback after process death has no ViewModel to apply
+        // the saved values. Same rules as the ViewModel.
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                if (::player.isInitialized) {
+                    val (speedFactor, pitchFactor) = when {
+                        prefs.masterBypass || prefs.losslessMode ->
+                            1f to 1f
+                        prefs.soundMode == "SLOWED" -> 0.85f to 0.92f
+                        prefs.soundMode == "SPED" -> 1.25f to 1.12f
+                        else -> (prefs.playbackSpeed
+                            .takeIf { it.isFinite() }
+                            ?.coerceIn(0.25f, 2f) ?: 1f) to
+                            Math.pow(
+                                2.0,
+                                prefs.pitchSemitones.coerceIn(-12, 12) / 12.0,
+                            ).toFloat()
+                    }
+                    runCatching {
+                        player.playbackParameters = PlaybackParameters(
+                            speedFactor,
+                            pitchFactor,
+                        )
+                    }
+                }
+            }
+        }
         runCatching {
             AudioEffects.setBypass(prefs.masterBypass || prefs.losslessMode)
         }

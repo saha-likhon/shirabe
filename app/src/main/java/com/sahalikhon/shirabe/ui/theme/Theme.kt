@@ -120,7 +120,9 @@ private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
     // Pookie: cute soft pink, peach, lavender premium.
     AccentChoice.POOKIE -> AccentPalette(
         Color(0xFFFFB3D1), Color(0xFF4A1730), Color(0xFF5E2A44),
-        Color(0xFFFFE3EF), Color(0xFFB04A78), Color(0xFFFFDCEB),
+        // Darkened light primary: white on the old pink was
+        // below 4.5:1 for button text.
+        Color(0xFFFFE3EF), Color(0xFF9C3A66), Color(0xFFFFDCEB),
         Color(0xFF5E2140),
         darkBg = Color(0xFF1B1118), darkSurface = Color(0xFF32202C), lightBg = Color(0xFFFFF6F9), lightSurface = Color(0xFFFBE3EC),
     )
@@ -152,8 +154,10 @@ private fun figmaScheme(
             // every non-Olive theme's cards olive-tinted.
             secondaryContainer = lerp(palette.darkSurface, TextDark, 0.08f),
             onSecondaryContainer = TextDark,
-            tertiary = WaveDark,
-            onTertiary = TextDark,
+            // Tertiary is used as a foreground (selected points,
+            // icons): the old wave tone was ~2:1 on dark surfaces.
+            tertiary = lerp(palette.darkPrimary, palette.darkSurface, 0.20f),
+            onTertiary = palette.onDarkPrimary,
             background = palette.darkBg,
             onBackground = TextDark,
             surface = palette.darkSurface,
@@ -192,8 +196,8 @@ private fun figmaScheme(
             onSecondary = Color.White,
             secondaryContainer = lerp(palette.lightSurface, TextLight, 0.06f),
             onSecondaryContainer = TextLight,
-            tertiary = WaveLight,
-            onTertiary = TextLight,
+            tertiary = palette.lightPrimary,
+            onTertiary = Color.White,
             background = palette.lightBg,
             onBackground = TextLight,
             surface = palette.lightSurface,
@@ -403,8 +407,18 @@ private fun ColorScheme.withCoverColor(
         saturation = hsv[1].coerceIn(0.35f, 0.85f),
         value = if (dark) 0.88f else 0.52f,
     )
-    val onAccent = if (accent.luminance() > 0.45f) {
-        Color(0xFF171F0B)
+    // Pick by actual contrast ratio, not a luminance threshold:
+    // mid-luminance accents got white text at ~2-3:1 before.
+    fun contrastRatio(a: Color, b: Color): Float {
+        val la = a.luminance()
+        val lb = b.luminance()
+        return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+    }
+    val darkText = Color(0xFF171F0B)
+    val onAccent = if (
+        contrastRatio(accent, darkText) >= contrastRatio(accent, Color.White)
+    ) {
+        darkText
     } else {
         Color.White
     }

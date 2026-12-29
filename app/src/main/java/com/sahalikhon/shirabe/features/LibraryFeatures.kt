@@ -622,6 +622,7 @@ object ShirabeBackup {
         fun bool(key: String) = (obj[key] as? JsonPrimitive)?.booleanOrNull
         fun int(key: String) = (obj[key] as? JsonPrimitive)?.intOrNull
         fun float(key: String) = (obj[key] as? JsonPrimitive)?.floatOrNull
+            ?.takeIf { it.isFinite() }
         fun string(key: String) = (obj[key] as? JsonPrimitive)?.contentOrNull
 
         string("themeMode")?.let {
@@ -652,11 +653,31 @@ object ShirabeBackup {
             }.getOrNull()?.let { value -> settings.setFontChoice(value) }
         }
         bool("autoUpdateCheck")?.let { settings.setAutoUpdateCheck(it) }
+        // Folder URIs/grants are device-local and not in the
+        // backup: importing FOLDERS/selected-folders-only onto a
+        // device with no chosen folders showed an empty library.
+        val hasLocalFolders = runCatching { settings.current() }
+            .getOrNull()?.let {
+                it.libraryFolders.lines().any { line -> line.isNotBlank() } ||
+                    it.onboardingFolderUri.isNotBlank()
+            } ?: false
         string("librarySource")?.let {
             runCatching { LibrarySource.valueOf(it) }.getOrNull()
-                ?.let { value -> settings.setLibrarySource(value) }
+                ?.let { value ->
+                    settings.setLibrarySource(
+                        if (value == LibrarySource.FOLDERS &&
+                            !hasLocalFolders
+                        ) {
+                            LibrarySource.ALL
+                        } else {
+                            value
+                        },
+                    )
+                }
         }
-        bool("selectedFoldersOnly")?.let { settings.setSelectedFoldersOnly(it) }
+        bool("selectedFoldersOnly")?.let {
+            settings.setSelectedFoldersOnly(it && hasLocalFolders)
+        }
         int("pitchSemitones")?.let { settings.setPitchSemitones(it) }
         float("preampDb")?.let { settings.setPreampDb(it) }
         int("loudness")?.let { settings.setLoudness(it) }

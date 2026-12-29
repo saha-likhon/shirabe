@@ -30,9 +30,12 @@ data class PeqBand(
         fun parse(raw: String): List<PeqBand> = raw.split(';').mapNotNull { entry ->
             val parts = entry.split(',')
             if (parts.size != 4) return@mapNotNull null
-            val freq = parts[1].toFloatOrNull() ?: return@mapNotNull null
-            val gain = parts[2].toFloatOrNull() ?: return@mapNotNull null
-            val q = parts[3].toFloatOrNull() ?: return@mapNotNull null
+            val freq = parts[1].toFloatOrNull()
+                ?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            val gain = parts[2].toFloatOrNull()
+                ?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            val q = parts[3].toFloatOrNull()
+                ?.takeIf { it.isFinite() } ?: return@mapNotNull null
             PeqBand(
                 type = parts[0].trim().uppercase().takeIf { it in setOf("PK", "LSC", "HSC") } ?: "PK",
                 freqHz = freq.coerceIn(20f, 20000f),
@@ -56,13 +59,17 @@ data class PeqBand(
 
 /** Parse an AutoEq profile string "preamp|TYPE:fc:gain:Q;...". */
 fun parseAutoEqProfile(raw: String): Pair<Float, List<PeqBand>> {
-    val preamp = raw.substringBefore('|').toFloatOrNull()?.coerceIn(-15f, 0f) ?: 0f
+    val preamp = raw.substringBefore('|').toFloatOrNull()
+        ?.takeIf { it.isFinite() }?.coerceIn(-15f, 0f) ?: 0f
     val filters = raw.substringAfter('|', "").split(';').mapNotNull { entry ->
         val p = entry.split(':')
         if (p.size != 4) return@mapNotNull null
-        val freq = p[1].toFloatOrNull() ?: return@mapNotNull null
-        val gain = p[2].toFloatOrNull() ?: return@mapNotNull null
-        val q = p[3].toFloatOrNull() ?: return@mapNotNull null
+        val freq = p[1].toFloatOrNull()
+            ?.takeIf { it.isFinite() } ?: return@mapNotNull null
+        val gain = p[2].toFloatOrNull()
+            ?.takeIf { it.isFinite() } ?: return@mapNotNull null
+        val q = p[3].toFloatOrNull()
+            ?.takeIf { it.isFinite() } ?: return@mapNotNull null
         PeqBand(p[0].uppercase(), freq.coerceIn(20f, 20000f), gain.coerceIn(-15f, 15f), q.coerceIn(0.3f, 10f))
     }
     return preamp to filters

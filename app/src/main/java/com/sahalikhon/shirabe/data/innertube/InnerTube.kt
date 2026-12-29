@@ -112,12 +112,11 @@ class InnerTube(
         com.sahalikhon.shirabe.data.Region.current()
 
     /**
-     * Home shelves: the server feed (its "Year end bangers" shelf
-     * is kept first-class), then personalised shelves from the
-     * user's recent/liked artists, then curated popular shelves
-     * (Bangladeshi Band, Hindi Hits, Bengali Songs, Bollywood,
-     * English Trending) built from InnerTube search so every
-     * shelf has real songs + albums/playlists. Deduped across
+     * Home shelves: the normal server feed (its "Year end
+     * bangers" shelf is kept first-class) and trending, then
+     * personalised shelves from the user's recent/liked
+     * artists, plus exactly ONE extra shelf: "Bangladeshi Rock
+     * Band Song". No country/region curated shelves. Deduped across
      * shelves by videoId and title+artist, obvious lyric-video /
      * status / ringtone junk filtered, items rotated with a
      * date seed so Home feels fresh each day. Offline: server
@@ -170,7 +169,6 @@ class InnerTube(
         seedArtists: List<String>,
         seedSongs: List<String>,
     ): List<Shelf> = coroutineScope {
-        val year = Calendar.getInstance().get(Calendar.YEAR)
         val queries = mutableListOf<Pair<String, String>>()
         // (b) Based on recent/liked listening.
         seedArtists.filter { it.isNotBlank() }.distinct()
@@ -181,14 +179,13 @@ class InnerTube(
             .take(1).forEach { song ->
                 queries.add("More like $song" to "$song similar songs")
             }
-        // (c) Curated popular mixes for the detected region
-        // (BD: Bangladeshi Band/Hindi/Bengali/Bollywood/English;
-        // other regions: local popular + English trending).
-        // Unfiltered search returns songs + albums + playlists
-        // in one request per shelf.
-        queries.addAll(
-            com.sahalikhon.shirabe.data.Region
-                .curatedQueries(regionGl(), year),
+        // (c) Exactly one extra shelf, by Saha's order. Normal
+        // suggestions otherwise: server feed + trending +
+        // personalised above. Region setting stays harmless
+        // (InnerTube gl only); it no longer picks shelves.
+        queries.add(
+            "Bangladeshi Music" to
+                "Bangladeshi rock band songs popular",
         )
         val daySeed = Calendar.getInstance().let {
             it.get(Calendar.YEAR) * 1000L + it.get(Calendar.DAY_OF_YEAR)
@@ -305,7 +302,9 @@ class InnerTube(
                         title = title,
                         songs = songs.distinctBy { it.id },
                         albums = albums.distinctBy { it.id },
-                        artists = artists.distinctBy { it.id },
+                        artists = artists.distinctBy {
+                            it.name.trim().lowercase()
+                        },
                     ),
                 )
             }
@@ -384,7 +383,7 @@ class InnerTube(
         return Triple(
             songs.distinctBy { it.id },
             albums.distinctBy { it.id },
-            artists.distinctBy { it.id },
+            artists.distinctBy { it.name.trim().lowercase() },
         ) to false
     }
 

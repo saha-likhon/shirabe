@@ -401,9 +401,17 @@ private fun ToneCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Boolean) {
 @Composable
 private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Boolean) {
     var bands by remember(prefs.peqBands) {
-        mutableStateOf(PeqBand.parse(prefs.peqBands).ifEmpty { PeqBand.DEFAULTS })
+        // Pad short/corrupt lists to the 5-band shape: indexing a
+        // 2-band list with selected=2 crashed the screen.
+        val parsed = PeqBand.parse(prefs.peqBands)
+        mutableStateOf(
+            List(PeqBand.DEFAULTS.size) { i ->
+                parsed.getOrElse(i) { PeqBand.DEFAULTS[i] }
+            },
+        )
     }
     var selected by remember { mutableIntStateOf(2) }
+    val safeSelected = selected.coerceIn(0, bands.lastIndex.coerceAtLeast(0))
     var showSave by remember { mutableStateOf(false) }
     var presetName by remember { mutableStateOf("") }
     val savedPresets = remember(prefs.peqPresets) {
@@ -437,9 +445,9 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
         )
         PeqCurve(
             bands = bands,
-            selected = selected,
+            selected = safeSelected,
             enabled = prefs.peqEnabled && !bypass,
-            onSelect = { selected = it },
+            onSelect = { selected = it.coerceIn(0, bands.lastIndex) },
             onBandChange = { index, band ->
                 val updated = bands.toMutableList()
                 if (index in updated.indices) {
@@ -476,10 +484,10 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
                 label = { Text("Save preset") },
             )
         }
-        val band = bands.getOrNull(selected) ?: PeqBand.DEFAULTS[2]
+        val band = bands.getOrNull(safeSelected) ?: PeqBand.DEFAULTS[2]
         Spacer(Modifier.height(8.dp))
         Text(
-            "Band ${selected + 1} · ${band.type} · ${band.freqHz.roundToInt()} Hz · " +
+            "Band ${safeSelected + 1} · ${band.type} · ${band.freqHz.roundToInt()} Hz · " +
                 String.format(Locale.US, "%+.1f dB", band.gainDb) +
                 " · Q " + String.format(Locale.US, "%.2f", band.q),
             style = MaterialTheme.typography.titleSmall,
@@ -492,7 +500,7 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
                         enabled = prefs.peqEnabled && !bypass,
                         onClick = {
                             val updated = bands.toMutableList()
-                            updated[selected] = band.copy(type = type)
+                            updated[safeSelected] = band.copy(type = type)
                             apply(updated)
                         },
                         label = { Text(label) },
@@ -509,7 +517,7 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
             onValueChange = { freqLog = it },
             onFinished = {
                 val updated = bands.toMutableList()
-                updated[selected] = band.copy(freqHz = exp(freqLog))
+                updated[safeSelected] = band.copy(freqHz = exp(freqLog))
                 apply(updated)
             },
         )
@@ -520,7 +528,7 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
             onValueChange = { gain = it },
             onFinished = {
                 val updated = bands.toMutableList()
-                updated[selected] = band.copy(gainDb = gain)
+                updated[safeSelected] = band.copy(gainDb = gain)
                 apply(updated)
             },
         )
@@ -531,7 +539,7 @@ private fun ParametricEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Bo
             onValueChange = { q = it },
             onFinished = {
                 val updated = bands.toMutableList()
-                updated[selected] = band.copy(q = q)
+                updated[safeSelected] = band.copy(q = q)
                 apply(updated)
             },
         )

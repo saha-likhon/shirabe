@@ -2281,7 +2281,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             itemsIndexed(
-                songs, key = { _, s -> "lib-$tab-${s.id}" },
+                songs, key = { index, s -> "lib-$tab-$index-${s.id}" },
             ) { index, song ->
                 SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
             }
@@ -2706,6 +2706,13 @@ fun AlbumDetailScreen(
     var albumDownloadBusy by remember { mutableStateOf(false) }
     var albumDownloadStatus by remember { mutableStateOf<String?>(null) }
     val page by vm.albumPage.collectAsState()
+    // Id guard + load: back/forward or a stale page for another
+    // album must never render here; load this album if needed.
+    LaunchedEffect(albumId) {
+        if (vm.albumPage.value?.album?.id != albumId) {
+            vm.openAlbum(albumId, albumTitle, albumParams, navigate = false)
+        }
+    }
     val savedAlbums by vm.savedAlbums.collectAsState()
     val saved = savedAlbums.any { it.id == albumId }
 
@@ -2727,7 +2734,7 @@ fun AlbumDetailScreen(
             vm,
         )
         LoadingOrError(loading = false, error = albumError)
-        val current = page
+        val current = page?.takeIf { it.album.id == albumId }
         if (current == null) {
             val loadError = albumError
             val loadingNow = albumLoading
@@ -2869,6 +2876,11 @@ fun ArtistDetailScreen(
 ) {
     val prefs by vm.prefs.collectAsState()
     val page by vm.artistPage.collectAsState()
+    LaunchedEffect(artistId) {
+        if (vm.artistPage.value?.artist?.id != artistId) {
+            vm.openArtist(artistId, artistName, navigate = false)
+        }
+    }
     val followed by vm.followedArtists.collectAsState()
     val isFollowing = followed.any { it.id == artistId }
 
@@ -2880,7 +2892,7 @@ fun ArtistDetailScreen(
             vm,
         )
         LoadingOrError(loading = false, error = artistError)
-        val current = page
+        val current = page?.takeIf { it.artist.id == artistId }
         if (current == null) {
             val loadError = artistError
             val loadingNow = artistLoading

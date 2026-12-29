@@ -1,14 +1,17 @@
 package com.sahalikhon.shirabe.data
 
+import android.content.Context
+import android.telephony.TelephonyManager
 import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Country detection for country-aware Home (YouTube Music style):
- * Settings override first, then device locale country, then the
- * timezone's country, then US. The result is sent to InnerTube
- * as `gl` (hl stays English; the app UI is English-only) and
- * picks the curated Home shelves for that region.
+ * Country detection. Order: Settings override, SIM country,
+ * network country, timezone country, locale country, else "ZZ"
+ * (unknown). Locale is LAST on purpose: many phones ship an
+ * en_GB locale, which wrongly reported Bangladeshi users as
+ * United Kingdom in stats and suggestions. Never default to
+ * GB/US. Used for InnerTube `gl` and anonymous-stats country.
  */
 object Region {
 
@@ -69,24 +72,41 @@ object Region {
         return if (c.length == 2 && c.all { it.isLetter() }) c else null
     }
 
-    /** Pure detection, unit-testable. */
+    /** Pure detection, unit-testable. Timezone beats locale. */
     fun detect(
         overrideCode: String,
         localeCountry: String?,
         timezoneId: String?,
+        simCountry: String? = null,
+        networkCountry: String? = null,
     ): String =
         valid(overrideCode)
-            ?: valid(localeCountry)
+            ?: valid(simCountry)
+            ?: valid(networkCountry)
             ?: timezoneId?.let { TIMEZONE_COUNTRY[it] }
-            ?: "US"
+            ?: valid(localeCountry)
+            ?: "ZZ"
 
-    fun current(): String = detect(
-        overrideCode = override,
-        localeCountry = runCatching { Locale.getDefault().country }
-            .getOrNull(),
-        timezoneId = runCatching { TimeZone.getDefault().id }
-            .getOrNull(),
-    )
+    fun current(context: Context? = null): String {
+        val telephony = context?.let {
+            runCatching {
+                it.getSystemService(TelephonyManager::class.java)
+            }.getOrNull()
+        }
+        return detect(
+            overrideCode = override,
+            localeCountry = runCatching { Locale.getDefault().country }
+                .getOrNull(),
+            timezoneId = runCatching { TimeZone.getDefault().id }
+                .getOrNull(),
+            simCountry = telephony?.let {
+                runCatching { it.simCountryIso }.getOrNull()
+            },
+            networkCountry = telephony?.let {
+                runCatching { it.networkCountryIso }.getOrNull()
+            },
+        )
+    }
 
     fun displayName(code: String): String =
         runCatching {

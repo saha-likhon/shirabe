@@ -6,7 +6,6 @@ import androidx.room.withTransaction
 import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.data.db.PlayEventEntity
 import com.sahalikhon.shirabe.data.db.ShirabeDb
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -33,7 +32,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * "local" for device songs), the song title and artist — including
  * for songs stored on this phone — the exact start time (startedAt,
  * epoch ms), and listened seconds. Per request also: app version,
- * Android version, and country from the device locale (never GPS).
+ * Android version, and country from SIM/network/timezone (never GPS;
+ * locale last, unknown = ZZ — en_GB locales misreported users as UK).
  * Never name, email, phone or hardware identifiers. Turning the
  * toggle off (or resetting the ID) purges the queued unsent events,
  * and plays while it is off are marked never-send at record time, so
@@ -159,7 +159,7 @@ class StatsSender(context: Context) {
                 put("androidVersion", Build.VERSION.RELEASE ?: "")
                 put(
                     "country",
-                    Locale.getDefault().country.ifBlank { "ZZ" },
+                    Region.current(appContext),
                 )
                 put(
                     "events",
