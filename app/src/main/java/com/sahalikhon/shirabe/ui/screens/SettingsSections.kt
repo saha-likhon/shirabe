@@ -85,6 +85,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -137,14 +139,43 @@ private enum class SettingsSection {
     UPDATES, ABOUT, ACCOUNT, PLAYBACK, BACKUP, STATS,
 }
 
-/** Setting label to highlight after arriving from search. */
-private val LocalSettingsHighlight =
-    compositionLocalOf<String?> { null }
+/**
+ * Search landing state: [target] is the exact control/card title
+ * to highlight and scroll to; the control reports its root Y once
+ * via [onPositioned] so SettingsHome can scroll it into view.
+ * Internal (not private): SoundLab cards/rows anchor to it too.
+ */
+internal class SettingsSearchTargetState(
+    val target: String?,
+    val onPositioned: (String, Int) -> Unit,
+)
+
+internal val LocalSettingsSearchTarget =
+    compositionLocalOf<SettingsSearchTargetState?> { null }
+
+/** True when [title] is the control a settings search landed on. */
+internal fun SettingsSearchTargetState?.matches(title: String): Boolean =
+    this?.target?.equals(title, ignoreCase = true) == true
+
+/** Report this control's position when it is the search target. */
+internal fun Modifier.settingsSearchAnchor(
+    title: String,
+    state: SettingsSearchTargetState?,
+): Modifier = if (state.matches(title)) {
+    this.onGloballyPositioned { coords ->
+        state?.onPositioned(title, coords.positionInRoot().y.toInt())
+    }
+} else {
+    this
+}
 
 private data class SettingsSearchEntry(
     val label: String,
     val section: SettingsSection,
     val keywords: String,
+    /** Exact control/card title to scroll to + highlight;
+     *  defaults to [label] when they already match. */
+    val target: String = label,
 )
 
 /**
@@ -169,16 +200,16 @@ private val settingsSearchEntries = listOf(
     SettingsSearchEntry("Account", SettingsSection.ACCOUNT, "account sign in cookie youtube"),
     SettingsSearchEntry("Playback & downloads", SettingsSection.PLAYBACK, "playback downloads crossfade sponsorblock wifi speed pitch equalizer lastfm scrobble"),
     SettingsSearchEntry("Anonymous stats", SettingsSection.STATS, "stats anonymous usage privacy"),
-    SettingsSearchEntry("Master preset", SettingsSection.PLAYBACK, "master preset all effects off best quality bypass"),
-    SettingsSearchEntry("Lossless untouched path", SettingsSection.PLAYBACK, "lossless flac untouched bypass bit perfect"),
-    SettingsSearchEntry("Night listening", SettingsSection.PLAYBACK, "night volume fine 1 percent quiet"),
-    SettingsSearchEntry("Car mode EQ", SettingsSection.PLAYBACK, "car android auto bluetooth eq preset"),
-    SettingsSearchEntry("USB DAC exact output", SettingsSection.PLAYBACK, "usb dac exact bit perfect output"),
+    SettingsSearchEntry("Master preset", SettingsSection.PLAYBACK, "master preset all effects off best quality bypass pure direct reference audiophile", target = "Master preset (all effects off)"),
+    SettingsSearchEntry("Lossless untouched path", SettingsSection.PLAYBACK, "lossless flac wav hi-res hires untouched bypass bit perfect bitperfect", target = "Lossless untouched path"),
+    SettingsSearchEntry("Night listening", SettingsSection.PLAYBACK, "night volume quiet sleep fine 1 percent cap low", target = "Night volume"),
+    SettingsSearchEntry("Car mode EQ", SettingsSection.PLAYBACK, "car mode android auto bluetooth eq preset driving vehicle", target = "Car mode EQ"),
+    SettingsSearchEntry("USB DAC exact output", SettingsSection.PLAYBACK, "usb dac exact bit perfect bitperfect output dongle", target = "USB DAC exact output"),
     SettingsSearchEntry("Home region", SettingsSection.PLAYBACK, "region country home trending bangladesh locale"),
     SettingsSearchEntry("Encrypted DNS", SettingsSection.PLAYBACK, "encrypted dns doh cloudflare google privacy resolver"),
     SettingsSearchEntry("Embed cover and lyrics in downloads", SettingsSection.PLAYBACK, "embed cover lyrics download tags id3 flac sidecar"),
     SettingsSearchEntry("Navidrome server", SettingsSection.PLAYBACK, "navidrome subsonic server own collection"),
-    SettingsSearchEntry("Headphone correction", SettingsSection.PLAYBACK, "autoeq headphone correction parametric eq"),
+    SettingsSearchEntry("Headphone correction", SettingsSection.PLAYBACK, "autoeq headphone correction parametric eq earbuds iem harman oratory", target = "Headphone correction (AutoEq)"),
     SettingsSearchEntry("Backup", SettingsSection.BACKUP, "backup restore export import"),
     SettingsSearchEntry("About", SettingsSection.ABOUT, "about version licence license"),
 )
@@ -213,10 +244,16 @@ fun SettingsHome(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     var section by remember { mutableStateOf<SettingsSection?>(null) }
     var highlight by remember { mutableStateOf<String?>(null) }
+    var highlightTarget by remember { mutableStateOf<String?>(null) }
+    // Root Y of the search target control (reported once by the
+    // control itself) and of the scroll viewport, for scroll-to.
+    var targetRootY by remember { mutableStateOf<Int?>(null) }
+    var containerRootY by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(highlight) {
         if (highlight != null) {
-            delay(4000)
+            delay(6000)
             highlight = null
+            highlightTarget = null
         }
     }
 
@@ -244,9 +281,11 @@ fun SettingsHome(vm: AppViewModel) {
 
         val current = section
         if (current == null) {
-            SettingsHubList(onOpen = { target, label ->
+            SettingsHubList(onOpen = { target, label, control ->
                 section = target
                 highlight = label
+                highlightTarget = control
+                targetRootY = null
             })
         } else {
             // Each section keeps its own scroll position.
@@ -254,9 +293,27 @@ fun SettingsHome(vm: AppViewModel) {
                 current,
                 saver = ScrollState.Saver,
             ) { ScrollState(0) }
+            // Scroll the searched control into view once it reports
+            // its position (controls sit far down long sections,
+            // e.g. Sound Lab at the bottom of Playback).
+            LaunchedEffect(highlightTarget, targetRootY, containerRootY) {
+                val targetY = targetRootY
+                val containerY = containerRootY
+                if (highlightTarget != null && targetY != null &&
+                    containerY != null
+                ) {
+                    val dest = (sectionScroll.value + targetY -
+                        containerY - 64).coerceAtLeast(0)
+                    sectionScroll.animateScrollTo(dest)
+                }
+            }
             Column(
                 Modifier
                     .fillMaxSize()
+                    .onGloballyPositioned {
+                        containerRootY =
+                            it.positionInRoot().y.toInt()
+                    }
                     .verticalScroll(sectionScroll)
                     .padding(
                         start = 16.dp, end = 16.dp,
@@ -293,7 +350,10 @@ fun SettingsHome(vm: AppViewModel) {
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(
-                            onClick = { highlight = null },
+                            onClick = {
+                                highlight = null
+                                highlightTarget = null
+                            },
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
@@ -306,7 +366,12 @@ fun SettingsHome(vm: AppViewModel) {
                     Spacer(Modifier.height(8.dp))
                 }
                 CompositionLocalProvider(
-                    LocalSettingsHighlight provides highlight,
+                    LocalSettingsSearchTarget provides
+                        SettingsSearchTargetState(highlightTarget) { _, y ->
+                            // First report only: later layouts are
+                            // the scroll animation itself moving it.
+                            if (targetRootY == null) targetRootY = y
+                        },
                 ) {
                 when (current) {
                     SettingsSection.APPEARANCE -> AppearanceSection(vm, prefs)
@@ -330,7 +395,7 @@ fun SettingsHome(vm: AppViewModel) {
 
 @Composable
 private fun SettingsHubList(
-    onOpen: (SettingsSection, String?) -> Unit,
+    onOpen: (SettingsSection, String?, String?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val items = listOf(
@@ -457,7 +522,7 @@ private fun SettingsHubList(
                         )
                     },
                     modifier = Modifier.clickable {
-                        onOpen(entry.section, entry.label)
+                        onOpen(entry.section, entry.label, entry.target)
                     },
                 )
             }
@@ -477,7 +542,7 @@ private fun SettingsHubList(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
                 modifier = Modifier.clickable {
-                    onOpen(item.section, null)
+                    onOpen(item.section, null, null)
                 },
             )
             if (item.section == SettingsSection.ABOUT) HorizontalDivider()
@@ -491,12 +556,14 @@ private fun SettingsHubList(
 
 @Composable
 private fun SettingsLabel(text: String) {
-    val highlighted = LocalSettingsHighlight.current == text
+    val searchTarget = LocalSettingsSearchTarget.current
+    val highlighted = searchTarget.matches(text)
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
+            .settingsSearchAnchor(text, searchTarget)
             .padding(top = 16.dp, bottom = 8.dp)
             .then(
                 if (highlighted) {
@@ -530,9 +597,11 @@ private fun SettingsSwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val highlighted = LocalSettingsHighlight.current == title
+    val searchTarget = LocalSettingsSearchTarget.current
+    val highlighted = searchTarget.matches(title)
     Row(
         Modifier
+            .settingsSearchAnchor(title, searchTarget)
             .fillMaxWidth()
             .then(
                 if (highlighted) {
@@ -638,13 +707,20 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
             "Real backdrop blur behind the mini-player and " +
                 "navigation bar. Turn off if scrolling feels slow."
         } else {
-            "Turn on Liquid Glass first; this adds real " +
-                "backdrop blur behind it."
+            "Real backdrop blur behind the mini-player and " +
+                "navigation bar. Turning this on also turns on " +
+                "Liquid Glass, which it blurs behind."
         },
-        checked = prefs.frostedGlass,
-        enabled = prefs.liquidGlass,
+        // Effective state only: frosted needs Liquid Glass, so a
+        // stored-on frosted with Liquid Glass off must not show
+        // as a greyed-out "on". Always tappable; turning it on
+        // enables Liquid Glass too.
+        checked = prefs.liquidGlass && prefs.frostedGlass,
         onCheckedChange = { v ->
-            vm.updateSettings { it.setFrostedGlass(v) }
+            vm.updateSettings { settings ->
+                if (v) settings.setLiquidGlass(true)
+                settings.setFrostedGlass(v)
+            }
         },
     )
     SettingsSwitchRow(
@@ -1489,7 +1565,7 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
             "Currently: " +
             com.sahalikhon.shirabe.data.Region.displayName(
                 com.sahalikhon.shirabe.data.Region.current(),
-            ) + ". Refresh Home after changing.",
+            ) + ". Home reloads automatically when this changes.",
     )
     Spacer(Modifier.height(8.dp))
     SettingsChipRows(
