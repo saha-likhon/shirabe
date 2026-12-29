@@ -237,23 +237,32 @@ class Droid(private val c: Context) : Platform, CarOptions {
 
     override suspend fun ownMusic(folders: List<String>): List<Track> {
         val may = activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
-        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); if (may) runCatching { listed(out, paths, rest) }
-            for (f in folders) if (f.startsWith("content:")) runCatching { walk(Uri.parse(f), paths, rest) }
+        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); val dirs = HashMap<String, String>(); if (may) runCatching { listed(out, paths, rest, dirs) }
+            for (f in folders) if (f.startsWith("content:")) runCatching { walk(Uri.parse(f), paths, rest, dirs) }
             // Kinds that Android knows nothing about get their names and covers from FFmpeg, once.
-            files.read(rest.distinctBy { it.id }, "own.json") + out }
+            files.read(rest.distinctBy { it.id }, "own.json").map { it.copy(localFolder = dirs[it.id]) } + out }
     }
-    private fun listed(out: ArrayList<Track>, paths: HashSet<String>, rest: ArrayList<OwnFiles.Found>) { val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        @Suppress("DEPRECATION") c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration", "mime_type", "_size", "year", "_data", "_display_name", "date_modified"), "is_music != 0 AND (duration > 20000 OR duration IS NULL OR duration = 0)", null, "date_added DESC")?.use { q -> while (q.moveToNext()) { val id = q.getLong(0); val u = ContentUris.withAppendedId(m, id).toString(); val name = q.getString(10).orEmpty(); q.getString(9)?.let { paths += it }; val ms = q.getLong(5)
-            if (ms <= 0 || Formats.ending(name) in Formats.foreign) { names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
+    private fun listed(out: ArrayList<Track>, paths: HashSet<String>, rest: ArrayList<OwnFiles.Found>, dirs: MutableMap<String, String>) { val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        @Suppress("DEPRECATION") c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration", "mime_type", "_size", "year", "_data", "_display_name", "date_modified") + (if (Build.VERSION.SDK_INT >= 29) arrayOf("relative_path", "volume_name") else emptyArray<String>()), "is_music != 0 AND (duration > 20000 OR duration IS NULL OR duration = 0)", null, "date_added DESC")?.use { q -> while (q.moveToNext()) { val id = q.getLong(0); val u = ContentUris.withAppendedId(m, id).toString(); val name = q.getString(10).orEmpty(); q.getString(9)?.let { paths += it }; val ms = q.getLong(5)
+            val folder = if (Build.VERSION.SDK_INT >= 29 && q.getString(12) != null) {
+                val volume = q.getString(13)?.takeUnless { it == "external_primary" } ?: "Internal storage"
+                (volume + "/" + q.getString(12)).trimEnd('/')
+            } else q.getString(9)?.substringBeforeLast('/')?.removePrefix("/storage/")?.replaceFirst("emulated/0/", "Internal storage/")
+            if (ms <= 0 || Formats.ending(name) in Formats.foreign) { if (folder != null) dirs[any(u)] = folder; names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
             val sec = (ms / 1000).toInt(); val kind = q.getString(6).orEmpty().substringAfter('/').removePrefix("x-"); val kb = (q.getLong(7) * 8 / 1000 / sec.coerceAtLeast(1)).toInt()
             val codec = when { "flac" in kind -> "FLAC"; "wav" in kind -> "WAV"; "alac" in kind -> "ALAC"; "mpeg" in kind -> "MP3"; "mp4" in kind || "aac" in kind || "m4a" in kind -> if ("mp4" in kind || "m4a" in kind) "M4A" else "AAC"; "opus" in kind || name.endsWith(".opus", true) -> "Opus"; "ogg" in kind || "vorbis" in kind -> "Ogg"; else -> kind.uppercase() }
-            out += Track(u, q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, if (Build.VERSION.SDK_INT >= 29) "content://media/external/audio/albums/${q.getLong(4)}" else "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = codec + if (kb > 0) " $kb kbps" else "", year = q.getInt(8).takeIf { it > 0 }?.toString()) } } }
-    private fun walk(tree: Uri, paths: Set<String>, rest: ArrayList<OwnFiles.Found>) { val todo = ArrayDeque(listOf(android.provider.DocumentsContract.getTreeDocumentId(tree) to 0)); val plain = tree.authority == "com.android.externalstorage.documents"
-        while (todo.isNotEmpty() && rest.size < 20_000) { val (d, deep) = todo.removeFirst(); runCatching { c.contentResolver.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, d), arrayOf("document_id", "_display_name", "mime_type", "last_modified"), null, null, null)?.use { q -> while (q.moveToNext()) { val id = q.getString(0); val name = q.getString(1).orEmpty(); if (name.startsWith(".")) continue
-            if (q.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (deep < 12) todo += id to deep + 1; continue }; val e = Formats.ending(name); if (e !in Formats.all) continue
+            out += Track(u, q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, if (Build.VERSION.SDK_INT >= 29) "content://media/external/audio/albums/${q.getLong(4)}" else "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = codec + if (kb > 0) " $kb kbps" else "", year = q.getInt(8).takeIf { it > 0 }?.toString(), localFolder = folder) } } }
+    private fun walk(tree: Uri, paths: Set<String>, rest: ArrayList<OwnFiles.Found>, dirs: MutableMap<String, String>) { val plain = tree.authority == "com.android.externalstorage.documents"
+        val root = android.provider.DocumentsContract.getTreeDocumentId(tree)
+        val base = if (plain) (if (root.startsWith("primary:")) "Internal storage" else root.substringBefore(':') ) + "/" + root.substringAfter(':', "")
+            else tree.authority.orEmpty() + "/" + root.substringAfterLast('/')
+        val todo = ArrayDeque(listOf(Triple(root, 0, base.trimEnd('/'))))
+        val seen = HashSet<String>()
+        while (todo.isNotEmpty() && rest.size < 20_000) { val (d, deep, folder) = todo.removeFirst(); if (!seen.add(d)) continue; runCatching { c.contentResolver.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, d), arrayOf("document_id", "_display_name", "mime_type", "last_modified"), null, null, null)?.use { q -> while (q.moveToNext()) { val id = q.getString(0); val name = q.getString(1).orEmpty(); if (name.startsWith(".")) continue
+            if (q.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (deep < 64) todo += Triple(id, deep + 1, folder + "/" + name); continue }; val e = Formats.ending(name); if (e !in Formats.all) continue
             // What Android has listed already is not shown twice.
             if (plain && (if (id.startsWith("primary:")) Environment.getExternalStorageDirectory().path + "/" + id.substringAfter(':') else "/storage/" + id.replaceFirst(':', '/')) in paths) continue
-            val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(); names[u] = name; rest += OwnFiles.Found(if (e in Formats.foreign) any(u) else u, name, q.getLong(3), { way(u) }) } } } } }
+            val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(); names[u] = name; val key = if (e in Formats.foreign) any(u) else u; dirs[key] = folder; rest += OwnFiles.Found(key, name, q.getLong(3), { way(u) }) } } } } }
 
     // ---- yt-dlp and a small FFmpeg of our own (packaging/sound.sh) travel with the app
     private val once = Mutex(); private var ready = false
