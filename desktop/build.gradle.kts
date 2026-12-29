@@ -42,3 +42,30 @@ compose.desktop {
 }
 
 tasks.register("classpath") { val c = sourceSets["main"].runtimeClasspath; dependsOn("classes"); val out = layout.buildDirectory.file("classpath.txt"); doLast { out.get().asFile.writeText(c.asPath) } }
+
+// No external crates. Developer machines without rustc keep the shared JVM path.
+val nativeSortDir = layout.buildDirectory.dir("waveSort")
+val rustAvailable = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+    .any { File(it, if (File.separator == "\\") "rustc.exe" else "rustc").isFile }
+if (rustAvailable) {
+    val sortTest = layout.buildDirectory.file("wave-sort-test" + if (File.separator == "\\") ".exe" else "")
+    val compileSortTest by tasks.registering(Exec::class) {
+        inputs.file("wave_sort.rs")
+        outputs.file(sortTest)
+        commandLine("rustc", "--edition=2021", "--test", "wave_sort.rs", "-o", sortTest.get().asFile)
+    }
+    val checkSort by tasks.registering(Exec::class) {
+        dependsOn(compileSortTest)
+        commandLine(sortTest.get().asFile.absolutePath)
+    }
+    val buildSort by tasks.registering(Exec::class) {
+        inputs.file("wave_sort.rs")
+        val binary = nativeSortDir.get().file("native/" + System.mapLibraryName("wave_sort")).asFile
+        outputs.file(binary)
+        doFirst { binary.parentFile.mkdirs() }
+        commandLine("rustc", "--edition=2021", "--crate-type=cdylib", "-O", "wave_sort.rs", "-o", binary)
+    }
+    sourceSets["main"].resources.srcDir(nativeSortDir)
+    tasks.named("processResources") { dependsOn(buildSort) }
+    tasks.named("test") { dependsOn(checkSort) }
+}
