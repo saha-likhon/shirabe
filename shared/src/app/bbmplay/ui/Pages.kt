@@ -119,6 +119,7 @@ private fun HomeFeed(regionKey: String) {
     val favourites = d.settings.favouriteArtists
     var editing by rememberSaveable { mutableStateOf(false) }
     val choosing = !d.settings.welcomed || editing
+    val rail = LocalLibraryRail.current
     val draft = remember(favourites, choosing) { mutableStateOf(favourites) }
     val refreshing = refresh != 0L && home.state.value is Load.Busy
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
@@ -194,7 +195,7 @@ private fun HomeFeed(regionKey: String) {
             }
             if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
         }
-        item { QuickGrid(d) }
+        if (!rail) item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
             val regional = (charts?.state?.value as? Load.Done)?.v?.shelves
@@ -299,6 +300,7 @@ private fun HomeUpdates() {
 
 @Composable
 private fun ContinueCard() {
+    val options = LocalMenu.current
     val app = LocalApp.current
     val q by app.player.queue.collectAsState()
     val state by app.player.state.collectAsState()
@@ -312,7 +314,7 @@ private fun ContinueCard() {
     val large = LocalWide.current || LocalForm.current == Form.Tv
     val cover = RoundedCornerShape(if (large) 18.dp else 14.dp)
     val title = remember(song) { playerCredits(song).first }
-    Column(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth()
+    Column(Modifier.padding(horizontal = side()).fillMaxWidth()
         .shadow(if (p.dark) 4.dp else 9.dp, shape, clip = false)
         .clip(shape)
         .background(if (p.dark) Color(0xFF202126) else Color(0xFFF8F9FC))
@@ -331,7 +333,7 @@ private fun ContinueCard() {
             if (current == null) app.continueListening()
             app.nav.show()
         }, verticalAlignment = Alignment.CenterVertically) {
-            Art(song.art, Modifier.size(if (large) 92.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
+            Art(song.art, Modifier.size(if (large) 108.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
                 T(if (playing) "NOW PLAYING" else if (current == null) "CONTINUE LISTENING" else "PAUSED", Type.tag, color = p.soft)
                 T(title, if (large) Type.title else Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp), lines = 2)
@@ -339,7 +341,10 @@ private fun ContinueCard() {
                 if (subtitle.isNotBlank()) T(subtitle, Type.small, Modifier.padding(top = 3.dp), p.soft)
             }
         }
-        if (current == null || song.live) RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        if (current != null && !song.live) {
+            if (large) Heart(song, 44.dp)
+            RoundB(Icons.Rounded.MoreHoriz, "Song options", 44.dp, 23.dp) { options(Menu.ForSong(song, playing = true)) }
+        } else RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (playing) "Pause" else "Play", if (large) 58.dp else 48.dp,
             if (large) 30.dp else 25.dp, p.ground, p.text) {
             if (playing) app.player.pause() else app.continueListening()
@@ -975,7 +980,7 @@ private fun ArtistPicker(saved: List<Card>, options: List<Card>, region: String,
     val found = (results?.state?.value as? Load.Done)?.v
     val choices = (if (term.isEmpty()) saved + options + defaults else found.orEmpty() + (picks + options + defaults).filter { it.title.contains(term, true) })
         .filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }.take(24)
-    Column(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
+    Column(Modifier.padding(horizontal = side()).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         T(if (saved.isEmpty()) "Welcome to 1-wave" else "Your artists", Type.head)
         T("Choose up to 10 artists to shape your Home feed.", Type.small, color = paint.soft, lines = 2)
