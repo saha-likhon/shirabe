@@ -120,7 +120,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modi
 }
 
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
-    Text(text, modifier, color = color, style = LocalTextStyle.current.merge(style), maxLines = lines, overflow = TextOverflow.Ellipsis, fontWeight = weight ?: style.fontWeight, textAlign = align)
+    Text(text, modifier, color = color, fontFamily = style.fontFamily ?: LocalAppFont.current, style = LocalTextStyle.current.merge(style), maxLines = lines, overflow = TextOverflow.Ellipsis, fontWeight = weight ?: style.fontWeight, textAlign = align)
 @Composable fun Ic(i: ImageVector, size: Dp = 24.dp, color: Color = paint.text, modifier: Modifier = Modifier, label: String? = null) = Icon(i, label, modifier.size(size), tint = color)
 
 @Composable

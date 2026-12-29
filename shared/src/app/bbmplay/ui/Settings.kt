@@ -69,7 +69,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
-        "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree serif sans monospace"
+        "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace"
         "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
         "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
@@ -81,10 +81,11 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         else -> "install background download check"
     }
     val group get() = when (id) {
-        "Look", "Player", "Lyrics" -> "Personalisation"
-        "Car", "Sound", "Music" -> "Listening"
-        "Downloads", "Network", "Backup" -> "Storage and privacy"
-        else -> "About this app"
+        "Look", "Player", "Lyrics" -> "Appearance and player"
+        "Car", "Sound" -> "Playback"
+        "Music", "Downloads" -> "Music and library"
+        "Network", "Backup" -> "Network and privacy"
+        else -> "App updates"
     }
     fun matches(terms: List<String>): Boolean {
         val index = listOf(name, summary, keywords, now, group).joinToString(" ")
@@ -95,10 +96,10 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
 /** A sign on a small lens of clear glass, drawn with the same fine line as those of the bar. [on] is on the bright field of what is chosen. */
 @Composable internal fun Lens(i: ImageVector, size: Dp = 38.dp, on: Boolean = false, turn: () -> Float = { 0f }) { val p = paint; 
     val shape = RoundedCornerShape(30)
-    val tones = if (p.dark && !on) listOf(Color(0xFF38414B), Color(0xFF1B2027))
-        else listOf(Color(0xFFF8F9FA), Color(0xFFE6E9EC))
+    val tones = if (p.dark && !on) listOf(Color(0xFF484A4D), Color(0xFF2C2D30), Color(0xFF202124))
+        else listOf(Color.White, Color(0xFFF0F0F1), Color(0xFFE3E3E5))
     Box(Modifier.size(size).background(Brush.verticalGradient(tones), shape)
-        .border(1.dp, if (p.dark) Color.White.copy(.20f) else Color.Black.copy(.10f), shape),
+        .border(1.dp, if (p.dark) Color.White.copy(.22f) else Color.Black.copy(.12f), shape),
         contentAlignment = Alignment.Center) {
         Ic(i, size * .54f, if (p.dark && !on) Color.White else Color(0xFF191C21),
             Modifier.graphicsLayer { rotationZ = turn() })
@@ -135,7 +136,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 item { Group("Theme") { Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(0, 3, 1, 2).forEach { i -> LookCard(i, Looks[i], s.look.ordinal == i, Modifier.weight(1f)) { set { it.copy(look = Look.entries[i]) } } } }
                     if (s.look == Look.Black) T("Dark pixels are switched off on an AMOLED screen", Type.small, Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), p.soft) } } }
                 item {
-                    Group("Font family") {
+                    Group("Font family", "The selected font applies immediately. Your device supplies missing characters.") {
                         Column(Modifier.fillMaxWidth().selectableGroup()) {
                             AppFont.entries.forEach { family ->
                                 val chosen = s.appFont == family
@@ -150,10 +151,10 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                                         .padding(horizontal = 18.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    T("Aa", Type.head.copy(fontFamily = preview), Modifier.width(50.dp), p.accent)
+                                    T("Aa", Type.head.copy(fontFamily = preview), Modifier.width(50.dp), if (chosen) p.text else p.soft)
                                     T(family.label, Type.item.copy(fontFamily = preview), Modifier.weight(1f), lines = 2)
                                     Spacer(Modifier.width(8.dp))
-                                    if (chosen) Ic(Icons.Rounded.Check, 24.dp, p.accent)
+                                    if (chosen) Ic(Icons.Rounded.Check, 24.dp, p.text)
                                 }
                             }
                         }
@@ -335,7 +336,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 }
                 if (!both || chosen) {
                     Spacer(Modifier.width(6.dp))
-                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, if (chosen) p.accent else p.soft)
+                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 21.dp, if (chosen) p.text else p.soft)
                 }
             }
         }
