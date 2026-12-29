@@ -1365,6 +1365,8 @@ fun HomeScreen(vm: AppViewModel) {
 
 @Composable
 fun SearchScreen(vm: AppViewModel) {
+    val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
+    val ctx0 = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val results by vm.searchResults.collectAsState()
@@ -1561,9 +1563,11 @@ fun LibraryScreen(vm: AppViewModel) {
     val folderMode = prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
         prefs.onboardingFolderUri.isNotBlank()
     val likedIds by vm.likedIds.collectAsState()
+    val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
+    val ctx0 = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) } // 0 All, 1 Favorites, 2 Recent
-    var source by rememberSaveable { mutableIntStateOf(0) } // 0 Library, 1 Device
+    var source by rememberSaveable { mutableIntStateOf(libPrefs.getInt("source", 2)) } // 0 Library, 1 Device, 2 All Songs
 
     // Offline device music: runtime audio permission, owned by this tab.
     val context = LocalContext.current
@@ -1626,7 +1630,13 @@ fun LibraryScreen(vm: AppViewModel) {
     }
 
     val allSongs = ((liked + history + downloaded).map { it.toSong() } + deviceSongs).distinctBy { it.id }
-    val baseSongs = if (source == 1) {
+    val baseSongs = if (source == 2) {
+        when (filter) {
+            1 -> allSongs.filter { it.id in likedIds }
+            2 -> history.map { it.toSong() }
+            else -> allSongs
+        }
+    } else if (source == 1) {
         when (filter) {
             1 -> deviceSongs.filter { it.id in likedIds }
             2 -> {
@@ -1651,6 +1661,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 it.album?.contains(query, ignoreCase = true) == true
         }
     }
+    LaunchedEffect(source) { libPrefs.edit().putInt("source", source).apply() }
     val greetingRes = when (remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }) {
         in 5..11 -> R.string.greeting_morning
         in 12..16 -> R.string.greeting_afternoon
@@ -1810,6 +1821,11 @@ fun LibraryScreen(vm: AppViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    FilterChip(
+                        selected = source == 2,
+                        onClick = { source = 2 },
+                        label = { Text(stringResource(R.string.all_songs)) },
+                    )
                     FilterChip(
                         selected = source == 0,
                         onClick = { source = 0 },
