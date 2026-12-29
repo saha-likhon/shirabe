@@ -141,12 +141,15 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     // Only the settings: the library itself changes every few seconds.
     val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings)
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
-    val own = s.accent?.let { Color(it) }
-    val t = own?.let { val (h, sa, _) = hsl(it); Tones(tone(h, sa * 0.6f, 0.1f), it, tone(h + 40, sa * 0.9f, 0.5f), tone(h, sa, 0.7f), tones?.tiny) } ?: tones ?: Violet
-    // The colours of a new song come in a few small steps and not with every picture: each step paints all that is in sight anew, and that would hold up a page that is just opening.
-    var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else if (form == Form.Desk) 6 else 12
-    LaunchedEffect(to) { if (c != to) { val from = c; if (steps > 1) delay(260); for (i in 1..steps) { val k = i / steps.toFloat(); c = List(4) { lerp(from[it], to[it], k) }; if (i < steps) delay(55) } } }; val (glow, second, deep, acc) = c
-    val black = s.look == Look.Black; val p = remember(dark, black, form, glow, second, deep, acc) { paintOf(dark, black, form == Form.Tv, glow, second, deep, acc) }
+    // Keep the chrome neutral. Cover colours stay in the artwork and full-screen stage.
+    val black = s.look == Look.Black
+    val p = remember(dark, black, form, s.accent) {
+        val glow = if (dark) Color(0xFF49494D) else Color.White
+        val shade = if (dark) Color(0xFF232326) else Color(0xFFD6D6DB)
+        val base = paintOf(dark, black, form == Form.Tv, glow, shade, Color.Black, glow)
+        val accent = s.accent?.let { readable(Color(it), base.ground) } ?: base.text
+        base.copy(accent = accent, onAccent = if (accent.luminance() > .36f) Color.Black else Color.White, name = base.text)
+    }
     val fonts = appTypeface(app, s.appFont)
     // The same object while the colours are the same: a new one would paint the whole window anew.
     val scheme = remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }

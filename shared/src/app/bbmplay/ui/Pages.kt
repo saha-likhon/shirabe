@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import app.bbmplay.*
 import app.bbmplay.data.*
+import app.bbmplay.data.Card
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -115,6 +116,11 @@ private fun HomeFeed(regionKey: String) {
     val country = regionKey.substringBefore(':')
     val local = Regions.firstOrNull { it.first == country }?.second ?: country
     val charts = if (selected == null) load("charts:$market") { YtMusic.charts() } else null
+    val favourites = d.settings.favouriteArtists
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val choosing = !d.settings.welcomed || editing
+    val rail = LocalLibraryRail.current
+    val draft = remember(favourites, choosing) { mutableStateOf(favourites) }
     val refreshing = refresh != 0L && home.state.value is Load.Busy
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = { if (!refreshing) reloadHome() },
@@ -126,9 +132,42 @@ private fun HomeFeed(regionKey: String) {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
                 
                 HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
-        item { ContinueCard() }
+        if (choosing) item("artist-picker") {
+            val shelves = (home.state.value as? Load.Done)?.v?.shelves.orEmpty()
+            val options = remember(shelves, lately) {
+                lately.artists.map { Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art) } +
+                    shelves.flatMap { it.entries }.filterIsInstance<Tile>().map { it.card }.filter { it.kind == Kind.Artist }
+            }
+            ArtistPicker(favourites, options, regionKey, draft) { chosen ->
+                app.library.settings { it.copy(welcomed = true, favouriteArtists = chosen) }
+                editing = false
+            }
+        }
+        item("current-track") { ContinueCard() }
+        if (!choosing && selected == null) {
+            item("preferences") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = side()), verticalAlignment = Alignment.CenterVertically) {
+                    T(if (favourites.isEmpty()) "Make it yours" else "Your artists", Type.head, Modifier.weight(1f))
+                    Pill(if (favourites.isEmpty()) "Pick artists" else "Edit") {
+                        editing = true
+                        sc.launch { st.scrollToItem(0) }
+                    }
+                }
+            }
+            if (favourites.isNotEmpty()) {
+                item("chosen-artists") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(favourites.size) { i ->
+                            val artist = favourites[i]
+                            ArtistCircle(artist, false) { app.open(artist) }
+                        }
+                    }
+                }
+                item("artist-mix") { PersonalMix(favourites, market) }
+            }
+        }
         if (mood == null) {
-            val artists = lately.artists.take(12)
+            val artists = lately.artists.filterNot { a -> favourites.any { it.title.equals(a.name, true) } }.take(12)
             if (artists.isNotEmpty()) item("top-artists") {
                 ShelfView(Shelf("Top artists", artists.map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art)) }),
                     tile = if (form == Form.Phone) 92.dp else 120.dp)
@@ -156,7 +195,7 @@ private fun HomeFeed(regionKey: String) {
             }
             if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
         }
-        item { QuickGrid(d) }
+        if (!rail) item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
             val regional = (charts?.state?.value as? Load.Done)?.v?.shelves
@@ -186,7 +225,7 @@ private fun HomeFeed(regionKey: String) {
         }
     }
     }
-    key(home.state) { val pageScope = rememberCoroutineScope(); NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; pageScope.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } } }
+    key(home.state) { val pageScope = rememberCoroutineScope(); NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; pageScope.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } } }
 }
 
 /** The queue is restored before playback starts. Never start audio just by opening Home. */
@@ -261,6 +300,7 @@ private fun HomeUpdates() {
 
 @Composable
 private fun ContinueCard() {
+    val options = LocalMenu.current
     val app = LocalApp.current
     val q by app.player.queue.collectAsState()
     val state by app.player.state.collectAsState()
@@ -274,14 +314,14 @@ private fun ContinueCard() {
     val large = LocalWide.current || LocalForm.current == Form.Tv
     val cover = RoundedCornerShape(if (large) 18.dp else 14.dp)
     val title = remember(song) { playerCredits(song).first }
-    Column(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth()
+    Column(Modifier.padding(horizontal = side()).fillMaxWidth()
         .shadow(if (p.dark) 4.dp else 9.dp, shape, clip = false)
         .clip(shape)
         .background(if (p.dark) Color(0xFF202126) else Color(0xFFF8F9FC))
         .background(Brush.linearGradient(listOf(
-            p.accent.copy(alpha = if (p.dark) .15f else .11f),
+            p.text.copy(alpha = if (p.dark) .10f else .04f),
             Color.White.copy(alpha = if (p.dark) .035f else .53f),
-            p.accent.copy(alpha = .06f))))
+            p.text.copy(alpha = .035f))))
         .border(1.dp, Brush.verticalGradient(listOf(
             if (p.dark) Color.White.copy(alpha = .32f) else Color.White,
             p.text.copy(alpha = .09f), p.text.copy(alpha = .17f))), shape)
@@ -293,7 +333,7 @@ private fun ContinueCard() {
             if (current == null) app.continueListening()
             app.nav.show()
         }, verticalAlignment = Alignment.CenterVertically) {
-            Art(song.art, Modifier.size(if (large) 92.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
+            Art(song.art, Modifier.size(if (large) 108.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
                 T(if (playing) "NOW PLAYING" else if (current == null) "CONTINUE LISTENING" else "PAUSED", Type.tag, color = p.soft)
                 T(title, if (large) Type.title else Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp), lines = 2)
@@ -301,47 +341,25 @@ private fun ContinueCard() {
                 if (subtitle.isNotBlank()) T(subtitle, Type.small, Modifier.padding(top = 3.dp), p.soft)
             }
         }
-        RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        if (current != null && !song.live) {
+            if (large) Heart(song, 44.dp)
+            RoundB(Icons.Rounded.MoreHoriz, "Song options", 44.dp, 23.dp) { options(Menu.ForSong(song, playing = true)) }
+        } else RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (playing) "Pause" else "Play", if (large) 58.dp else 48.dp,
             if (large) 30.dp else 25.dp, p.ground, p.text) {
             if (playing) app.player.pause() else app.continueListening()
         }
     }
         if (current != null && !song.live) key(song.id, q.index) {
-            HomeTimeline(song.id)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                WaveBar(tall = 36.dp)
+                PlayerTransport(null, !large)
+            }
         } else if (song.live) {
             T("LIVE", Type.tag, Modifier.padding(top = 6.dp), p.soft)
         } else if (song.seconds > 0) {
             T(time(song.seconds * 1000L), Type.tag, Modifier.padding(top = 6.dp), p.soft)
         }
-    }
-}
-
-@Composable
-private fun HomeTimeline(trackId: String) {
-    val player = LocalApp.current.player
-    val position by rememberPosition(500)
-    val duration = player.durationMs
-    var preview by remember(duration) { mutableStateOf<Float?>(null) }
-    val at = (preview?.toLong() ?: position).coerceIn(0L, duration.coerceAtLeast(0L))
-    val p = paint
-    val stamp = Type.small.copy(fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
-    if (duration <= 0L) {
-        T(time(position.coerceAtLeast(0L)), stamp, Modifier.padding(vertical = 7.dp), p.soft)
-        return
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        T(time(at), stamp, color = if (preview != null) p.text else p.soft)
-        Slide(at.toFloat(), 0f..duration.toFloat(), "Seek within song",
-            Modifier.weight(1f).height(40.dp), step = 10000f, thick = 4.dp,
-            onDone = {
-                val target = preview
-                preview = null
-                if (target != null && player.queue.value.current?.id == trackId)
-                    player.seek(target.toLong().coerceIn(0L, duration))
-            }, onCancel = { preview = null }) { preview = it }
-        T(time(duration), stamp, color = p.soft)
     }
 }
 
@@ -458,7 +476,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
 @Composable
 fun OpenedPage(card: Card) { val app = LocalApp.current; val sc = rememberCoroutineScope(); val l = load("open:${card.id}") { openCard(app, card) }; val s = l.state.value; val c = (s as? Load.Done)?.v; val later = remember(c) { mutableStateListOf<Track>() }; var next by remember(c) { mutableStateOf(c?.next) }; var busy by remember { mutableStateOf(false) }; val st = rememberLazyListState()
     CollectionPage(c?.card?.let { x -> x.copy(art = x.art ?: card.art) } ?: card, c?.tracks.orEmpty() + later, c?.facts.orEmpty(), c?.about, c?.by, shelves = c?.shelves.orEmpty(), numbers = card.kind == Kind.Album || card.kind == Kind.Concert, state = s, again = l.again, st = st, more = next != null)
-    LaunchedEffect(c, next) { val n = next; if (n != null && !busy) { busy = true; try { val (t, m) = withContext(Dispatchers.Default) { YtMusic.collectionMore(n) }; later += t; next = m.takeIf { t.isNotEmpty() && later.size < 5000 } } catch (e: CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
+    LaunchedEffect(c, next) { val n = next; if (n != null && !busy) { busy = true; try { val (t, m) = withContext(Dispatchers.Default) { YtMusic.collectionMore(n) }; later += t; next = m.takeIf { t.isNotEmpty() && later.size < 5000 } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
 @Composable
 fun OwnListPage(id: String) { val app = LocalApp.current; val d by app.library.data.collectAsState(); val pl = d.playlists.firstOrNull { it.id == id } ?: return Column(Modifier.padding(pads())) { PageTop("Playlist"); Sorry("This playlist is gone", Icons.Rounded.MusicOff, null) }
     CollectionPage(Card(Kind.Playlist, id, pl.name, "Your playlist", pl.tracks.firstOrNull()?.art), pl.tracks, "", pl.about, own = id, numbers = false, state = Load.Done(Unit), again = {}, picture = { Cover(pl, it, RoundedCornerShape(26.dp)) }) }
@@ -761,7 +779,7 @@ fun ImportView(link: String) {
                                             id != null -> Track(id, w.title, listOf(Ref(w.artist)), art = "https://i.ytimg.com/vi/$id/hqdefault.jpg", seconds = w.seconds)
                                             else -> YtMusic.match(w.title, w.artist, w.seconds)
                                         }
-                                    } catch (e: CancellationException) { throw e }
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                                     catch (_: Exception) { null }
                                 } }.awaitAll()
                             }
@@ -926,5 +944,99 @@ private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
             }
         }
         items(tracks.size) { i -> SongRow(tracks[i]) { app.player.play(tracks, i, title, once = true) } }
+    }
+}
+@Composable
+private fun ArtistCircle(artist: Card, checked: Boolean, pick: () -> Unit) {
+    val p = paint
+    Column(Modifier.width(88.dp).tap(RoundedCornerShape(18.dp), label = artist.title, onClick = pick)
+        .semantics { selected = checked }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(72.dp).raisedCard(CircleShape), contentAlignment = Alignment.Center) {
+            if (artist.art != null) Art(artist.art, Modifier.fillMaxSize(), CircleShape, 180, Icons.Rounded.Person)
+            else T(artist.title.take(1), Type.head)
+            if (checked) Box(Modifier.fillMaxSize().background(Color.Black.copy(.55f)), contentAlignment = Alignment.Center) {
+                Ic(Icons.Rounded.Check, 30.dp, Color.White)
+            }
+        }
+        T(artist.title, Type.small, Modifier.padding(top = 6.dp), if (checked) p.text else p.soft, lines = 2)
+    }
+}
+
+@Composable
+private fun ArtistPicker(saved: List<Card>, options: List<Card>, region: String, draft: MutableState<List<Card>>, finish: (List<Card>) -> Unit) {
+    val app = LocalApp.current
+    var picks by draft
+    var query by rememberSaveable { mutableStateOf("") }
+    val term = query.trim()
+    val results = if (term.length >= 2) load("pick:$region:$term") {
+        delay(350)
+        val r = YtMusic.search(term, SearchKind.Artists)
+        (listOfNotNull(r.top) + r.entries).filterIsInstance<Tile>().map { it.card }.filter { it.kind == Kind.Artist }
+    } else null
+    val defaults = remember(region) {
+        val names = if (region.startsWith("IN:")) listOf("Arijit Singh", "Diljit Dosanjh", "Shreya Ghoshal", "B Praak", "A.R. Rahman") else emptyList()
+        (names + listOf("The Weeknd", "SZA", "Billie Eilish", "Coldplay", "Adele", "Kendrick Lamar", "Taylor Swift", "BTS", "Dua Lipa", "Bad Bunny", "Rihanna", "Bruno Mars")).map { Card(Kind.Artist, "", it) }
+    }
+    val found = (results?.state?.value as? Load.Done)?.v
+    val choices = (if (term.isEmpty()) saved + options + defaults else found.orEmpty() + (picks + options + defaults).filter { it.title.contains(term, true) })
+        .filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }.take(24)
+    Column(Modifier.padding(horizontal = side()).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        T(if (saved.isEmpty()) "Welcome to 1-wave" else "Your artists", Type.head)
+        T("Choose up to 10 artists to shape your Home feed.", Type.small, color = paint.soft, lines = 2)
+        Field(query, "Find an artist", Modifier.fillMaxWidth(), end = {
+            if (query.isNotEmpty()) RoundB(Icons.Rounded.Close, "Clear search", 40.dp, 18.dp) { query = "" }
+        }) { query = it }
+        if (picks.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(picks.size) { i -> val a = picks[i]; Pill(a.title, Icons.Rounded.Close) { picks = picks - a } }
+        }
+        if (results?.state?.value is Load.Busy) T("Searching…", Type.small)
+        else if (results?.state?.value is Load.Failed) Pill("Retry search") { results?.again() }
+        else if (choices.isEmpty()) T("No artists found. Try another name.", Type.small)
+        key(term) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val columns = choices.chunked(if (choices.size > 5) 2 else 1)
+                items(columns.size) { i ->
+                    Column { columns[i].forEach { a ->
+                        val existing = picks.firstOrNull { it.title.equals(a.title, true) }
+                        ArtistCircle(a, existing != null) {
+                            if (existing != null) picks = picks - existing
+                            else if (picks.size < 10) picks = picks + a
+                            else app.say("Remove an artist to choose another")
+                        }
+                    } }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Pill(if (saved.isEmpty()) "Skip" else "Cancel") { finish(saved) }
+            Pill("Save  ·  " + picks.size + "/10", filled = true) { finish(picks) }
+        }
+    }
+}
+
+@Composable
+private fun PersonalMix(artists: List<Card>, market: String) {
+    val mix = load("favourites:$market:" + artists.joinToString { it.id + ":" + it.title }) {
+        val lists = artists.chunked(3).flatMap { group ->
+            coroutineScope {
+                group.map { a -> async {
+                    try {
+                        withTimeoutOrNull(7000L) {
+                            val id = a.id.takeIf { it.startsWith("UC") } ?: YtMusic.artistNamed(a.title)
+                            id?.let { YtMusic.artist(it).top.take(3) }
+                        }.orEmpty()
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { emptyList<Track>() }
+                } }.awaitAll()
+            }
+        }
+        (0..2).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinctBy { it.id }
+            .ifEmpty { error("No songs available") }
+    }
+    when (val state = mix.state.value) {
+        is Load.Done -> ShelfView(Shelf("Made for you", state.v.map { Song(it) }))
+        is Load.Failed -> Pill("Retry artist mix", modifier = Modifier.padding(horizontal = side())) { mix.again() }
+        Load.Busy -> T("Finding songs from your artists…", Type.small, Modifier.padding(horizontal = side()), paint.soft)
     }
 }
