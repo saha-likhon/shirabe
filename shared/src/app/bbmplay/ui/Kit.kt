@@ -198,8 +198,8 @@ fun time(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 
 @Composable
 fun TileView(c: Card, w: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) { val app = LocalApp.current; val menu = LocalMenu.current; val round = c.kind == Kind.Artist; val sh: Shape = if (round) CircleShape else RoundedCornerShape(20.dp)
-    Column(modifier.width(w), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
-        Box(Modifier.tap(sh, grow = 1.05f, hold = { menu(Menu.ForCard(c)) }) { onClick?.invoke() ?: app.open(c) }.semantics { contentDescription = c.title }) { Art(c.art, Modifier.size(w), sh, 544, icon(c.kind)); if (c.kind == Kind.Concert) Box(Modifier.padding(10.dp)) { Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(0.6f)).padding(horizontal = 6.dp, vertical = 3.dp)) { T("FLAC", Type.tag, color = Color.White) } } }
+    Column(modifier.width(w).padding(vertical = 7.dp).then(if (round) Modifier else Modifier.raisedCard(RoundedCornerShape(24.dp)).padding(9.dp)), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+        Box(Modifier.then(if (round) Modifier.raisedCard(CircleShape).padding(5.dp) else Modifier).tap(sh, grow = 1.05f, hold = { menu(Menu.ForCard(c)) }) { onClick?.invoke() ?: app.open(c) }.semantics { contentDescription = c.title }) { Art(c.art, Modifier.fillMaxWidth().aspectRatio(1f), sh, 544, icon(c.kind)); if (c.kind == Kind.Concert) Box(Modifier.padding(10.dp)) { Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(0.6f)).padding(horizontal = 6.dp, vertical = 3.dp)) { T("FLAC", Type.tag, color = Color.White) } } }
         Spacer(Modifier.height(9.dp)); val ph = LocalForm.current == Form.Phone; T(c.title, Type.item.copy(fontSize = if (ph) 16.5.sp else 14.sp), lines = if (round) 1 else 2); if (c.subtitle.isNotEmpty()) T(c.subtitle.removePrefix("Album • ").removePrefix("Playlist • "), Type.small.copy(fontSize = if (ph) 14.sp else 12.5.sp), color = paint.soft)
     } }
 fun icon(k: Kind) = when (k) { Kind.Album -> Icons.Rounded.Album; Kind.Artist -> Icons.Rounded.Person; Kind.Playlist -> Icons.AutoMirrored.Rounded.QueueMusic; Kind.Concert -> Icons.Rounded.Stadium; Kind.Podcast -> Icons.Rounded.Podcasts }
@@ -283,3 +283,14 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
         // Two softer lights further back give the glass something to work with.
         val e = Offset(size.width - c.x * 0.82f, size.height * 0.80f); drawCircle(Brush.radialGradient(0f to p.second.copy(a * 0.62f), 0.5f to p.second.copy(a * 0.30f), 1f to p.second.copy(0f), center = e, radius = r * 1.05f), r * 1.05f, e); val f = Offset(size.width * 0.52f, size.height * 0.44f); drawCircle(Brush.radialGradient(0f to p.glow.copy(a * 0.24f), 1f to p.glow.copy(0f), center = f, radius = r * 0.9f), r * 0.9f, f) }
     if (LocalForm.current == Form.Desk) Box(modifier.fillMaxSize().once(3, light)) else Canvas(modifier.fillMaxSize().thrift()) { light() } }
+
+/** Opaque base keeps the cast shadow outside the surface, including on light backgrounds. */
+@Composable
+internal fun Modifier.raisedCard(shape: Shape): Modifier {
+    val p = paint
+    val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 4.dp else 8.dp
+    return shadow(depth, shape, clip = false).clip(shape)
+        .background(if (p.dark) Color(0xFF1C1D21) else Color(0xFFF3F5FA))
+        .background(Brush.linearGradient(listOf(Color.White.copy(if (p.dark) .08f else .68f), Color.Transparent)))
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .18f else .96f), p.text.copy(.065f))), shape)
+}

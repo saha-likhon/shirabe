@@ -127,7 +127,36 @@ private fun HomeFeed(regionKey: String) {
                 
                 HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
         item { ContinueCard() }
-    item { QuickGrid(d) }
+        if (mood == null) {
+            val artists = lately.artists.take(12)
+            if (artists.isNotEmpty()) item("top-artists") {
+                ShelfView(Shelf("Top artists", artists.map { Tile(Card(Kind.Artist, it.id.orEmpty(), it.name, art = it.art)) }),
+                    tile = if (form == Form.Phone) 92.dp else 120.dp)
+            }
+            val album = (home.state.value as? Load.Done)?.v?.shelves?.asSequence()
+                ?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }
+                ?.firstOrNull { it.kind == Kind.Album && it.art != null }
+            if (album != null) item("featured-album") {
+                val shape = RoundedCornerShape(26.dp)
+                Column {
+                    Heading("Featured album")
+                    Box(Modifier.padding(horizontal = side()).fillMaxWidth().height(if (form == Form.Phone) 166.dp else 210.dp)
+                        .raisedCard(shape).tap(shape, label = "Open " + album.title) { app.open(album) }) {
+                        Art(album.art, Modifier.fillMaxSize(), shape, 960)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.84f)))))
+                        Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                T(album.title, Type.head, color = Color.White, lines = 2)
+                                if (album.subtitle.isNotBlank()) T(album.subtitle, Type.small, color = Color.White.copy(.86f))
+                            }
+                            Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 30.dp, Color.White)
+                        }
+                    }
+                }
+            }
+            if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
+        }
+        item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
             val regional = (charts?.state?.value as? Load.Done)?.v?.shelves
@@ -136,7 +165,7 @@ private fun HomeFeed(regionKey: String) {
             if (chart != null) item("country:$market") {
                 ShelfView(chart.copy(title = chart.title + " · " + local, strap = null))
             }
-            if (d.recent.isNotEmpty()) item { if (form == Form.Phone) RecentCovers(d.recent) else ShelfView(Shelf("Play it again", d.recent.take(24).map { Song(it) })) }
+
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
             if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
             if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
@@ -171,26 +200,26 @@ private fun RecentCovers(recent: List<Track>) {
     val p = paint
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = side()), verticalAlignment = Alignment.CenterVertically) {
-            T("Play it again", Type.head, Modifier.weight(1f))
+            T("Recently played", Type.head, Modifier.weight(1f))
             T((state.firstVisibleItemIndex + 1).coerceAtMost(picks.size).toString() + " / " + picks.size, Type.tag, color = p.soft)
         }
         Spacer(Modifier.height(12.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val w = ((maxWidth - side() * 2 - 14.dp) / 2).coerceIn(116.dp, 188.dp)
-            LazyRow(state = state, flingBehavior = snap, contentPadding = PaddingValues(horizontal = side()),
+            LazyRow(Modifier.grab(state, true, fling = snap), state = state, flingBehavior = snap, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(picks.size, key = { picks[it].id }) { i ->
                     val track = picks[i]
                     val sh = RoundedCornerShape(20.dp)
-                    Column(Modifier.width(w).tap(sh, label = track.title, hold = { menu(Menu.ForSong(track)) }) {
+                    Column(Modifier.width(w).raisedCard(sh).padding(8.dp).tap(sh, label = track.title, hold = { menu(Menu.ForSong(track)) }) {
                         app.player.play(picks, i, "Play it again")
                     }) {
-                        Box(Modifier.fillMaxWidth().height(w - 10.dp), contentAlignment = Alignment.CenterEnd) {
-                            Box(Modifier.size(w * 0.76f).clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(p.soft, p.panel, p.accent, p.panel)))
-                                .border(1.dp, p.line, CircleShape))
-                            Art(track.art, Modifier.align(Alignment.CenterStart).size(w - 10.dp)
-                                .border(1.dp, p.line, sh), sh, 448)
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                            Art(track.art, Modifier.fillMaxSize(), sh, 448)
+                            Box(Modifier.size(44.dp).background(Color.Black.copy(.42f), CircleShape)
+                                .border(1.dp, Color.White.copy(.38f), CircleShape), contentAlignment = Alignment.Center) {
+                                Ic(Icons.Rounded.PlayArrow, 26.dp, Color.White)
+                            }
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -266,6 +295,7 @@ private fun ContinueCard() {
         }, verticalAlignment = Alignment.CenterVertically) {
             Art(song.art, Modifier.size(if (large) 92.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
+                T(if (playing) "NOW PLAYING" else if (current == null) "CONTINUE LISTENING" else "PAUSED", Type.tag, color = p.soft)
                 T(title, if (large) Type.title else Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp), lines = 2)
                 val subtitle = song.artist.ifBlank { song.album?.name.orEmpty() }
                 if (subtitle.isNotBlank()) T(subtitle, Type.small, Modifier.padding(top = 3.dp), p.soft)
@@ -534,6 +564,8 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
 @Composable
 fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
     val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by rememberSaveable(what) { mutableIntStateOf(0) }; var q by rememberSaveable(what) { mutableStateOf("") }
+    var folders by rememberSaveable(what) { mutableStateOf(false) }
+    if (what == "own" && folders) { FolderBrowser(l) { folders = false }; return }
     var format by rememberSaveable(what) { mutableIntStateOf(0) }
     val filtered = remember(l, format) { when (format) {
         1 -> l.filter { it.lossless }
@@ -547,6 +579,9 @@ fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; va
         else if (step < 0) app.nav.back() else false
     }, contentPadding = pads()) { item { val sz = if (what == "downloads") remember(d.downloads) { d.downloads.values.sumOf { it.size } } else 0L; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (shown.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, shown)) }; if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
             if (l.isNotEmpty()) {
+        if (what == "own") Box(Modifier.padding(horizontal = side(), vertical = 6.dp)) {
+            Pill("Browse folders", Icons.Rounded.Folder) { folders = true }
+        }
         if (what == "downloads" || what == "own") {
             Chips(listOf("All · " + l.size, "Lossless · " + remember(l) { l.count { it.lossless } }, "FLAC · " + remember(l) { l.count { it.flac } }), format) { format = it }
             if (shown.isEmpty()) T("No matching songs", Type.small, Modifier.padding(horizontal = side(), vertical = 10.dp), p.soft)
@@ -798,3 +833,98 @@ internal val Regions = listOf("IN" to "India", "US" to "United States", "GB" to 
 internal val Looks = listOf("System", "Dark", "Black", "Light")
 internal fun round20(v: Float) = (v * 20).roundToInt() / 20f
 @Composable fun LicencesView() { val app = LocalApp.current; val t = remember { app.platform.licences().split("\n\n") }; Rows(contentPadding = pads()) { item { PageTop("Open-source licences") }; items(t.size) { Box(Modifier.focusable()) { T(t[it], Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), paint.soft, 1000) } } } }
+
+internal data class FolderContents(val children: List<Pair<String, List<Track>>>, val direct: List<Track>, val all: List<Track>)
+
+internal fun folderContents(library: List<Track>, path: String, search: String): FolderContents {
+    val prefix = if (path.isEmpty()) "" else "$path/"
+    val groups = LinkedHashMap<String, MutableList<Track>>()
+    val direct = ArrayList<Track>()
+    for (t in library) {
+        val folder = t.localFolder ?: if (t.id.startsWith("/") || t.id.getOrNull(1) == ':' || t.id.startsWith("\\\\")) {
+            val parent = t.id.replace('\\', '/').substringBeforeLast('/', "").ifEmpty { "/" }
+            when { parent.startsWith("//") -> "Network/" + parent.trimStart('/'); parent.startsWith("/") -> "Filesystem$parent"; else -> parent }
+        } else "Other files"
+        val location = folder.trimEnd('/')
+        if (location != path && !location.startsWith(prefix)) continue
+        if (search.isNotBlank() && !location.contains(search, true) && !t.title.contains(search, true) && !t.artist.contains(search, true)) continue
+        if (location == path) direct.add(t)
+        else groups.getOrPut(location.substring(prefix.length).substringBefore('/')) { ArrayList() }.add(t)
+    }
+    val children = groups.toList().sortedBy { it.first.lowercase() }
+    val here = direct.sortedBy { it.title.lowercase() }
+    return FolderContents(children, here, here + children.flatMap { it.second })
+}
+
+@Composable
+private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
+    val app = LocalApp.current
+    val p = paint
+    var path by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var recursive by rememberSaveable { mutableStateOf(false) }
+    fun open(value: String) { path = value; recursive = false; query = "" }
+    fun up() { if (path.isEmpty()) exit() else open(path.substringBeforeLast('/', "")) }
+    OnBack(true) { up() }
+    val contents by key(path, query, library) {
+        produceState<FolderContents?>(null) {
+            if (query.isNotBlank()) delay(180)
+            value = withContext(Dispatchers.Default) { folderContents(library, path, query.trim()) }
+        }
+    }
+    val state = rememberLazyListState()
+    LaunchedEffect(path, query) { state.scrollToItem(0) }
+    val current = contents
+    val title = path.substringAfterLast('/').ifEmpty { "Folders" }
+    val tracks = if (recursive) current?.all.orEmpty() else current?.direct.orEmpty()
+    Rows(Modifier.fillMaxSize(), state, pads()) {
+        item {
+            Column(Modifier.padding(horizontal = side(), vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 48.dp, 24.dp, fill = p.panel) { up() }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        T(title, Type.title, lines = 2)
+                        T(path.ifBlank { "On this device" }, Type.small, color = p.soft, lines = 3)
+                    }
+                    RoundB(Icons.Rounded.Refresh, "Rescan music", 48.dp, 22.dp) { app.readOwn() }
+                }
+                Field(query, "Find folders, songs or artists", Modifier.fillMaxWidth().padding(vertical = 12.dp)) { query = it }
+                if (current != null && current.children.isNotEmpty()) {
+                    Toggle("Include subfolders", "${current.direct.size} here · ${current.all.size} in total", recursive) { recursive = !recursive }
+                }
+                if (tracks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill("Play · ${tracks.size}", Icons.Rounded.PlayArrow, true) { app.player.play(tracks, 0, title, once = true) }
+                    Pill("Shuffle", Icons.Rounded.Shuffle) { app.player.play(tracks, 0, title, shuffle = true, once = true) }
+                }
+            }
+        }
+        if (current == null) item { Busy() }
+        else if (current.all.isEmpty()) item { T("No music found here", Type.body, Modifier.padding(side()), p.soft) }
+        else if (!recursive) {
+            items(current.children.size) { index ->
+                val (name, songs) = current.children[index]
+                val shape = RoundedCornerShape(22.dp)
+                Row(Modifier.padding(horizontal = side(), vertical = 6.dp).fillMaxWidth().raisedCard(shape)
+                    .tap(shape, label = "Open $name") { open(if (path.isEmpty()) name else "$path/$name") }
+                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(78.dp, 66.dp), contentAlignment = Alignment.Center) {
+                        val covers = remember(songs) { songs.asSequence().mapNotNull { it.art }.distinct().take(3).toList() }
+                        if (covers.isEmpty()) Ic(Icons.Rounded.Folder, 44.dp, p.soft)
+                        covers.forEachIndexed { i, cover ->
+                            val offset = i - (covers.size - 1) * .5f
+                            val corner = RoundedCornerShape(10.dp)
+                            Art(cover, Modifier.offset(x = (offset * 11).dp).rotate(offset * 12f).size(50.dp)
+                                .shadow(3.dp, corner).border(1.dp, Color.White.copy(.78f), corner), corner, 180)
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        T(name, Type.item, lines = 2)
+                        T(if (songs.size == 1) "1 song" else "${songs.size} songs", Type.small, color = p.soft)
+                    }
+                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.soft)
+                }
+            }
+        }
+        items(tracks.size) { i -> SongRow(tracks[i]) { app.player.play(tracks, i, title, once = true) } }
+    }
+}
