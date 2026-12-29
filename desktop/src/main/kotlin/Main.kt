@@ -223,10 +223,7 @@ private fun WindowScope.WaveTitle(state: WindowState, title: String, dark: Boole
     Column(Modifier.background(if (dark) Color(0xFF1C1B20) else Color(0xFFF7F6FA))) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            WindowLight("Close", Color(0xFFFF605C), "×", close)
-            WindowLight("Minimise", Color(0xFFFFBD44), "−") { state.isMinimized = true }
-            WindowLight(if (enlarged) "Restore" else "Maximise", Color(0xFF31C850),
-                if (enlarged) "↙" else "↗", toggle)
+            Spacer(Modifier.width(108.dp))
             WindowDraggableArea(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.fillMaxSize().pointerInput(state) {
                     awaitEachGesture {
@@ -241,7 +238,16 @@ private fun WindowScope.WaveTitle(state: WindowState, title: String, dark: Boole
                         fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(96.dp))
+            Row(Modifier.width(108.dp).height(34.dp)
+                .background(ink.copy(alpha = .055f), CircleShape)
+                .border(1.dp, ink.copy(alpha = .15f), CircleShape),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                WindowLight("Minimise", Color(0xFFFFC851), "\u2212") { state.isMinimized = true }
+                WindowLight(if (enlarged) "Restore" else "Maximise", Color(0xFF54D991),
+                    if (enlarged) "\u29C9" else "\u25A1", toggle)
+                WindowLight("Close", Color(0xFFFF6964), "\u00D7", close)
+            }
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(ink.copy(alpha = .09f)))
     }
@@ -256,7 +262,7 @@ private fun WindowLight(label: String, tint: Color, symbol: String, action: () -
     Box(Modifier.size(32.dp).semantics { contentDescription = label }
         .clickable(source, indication = null, role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(if (focused) 19.dp else 16.dp)
+        Box(Modifier.size(if (focused || hover) 21.dp else 18.dp)
             .background(if (pressed) tint.copy(alpha = .65f) else tint, CircleShape)
             .border(1.dp, Color.Black.copy(alpha = .15f), CircleShape),
             contentAlignment = Alignment.Center) {
