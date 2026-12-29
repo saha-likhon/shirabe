@@ -62,6 +62,11 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Run unit tests and lint
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testReleaseUnitTest lintRelease --stacktrace
+        
       - name: Build release APK (permanently signed)
         if: steps.keystore.outputs.available == 'true'
         env:
