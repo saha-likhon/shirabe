@@ -30,7 +30,7 @@ enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 
 /** Accent colour choice; LIME is the olive-lime identity default. */
-enum class AccentChoice { LIME, MINT, SKY, VIOLET, ROSE, AMBER, SUNSET, OCEAN, MONO }
+enum class AccentChoice { LIME, SAPPHIRE, AMETHYST, SOLAR, INDIGO }
 
 /** Now Playing layout designs. */
 enum class PlayerDesign { CLASSIC, VINYL, MINIMAL }
