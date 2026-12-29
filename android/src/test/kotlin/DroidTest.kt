@@ -35,6 +35,22 @@ class DroidTest {
         var run = 0; for (i in 2 until x.size) { if (x[i] == 0f && x[i-1] == 0f) run++ else { if (run > 2) println("silence of $run before $i samples"); run = 0 } }
         for (i in 13_000 until 189_990) assertEquals("at $i, ${org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag.startsWith("DefaultAudio") || "Audio" in it.tag }.map { it.msg }}", 0.5 * sin(2 * PI * 440 * i / 48000), x[i + s].toDouble(), 1e-3); e.release()
     }
+    @Test fun crossfadeKeepsThirdSongPreparedDuringFirstOverlap() {
+        val e = engine()
+        val songs = (1..3).map { song(wave("overlap-$it.wav", 0, 336_000), 7) }
+        try {
+            e.sound(SoundSettings(crossfade = 2))
+            e.load(songs[0], 0, false)
+            e.next(songs[1])
+            until(1) { false }
+            e.play()
+            assertTrue(until(25) { "advanced" in said })
+            // Simulate an immediate preload while the outgoing deck still plays.
+            e.next(songs[2])
+            assertTrue(until(30) { "ended" in said })
+            assertEquals(listOf("advanced", "advanced", "ended"), said)
+        } finally { e.release() }
+    }
     @Test fun fadesIntoTheNext() { val e = engine(); e.sound(SoundSettings(crossfade = 1)); e.load(song(wave("c.wav", 0, 240_000), 5), 0, true); e.next(song(wave("d.wav", 0, 240_000), 5)); assertTrue("$said", until(25) { "ended" in said }); assertEquals(listOf("advanced", "ended"), said); e.release() }
     @Test fun fasterAndHigher() { val l = hear(); val e = engine(); e.sound(SoundSettings(speed = 1.25f, pitch = 1.25f, bass = 0.4f)); e.load(song(wave("e.wav", 0, 240_000), 5), 1000, true); assertTrue("$said", until(25) { "ended" in said }); println("${l.size / 48000.0} s"); assertEquals(4 / 1.25, l.size / 48000.0, 0.1); e.release() }
     @Test fun saysWhatIsWrong() { val f = File(c.cacheDir, "bad.wav").apply { writeText("not music at all") }; val e = engine(); e.load(song(f, 5), 0, true); assertTrue(until(20) { said.any { it.startsWith("failed") } }); println(said); e.release() }
