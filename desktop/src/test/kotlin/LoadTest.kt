@@ -20,6 +20,15 @@ class LoadTest {
     @Volatile private var breaks = 0
     private fun serve(f: suspend (String) -> Unit) { val s = HttpServer.create(InetSocketAddress("localhost", 0), 0); s.executor = java.util.concurrent.Executors.newCachedThreadPool()
         s.createContext("/denied") { x -> asked += "denied"; x.sendResponseHeaders(403, -1); x.close() }
+        s.createContext("/capped") { x ->
+            val start = x.requestHeaders.getFirst("Range").substringAfter('=').substringBefore('-').toInt()
+            asked += "start=$start"
+            val size = minOf(100_000, data.size - start)
+            x.responseHeaders.add("Content-Range", "bytes $start-${start + size - 1}/${data.size}")
+            x.sendResponseHeaders(206, size.toLong())
+            x.responseBody.use { it.write(data, start, size) }
+            x.close()
+        }
         s.createContext("/") { x -> val r = x.requestHeaders.getFirst("Range").orEmpty(); asked += r; val m = Regex("bytes=(\\d+)-(\\d*)").find(r); val from = m?.groupValues?.get(1)?.toInt() ?: 0; val to = (m?.groupValues?.get(2)?.toIntOrNull() ?: data.lastIndex).coerceAtMost(data.lastIndex)
             if (m != null) { x.responseHeaders.add("Content-Range", "bytes $from-$to/${data.size}"); x.responseHeaders.add("Accept-Ranges", "bytes") }; x.sendResponseHeaders(if (m != null) 206 else 200, (to - from + 1).toLong())
             runCatching { x.responseBody.use { o -> var at = from; while (at <= to) { val n = minOf(65536, to - at + 1); o.write(data, at, n); o.flush(); at += n; if (breaks > 0 && at - from > 700_000) { breaks--; throw java.io.IOException("cut") }; Thread.sleep(25) } } }; x.close() }
@@ -87,6 +96,14 @@ class LoadTest {
         assertFalse(Track("b", "b", quality = "FLAC 1024 kbps").highResolution)
         assertTrue(Track("c", "c", quality = "FLAC 24-bit 96 kHz").highResolution)
     }
+
+    @Test fun shortRangesResumeAtTheExactByte() = serve { url -> app({ a, p ->
+        val track = Track("$url/capped", "Short range", source = Source.Archive)
+        a.downloads.add(listOf(track))
+        until("short ranges") { a.downloads.has(track.id) || a.downloads.jobs.any { it.failed != null } }
+        assertTrue("request after first capped response", "start=100000" in asked)
+        assertEquals(data.contentHashCode(), p.stored.single().first)
+    })() }
 
     @Test fun cancelledTransferCanStartAgain() = serve { url -> app({ a, p ->
         val t = Track("$url/restart.flac", "Restart", source = Source.Archive, quality = "FLAC")
