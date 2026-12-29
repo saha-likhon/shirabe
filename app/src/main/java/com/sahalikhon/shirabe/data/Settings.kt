@@ -339,8 +339,14 @@ class Settings(private val context: Context) {
         edit { it[Keys.musicHapticsIntensity] = v.coerceIn(0, 100) }
     suspend fun setResumeLongSongs(v: Boolean) =
         edit { it[Keys.resumeLongSongs] = v }
-    suspend fun setAccentChoice(v: AccentChoice) =
+    suspend fun setAccentChoice(v: AccentChoice) {
+        // Mirror for the widget (same reason as dynamic color).
+        runCatching {
+            context.applicationContext.getSharedPreferences("shirabe_widget", android.content.Context.MODE_PRIVATE)
+                .edit().putString("accent_choice", v.name).apply()
+        }
         edit { it[Keys.accentChoice] = v.name }
+    }
     suspend fun setPlayerDesign(v: PlayerDesign) =
         edit { it[Keys.playerDesign] = v.name }
     suspend fun setFloatingMiniPlayer(v: Boolean) =

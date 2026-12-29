@@ -848,10 +848,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         collectSafely(settings.prefs) {
+            val previous = _prefs.value
             _prefs.value = it
             _prefsLoaded.value = true
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())
+            }
+            if (previous.accentChoice != it.accentChoice ||
+                previous.dynamicColor != it.dynamicColor
+            ) {
+                runCatching {
+                    com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
+                        .updateAll(getApplication())
+                }
             }
         }
         refreshBookmarks()
@@ -986,9 +995,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         scrobbledThisPlay = true
                         val startedAt = scrobbleStartedAtSec
                         viewModelScope.launch {
-                            runCatching {
+                            val ok = runCatching {
                                 LastFmScrobbler.scrobble(
                                     prefsNow, scrobbleSong, startedAt,
+                                )
+                            }.getOrDefault(false)
+                            if (!ok) {
+                                showMessage(
+                                    "Last.fm scrobble failed for " +
+                                        "\"${scrobbleSong.title}\" — " +
+                                        "check your API key, secret " +
+                                        "and session key in Settings " +
+                                        "> Playback & downloads.",
                                 )
                             }
                         }
@@ -1636,7 +1654,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             showMessage("Downloading: ${song.title}")
             val ok = try {
-                DownloadManager.download(getApplication(), song, innerTube, settings)
+                DownloadManager.download(
+                    getApplication(), song, innerTube, settings,
+                    userInitiated = true,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1917,28 +1938,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
+    /** Settings backup is the same v2 backup as Atelier > Backup
+     *  (library + playlists + settings, no secrets). The old v1
+     *  Repo format is import-only legacy now. */
     fun exportTo(uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                val json = repo.exportJson()
-                getApplication<Application>().contentResolver
-                    .openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-                    ?: error("Could not open file")
-            }.onSuccess { showMessage("Library exported") }
-                .onFailureNotCancelled { showMessage("Export failed: ${it.message}") }
+                val ok = com.sahalikhon.shirabe.features.ShirabeBackup
+                    .exportToUri(getApplication(), uri)
+                if (!ok) error("Could not open file")
+            }.onSuccess {
+                showMessage(
+                    "Backup exported: library, playlists and " +
+                        "settings (no sign-in cookie or API keys)",
+                )
+            }.onFailureNotCancelled {
+                showMessage("Export failed: ${it.message}")
+            }
         }
     }
 
     fun importFrom(uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                val json = getApplication<Application>().contentResolver
-                    .openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                    ?: error("Could not open file")
-                repo.importJson(json)
-            }.onSuccess { ok ->
-                showMessage(if (ok) "Library imported" else "Import failed: bad file")
-            }.onFailureNotCancelled { showMessage("Import failed: ${it.message}") }
+                com.sahalikhon.shirabe.features.ShirabeBackup
+                    .importFromUri(getApplication(), uri)
+            }.onSuccess { summary ->
+                showMessage(
+                    if (summary == null) {
+                        "Import failed: not a Shirabe backup file"
+                    } else {
+                        buildString {
+                            append(
+                                "Backup merged: ${summary.songs} songs, " +
+                                    "${summary.playlists} playlists, " +
+                                    "${summary.albums} albums, " +
+                                    "${summary.artists} artists.",
+                            )
+                            if (summary.settingsApplied) {
+                                append(" Settings applied.")
+                            }
+                            summary.warnings.forEach { append(" $it") }
+                        }
+                    },
+                )
+            }.onFailureNotCancelled {
+                showMessage("Import failed: ${it.message}")
+            }
         }
     }
 

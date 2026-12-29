@@ -195,17 +195,22 @@ private fun figmaScheme(
     }
 }
 
-private fun ColorScheme.asAmoled(): ColorScheme = copy(
+private fun ColorScheme.asAmoled(
+    palette: AccentPalette = accentPalette(AccentChoice.LIME),
+): ColorScheme = copy(
     background = Color.Black,
-    // Cards/mini-player/nav keep a whisper of olive so they separate
-    // from the true-black background; only the background is pure.
-    surface = GlassDark,
-    surfaceVariant = GlassDark,
-    surfaceContainer = BgDarkDeep,
-    surfaceContainerHigh = GlassDark,
-    surfaceContainerHighest = SurfaceDark,
-    surfaceContainerLow = GlassDark,
+    // Cards/mini-player/nav keep a whisper of the ACCENT's dark
+    // surface tint so they separate from true black and the theme
+    // pack still reads in AMOLED; only the background is pure.
+    surface = palette.darkBg,
+    surfaceVariant = palette.darkBg,
+    surfaceContainer = palette.darkBg,
+    surfaceContainerHigh = palette.darkSurface,
+    surfaceContainerHighest = palette.darkSurface,
+    surfaceContainerLow = palette.darkBg,
     surfaceContainerLowest = Color.Black,
+    secondaryContainer = palette.darkSurface,
+    tertiaryContainer = palette.darkSurface,
     onBackground = TextDark,
     onSurface = TextDark,
 )
@@ -263,7 +268,7 @@ fun ShirabeTheme(
         // instead of the toggle appearing to do nothing in AMOLED.
         scheme = if (dynamicColor && isDynamicColorAvailable()) {
             val palette = accentPalette(prefs.accentChoice)
-            dynamicDarkColorScheme(context).asAmoled().copy(
+            dynamicDarkColorScheme(context).asAmoled(palette).copy(
                 primary = palette.darkPrimary,
                 onPrimary = palette.onDarkPrimary,
                 primaryContainer = palette.darkContainer,
@@ -271,7 +276,8 @@ fun ShirabeTheme(
                 surfaceTint = palette.darkPrimary,
             )
         } else {
-            figmaScheme(dark = true, prefs.accentChoice).asAmoled()
+            figmaScheme(dark = true, prefs.accentChoice)
+                .asAmoled(accentPalette(prefs.accentChoice))
         }
     }
 

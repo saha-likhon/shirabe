@@ -415,12 +415,12 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     SettingsLabel("Theme pack")
     val themePack = listOf(
         Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
-        Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
-        Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
+        Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFFB59A)),
+        Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF8FE3E0)),
         Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
         Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
         Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
-        Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
+        Triple(AccentChoice.MONO, "Mono", Color(0xFFE8E8E8)),
         Triple(AccentChoice.MINT, "Mint", Color(0xFF7BF1C0)),
         Triple(AccentChoice.SKY, "Sky", Color(0xFF8FD3FF)),
     )
@@ -1148,8 +1148,10 @@ private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
     )
     SettingsSwitchRow(
         title = "Volume normalization",
-        description = "Even out loud and quiet songs " +
-            "(ReplayGain-style, per track).",
+        description = "Per-track gain from ReplayGain/R128 tags " +
+            "in local files. Songs without loudness tags " +
+            "(most streams) get a fixed assumed-loudness " +
+            "adjustment, not a measured one, so results vary.",
         checked = prefs.volumeNormalization,
         onCheckedChange = { v ->
             vm.updateSettings { it.setVolumeNormalization(v) }
@@ -1443,6 +1445,13 @@ private fun BackupSection(vm: AppViewModel) {
     ) { uri -> if (uri != null) vm.importFrom(uri) }
 
     Spacer(Modifier.height(8.dp))
+    SettingsBodyText(
+        "One backup file with your library, playlists and " +
+            "settings — the same backup as Atelier > Backup. " +
+            "Sign-in cookie and API keys are never included. " +
+            "Importing merges and never deletes what is here.",
+    )
+    Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { exportLauncher.launch("shirabe-backup.json") }) {
             Text(stringResource(R.string.export_json))

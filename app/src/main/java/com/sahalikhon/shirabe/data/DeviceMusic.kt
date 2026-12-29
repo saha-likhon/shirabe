@@ -292,11 +292,20 @@ object DeviceMusic {
         return docId.substringAfter(":", "").trim('/')
     }
 
-    /** "/storage/emulated/0/Music/x.mp3" -> "Music/". */
+    /**
+     * "/storage/emulated/0/Music/x.mp3" -> "Music/" (not "0/Music/").
+     * SD: "/storage/1234-ABCD/Music/x.mp3" -> "Music/".
+     */
     private fun relativeFromDataPath(dataPath: String): String {
-        val parts = dataPath.split('/')
-        // ["", "storage", "<volume>", ...folders, file]
-        if (parts.size < 5) return ""
-        return parts.drop(3).dropLast(1).joinToString("/") + "/"
+        val parts = dataPath.split('/').filter { it.isNotEmpty() }
+        val drop = when {
+            parts.size >= 3 && parts[0] == "storage" &&
+                parts[1] == "emulated" -> 3
+            parts.size >= 2 && parts[0] == "storage" -> 2
+            parts.size >= 2 && parts[0] == "sdcard" -> 1
+            else -> return ""
+        }
+        val folders = parts.drop(drop).dropLast(1)
+        return if (folders.isEmpty()) "" else folders.joinToString("/") + "/"
     }
 }
