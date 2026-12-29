@@ -424,6 +424,7 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
         Triple(AccentChoice.MIDNIGHT_ICE, "Midnight Ice", Color(0xFFA8D8FF)),
         Triple(AccentChoice.TEAL_LAGOON, "Teal Lagoon", Color(0xFF7FD1C8)),
         Triple(AccentChoice.POOKIE, "Pookie", Color(0xFFFFB3D1)),
+        Triple(AccentChoice.DOCTOR_DOOM, "Doctor Doom", Color(0xFF7FB069)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         themePack.chunked(3).forEach { row ->

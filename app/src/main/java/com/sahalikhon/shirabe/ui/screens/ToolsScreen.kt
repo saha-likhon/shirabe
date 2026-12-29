@@ -517,6 +517,7 @@ fun ToolsScreen(vm: AppViewModel) {
                     Triple(AccentChoice.MIDNIGHT_ICE, "Midnight Ice", Color(0xFFA8D8FF)),
                     Triple(AccentChoice.TEAL_LAGOON, "Teal Lagoon", Color(0xFF7FD1C8)),
                     Triple(AccentChoice.POOKIE, "Pookie", Color(0xFFFFB3D1)),
+                    Triple(AccentChoice.DOCTOR_DOOM, "Doctor Doom", Color(0xFF7FB069)),
                 ).forEach { (choice, name, colour) ->
                     val selected = atelierPrefs.accentChoice == choice
                     Column(
