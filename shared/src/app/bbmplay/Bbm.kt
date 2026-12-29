@@ -12,6 +12,8 @@ import app.bbmplay.audio.*
 import app.bbmplay.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** A fold across the screen ([level]) or from top to bottom, from [from] to [to]. */
@@ -152,6 +154,42 @@ class Bbm(val platform: Platform) {
         t.copy(artists = t.artists.ifEmpty { d.artists }, album = t.album ?: d.album,
             art = if (keepArt) t.art else d.art ?: t.art, year = t.year ?: d.year)
 
+    private val visibleLock = Mutex()
+    private val detailsLock = Mutex()
+    private val albumArt = LinkedHashMap<Pair<String,String>, String>()
+
+    suspend fun visibleCover(t: Track) {
+        if (t.source != Source.File || t.art?.startsWith("https://") == true) return
+        visibleLock.withLock {
+            if (scanning || lookup?.isActive == true || !library.data.value.settings.findCovers) return
+            try {
+                if (withContext(Dispatchers.IO) { platform.hasArt(t) }) return
+                delay(450)
+                lookupTrack(t)?.let { applyDetails(listOf(it)) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { delay(2500) }
+        }
+    }
+
+    private suspend fun albumCover(t: Track): String? {
+        val album = t.album?.name?.trim()?.takeIf { it.length > 1 && it != "<unknown>" } ?: return null
+        val artist = t.artists.firstOrNull()?.name?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val key = album.lowercase() to artist.lowercase()
+        synchronized(albumArt) { albumArt[key]?.let { return it } }
+        val results = YtMusic.search("$album $artist", SearchKind.Albums)
+        val cover = (listOfNotNull(results.top) + results.entries).filterIsInstance<Tile>()
+            .map { it.card }.firstOrNull { card ->
+                card.kind == Kind.Album && card.title.trim().equals(album, true) &&
+                    card.subtitle.split('•', '·', ',').any { it.trim().equals(artist, true) } &&
+                    card.art?.startsWith("https://") == true
+            }?.art ?: return null
+        synchronized(albumArt) {
+            if (albumArt.size >= 256) albumArt.remove(albumArt.keys.first())
+            albumArt[key] = cover
+        }
+        return cover
+    }
+
     private suspend fun lookupTrack(t: Track, bulk: Boolean = false): Track? = withContext(Dispatchers.IO) {
         if (!library.data.value.settings.findCovers || t.source != Source.File || t.title.isBlank()) return@withContext null
         val art = platform.hasArt(t)
@@ -163,14 +201,16 @@ class Bbm(val platform: Platform) {
         }
         if (bulk) delay(500)
         if (!library.data.value.settings.findCovers) return@withContext null
+        val cover = if (!art) withTimeoutOrNull(6000) { albumCover(t) } else null
+        if (cover != null) return@withContext t.copy(art = cover)
         val match = withTimeoutOrNull(12000) { YtMusic.sure(t) } ?: return@withContext null
         val detail = Track(t.id, t.title, match.artists, match.album, match.art.takeUnless { art },
             t.seconds, source = Source.File, year = match.year)
         detail.takeIf { mergeDetail(t, it) != t }
     }
 
-    private suspend fun applyDetails(found: List<Track>) {
-        if (found.isEmpty()) return
+    private suspend fun applyDetails(found: List<Track>): Unit = detailsLock.withLock {
+        if (found.isEmpty() || !library.data.value.settings.findCovers) return@withLock
         val byId = found.associateBy { it.id }
         val before = own
         val updated = withContext(Dispatchers.Default) {
@@ -179,6 +219,7 @@ class Bbm(val platform: Platform) {
         }
         if (own === before) own = updated
         player.queue.value.current?.let { t -> byId[t.id]?.let { player.better(mergeDetail(t, it)) } }
+        Unit
     }
 
     fun toggleLookup() {
