@@ -125,7 +125,7 @@ private fun HomeFeed(regionKey: String) {
             val tall = form != Form.Tv && !LocalWide.current && !LocalLow.current; val hello = @Composable { m: Modifier -> Row(m, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(day, Modifier.weight(1f, false), transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(200)) }, label = "day") { T(it.words, if (LocalLow.current) Type.title.copy(fontSize = 24.sp) else Type.title) }; Spacer(Modifier.width(12.dp)); Smiley(if (LocalLow.current) 40.dp else 50.dp, sleepy = day == Daytime.Night) } }
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
                 
-                if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
+                HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
         item { ContinueCard() }
     item { QuickGrid(d) }
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
@@ -207,6 +207,30 @@ private fun RecentCovers(recent: List<Track>) {
 }
 
 @Composable
+private fun HomeUpdates() {
+    val app = LocalApp.current
+    val u = app.updates
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        if (checking) LoadMark(22.dp, paint.text)
+        else RoundB(Icons.Rounded.SystemUpdateAlt, "Check for updates", 44.dp, 22.dp) {
+            if (u.found != null) u.shown = true
+            else if (!checking) {
+                checking = true
+                scope.launch {
+                    try {
+                        u.look(false)
+                        if (u.found == null) app.say(u.note ?: "No update available")
+                    } finally { checking = false }
+                }
+            }
+        }
+        Dot(Modifier.align(Alignment.TopEnd).padding(3.dp))
+    }
+}
+
+@Composable
 private fun ContinueCard() {
     val app = LocalApp.current
     val q by app.player.queue.collectAsState()
@@ -222,13 +246,23 @@ private fun ContinueCard() {
     val cover = RoundedCornerShape(if (large) 18.dp else 14.dp)
     val title = remember(song) { playerCredits(song).first }
     Row(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth()
-        .background(p.panel, shape).padding(if (large) 16.dp else 12.dp),
+        .shadow(if (p.dark) 4.dp else 9.dp, shape, clip = false)
+        .clip(shape)
+        .background(if (p.dark) Color(0xFF202126) else Color(0xFFF8F9FC))
+        .background(Brush.linearGradient(listOf(
+            p.accent.copy(alpha = if (p.dark) .15f else .11f),
+            Color.White.copy(alpha = if (p.dark) .035f else .53f),
+            p.accent.copy(alpha = .06f))))
+        .border(1.dp, Brush.verticalGradient(listOf(
+            if (p.dark) Color.White.copy(alpha = .32f) else Color.White,
+            p.text.copy(alpha = .09f), p.text.copy(alpha = .17f))), shape)
+        .padding(if (large) 16.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).tap(cover, label = "Open player, $title") {
             if (current == null) app.continueListening()
             app.nav.show()
         }, verticalAlignment = Alignment.CenterVertically) {
-            Art(song.art, Modifier.size(if (large) 98.dp else 72.dp), cover, 320)
+            Art(song.art, Modifier.size(if (large) 92.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
                 T(title, if (large) Type.title else Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp), lines = 2)
                 val subtitle = song.artist.ifBlank { song.album?.name.orEmpty() }
@@ -256,7 +290,7 @@ private fun QuickGrid(d: LibraryData) {
     Row(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun Shortcut(title: String, icon: ImageVector, page: String, count: Int) {
-            Column(Modifier.weight(1f).tap(RoundedCornerShape(18.dp), label = "$title, $count songs") {
+            Column(Modifier.weight(1f).background(p.text.copy(alpha = .045f), RoundedCornerShape(18.dp)).tap(RoundedCornerShape(18.dp), label = "$title, $count songs") {
                 app.nav.go(Page.Mine2(page))
             }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Ic(icon, if (tv) 30.dp else 24.dp, p.text)
