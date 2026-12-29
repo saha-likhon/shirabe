@@ -135,7 +135,7 @@ fun Modifier.sweep(steps: Boolean = true, go: (Int) -> Boolean): Modifier = comp
 
 /** Rows that belong together on one card, with a hairline between each two. */
 @Composable fun Grouped(modifier: Modifier = Modifier, inset: Dp = 20.dp, radius: Dp = 28.dp, content: @Composable () -> Unit) { val p = paint; val seams = remember { mutableStateOf(emptyList<Int>()) }; val sh = RoundedCornerShape(radius)
-    Layout({ CompositionLocalProvider(LocalInset provides inset, content) }, modifier.fillMaxWidth().pane(sh).drawBehind { seams.value.forEach { y -> drawRect(p.line, Offset(inset.toPx(), y - 0.5f), Size(size.width - inset.toPx() * 2, 1f)) } }) { rows, room ->
+    Layout({ CompositionLocalProvider(LocalInset provides inset, content) }, modifier.fillMaxWidth().raisedCard(sh).drawBehind { seams.value.forEach { y -> drawRect(p.line, Offset(inset.toPx(), y - 0.5f), Size(size.width - inset.toPx() * 2, 1f)) } }) { rows, room ->
         val l = rows.map { it.measure(room.copy(minHeight = 0, maxHeight = Constraints.Infinity)) }; val ends = l.runningFold(0) { y, x -> y + x.height }; val s = ends.drop(1).dropLast(1); if (s != seams.value) seams.value = s
         layout(room.maxWidth, ends.last()) { l.forEachIndexed { i, x -> x.place(0, ends[i]) } } } }
 

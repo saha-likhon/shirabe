@@ -213,7 +213,7 @@ private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit)
 }
 
 @Composable
-fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Boolean = false) {
+fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
     val nav = LocalApp.current.nav
     AnimatedContent(t, modifier, contentKey = { it.id }, transitionSpec = {
         (fadeIn(tween(260, 80)) + slideInVertically(spring(0.85f, 300f)) { it / 4 }) togetherWith
@@ -260,7 +260,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
             Row(verticalAlignment = Alignment.CenterVertically) {
             T(title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp),
                 modifier = Modifier.weight(1f).basicMarquee(iterations = if (LocalStill.current) 0 else 2))
-                if (like) Heart(x, 46.dp)
+                
             }
             if (x.live) Names(x)
             else if (artists.isNotEmpty() || film != null || album != null || x.source == Source.YouTube) key(x.id) {
@@ -407,11 +407,16 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
                 Row(verticalAlignment = Alignment.CenterVertically) { val z = if (open) 48.dp else (h * 0.27f).coerceIn(56.dp, 108.dp); Art(t.art, Modifier.size(z).tap(RoundedCornerShape(z * 0.24f), label = "Close the player", onClick = close), RoundedCornerShape(z * 0.24f), 500); Spacer(Modifier.width(14.dp)); TitleBlock(t, false, Modifier.weight(1f)); if (h <= 300.dp) Heart(t, 44.dp); if (open) RoundB(Icons.Rounded.Close, "Back to the player", 42.dp, 21.dp, fill = Color.White.copy(0.13f)) { nav.side = "cover" } }
                 if (open) Box(Modifier.weight(1f).padding(top = 6.dp)) { if (v == "queue") QueueView(pad = 0.dp) else LyricsView(t, size = 23f, pad = 4.dp) } else { if (h > 400.dp) line(); WaveBar(tall = if (h < 340.dp) 26.dp else 34.dp) }
                 if (!open || h > 420.dp) Transport(if (open) 46.dp else if (h < 360.dp) 52.dp else 60.dp, f); if (h > 300.dp) tools() } }
-        else { val view = nav.side; val y = remember { Animatable(0f) }; val sc = rememberCoroutineScope(); Column(Modifier.graphicsLayer { translationY = y.value; val z = 1f - (y.value / 6000f).coerceIn(0f, 0.08f); scaleX = z; scaleY = z }.pointerInput(view) { if (view == "lyrics" || view == "queue") return@pointerInput; detectVerticalDragGestures(onDragEnd = { if (y.value > 90.dp.toPx()) close() else if (y.value < -50.dp.toPx()) nav.side = "queue"; sc.launch { y.animateTo(0f, Springs.settle) } }, onDragCancel = { sc.launch { y.animateTo(0f, Springs.settle) } }) { _, d -> sc.launch { y.snapTo((y.value + d * if (y.value + d < 0) 0.35f else 1f)) } } }) { PlayerHeader(t, close); val small = h < 640.dp
+        else { val view = nav.side; val y = remember { Animatable(0f) }; val sc = rememberCoroutineScope(); Column(Modifier.graphicsLayer { translationY = y.value; val z = 1f - (y.value / 6000f).coerceIn(0f, 0.08f); scaleX = z; scaleY = z }.pointerInput(view) { if (view == "lyrics" || view == "queue") return@pointerInput; detectVerticalDragGestures(onDragEnd = { if (y.value > 90.dp.toPx()) close() else if (y.value < -50.dp.toPx()) nav.side = "queue"; sc.launch { y.animateTo(0f, Springs.settle) } }, onDragCancel = { sc.launch { y.animateTo(0f, Springs.settle) } }) { _, d -> sc.launch { y.snapTo((y.value + d * if (y.value + d < 0) 0.35f else 1f)) } } }) { PlayerHeader(t, close, view == "lyrics" || view == "queue"); val small = h < 640.dp
             AnimatedContent(view, Modifier.weight(1f).pointerInput(Unit) { // Sideways from one face to the next and back.
                 var x = 0f; detectHorizontalDragGestures(onDragStart = { x = 0f }, onDragEnd = { if (abs(x) > 56.dp.toPx()) { val l = listOf("cover", "lyrics", "queue"); val at = l.indexOf(nav.side).coerceAtLeast(0); val to = at + if (x < 0) 1 else -1; if (to in l.indices) { nav.side = l[to]; app.platform.tick() } } }) { c, d -> c.consume(); x += d } }, transitionSpec = { (fadeIn(tween(260)) + scaleIn(spring(0.9f, 300f), 0.97f)) togetherWith fadeOut(tween(160)) }, label = "view") { v -> when (v) { "queue" -> Column { Small(t); QueueView(Modifier.weight(1f)) }; "lyrics" -> Column { Small(t); LyricsView(t, Modifier.weight(1f), size = if (small) 23f else 27f) }
-                else -> Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) { val side = min((w - 52.dp).value, (h - if (small) 306.dp else 368.dp).value).coerceIn(92f, 460f).dp; StageView(t, side, Modifier.tap(RoundedCornerShape(28.dp), sink = 0.985f, ring = false, label = "Show lyrics") { nav.side = "lyrics" })
-                    Column { TitleBlock(t, w > 500.dp, Modifier.fillMaxWidth(), like = true); if (!small) { if (has) Spacer(Modifier.height(12.dp)); line() } } } } }
+                else -> Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) { val side = min((w - 52.dp).value, (h - if (small) 358.dp else 420.dp).value).coerceIn(92f, 460f).dp; StageView(t, side, Modifier.tap(RoundedCornerShape(28.dp), sink = 0.985f, ring = false, label = "Show lyrics") { nav.side = "lyrics" })
+                    Column { TitleBlock(t, w > 500.dp, Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Heart(t, 48.dp)
+                            Spacer(Modifier.weight(1f))
+                            PlayerActions(t)
+                        }; if (!small) { if (has) Spacer(Modifier.height(12.dp)); line() } } } } }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WaveBar(Modifier.widthIn(max = 520.dp), tall = if (small) 28.dp else 36.dp)
                 Spacer(Modifier.height(if (small) 2.dp else 8.dp))
@@ -432,7 +437,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
     val loved = remember(d.liked, t.id) { d.liked.any { it.id == t.id } }; var spot by remember { mutableStateOf<Offset?>(null) }; val beat = remember { Animatable(1f) }; val first = remember(t.id) { booleanArrayOf(true) }; LaunchedEffect(loved, t.id) { if (first[0]) first[0] = false else if (loved) { beat.animateTo(1.4f, tween(110)); beat.animateTo(1f, spring(0.38f, 380f)) } }
     // Words and queue open and close with the same button; the glass can be carried from one to the next.
     class B(val icon: ImageVector, val name: String, val on: Boolean = false, val go: () -> Unit); fun side(x: String) { nav.side = if (nav.side == x) "cover" else x }; val named = form == Form.Tv || LocalWide.current && !LocalLow.current
-    val l = listOfNotNull(B(Icons.Rounded.Lyrics, if (nav.side == "lyrics") "Hide the lyrics" else "Lyrics", nav.side == "lyrics") { side("lyrics") }, B(if (form == Form.Desk) Icons.Rounded.Tune else Icons.AutoMirrored.Rounded.VolumeUp, "Controls") { menu(Menu.Controls) }, B(if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (loved) "Remove from liked songs" else "Like") { app.like(t, spot) },
+    val l = listOfNotNull(B(if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (loved) "Remove from liked songs" else "Like") { app.like(t, spot) }, B(Icons.Rounded.Lyrics, if (nav.side == "lyrics") "Hide the lyrics" else "Lyrics", nav.side == "lyrics") { side("lyrics") }, B(if (form == Form.Desk) Icons.Rounded.Tune else Icons.AutoMirrored.Rounded.VolumeUp, "Controls") { menu(Menu.Controls) },
         if (form != Form.Tv && !t.live && t.source != Source.File) B(if (d.downloads.containsKey(t.id)) Icons.Rounded.DownloadDone else Icons.Rounded.Download, "Download") { if (job != null || d.downloads.containsKey(t.id)) menu(Menu.Loads) else app.downloads.add(listOf(t)) } else null,
         if (app.platform.floats) B(Icons.Rounded.PictureInPictureAlt, "Small player") { app.platform.float() } else null, B(Icons.AutoMirrored.Rounded.QueueMusic, if (nav.side == "queue") "Hide the queue" else "Up next", nav.side == "queue") { side("queue") })
     Glider(l.size, l.indexOfFirst { it.on }, Modifier.widthIn(max = 420.dp).fillMaxWidth().height(if (named) 66.dp else 56.dp).clip(CircleShape).background(Color.Black.copy(0.30f)).background(Color.White.copy(0.07f)).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.22f), Color.White.copy(0.05f))), CircleShape).padding(5.dp), name = { l[it].name }, onPick = { l[it].go() }, onHold = { if (l[it].icon == Icons.Rounded.Favorite || l[it].icon == Icons.Rounded.FavoriteBorder) menu(Menu.Add(listOf(t))) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { if (l[i].icon == Icons.Rounded.Favorite || l[i].icon == Icons.Rounded.FavoriteBorder) Box(Modifier.onGloballyPositioned { if (it.isAttached) spot = it.boundsInRoot().center }.graphicsLayer { scaleX = beat.value; scaleY = beat.value }) { Ic(l[i].icon, 24.dp, if (loved) Color(0xFFFF4D6D) else c) } else if (l[i].name == "Download" && job != null) Ring(job.progress, 28.dp, c) { LoadMark(13.dp, c, moving = true) } else if (l[i].name == "Download" && !d.downloads.containsKey(t.id)) LoadMark(22.dp, c) else Ic(l[i].icon, if (form == Form.Phone || form == Form.Tv) 25.dp else 22.dp, c)
@@ -460,13 +465,18 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
 }
 
 /** Put secondary actions up top and keep all three destinations by the thumb. */
-@Composable private fun PlayerHeader(t: Track, close: () -> Unit) {
-    val app = LocalApp.current
-    val menu = LocalMenu.current
-    val data by app.library.data.collectAsState()
+@Composable private fun PlayerHeader(t: Track, close: () -> Unit, showActions: Boolean) {
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundB(Icons.Rounded.KeyboardArrowDown, "Close the player", 48.dp, 30.dp, onClick = close)
         Spacer(Modifier.weight(1f))
+        if (showActions) PlayerActions(t)
+    }
+}
+
+@Composable private fun PlayerActions(t: Track) {
+    val app = LocalApp.current
+    val menu = LocalMenu.current
+    val data by app.library.data.collectAsState()
         Row(Modifier.background(Color.White.copy(.085f), CircleShape).border(1.dp, Color.White.copy(.12f), CircleShape), verticalAlignment = Alignment.CenterVertically) {
         if (!t.live && t.source != Source.File) {
             val saved = t.id in data.downloads
@@ -483,7 +493,6 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
         if (app.platform.floats) RoundB(Icons.Rounded.PictureInPictureAlt, "Small player", 48.dp, 23.dp) { app.platform.float() }
         RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 25.dp) { menu(Menu.ForSong(t, playing = true)) }
         }
-    }
 }
 
 @Composable private fun PlayerTransport(focus: FocusRequester, small: Boolean) {
