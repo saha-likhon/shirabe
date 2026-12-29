@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.*
 
 val LocalApp = staticCompositionLocalOf<Bbm> { error("no app") }
+internal val LocalAppFont = compositionLocalOf<FontFamily?> { null }
 val LocalForm = staticCompositionLocalOf { Form.Phone }
 /** Room for wide layouts: a tablet, a TV or a desktop window. */
 val LocalWide = staticCompositionLocalOf { false }
@@ -128,6 +129,7 @@ fun calm(c: Color, most: Float = 0.20f): Color { var x = c; repeat(24) { if (x.l
 internal fun appTypeface(app: Bbm, family: AppFont): FontFamily = remember(app, family) {
     when (family) {
         AppFont.Wave -> FontFamily(listOf(400, 500, 600, 700, 800).map { app.platform.font(FontWeight(it)) })
+        AppFont.Inter -> FontFamily(app.platform.interFont())
         AppFont.Sans -> FontFamily.SansSerif
         AppFont.Serif -> FontFamily.Serif
         AppFont.Mono -> FontFamily.Monospace
@@ -150,8 +152,29 @@ fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean 
     val scheme = remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }
     val base = LocalDensity.current
     val zoom = large * when (form) { Form.Tv -> 0.94f; else -> 1f }
-    CompositionLocalProvider(LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides s.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
-        MaterialTheme(scheme) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
+    // Material surfaces may override LocalTextStyle, including inside a sheet or dialog.
+    val type = remember(fonts) {
+        val baseType = androidx.compose.material3.Typography()
+        baseType.copy(
+            displayLarge = baseType.displayLarge.copy(fontFamily = fonts),
+            displayMedium = baseType.displayMedium.copy(fontFamily = fonts),
+            displaySmall = baseType.displaySmall.copy(fontFamily = fonts),
+            headlineLarge = baseType.headlineLarge.copy(fontFamily = fonts),
+            headlineMedium = baseType.headlineMedium.copy(fontFamily = fonts),
+            headlineSmall = baseType.headlineSmall.copy(fontFamily = fonts),
+            titleLarge = baseType.titleLarge.copy(fontFamily = fonts),
+            titleMedium = baseType.titleMedium.copy(fontFamily = fonts),
+            titleSmall = baseType.titleSmall.copy(fontFamily = fonts),
+            bodyLarge = baseType.bodyLarge.copy(fontFamily = fonts),
+            bodyMedium = baseType.bodyMedium.copy(fontFamily = fonts),
+            bodySmall = baseType.bodySmall.copy(fontFamily = fonts),
+            labelLarge = baseType.labelLarge.copy(fontFamily = fonts),
+            labelMedium = baseType.labelMedium.copy(fontFamily = fonts),
+            labelSmall = baseType.labelSmall.copy(fontFamily = fonts)
+        )
+    }
+    CompositionLocalProvider(LocalAppFont provides fonts, LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides s.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
+        MaterialTheme(colorScheme = scheme, typography = type) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
 }
 

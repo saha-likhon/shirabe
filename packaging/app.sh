@@ -3,7 +3,7 @@
 # Usage: app.sh <linux-x64|windows-x64|windows-arm64> <ffmpeg program> <out folder>
 set -euo pipefail
 top="$(cd "$(dirname "$0")/.." && pwd)"; system="$1"; ffmpeg="$2"; out="$3"
-version="$(sed -n 's/^app.version=//p' "$top/gradle.properties")"
+version="$(sed -n 's/\r$//;s/^app\.version=//p' "$top/gradle.properties")"
 work="$(mktemp -d)"; python="$(command -v python3 || command -v python)"
 native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 "$python" "$top/packaging/prune.py" "$top/desktop/build/classpath.txt" "$(native "$work/input")" "$system"

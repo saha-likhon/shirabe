@@ -12,7 +12,7 @@ import java.time.*
 @Serializable data class Playlist(val id: String, val name: String, val tracks: List<Track> = emptyList(), val made: Long = 0, val about: String = "")
 @Serializable enum class Look { System, Dark, Black, Light }
 @Serializable enum class AppFont(val label: String) {
-    Wave("1-wave (Figtree)"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
+    Wave("1-wave (Figtree)"), Inter("Inter"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
 }
 @Serializable enum class Stage { Cover, Vinyl, Orbit }
 @Serializable enum class Quality(val label: String) { Best("Best"), Balanced("Balanced"), Saver("Data saver") }
@@ -58,7 +58,13 @@ data class LibraryData(
 @Serializable data class Play(val t: Long, val s: Int, val i: String, val n: String, val a: String, val ai: String? = null, val p: String? = null, /** How long the song is. */ val l: Int = 0)
 
 /** Everything that is the user's. It stays in plain files on this device. */
+internal enum class SongReaction { Like, Unlike, Hide }
+
 class Library(private val dir: File, private val scope: CoroutineScope) {
+    // Each active window sees the action once. Never replay it after restoring a window or library.
+    private val events = MutableSharedFlow<SongReaction>(extraBufferCapacity = 8,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    internal val reactions = events.asSharedFlow()
     private val file = File(dir, "library.json"); private val plays = File(dir, "plays.jsonl"); private val loud = File(dir, "loudness.json")
     private val _data: MutableStateFlow<LibraryData>
     val data: StateFlow<LibraryData> get() = _data
@@ -105,11 +111,22 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
             settings = s.copy(quality = saved.quality, mobile = saved.mobile, downloads = saved.downloads))
     }
     fun sound(f: (SoundSettings) -> SoundSettings) = change { it.copy(sound = f(it.sound)) }
-    fun like(t: Track) = change { d -> d.copy(liked = if (d.liked.any { it.id == t.id }) d.liked.filter { it.id != t.id } else listOf(t) + d.liked) }
+    fun like(t: Track) {
+        val after = _data.updateAndGet { d ->
+            d.copy(liked = if (d.liked.any { it.id == t.id }) d.liked.filter { it.id != t.id } else listOf(t) + d.liked)
+        }
+        dirty.trySend(Unit)
+        if (after.settings.kiss && after.settings.motion)
+            events.tryEmit(if (after.liked.firstOrNull()?.id == t.id) SongReaction.Like else SongReaction.Unlike)
+    }
     fun isLiked(id: String) = data.value.liked.any { it.id == id }
     fun keep(c: Card) = change { d -> d.copy(saved = if (d.saved.any { it.id == c.id }) d.saved.filter { it.id != c.id } else listOf(c) + d.saved) }
     fun station(t: Track) = change { d -> d.copy(stations = if (d.stations.any { it.id == t.id }) d.stations.filter { it.id != t.id } else listOf(t) + d.stations) }
-    fun hide(id: String) = change { d -> d.copy(hidden = if (id in d.hidden) d.hidden - id else d.hidden + id) }
+    fun hide(id: String) {
+        val after = _data.updateAndGet { d -> d.copy(hidden = if (id in d.hidden) d.hidden - id else d.hidden + id) }
+        dirty.trySend(Unit)
+        if (after.settings.kiss && after.settings.motion && id in after.hidden) events.tryEmit(SongReaction.Hide)
+    }
     fun searched(q: String) = change { d -> d.copy(searches = (listOf(q) + d.searches.filter { !it.equals(q, true) }).take(20)) }
     fun forgetSearch(q: String?) = change { d -> d.copy(searches = if (q == null) emptyList() else d.searches - q) }
     fun create(name: String, tracks: List<Track> = emptyList()): Playlist { val p = Playlist(java.util.UUID.randomUUID().toString(), name.trim().ifEmpty { "My playlist" }, tracks, System.currentTimeMillis()); change { it.copy(playlists = listOf(p) + it.playlists) }; return p }
