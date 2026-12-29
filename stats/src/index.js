@@ -492,7 +492,7 @@ li.empty{display:block;text-align:center;color:var(--mu);padding:34px 18px}
         </div>
       </section>
       <div class="cols">
-        <section class="panel"><div class="ph"><h2>Recent plays</h2><span class="mu">Latest first, auto-refresh</span></div><ol id="recent" class="scroll"></ol></section>
+        <section class="panel"><div class="ph"><h2>Recent plays</h2><span class="mu">Latest first · auto-refresh every 5s</span></div><ol id="recent" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Users</h2><span class="mu">Recently active</span></div><ol id="users" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top songs</h2><span class="mu">Ranked by plays</span></div><ol id="songs" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top artists</h2><span class="mu">Ranked by plays</span></div><ol id="artists" class="scroll"></ol></section>
@@ -508,7 +508,7 @@ li.empty{display:block;text-align:center;color:var(--mu);padding:34px 18px}
 const $ = id => document.getElementById(id);
 const KEY = 'shirabe_admin_pw';
 const cv = $('cv');
-let pw = '', data = null, metric = 'plays', sel = -1, run = 0, geo = null;
+let pw = '', data = null, metric = 'plays', sel = -1, run = 0, geo = null, loading = false;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N = v => Number(v) || 0;
 const num = v => N(v).toLocaleString('en-US', {maximumFractionDigits: 0});
@@ -549,9 +549,10 @@ function show(signedIn) {
   $('date').textContent = day(new Date().toISOString().slice(0, 10), {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ' (UTC)';
   if (!signedIn) $('pw').focus();
 }
-async function load(p, fromForm) {
-  const id = ++run;
-  busy(true);
+async function load(p, fromForm, silent) {
+  if (silent && loading) return;
+  const id = ++run; loading = true;
+  if (!silent) busy(true);
   $('lerr').textContent = '';
   try {
     const result = await api(p);
@@ -563,18 +564,19 @@ async function load(p, fromForm) {
     $('content').hidden = false;
     show(true);
     render();
-    $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    $('upd').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   } catch (e) {
     if (id !== run) return;
     const msg = e.msg || 'The stats couldn’t be displayed.';
     if (e.auth) { logout(); $('lerr').textContent = msg; }
+    else if (silent) { /* keep last figures, retry in 5s */ }
     else if (fromForm) $('lerr').textContent = msg;
     else {
       $('ban').textContent = msg + (data ? ' Showing the last loaded figures.' : ' Select Refresh to try again.');
       $('ban').hidden = false;
     }
   } finally {
-    if (id === run) busy(false);
+    if (id === run) { loading = false; if (!silent) busy(false); }
   }
 }
 function logout() {
@@ -738,6 +740,7 @@ $('ref').addEventListener('click', () => load(pw, false));
 $('out').addEventListener('click', logout);
 if (window.ResizeObserver) new ResizeObserver(() => { if (data) pick(-1); }).observe(cv.parentNode);
 else window.addEventListener('resize', () => { if (data) pick(-1); });
+setInterval(() => { if (pw && data && !document.hidden) load(pw, false, true); }, 5000);
 const saved = store.get();
 if (saved) { pw = saved; show(true); load(saved, false); }
 else show(false);
