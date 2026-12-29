@@ -73,8 +73,15 @@ class OwnFiles(private val cache: File, private val tool: Tool) {
     class Found(val id: String, val name: String, val at: Long, val address: () -> String, val near: String? = null, val input: () -> File? = { null })
     @Serializable private data class Seen(val at: Long, val track: Track)
     suspend fun read(files: List<Found>, book: String): List<Track> = withContext(Dispatchers.IO) {
-        val notes = File(cache, book); val known = runCatching { json.decodeFromString<Map<String, Seen>>(notes.readText()) }.getOrDefault(emptyMap()); val gate = Semaphore(maxOf(2, Runtime.getRuntime().availableProcessors() - 1)); File(cache, "covers").mkdirs()
-        val out = files.map { f -> async { known[f.id]?.takeIf { it.at == f.at } ?: gate.withPermit { runCatching { Seen(f.at, one(f)) }.getOrNull() } } }.awaitAll()
+        val notes = File(cache, book); val known = runCatching { json.decodeFromString<Map<String, Seen>>(notes.readText()) }.getOrDefault(emptyMap()); val gate = Semaphore(Runtime.getRuntime().availableProcessors().coerceIn(2, 4)); File(cache, "covers").mkdirs()
+        val out = files.chunked(32).flatMap { batch ->
+            ensureActive()
+            batch.map { f -> async {
+                known[f.id]?.takeIf { it.at == f.at } ?: gate.withPermit {
+                    try { Seen(f.at, one(f)) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                }
+            } }.awaitAll()
+        }
         val now = files.zip(out).mapNotNull { (f, s) -> s?.let { f.id to it } }.toMap(); runCatching { cache.mkdirs(); notes.writeText(json.encodeToString(now)) }
         now.values.sortedByDescending { it.at }.map { it.track }
     }
