@@ -1127,50 +1127,51 @@ fun HomeScreen(vm: AppViewModel) {
         val voiceSearch = rememberVoiceSearch { text ->
             vm.go(Screen.Search); vm.search(text)
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                        .clickable { vm.go(Screen.Search) },
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                .clickable { vm.go(Screen.Search) },
+        ) {
+            Row(
+                Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Songs, artists, albums",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable { voiceSearch() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Songs, artists, albums",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { voiceSearch() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.Mic,
-                                contentDescription = "Voice search",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
+                    Icon(
+                        Icons.Filled.Mic,
+                        contentDescription = "Voice search",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
+        }
+        // Search pill stays fixed under the header (hotfix: inside the
+        // LazyColumn it clipped under the header on scroll/restore).
+        Spacer(Modifier.height(4.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             if (featuredShelf != null || featuredAlbum != null) {
                 item {
                     val primary = MaterialTheme.colorScheme.primary
