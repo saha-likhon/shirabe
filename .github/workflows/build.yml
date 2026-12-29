@@ -65,7 +65,7 @@ jobs:
       - name: Run unit tests and lint
         run: |
           chmod +x ./gradlew
-          ./gradlew testReleaseUnitTest lintRelease --stacktrace
+          ./gradlew testDebugUnitTest lintRelease --stacktrace
         
       - name: Build release APK (permanently signed)
         if: steps.keystore.outputs.available == 'true'
