@@ -254,8 +254,20 @@ fun EqualizerScreen(vm: AppViewModel) {
     ) { uri ->
         if (uri != null) {
             runCatching {
+                // Cap import size: a preset JSON is tiny; an
+                // unbounded read of a huge file OOMs the screen.
                 val text = context.contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes().decodeToString() } ?: return@runCatching
+                    ?.use { input ->
+                        val bytes = ByteArray(1_000_001)
+                        var read = 0
+                        while (read < bytes.size) {
+                            val n = input.read(bytes, read, bytes.size - read)
+                            if (n < 0) break
+                            read += n
+                        }
+                        if (read > 1_000_000) error("preset file too large")
+                        bytes.decodeToString(0, read)
+                    } ?: return@runCatching
                 val json = JSONObject(text)
                 val name = json.optString("name").trim()
                 val rawBands = json.optJSONArray("bands")?.let { array ->

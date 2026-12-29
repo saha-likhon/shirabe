@@ -254,7 +254,23 @@ fun PlaylistImportSection(vm: AppViewModel) {
         runImport {
             val text = withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                        // Cap CSV size (10M chars is far beyond any
+                        // real playlist) so a huge file cannot OOM.
+                        val chars = CharArray(10_000_001)
+                        var read = 0
+                        while (read < chars.size) {
+                            val n = reader.read(chars, read, chars.size - read)
+                            if (n < 0) break
+                            read += n
+                        }
+                        if (read > 10_000_000) {
+                            throw PlaylistImport.ImportException(
+                                "That CSV file is too large.",
+                            )
+                        }
+                        String(chars, 0, read)
+                    }
             } ?: throw PlaylistImport.ImportException(
                 "That file could not be read.",
             )
