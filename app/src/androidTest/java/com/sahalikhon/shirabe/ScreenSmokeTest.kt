@@ -23,7 +23,9 @@ import org.junit.runner.RunWith
  *
  * Run on a device/emulator: ./gradlew connectedDebugAndroidTest
  * Compile-only (no device): ./gradlew assembleDebugAndroidTest
- * CI currently runs assembleDebug only, so this does NOT run in CI yet.
+ * CI compiles this (assembleDebugAndroidTest) but does not run it:
+ * no emulator in CI, so a screen that only crashes at runtime on a
+ * phone still needs the device run.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenSmokeTest {
@@ -50,6 +52,8 @@ class ScreenSmokeTest {
             Screen.ArtistDetail("UCsmoke"),
             Screen.Downloads,
             Screen.Settings, // export/import launchers need the Activity
+            Screen.Tools, // Atelier hub + Sound tab
+            Screen.Stats,
             Screen.Equalizer,
             Screen.NowPlaying,
             Screen.Lyrics,
