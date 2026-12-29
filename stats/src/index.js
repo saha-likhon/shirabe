@@ -130,7 +130,16 @@ async function handleEvents(request, env) {
 
   const appVersion = str(body.appVersion, 50);
   const androidVersion = str(body.androidVersion, 50);
-  const country = str(body.country, 10).toUpperCase();
+  // Cloudflare request country (server-side, from the actual
+  // connection) wins over the client-reported value: en_GB
+  // device locales misreported users as United Kingdom.
+  // Fallback: client value unless unknown (ZZ), else ''.
+  const cfCountry = str(request.cf && request.cf.country, 10).toUpperCase();
+  const bodyCountry = str(body.country, 10).toUpperCase();
+  const country = /^[A-Z]{2}$/.test(cfCountry) && cfCountry !== 'ZZ'
+    ? cfCountry
+    : (/^[A-Z]{2}$/.test(bodyCountry) && bodyCountry !== 'ZZ'
+      ? bodyCountry : '');
 
   const now = Date.now();
 

@@ -33,9 +33,9 @@ private val Context.homeDataStore by preferencesDataStore(
  */
 class HomeCache(private val context: Context) {
 
-    private val key = stringPreferencesKey("home_shelves_json")
-    private val savedAtKey = longPreferencesKey("home_shelves_saved_at")
-    private val regionKey = stringPreferencesKey("home_shelves_region")
+    private val key = stringPreferencesKey("home_shelves_v2_json")
+    private val savedAtKey = longPreferencesKey("home_shelves_v2_saved_at")
+    private val regionKey = stringPreferencesKey("home_shelves_v2_region")
 
     /** When the cached shelves were saved (0 = never / legacy cache). */
     suspend fun savedAtMs(): Long = runCatching {

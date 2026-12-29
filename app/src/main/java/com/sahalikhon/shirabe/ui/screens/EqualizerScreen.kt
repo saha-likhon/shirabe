@@ -195,7 +195,11 @@ fun EqualizerScreen(vm: AppViewModel) {
     }
 
     fun applyEffects(pPreamp: Float, pBass: Int, pVirtualizer: Int, pLoudness: Int) {
-        preamp = pPreamp.coerceIn(-12f, 12f)
+        preamp = if (pPreamp.isFinite()) {
+            pPreamp.coerceIn(-12f, 12f)
+        } else {
+            0f
+        }
         bass = pBass.coerceIn(0, 1000).toFloat()
         virtualizer = pVirtualizer.coerceIn(0, 1000).toFloat()
         loudness = pLoudness.coerceIn(0, 1000).toFloat()
@@ -255,7 +259,10 @@ fun EqualizerScreen(vm: AppViewModel) {
                 val json = JSONObject(text)
                 val name = json.optString("name").trim()
                 val rawBands = json.optJSONArray("bands")?.let { array ->
-                    List(array.length()) { array.optDouble(it, 0.0).toFloat() }
+                    List(array.length()) {
+                        array.optDouble(it, 0.0).toFloat()
+                            .takeIf { v -> v.isFinite() } ?: 0f
+                    }
                 } ?: emptyList()
                 if (rawBands.isEmpty()) error("no bands in file")
                 // Explicit unit wins; legacy files: small values = dB.
@@ -284,7 +291,8 @@ fun EqualizerScreen(vm: AppViewModel) {
                     vm.updateSettings { it.setEqCustomPresets(serialized) }
                 }
                 applyEffects(
-                    json.optDouble("preamp", 0.0).toFloat(),
+                    json.optDouble("preamp", 0.0).toFloat()
+                        .takeIf { it.isFinite() } ?: 0f,
                     json.optInt("bass", 0),
                     json.optInt("virtualizer", 0),
                     json.optInt("loudness", 0),

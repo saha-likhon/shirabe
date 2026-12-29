@@ -287,11 +287,14 @@ class Settings(private val context: Context) {
             selectedFoldersOnly = p[Keys.selectedFoldersOnly] ?: false,
             libraryFolders = p[Keys.libraryFolders] ?: "",
             pitchSemitones = (p[Keys.pitchSemitones] ?: 0).coerceIn(-12, 12),
-            preampDb = (p[Keys.preampDb] ?: 0f).coerceIn(-12f, 12f),
+            preampDb = (p[Keys.preampDb] ?: 0f)
+                .takeIf { it.isFinite() }?.coerceIn(-12f, 12f) ?: 0f,
             loudness = (p[Keys.loudness] ?: 0).coerceIn(0, 1000),
             eqCustomPresets = p[Keys.eqCustomPresets] ?: "",
             eqEnabled = p[Keys.eqEnabled] ?: false,
-            eqPreset = (p[Keys.eqPreset] ?: 0).coerceAtLeast(0),
+            // -1 = Custom; coerceAtLeast(0) silently turned a
+            // custom tuning back into device preset 0 on restart.
+            eqPreset = (p[Keys.eqPreset] ?: 0).coerceIn(-1, 64),
             eqBands = p[Keys.eqBands] ?: "",
             bassBoost = (p[Keys.bassBoost] ?: 0).coerceIn(0, 1000),
             virtualizer = (p[Keys.virtualizer] ?: 0).coerceIn(0, 1000),
@@ -411,11 +414,14 @@ class Settings(private val context: Context) {
     suspend fun setLoudness(v: Int) = edit { it[Keys.loudness] = v.coerceIn(0, 1000) }
     suspend fun setEqCustomPresets(v: String) = edit { it[Keys.eqCustomPresets] = v }
     suspend fun setEqEnabled(v: Boolean) = edit { it[Keys.eqEnabled] = v }
-    suspend fun setEqPreset(v: Int) = edit { it[Keys.eqPreset] = v }
+    suspend fun setEqPreset(v: Int) =
+        edit { it[Keys.eqPreset] = v.coerceIn(-1, 64) }
     suspend fun setEqBands(v: String) = edit { it[Keys.eqBands] = v }
     suspend fun setBassBoost(v: Int) = edit { it[Keys.bassBoost] = v }
     suspend fun setVirtualizer(v: Int) = edit { it[Keys.virtualizer] = v }
-    suspend fun setSpeed(v: Float) = edit { it[Keys.speed] = v }
+    suspend fun setSpeed(v: Float) = edit {
+        it[Keys.speed] = if (v.isFinite()) v.coerceIn(0.25f, 2f) else 1f
+    }
     suspend fun setCookie(cookie: String, accountName: String) = edit {
         it[Keys.cookie] = cookie
         it[Keys.accountName] = accountName
