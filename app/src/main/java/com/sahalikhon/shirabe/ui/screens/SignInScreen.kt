@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import android.annotation.SuppressLint
+
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -37,6 +39,7 @@ private const val SIGN_IN_URL =
  * cookie string is saved on-device via the ViewModel and we navigate back.
  * Cookies never leave the device.
  */
+@SuppressLint("SetJavaScriptEnabled") // Google sign-in page requires JS
 @Composable
 fun SignInScreen(vm: AppViewModel) {
     var saved by remember { mutableStateOf(false) }

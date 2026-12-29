@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.features
 
+import android.annotation.SuppressLint
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -14,6 +16,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
@@ -621,6 +624,7 @@ fun lyricsShareText(song: Song, selectedLines: List<String>): String =
  * (TypefaceSpan(Typeface)); older versions render the whole line
  * in Hind, which is correct, just less Bebas.
  */
+@RequiresApi(Build.VERSION_CODES.P)
 private fun mixedScriptText(line: String, latinTypeface: Typeface): CharSequence {
     val spannable = android.text.SpannableString(line)
     var runStart = -1
@@ -1079,6 +1083,7 @@ private fun fileProviderUri(
     )
 }.getOrNull()
 
+@SuppressLint("MissingPermission") // own MediaStore insert (API 29+ needs no permission)
 private fun mediaStoreUri(
     context: Context,
     bitmap: Bitmap,

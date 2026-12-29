@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.data
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -143,6 +145,9 @@ object DeviceMusic {
         return songs.sortedBy { it.title.lowercase() }
     }
 
+    // Callers gate on hasPermission() (READ_MEDIA_AUDIO /
+    // READ_EXTERNAL_STORAGE); lint cannot see through the helper.
+    @SuppressLint("MissingPermission")
     private fun query(context: Context, prefs: Settings.Prefs): List<Song> {
         val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val columns = mutableListOf(
@@ -253,13 +258,13 @@ object DeviceMusic {
             LibrarySource.ALL, LibrarySource.FOLDERS -> true
             LibrarySource.INTERNAL ->
                 if (volume.isNotEmpty()) {
-                    volume == MediaStore.VOLUME_EXTERNAL_PRIMARY
+                    volume == "external_primary" /* MediaStore.VOLUME_EXTERNAL_PRIMARY, API 29 field */
                 } else {
                     dataPath.startsWith("/storage/emulated/")
                 }
             LibrarySource.SD_CARD ->
                 if (volume.isNotEmpty()) {
-                    volume != MediaStore.VOLUME_EXTERNAL_PRIMARY
+                    volume != "external_primary" /* MediaStore.VOLUME_EXTERNAL_PRIMARY, API 29 field */
                 } else {
                     dataPath.startsWith("/storage/") &&
                         !dataPath.startsWith("/storage/emulated/")

@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.features
 
+import android.annotation.SuppressLint
+
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -301,6 +303,7 @@ object LocalMetadataEditor {
             )
         }
 
+    @SuppressLint("MissingPermission") // device-library rows; caller gates on audio permission
     private fun readRow(context: Context, song: Song): LocalMetadata? {
         val uri = mediaUri(song) ?: return null
         val columns = mutableListOf(
@@ -355,6 +358,7 @@ object LocalMetadataEditor {
      * rescan or copying the file elsewhere may bring the old tags
      * back. The result message says exactly that.
      */
+    @SuppressLint("MissingPermission") // MediaStore row edit; SecurityException handled below
     suspend fun write(
         context: Context,
         song: Song,
