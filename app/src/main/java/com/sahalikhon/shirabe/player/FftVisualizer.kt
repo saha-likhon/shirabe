@@ -253,11 +253,10 @@ class FftAudioProcessor : BaseAudioProcessor() {
             val logged = ln(1.0 + magnitude * 900.0) / ln(901.0)
             val level = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
-            smoothed[band] = if (level > smoothed[band]) {
-                level
-            } else {
-                smoothed[band] + (level - smoothed[band]) * 0.55f
-            }
+            // Smooth attack + decay: instant attack / fast decay
+            // made bars jitter frame to frame.
+            val rate = if (level > smoothed[band]) 0.55f else 0.22f
+            smoothed[band] += (level - smoothed[band]) * rate
             result[band] = smoothed[band].coerceIn(0f, 1f)
         }
         VisualizerBus.publish(result)

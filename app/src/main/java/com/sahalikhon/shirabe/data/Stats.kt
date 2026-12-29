@@ -229,6 +229,6 @@ class StatsSender(context: Context) {
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         const val BATCH_LIMIT = 200
         const val MAX_ATTEMPTS = 5
-        const val THROTTLE_MS = 2L * 60_000L // 2 minutes
+        const val THROTTLE_MS = 0L // instant: send as soon as a play is recorded
     }
 }
