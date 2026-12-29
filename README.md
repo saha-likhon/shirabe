@@ -10,7 +10,7 @@
 
 ![Your year, rewound. Listening stats, Rewind, 11 theme packs and an Atelier full of tools.](docs/readme/banner-more.svg)
 
-Free and open source, with no ads and no subscription. Works on Android 7.0 to 16 — get it from the [website](https://getshirabe.asf.run) or [GitHub Releases](https://github.com/saha-likhon/shirabe/releases).
+Free and open source, with no ads and no subscription. Works on Android 7.0 to 16, with voice search, a floating mini player and a live visualizer — get it from the [website](https://getshirabe.asf.run) or [GitHub Releases](https://github.com/saha-likhon/shirabe/releases). A separate [Android TV APK](https://github.com/saha-likhon/shirabe/releases/tag/tv-v1.0.0) is available for TV boxes.
 
 ![Questions](docs/readme/banner-questions.svg)
 
