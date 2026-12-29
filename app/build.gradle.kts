@@ -66,7 +66,9 @@ android {
     sourceSets {
         getByName("tv") {
             // Lyrics-card wallpapers (12 MB) are phone-only; TV stays small.
-            assets.excludes += "wallpapers/**"
+            assets {
+                exclude("wallpapers/**")
+            }
         }
     }
 
