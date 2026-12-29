@@ -241,7 +241,7 @@ async function handleSummary(request, env) {
   const today = utcDay(now);
   const sinceDay = utcDay(now - 29 * DAY_MS); // inclusive: last 30 UTC days
 
-  const [totals, todayRow, dailyRows, topSongs, topArtists, countries, versions] = await Promise.all([
+  const [totals, todayRow, dailyRows, topSongs, topArtists, countries, versions, recentRows, userRows] = await Promise.all([
     env.DB.prepare(
       `SELECT (SELECT COUNT(*) FROM installs) AS total_users,
               (SELECT COUNT(*) FROM events) AS total_plays,
@@ -276,6 +276,18 @@ async function handleSummary(request, env) {
     env.DB.prepare(
       `SELECT app_version AS version, COUNT(*) AS users FROM installs
        GROUP BY app_version ORDER BY users DESC LIMIT 100`
+    ).all(),
+    env.DB.prepare(
+      `SELECT e.title, e.artist, e.started_at, e.listened_sec,
+              i.country, i.app_version, i.android_version
+       FROM events e LEFT JOIN installs i ON i.install_id = e.install_id
+       ORDER BY e.started_at DESC LIMIT 50`
+    ).all(),
+    env.DB.prepare(
+      `SELECT i.country, i.app_version, i.android_version, i.last_seen,
+              COUNT(e.id) AS plays, COALESCE(SUM(e.listened_sec),0) AS listening_sec
+       FROM installs i LEFT JOIN events e ON e.install_id = i.install_id
+       GROUP BY i.install_id ORDER BY i.last_seen DESC LIMIT 50`
     ).all(),
   ]);
 
@@ -319,6 +331,16 @@ async function handleSummary(request, env) {
     versions: (versions.results || []).map((r) => ({
       version: r.version || 'unknown',
       users: r.users,
+    })),
+    recent: (recentRows.results || []).map((r) => ({
+      title: r.title, artist: r.artist, startedAt: r.started_at,
+      listenedSec: r.listened_sec, country: r.country || '',
+      appVersion: r.app_version || '', androidVersion: r.android_version || '',
+    })),
+    users: (userRows.results || []).map((r) => ({
+      country: r.country || '', appVersion: r.app_version || '',
+      androidVersion: r.android_version || '', lastSeen: r.last_seen,
+      plays: r.plays, listeningSec: r.listening_sec,
     })),
   });
 }
@@ -470,6 +492,8 @@ li.empty{display:block;text-align:center;color:var(--mu);padding:34px 18px}
         </div>
       </section>
       <div class="cols">
+        <section class="panel"><div class="ph"><h2>Recent plays</h2><span class="mu">Latest first, auto-refresh</span></div><ol id="recent" class="scroll"></ol></section>
+        <section class="panel"><div class="ph"><h2>Users</h2><span class="mu">Recently active</span></div><ol id="users" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top songs</h2><span class="mu">Ranked by plays</span></div><ol id="songs" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top artists</h2><span class="mu">Ranked by plays</span></div><ol id="artists" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Countries</h2><span class="mu">Users and share</span></div><ul id="countries" class="scroll"></ul></section>
@@ -558,7 +582,7 @@ function logout() {
   pw = ''; data = null; sel = -1;
   store.del();
   busy(false);
-  ['stats', 'songs', 'artists', 'countries', 'versions', 'tip', 'sum'].forEach(i => $(i).innerHTML = '');
+  ['stats', 'songs', 'artists', 'countries', 'versions', 'recent', 'users', 'tip', 'sum'].forEach(i => $(i).innerHTML = '');
   ['content', 'ban', 'tip'].forEach(i => $(i).hidden = true);
   $('upd').textContent = $('lerr').textContent = $('pw').value = '';
   show(false);
@@ -602,6 +626,8 @@ function render() {
     ['Total plays', num(plays), \`\${per(plays, users)} per user\`],
     ['Listening hours', hours.toLocaleString('en-US', {maximumFractionDigits: hours < 100 ? 1 : 0}), plays ? \`\${dur(sec / plays)} per play\` : 'No plays yet']
   ].map(([label, value, note]) => \`<div class="stat"><span class="mu">\${label}</span><strong class="num">\${value}</strong><small class="mu">\${note}</small></div>\`).join('');
+  $('recent').innerHTML = list(data.recent).length ? list(data.recent).map((r,i)=>\`<li><span class="rk">\${i+1}</span><span class="who"><b>\${esc(r.title||'Unknown')}</b><small>\${esc(r.artist||'')} · \${esc(new Date(N(r.startedAt)).toLocaleString())} · \${esc(r.country)} · v\${esc(r.appVersion)} · Android \${esc(r.androidVersion)}</small></span><span class="val"><b>\${dur(N(r.listenedSec))}</b></span></li>\`).join('') : '<li class="empty">No plays yet.</li>';
+  $('users').innerHTML = list(data.users).length ? list(data.users).map((r,i)=>\`<li><span class="rk">\${i+1}</span><span class="who"><b>\${esc(r.country||'Unknown')} · v\${esc(r.appVersion)} · Android \${esc(r.androidVersion)}</b><small>Last seen \${esc(new Date(N(r.lastSeen)).toLocaleString())}</small></span><span class="val"><b>\${num(r.plays)} plays</b><small>\${dur(N(r.listeningSec))}</small></span></li>\`).join('') : '<li class="empty">No users yet.</li>';
   ranking('songs', data.topSongs, 'title', 'artist', 'No songs played yet. They’ll appear after the first play.');
   ranking('artists', data.topArtists, 'artist', '', 'No artists yet. They’ll appear after the first play.');
   breakdown('countries', data.countries, country, 'No country data yet.');

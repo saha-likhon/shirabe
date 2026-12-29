@@ -1378,7 +1378,7 @@ class PlaybackService : MediaLibraryService() {
             )
             // A finished song is a good moment to flush the queue
             // (throttled + toggle-aware inside).
-            runCatching { statsSender.maybeSend() }
+            runCatching { statsSender.maybeSend(force = true) }
         }
     }
 
