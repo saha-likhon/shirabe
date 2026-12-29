@@ -824,15 +824,19 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
     var sizePct by remember(prefs.visualizerSizePct) {
         mutableFloatStateOf(prefs.visualizerSizePct.toFloat())
     }
-    val previewDp = (VISUALIZER_BASE_DP * sizePct.toInt() / 100).coerceIn(24, VISUALIZER_MAX_DP)
+    // Size = max bar height of the full-screen overlay; the
+    // preview box itself is capped so Settings stays compact.
+    val previewDp = (VISUALIZER_BASE_DP * sizePct.toInt() / 100).coerceIn(60, VISUALIZER_MAX_DP)
 
     // Animated fake levels (sine mix) so style/colour/size/speed can be
     // previewed without music playing.
     var tickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(prefs.visualizerSpeedPct) {
+        // Frame-driven preview, same clock as the real overlay.
         while (true) {
-            tickMs = System.currentTimeMillis()
-            delay(50)
+            androidx.compose.runtime.withFrameMillis { frameMs ->
+                tickMs = frameMs
+            }
         }
     }
     val t = tickMs / 1000.0 * (prefs.visualizerSpeedPct / 100.0)
@@ -846,9 +850,10 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         style = prefs.visualizerStyle,
         colorMode = prefs.visualizerColorMode,
         speedPct = prefs.visualizerSpeedPct,
+        maxBarHeightDp = previewDp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(previewDp.dp),
+            .height(previewDp.coerceAtMost(170).dp),
     )
     Spacer(Modifier.height(4.dp))
     SettingsBodyText(

@@ -394,7 +394,6 @@ fun ShirabeRoot(vm: AppViewModel) {
                     .onSizeChanged { chromeHeightPx = it.height },
             ) {
                         if (currentSong != null && !twoPane) {
-                            BottomVisualizer(prefs, rootIsPlaying)
                             MiniPlayer(vm)
                         }
                         NavigationBar(
@@ -455,6 +454,14 @@ fun ShirabeRoot(vm: AppViewModel) {
                         }
             }
         }
+        // Full-screen visualizer overlay: drawn over the whole app
+        // (content, mini-player and nav) at the root Box level,
+        // zero reserved layout space, touches pass through. This
+        // replaces the old reserved bottom strip, which left a
+        // blank gap above the mini-player while paused.
+        if (currentSong != null) {
+            FullScreenVisualizerOverlay(prefs, rootIsPlaying)
+        }
         }
     }
     }
@@ -485,10 +492,11 @@ private fun WhatsNewDialog(onDismiss: () -> Unit) {
         "A little heart" to
             "Liking a song now answers with a small heart burst, " +
             "in lists and in Now Playing.",
-        "Subtle visualizer" to
-            "The wave is now a thin, soft strip at the very " +
-            "bottom that never covers buttons or text, and it " +
-            "fades away when you pause.",
+        "Full-screen visualizer" to
+            "The wave now rises over the whole screen from the " +
+            "bottom edge — soft and see-through so buttons and " +
+            "text stay clear, touches pass straight through, and " +
+            "it fades away when you pause. No strip, no gap.",
         "Sound Lab" to
             "Equalizer and Atelier > Sound now hold car EQ " +
             "(Android Auto / car Bluetooth, auto on and off), " +
