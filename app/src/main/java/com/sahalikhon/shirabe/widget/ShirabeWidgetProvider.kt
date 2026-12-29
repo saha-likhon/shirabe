@@ -194,6 +194,11 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             "AMETHYST" -> Triple(0xFFCDB4FF.toInt(), 0xFF2A1452.toInt(), R.drawable.widget_play_violet)
             "SOLAR" -> Triple(0xFFFF9A4D.toInt(), 0xFF421D00.toInt(), R.drawable.widget_play_sunset)
             "INDIGO" -> Triple(0xFF93A5FF.toInt(), 0xFF141B4D.toInt(), R.drawable.widget_play_ocean)
+            "MORNYE_GREEN" -> Triple(0xFF9FD67A.toInt(), 0xFF17330B.toInt(), R.drawable.widget_play_mint)
+            "GRAPHITE" -> Triple(0xFFC9CBC9.toInt(), 0xFF1A1C1A.toInt(), R.drawable.widget_play_mono)
+            "MIDNIGHT_ICE" -> Triple(0xFFA8D8FF.toInt(), 0xFF0C2438.toInt(), R.drawable.widget_play_sky)
+            "TEAL_LAGOON" -> Triple(0xFF7FD1C8.toInt(), 0xFF07302E.toInt(), R.drawable.widget_play_ocean)
+            "POOKIE" -> Triple(0xFFFFB3D1.toInt(), 0xFF4A1730.toInt(), R.drawable.widget_play_rose)
             else -> Triple(WidgetPalette.ACCENT, 0xFF171F0B.toInt(), R.drawable.widget_play_background)
         }
     }

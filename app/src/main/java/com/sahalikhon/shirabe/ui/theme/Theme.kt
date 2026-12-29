@@ -80,6 +80,41 @@ private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
         Color(0xFF1B2566),
         darkBg = Color(0xFF0D1024), darkSurface = Color(0xFF1C2142), lightBg = Color(0xFFF5F6FF), lightSurface = Color(0xFFDFE3FA),
     )
+    // Mornye Green: Mornye seed #386A20, fresh leaf surfaces.
+    AccentChoice.MORNYE_GREEN -> AccentPalette(
+        Color(0xFF9FD67A), Color(0xFF17330B), Color(0xFF2E521C),
+        Color(0xFFE2F5D2), Color(0xFF386A20), Color(0xFFD8EDC4),
+        Color(0xFF1E3D10),
+        darkBg = Color(0xFF0E140B), darkSurface = Color(0xFF1C2A16), lightBg = Color(0xFFF6FBF1), lightSurface = Color(0xFFDFEDD2),
+    )
+    // AMOLED Graphite: pure black, neutral graphite accent.
+    AccentChoice.GRAPHITE -> AccentPalette(
+        Color(0xFFC9CBC9), Color(0xFF1A1C1A), Color(0xFF343734),
+        Color(0xFFEDEEED), Color(0xFF454945), Color(0xFFE0E2E0),
+        Color(0xFF242624),
+        darkBg = Color(0xFF000000), darkSurface = Color(0xFF141414), lightBg = Color(0xFFFAFAFA), lightSurface = Color(0xFFE8E8E8),
+    )
+    // Midnight Ice: navy #24293E, ice blue.
+    AccentChoice.MIDNIGHT_ICE -> AccentPalette(
+        Color(0xFFA8D8FF), Color(0xFF0C2438), Color(0xFF24455E),
+        Color(0xFFE1F2FF), Color(0xFF2E6B96), Color(0xFFD6EDFF),
+        Color(0xFF12344A),
+        darkBg = Color(0xFF111522), darkSurface = Color(0xFF24293E), lightBg = Color(0xFFF3F9FF), lightSurface = Color(0xFFDCEBF7),
+    )
+    // Teal Lagoon: deep teal seed #39656C, lagoon surfaces.
+    AccentChoice.TEAL_LAGOON -> AccentPalette(
+        Color(0xFF7FD1C8), Color(0xFF07302E), Color(0xFF1E4A4A),
+        Color(0xFFD2F2EE), Color(0xFF39656C), Color(0xFFCDEAE6),
+        Color(0xFF1E444A),
+        darkBg = Color(0xFF0A1414), darkSurface = Color(0xFF17302F), lightBg = Color(0xFFF2FAF9), lightSurface = Color(0xFFD8ECE9),
+    )
+    // Pookie: cute soft pink, peach, lavender premium.
+    AccentChoice.POOKIE -> AccentPalette(
+        Color(0xFFFFB3D1), Color(0xFF4A1730), Color(0xFF5E2A44),
+        Color(0xFFFFE3EF), Color(0xFFB04A78), Color(0xFFFFDCEB),
+        Color(0xFF5E2140),
+        darkBg = Color(0xFF1B1118), darkSurface = Color(0xFF32202C), lightBg = Color(0xFFFFF6F9), lightSurface = Color(0xFFFBE3EC),
+    )
 }
 
 private fun figmaScheme(
