@@ -1564,8 +1564,15 @@ fun LibraryScreen(vm: AppViewModel) {
     val ctx0 = LocalContext.current
     val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(0) } // 0 All, 1 Favorites, 2 Recent
-    var source by rememberSaveable { mutableIntStateOf(libPrefs.getInt("source", 2)) } // 0 Library, 1 Device, 2 All Songs
+    // One clean chip row (no double rows): 0 All songs, 1 Favorites,
+    // 2 Recent, 3 Device, 4 Downloads. Persisted across app close;
+    // migrates the old "source" value (1 = Device) on first run.
+    var tab by rememberSaveable {
+        mutableIntStateOf(
+            if (libPrefs.contains("tab")) libPrefs.getInt("tab", 0)
+            else if (libPrefs.getInt("source", 2) == 1) 3 else 0,
+        )
+    }
 
     // Offline device music: runtime audio permission, owned by this tab.
     val context = LocalContext.current
@@ -1584,7 +1591,7 @@ fun LibraryScreen(vm: AppViewModel) {
         permissionGranted = granted
         permissionDenied = !granted
         if (granted) {
-            source = 1
+            tab = 3
             vm.scanDeviceSongs(force = true)
         }
     }
@@ -1594,9 +1601,7 @@ fun LibraryScreen(vm: AppViewModel) {
     LaunchedEffect(folderMode) {
         permissionGranted = DeviceMusic.hasPermission(context)
         when {
-            folderMode -> {
-                source = 1
-                vm.scanDeviceSongs()
+            folderMode -> vm.scanDeviceSongs()
             }
             permissionGranted -> vm.scanDeviceSongs()
             // Respect onboarding Skip: no auto-nag; Device tab tap asks.
@@ -1616,7 +1621,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 if (granted && !permissionGranted) {
                     permissionGranted = true
                     permissionDenied = false
-                    source = 1
+                    tab = 3
                     vm.scanDeviceSongs(force = true)
                 } else {
                     permissionGranted = granted
@@ -1628,27 +1633,12 @@ fun LibraryScreen(vm: AppViewModel) {
     }
 
     val allSongs = ((liked + history + downloaded).map { it.toSong() } + deviceSongs).distinctBy { it.id }
-    val baseSongs = if (source == 2) {
-        when (filter) {
-            1 -> allSongs.filter { it.id in likedIds }
-            2 -> history.map { it.toSong() }
-            else -> allSongs
-        }
-    } else if (source == 1) {
-        when (filter) {
-            1 -> deviceSongs.filter { it.id in likedIds }
-            2 -> {
-                val byId = deviceSongs.associateBy { it.id }
-                history.mapNotNull { byId[it.id] }
-            }
-            else -> deviceSongs
-        }
-    } else {
-        when (filter) {
-            1 -> liked.map { it.toSong() }
-            2 -> history.map { it.toSong() }
-            else -> allSongs
-        }
+    val baseSongs = when (tab) {
+        1 -> allSongs.filter { it.id in likedIds }
+        2 -> history.map { it.toSong() }.distinctBy { it.id }
+        3 -> deviceSongs
+        4 -> downloaded.map { it.toSong() }
+        else -> allSongs
     }
     val songs = if (query.isBlank()) {
         baseSongs
@@ -1659,7 +1649,7 @@ fun LibraryScreen(vm: AppViewModel) {
                 it.album?.contains(query, ignoreCase = true) == true
         }
     }
-    LaunchedEffect(source) { libPrefs.edit().putInt("source", source).apply() }
+    LaunchedEffect(tab) { libPrefs.edit().putInt("tab", tab).apply() }
     val greetingRes = when (remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }) {
         in 5..11 -> R.string.greeting_morning
         in 12..16 -> R.string.greeting_afternoon
@@ -1738,7 +1728,7 @@ fun LibraryScreen(vm: AppViewModel) {
                         modifier = Modifier
                             .weight(1f)
                             .clickable {
-                                source = 1
+                                tab = 3
                                 if (permissionGranted || folderMode) {
                                     vm.scanDeviceSongs()
                                 } else {
@@ -1812,64 +1802,63 @@ fun LibraryScreen(vm: AppViewModel) {
                 )
             }
             item {
-                Row(
+                LazyRow(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilterChip(
-                        selected = source == 2,
-                        onClick = { source = 2 },
-                        label = { Text(stringResource(R.string.all_songs)) },
-                    )
-                    FilterChip(
-                        selected = source == 0,
-                        onClick = { source = 0 },
-                        label = { Text(stringResource(R.string.nav_library)) },
-                    )
-                    FilterChip(
-                        selected = source == 1,
-                        onClick = {
-                            source = 1
-                            if (permissionGranted || folderMode) {
-                                vm.scanDeviceSongs()
-                            } else {
-                                permissionLauncher.launch(DeviceMusic.permission)
+                    item {
+                        FilterChip(
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
+                            label = { Text(stringResource(R.string.all_songs)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                            label = { Text(stringResource(R.string.favorites)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = tab == 2,
+                            onClick = { tab = 2 },
+                            label = { Text(stringResource(R.string.recent)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = tab == 3,
+                            onClick = {
+                                tab = 3
+                                if (permissionGranted || folderMode) {
+                                    vm.scanDeviceSongs()
+                                } else {
+                                    permissionLauncher.launch(DeviceMusic.permission)
+                                }
+                            },
+                            label = { Text(stringResource(R.string.device)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = tab == 4,
+                            onClick = { tab = 4 },
+                            label = { Text(stringResource(R.string.downloads)) },
+                        )
+                    }
+                    if (tab == 3 && (permissionGranted || folderMode)) {
+                        item {
+                            TextButton(onClick = { vm.scanDeviceSongs(force = true) }) {
+                                Text(stringResource(R.string.device_rescan))
                             }
-                        },
-                        label = { Text(stringResource(R.string.device)) },
-                    )
-                    if (source == 1 && (permissionGranted || folderMode)) {
-                        TextButton(onClick = { vm.scanDeviceSongs(force = true) }) {
-                            Text(stringResource(R.string.device_rescan))
                         }
                     }
-                }
-            }
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = filter == 0,
-                        onClick = { filter = 0 },
-                        label = { Text(stringResource(R.string.all_songs)) },
-                    )
-                    FilterChip(
-                        selected = filter == 1,
-                        onClick = { filter = 1 },
-                        label = { Text(stringResource(R.string.favorites)) },
-                    )
-                    FilterChip(
-                        selected = filter == 2,
-                        onClick = { filter = 2 },
-                        label = { Text(stringResource(R.string.recent)) },
-                    )
                 }
             }
             if (!permissionGranted && !folderMode) {
@@ -1929,11 +1918,11 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             itemsIndexed(
-                songs, key = { _, s -> "lib-$source-${s.id}" },
+                songs, key = { _, s -> "lib-$tab-${s.id}" },
             ) { index, song ->
                 SongRow(vm, song, onClick = { vm.playSongs(songs, index) })
             }
-            val noFoldersChosen = source == 1 &&
+            val noFoldersChosen = tab == 3 &&
                 (prefs.selectedFoldersOnly ||
                     prefs.librarySource ==
                     com.sahalikhon.shirabe.data.LibrarySource.FOLDERS) &&
@@ -1965,13 +1954,13 @@ fun LibraryScreen(vm: AppViewModel) {
                         Text(
                             stringResource(
                                 when {
-                                    source == 1 && deviceLoading -> R.string.device_scanning
-                                    source == 1 -> R.string.device_empty
+                                    tab == 3 && deviceLoading -> R.string.device_scanning
+                                    tab == 3 -> R.string.device_empty
                                     else -> R.string.home_empty
                                 },
                             ),
                         )
-                        if (source == 1 && !deviceLoading &&
+                        if (tab == 3 && !deviceLoading &&
                             (permissionGranted || folderMode)
                         ) {
                             Spacer(Modifier.height(12.dp))
