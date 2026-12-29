@@ -412,51 +412,68 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
         onCheckedChange = { v -> vm.updateSettings { it.setLiquidGlass(v) } },
     )
 
-    SettingsLabel("Accent colour")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val swatches = listOf(
-            AccentChoice.LIME to Color(0xFFD7FA77),
-            AccentChoice.MINT to Color(0xFF7BF1C0),
-            AccentChoice.SKY to Color(0xFF8FD3FF),
-            AccentChoice.VIOLET to Color(0xFFCDB4FF),
-            AccentChoice.ROSE to Color(0xFFFFB3C7),
-            AccentChoice.AMBER to Color(0xFFFFD479),
-        )
-        swatches.forEach { (choice, colour) ->
-            val selected = prefs.accentChoice == choice
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(colour)
-                    .border(
-                        width = if (selected) 3.dp else 1.dp,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        },
-                        shape = CircleShape,
-                    )
-                    .clickable {
-                        vm.updateSettings { it.setAccentChoice(choice) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = "Selected accent",
-                        tint = Color(0xFF171F0B),
-                    )
+    SettingsLabel("Theme pack")
+    val themePack = listOf(
+        Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
+        Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
+        Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
+        Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
+        Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
+        Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
+        Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
+        Triple(AccentChoice.MINT, "Mint", Color(0xFF7BF1C0)),
+        Triple(AccentChoice.SKY, "Sky", Color(0xFF8FD3FF)),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        themePack.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (choice, name, colour) ->
+                    val selected = prefs.accentChoice == choice
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colour.copy(alpha = 0.22f))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                vm.updateSettings { it.setAccentChoice(choice) }
+                            }
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(colour),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = "Selected theme",
+                                    tint = Color(0xFF171F0B),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
     }
     Spacer(Modifier.height(8.dp))
     SettingsBodyText(
-        "Applies to buttons, highlights and the player at once. " +
-            "Lime is the Shirabe olive-lime identity.",
+        "One seed colour drives the whole app: buttons, highlights, " +
+            "player and tinted surfaces change at once. Olive is the " +
+            "Shirabe identity.",
     )
 
     SettingsLabel("Player design")

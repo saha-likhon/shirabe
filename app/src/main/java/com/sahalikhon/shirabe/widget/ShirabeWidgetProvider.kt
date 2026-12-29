@@ -12,7 +12,6 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.sahalikhon.shirabe.MainActivity
 import com.sahalikhon.shirabe.R
-import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.player.PlaybackService
 import com.sahalikhon.shirabe.player.PlayerState
 import com.sahalikhon.shirabe.ui.theme.WidgetPalette
@@ -34,8 +33,12 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (appWidgetId in appWidgetIds) {
-            val views = buildViews(context)
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            // Never let a RemoteViews failure show "can't load widget":
+            // fall back to the plain initial layout on any error.
+            val views = runCatching { buildViews(context) }.getOrElse {
+                RemoteViews(context.packageName, R.layout.widget_player)
+            }
+            runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
         }
         loadArtworkIfNeeded(context, appWidgetManager, appWidgetIds)
     }
@@ -69,7 +72,9 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         } else {
             views.setImageViewResource(R.id.widget_art, R.drawable.ic_notification)
         }
-        views.setBoolean(R.id.widget_art, "setClipToOutline", true)
+        // No reflection calls here: setClipToOutline is not a
+        // @RemotableViewMethod and made launchers fail to load
+        // the widget ("can't load widget").
         val duration = PlayerState.durationMs.value
         val position = PlayerState.positionMs.value
         views.setProgressBar(
@@ -166,13 +171,12 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
      * (olive-lime), matching the app default.
      */
     private fun dynamicColorEnabled(context: Context): Boolean =
+        // SharedPreferences mirror written by Settings.setDynamicColor.
+        // A blocking DataStore read on the widget main thread could
+        // stall/ANR the update and leave "can't load widget".
         runCatching {
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(500L) {
-                    Settings(context.applicationContext)
-                        .current().dynamicColor
-                } ?: false
-            }
+            context.getSharedPreferences("shirabe_widget", Context.MODE_PRIVATE)
+                .getBoolean("dynamic_color", false)
         }.getOrDefault(false)
 
     /**
@@ -224,10 +228,18 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
                 ) {
                     sample *= 2
                 }
-                BitmapFactory.decodeByteArray(
+                val decoded = BitmapFactory.decodeByteArray(
                     bytes, 0, bytes.size,
                     BitmapFactory.Options().apply { inSampleSize = sample },
                 )
+                // Hard cap for the RemoteViews bitmap transaction limit.
+                if (decoded != null &&
+                    (decoded.width > 256 || decoded.height > 256)
+                ) {
+                    Bitmap.createScaledBitmap(decoded, 256, 256, true)
+                } else {
+                    decoded
+                }
             }.getOrNull()
             if (loadingArtworkUrl == url) loadingArtworkUrl = null
             if (bitmap != null && PlayerState.artworkUrl.value == url) {

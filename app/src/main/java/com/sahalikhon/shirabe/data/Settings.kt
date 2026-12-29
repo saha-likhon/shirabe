@@ -30,7 +30,7 @@ enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 
 /** Accent colour choice; LIME is the olive-lime identity default. */
-enum class AccentChoice { LIME, MINT, SKY, VIOLET, ROSE, AMBER }
+enum class AccentChoice { LIME, MINT, SKY, VIOLET, ROSE, AMBER, SUNSET, OCEAN, MONO }
 
 /** Now Playing layout designs. */
 enum class PlayerDesign { CLASSIC, VINYL, MINIMAL }
@@ -268,7 +268,15 @@ class Settings(private val context: Context) {
     suspend fun current(): Prefs = prefs.first()
 
     suspend fun setThemeMode(v: ThemeMode) = edit { it[Keys.themeMode] = v.name }
-    suspend fun setDynamicColor(v: Boolean) = edit { it[Keys.dynamicColor] = v }
+    suspend fun setDynamicColor(v: Boolean) {
+        // Mirror for the home-screen widget, which must not block on
+        // DataStore during onUpdate.
+        runCatching {
+            context.applicationContext.getSharedPreferences("shirabe_widget", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("dynamic_color", v).apply()
+        }
+        edit { it[Keys.dynamicColor] = v }
+    }
     suspend fun setWifiOnly(v: Boolean) = edit { it[Keys.wifiOnly] = v }
     suspend fun setVisualizer(v: Boolean) = edit { it[Keys.visualizer] = v }
     suspend fun setVisualizerStyle(v: VisualizerStyle) = edit { it[Keys.visualizerStyle] = v.name }
