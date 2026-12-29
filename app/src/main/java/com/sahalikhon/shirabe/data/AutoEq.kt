@@ -35,7 +35,7 @@ object AutoEq {
     @Volatile private var indexCache: List<Entry>? = null
     @Volatile private var popularCache: List<Entry>? = null
 
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder().dns(DohDns).build()
 
     /** Popular models with bundled offline profiles. */
     fun popular(context: Context): List<Entry> {

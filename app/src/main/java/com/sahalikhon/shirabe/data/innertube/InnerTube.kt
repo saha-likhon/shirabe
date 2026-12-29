@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.data.innertube
 
+import com.sahalikhon.shirabe.data.DohDns
+
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.AlbumPage
 import com.sahalikhon.shirabe.data.ArtistItem
@@ -81,7 +83,7 @@ class InnerTube(
     private val visitorDataSave: suspend (String) -> Unit = {},
 ) {
 
-    private val http = OkHttpClient.Builder().build()
+    private val http = OkHttpClient.Builder().dns(DohDns).build()
     private val solver: JsChallengeSolver? by lazy {
         context?.let { JsChallengeSolver(it.applicationContext, http) }
     }

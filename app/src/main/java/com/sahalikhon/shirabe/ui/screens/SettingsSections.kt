@@ -102,6 +102,7 @@ import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Logcat
 import com.sahalikhon.shirabe.data.DeviceMusic
+import com.sahalikhon.shirabe.data.DohProvider
 import com.sahalikhon.shirabe.data.FontChoice
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
@@ -173,6 +174,9 @@ private val settingsSearchEntries = listOf(
     SettingsSearchEntry("Night listening", SettingsSection.PLAYBACK, "night volume fine 1 percent quiet"),
     SettingsSearchEntry("Car mode EQ", SettingsSection.PLAYBACK, "car android auto bluetooth eq preset"),
     SettingsSearchEntry("USB DAC exact output", SettingsSection.PLAYBACK, "usb dac exact bit perfect output"),
+    SettingsSearchEntry("Encrypted DNS", SettingsSection.PLAYBACK, "encrypted dns doh cloudflare google privacy resolver"),
+    SettingsSearchEntry("Embed cover and lyrics in downloads", SettingsSection.PLAYBACK, "embed cover lyrics download tags id3 flac sidecar"),
+    SettingsSearchEntry("Navidrome server", SettingsSection.PLAYBACK, "navidrome subsonic server own collection"),
     SettingsSearchEntry("Headphone correction", SettingsSection.PLAYBACK, "autoeq headphone correction parametric eq"),
     SettingsSearchEntry("Backup", SettingsSection.BACKUP, "backup restore export import"),
     SettingsSearchEntry("About", SettingsSection.ABOUT, "about version licence license"),
@@ -820,7 +824,7 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
     var sizePct by remember(prefs.visualizerSizePct) {
         mutableFloatStateOf(prefs.visualizerSizePct.toFloat())
     }
-    val previewDp = (VISUALIZER_BASE_DP * sizePct.toInt() / 100).coerceIn(24, 220)
+    val previewDp = (VISUALIZER_BASE_DP * sizePct.toInt() / 100).coerceIn(24, VISUALIZER_MAX_DP)
 
     // Animated fake levels (sine mix) so style/colour/size/speed can be
     // previewed without music playing.
@@ -1467,6 +1471,47 @@ private fun AccountSection(vm: AppViewModel, prefs: Settings.Prefs) {
 
 @Composable
 private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
+    SettingsLabel("Encrypted DNS")
+    SettingsBodyText(
+        "Route the app's lookups (search, lyrics, downloads, " +
+            "artwork) through DNS-over-HTTPS so your network " +
+            "cannot see which music servers you contact. Off by " +
+            "default. If the encrypted resolver is unreachable, " +
+            "Shirabe falls back to normal DNS so nothing breaks. " +
+            "Song streaming itself still uses the system resolver.",
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsChipRows(
+        options = listOf(
+            DohProvider.OFF to "Off (system DNS)",
+            DohProvider.CLOUDFLARE to "Cloudflare (1.1.1.1)",
+            DohProvider.GOOGLE to "Google (8.8.8.8)",
+        ),
+        selected = prefs.dohProvider,
+        onSelect = { v -> vm.updateSettings { it.setDohProvider(v) } },
+    )
+    SettingsSwitchRow(
+        title = "Embed cover and lyrics in downloads",
+        description = "When a download finishes, put its cover " +
+            "art and lyrics inside the file (MP3 and FLAC). " +
+            "Other formats get .lrc lyrics and cover files " +
+            "saved next to the download instead.",
+        checked = prefs.embedDownloadTags,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setEmbedDownloadTags(v) }
+        },
+    )
+    SettingsLabel("Navidrome server")
+    SettingsBodyText(
+        if (prefs.subsonicUrl.isBlank()) {
+            "No server connected yet. Add your Navidrome or " +
+                "Subsonic server in Atelier > Discover > Server."
+        } else {
+            "Connected server: ${prefs.subsonicUrl} " +
+                "(user ${prefs.subsonicUser}). Manage it in " +
+                "Atelier > Discover > Server."
+        },
+    )
     SettingsSwitchRow(
         title = stringResource(R.string.wifi_only),
         description = stringResource(R.string.wifi_only_desc),

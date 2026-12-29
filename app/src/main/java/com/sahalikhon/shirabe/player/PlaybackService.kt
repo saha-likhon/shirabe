@@ -33,6 +33,8 @@ import com.google.common.util.concurrent.SettableFuture
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.CrashLog
+import com.sahalikhon.shirabe.data.DirectStreams
+import com.sahalikhon.shirabe.data.DohDns
 import com.sahalikhon.shirabe.data.QueueStore
 import com.sahalikhon.shirabe.data.SavedQueue
 import com.sahalikhon.shirabe.data.Settings
@@ -336,6 +338,7 @@ class PlaybackService : MediaLibraryService() {
                 Settings(this@PlaybackService).prefs.collect { prefs ->
                     val previous = cachedPrefs
                     cachedPrefs = prefs
+                    DohDns.provider = prefs.dohProvider
                     onPrefsChanged(previous, prefs)
                 }
             }
@@ -919,6 +922,9 @@ class PlaybackService : MediaLibraryService() {
     /** Playable URI for [song]: local, download, stream, JioSaavn. */
     private suspend fun resolveSongUri(song: Song): String? {
         song.localContentUri()?.let { return it }
+        if (song.isDirectStream) {
+            return DirectStreams.streamUrl(song, Settings(this))
+        }
         val dao = ShirabeDb.get(this).dao()
         val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
         if (!path.isNullOrBlank() && File(path).exists()) {
@@ -1015,7 +1021,12 @@ class PlaybackService : MediaLibraryService() {
                         val path = runCatching { dao.song(song.id)?.downloadPath }
                             .getOrNull()
                         return song.localContentUri()
-                            ?: if (!path.isNullOrBlank() && File(path).exists()) {
+                            ?: if (song.isDirectStream) {
+                                DirectStreams.streamUrl(
+                                    song,
+                                    Settings(this@PlaybackService),
+                                )
+                            } else if (!path.isNullOrBlank() && File(path).exists()) {
                                 Uri.fromFile(File(path)).toString()
                             } else {
                                 val info = runCatching {
@@ -1795,8 +1806,13 @@ class PlaybackService : MediaLibraryService() {
             if (info != null && info.clientName.isNotBlank()) {
                 lastClientBySong[songId] = info.clientName
             }
-            val uri = info?.playbackUri() ?: jioSaavnFallback(song)
-                ?: return@launch
+            val uri = if (song.isDirectStream) {
+                DirectStreams.streamUrl(
+                    song, Settings(this@PlaybackService),
+                )
+            } else {
+                info?.playbackUri() ?: jioSaavnFallback(song)
+            } ?: return@launch
             withContext(Dispatchers.Main) {
                 // Only if the user has not moved to another song.
                 if (player.currentMediaItem?.mediaId != songId) {

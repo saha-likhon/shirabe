@@ -6,6 +6,8 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.sahalikhon.shirabe.data.CrashLog
+import com.sahalikhon.shirabe.data.DohDns
+import okhttp3.OkHttpClient
 
 /**
  * Installs the crash recorder before any activity/service starts, so
@@ -32,6 +34,8 @@ class ShirabeApp : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
+            // Artwork loads honour the encrypted-DNS setting too.
+            .okHttpClient { OkHttpClient.Builder().dns(DohDns).build() }
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.20)

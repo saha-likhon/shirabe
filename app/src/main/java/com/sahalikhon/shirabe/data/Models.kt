@@ -17,8 +17,23 @@ data class Song(
     val localUri: String? = null,
     /** Container/codec label for local files ("FLAC", "MP3", ...). */
     val format: String? = null,
+    /**
+     * Direct playable HTTP(S) stream for sources that are not
+     * YouTube/device files (Navidrome/Subsonic, Internet Archive
+     * concerts). In-memory only: a Subsonic stream URL carries an
+     * auth token, so it must never be persisted — queue restore
+     * rebuilds it from the id prefix + saved server settings
+     * (see DirectStreams). Null for normal songs.
+     */
+    val streamUrl: String? = null,
 ) {
     val isLocal: Boolean get() = localUri != null || id.startsWith(LOCAL_ID_PREFIX)
+
+    /** True for Subsonic/Archive songs played from a direct URL. */
+    val isDirectStream: Boolean
+        get() = streamUrl != null ||
+            id.startsWith(SUBSONIC_ID_PREFIX) ||
+            id.startsWith(ARCHIVE_ID_PREFIX)
 
     /** content:// URI for device songs, rebuilt from the id if needed
      *  (Room/queue round-trips may drop [localUri]). Null when online. */
@@ -31,6 +46,8 @@ data class Song(
 
     companion object {
         const val LOCAL_ID_PREFIX = "local:"
+        const val SUBSONIC_ID_PREFIX = "subsonic:"
+        const val ARCHIVE_ID_PREFIX = "archive:"
     }
 }
 

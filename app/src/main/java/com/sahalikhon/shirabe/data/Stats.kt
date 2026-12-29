@@ -53,7 +53,7 @@ class StatsSender(context: Context) {
     private val appContext = context.applicationContext
     private val settings = Settings(appContext)
     private val dao = ShirabeDb.get(appContext).dao()
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

@@ -15,6 +15,10 @@ or the [website](https://getshirabe.asf.run).
 - Settings search with jump-to-option highlighting.
 - Home now-playing card with elapsed/total time and seek slider.
 - Animated heart burst when liking a song.
+- Visualizer fix: thin (max 48dp) low-alpha smooth rounded
+  bars in a reserved bottom strip — it no longer draws tall
+  opaque dotted blocks over Now Playing controls or Home
+  content, and fades out on pause without layout shift.
 - Sound Lab (Equalizer + Atelier > Sound): car mode EQ with
   Android Auto / car Bluetooth detection, manual toggle and a
   separate preset that restores normal tuning on disconnect;
@@ -26,6 +30,37 @@ or the [website](https://getshirabe.asf.run).
 - Listening modes: slowed + reverb, sped up, 8D panning and
   sing-along vocal reduction; night listening volume down to
   1% in 1% steps.
+- Playlist import (Atelier > Discover > Import): paste a public
+  Spotify, Apple Music, Deezer, Tidal or JioSaavn playlist/album
+  link, or import a CSV file (title,artist columns). Tracks are
+  matched into Shirabe with progress and a matched/not-found
+  report, then played or saved as a local playlist.
+- Movie soundtrack (Atelier > Discover > Movie, plus a Home
+  chip): search a film name, get its soundtrack songs to play,
+  queue or save as a playlist.
+- Navidrome/Subsonic server (Atelier > Discover > Server):
+  connect your own server with salted-token login, test the
+  connection, search, browse newest albums and play or download
+  your collection. The password stays on the phone; an https://
+  server address is required.
+- FLAC live concerts (Atelier > Discover > Concerts): search and
+  browse free live recordings from the Internet Archive Live
+  Music collection, stream FLAC tracks or download them.
+- Downloads now embed cover art and lyrics into the file where
+  the format allows (MP3 ID3 APIC/USLT, FLAC picture/comment);
+  other formats get .lrc lyrics and cover sidecar files next to
+  the download. Toggle in Settings > Playback.
+- Queue list polish: Now Playing queue shows the count, marks
+  the current song, auto-scrolls to it, and can clear upcoming
+  songs in one tap (tap-to-jump, reorder and remove as before).
+- Encrypted DNS (Settings > Playback, off by default): route app
+  lookups through Cloudflare (1.1.1.1) or Google (8.8.8.8)
+  DNS-over-HTTPS, with automatic fallback to system DNS if the
+  encrypted resolver is unreachable.
+- Home search pill now stays fixed under the header instead of
+  clipping while scrolling.
+- Feature ideas in this batch were inspired by the 1-wave
+  player; all code is Shirabe's own implementation.
 - Master preset (all effects off, restore on toggle off),
   lossless untouched path, Library Lossless/FLAC filter,
   bit depth / sample rate for local files, and USB DAC exact

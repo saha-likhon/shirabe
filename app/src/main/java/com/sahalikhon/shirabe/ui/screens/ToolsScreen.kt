@@ -48,6 +48,10 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.ImportExport
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -357,6 +361,8 @@ fun ToolsScreen(vm: AppViewModel) {
         "Duplicates" to "Library", "Edit" to "Library",
         "Backup" to "Create", "Export" to "Create", "Lyrics" to "Create",
         "Rewind" to "Stats",
+        "Import" to "Discover", "Movie" to "Discover",
+        "Server" to "Discover", "Concerts" to "Discover",
     )
     val currentGroup = when {
         page.startsWith("section:") -> page.removePrefix("section:")
@@ -408,7 +414,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Download", "Library", "Create", "Stats").forEach { tab ->
+            listOf("Download", "Library", "Create", "Discover", "Stats").forEach { tab ->
                 FilterChip(
                     selected = currentGroup == tab,
                     onClick = { page = "section:$tab" },
@@ -538,6 +544,46 @@ fun ToolsScreen(vm: AppViewModel) {
                     }
                 }
             }
+            Card(
+                onClick = {
+                    toolFromSection = false
+                    page = "section:Discover"
+                },
+                shape = RoundedCornerShape(
+                    topStart = 20.dp, topEnd = 8.dp,
+                    bottomEnd = 20.dp, bottomStart = 8.dp,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.ImportExport,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Import, movie, server & concerts",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Import playlists (Spotify, Apple, Deezer, " +
+                                "Tidal, JioSaavn, CSV) · movie " +
+                                "soundtracks · your Navidrome server · " +
+                                "FLAC live concerts",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             ToolsSectionTitle("Theme packs")
             val atelierPrefs by vm.prefs.collectAsState()
             Row(
@@ -633,7 +679,7 @@ fun ToolsScreen(vm: AppViewModel) {
             }
             }
             if (page == "section:Library" || page == "section:Create" ||
-                page == "section:Stats"
+                page == "section:Stats" || page == "section:Discover"
             ) {
                 val sectionTools = when (currentGroup) {
                     "Library" -> listOf(
@@ -647,6 +693,12 @@ fun ToolsScreen(vm: AppViewModel) {
                         Triple("Export", Icons.Filled.IosShare, "M3U8 playlists and collection export"),
                         Triple("Lyrics", Icons.Filled.Lyrics, "Lyrics provider priority"),
                     )
+                    "Discover" -> listOf(
+                        Triple("Import", Icons.Filled.ImportExport, "Spotify, Apple, Deezer, Tidal, JioSaavn or CSV playlist"),
+                        Triple("Movie", Icons.Filled.Movie, "Find a film's soundtrack songs"),
+                        Triple("Server", Icons.Filled.Dns, "Your Navidrome / Subsonic server"),
+                        Triple("Concerts", Icons.Filled.Album, "FLAC live concerts (Internet Archive)"),
+                    )
                     else -> listOf(
                         Triple("Rewind", Icons.Filled.History, "Your listening, recapped"),
                     )
@@ -655,12 +707,14 @@ fun ToolsScreen(vm: AppViewModel) {
                     when (currentGroup) {
                         "Library" -> Icons.Filled.LibraryMusic
                         "Create" -> Icons.Filled.Create
+                        "Discover" -> Icons.Filled.Movie
                         else -> Icons.Filled.Insights
                     },
                     currentGroup.orEmpty(),
                     when (currentGroup) {
                         "Library" -> "Organize what is already yours"
                         "Create" -> "Back up, export and make it yours"
+                        "Discover" -> "Bring music in from everywhere"
                         else -> "Your listening, recapped"
                     },
                 )
@@ -1066,6 +1120,22 @@ fun ToolsScreen(vm: AppViewModel) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 SoundLabSection(vm)
             }
+            }
+            if (page == "tool:Import") {
+            ToolsSectionTitle("Import a playlist")
+            PlaylistImportSection(vm)
+            }
+            if (page == "tool:Movie") {
+            ToolsSectionTitle("Movie soundtrack")
+            MovieSoundtrackSection(vm)
+            }
+            if (page == "tool:Server") {
+            ToolsSectionTitle("Navidrome / Subsonic server")
+            SubsonicSection(vm)
+            }
+            if (page == "tool:Concerts") {
+            ToolsSectionTitle("FLAC live concerts")
+            ArchiveConcertsSection(vm)
             }
             if (page == "tool:Rewind") {
             ToolsSectionTitle("Rewind recap")

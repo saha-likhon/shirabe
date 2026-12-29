@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.features
 
+import com.sahalikhon.shirabe.data.DohDns
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -117,7 +119,7 @@ val LYRICS_TRANSLATION_TARGETS: List<Pair<String, String>> = listOf(
 
 class LyricsTranslator(context: Context) {
     private val appContext = context.applicationContext
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()

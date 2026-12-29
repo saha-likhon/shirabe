@@ -110,7 +110,7 @@ class LyricsRepo(
 ) {
     private val appContext: Context? = context?.applicationContext
 
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()

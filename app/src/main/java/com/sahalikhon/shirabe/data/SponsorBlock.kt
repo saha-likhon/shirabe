@@ -44,7 +44,7 @@ object SponsorBlock {
     private val CATEGORIES_JSON =
         """["sponsor","intro","outro","selfpromo","music_offtopic"]"""
 
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
