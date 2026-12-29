@@ -8,6 +8,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ImportReadTest {
+    @Test fun folderScopesKeepVolumesAndSiblingsSeparate() {
+        fun file(id: String, dir: String? = null) = app.bbmplay.data.Track(id, id, source = app.bbmplay.data.Source.File, localFolder = dir)
+        val files = listOf(file("a", "SD/Live"), file("b", "SD/Live/2025"), file("c", "SD/Live2"),
+            file("d", "Phone/Live"), file("D:\\Music\\Rock\\one.flac"), file("/home/me/Rock/two.flac"))
+        fun at(path: String) = app.bbmplay.ui.folderContents(files, path, "")
+        assertEquals(listOf("a"), at("SD/Live").direct.map { it.id })
+        assertEquals(listOf("a", "b"), at("SD/Live").all.map { it.id })
+        assertEquals("2025", at("SD/Live").children.single().first)
+        assertEquals(1, at("D:/Music/Rock").direct.size)
+        assertEquals(1, at("Filesystem/home/me/Rock").direct.size)
+        assertEquals(6, at("").all.size)
+        assertEquals(2, app.bbmplay.ui.folderContents(files, "", "rock").all.size)
+    }
+
     @Test fun tenThousandEntriesRoundTripWithRepeatedSongs() = runBlocking {
         val rows = List(10_000) { i ->
             val key = i % 9999
