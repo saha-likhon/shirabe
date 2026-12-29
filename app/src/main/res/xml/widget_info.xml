@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- minHeight must cover the layout (padding + art row + progress):
-     at 64dp the progress bar and buttons clipped. previewLayout
-     (API 31+) shows the real layout in the picker; previewImage is
-     the fallback below that. -->
+<!-- Compact 4x1 by default, resizable up to a 4x2-ish height.
+     maxResize* (API 31+) stops launchers stretching it into a
+     huge mostly-empty card; the layout row also grows to fill
+     whatever height the launcher gives. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_player"
-    android:minHeight="88dp"
-    android:minResizeHeight="88dp"
+    android:maxResizeHeight="140dp"
+    android:maxResizeWidth="420dp"
+    android:minHeight="86dp"
+    android:minResizeHeight="86dp"
     android:minResizeWidth="180dp"
     android:minWidth="180dp"
     android:previewImage="@drawable/widget_preview"
     android:previewLayout="@layout/widget_player"
     android:resizeMode="horizontal|vertical"
-    android:targetCellHeight="2"
+    android:targetCellHeight="1"
     android:targetCellWidth="4"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
