@@ -345,8 +345,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = {
-                        fadeIn(spring(dampingRatio = 0.9f, stiffness = 500f)) togetherWith
-                            fadeOut(spring(dampingRatio = 0.9f, stiffness = 500f))
+                        fadeIn(spring(dampingRatio = 0.9f, stiffness = 500f)) togetherWith fadeOut(androidx.compose.animation.core.tween(0))
                     },
                     label = "screenTransition",
                 ) { targetScreen ->
@@ -1569,7 +1568,7 @@ fun LibraryScreen(vm: AppViewModel) {
     // migrates the old "source" value (1 = Device) on first run.
     var tab by rememberSaveable {
         mutableIntStateOf(
-            if (libPrefs.contains("tab")) libPrefs.getInt("tab", 0)
+            if (libPrefs.contains("tab")) libPrefs.getInt("tab", 0).coerceIn(0, 4)
             else if (libPrefs.getInt("source", 2) == 1) 3 else 0,
         )
     }
@@ -1629,7 +1628,7 @@ fun LibraryScreen(vm: AppViewModel) {
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
-    val allSongs = ((liked + history + downloaded).map { it.toSong() } + deviceSongs).distinctBy { it.id }
+    val allSongs = (deviceSongs + (liked + history + downloaded).map { it.toSong() }).distinctBy { it.id }
     val baseSongs = when (tab) {
         1 -> allSongs.filter { it.id in likedIds }
         2 -> history.map { it.toSong() }.distinctBy { it.id }
@@ -1755,7 +1754,7 @@ fun LibraryScreen(vm: AppViewModel) {
                     Card(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { vm.go(Screen.Downloads) },
+                            .clickable { tab = 4 },
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Icon(
