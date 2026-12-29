@@ -2,6 +2,7 @@ package com.sahalikhon.shirabe.ui.screens
 
 import android.app.Activity
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Folder
@@ -45,6 +47,10 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,14 +66,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +100,7 @@ import com.sahalikhon.shirabe.features.SmartPlaylist
 import com.sahalikhon.shirabe.features.SmartPlaylists
 import com.sahalikhon.shirabe.features.SmartPlaylistsSection
 import com.sahalikhon.shirabe.ui.AppViewModel
+import com.sahalikhon.shirabe.ui.Screen
 import com.sahalikhon.shirabe.ui.theme.BebasNeue
 import kotlinx.coroutines.launch
 
@@ -105,6 +111,7 @@ import kotlinx.coroutines.launch
  * metadata editing. All heavy work runs in [rememberCoroutineScope]
  * jobs; results are reported in-line, never silently dropped.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsScreen(vm: AppViewModel) {
     val context = LocalContext.current
@@ -334,47 +341,300 @@ fun ToolsScreen(vm: AppViewModel) {
         foldersLoading = false
     }
 
-    val atelierScroll = rememberScrollState()
-    val sectionOffsets = remember { mutableMapOf<String, Int>() }
+    // Atelier navigation: hub (hero + 3x3 grid + theme packs, one
+    // screen) -> section page (Download/Library/Create/Stats tabs)
+    // -> tool page. No long scroll: every grid item and tab opens
+    // its own page, back returns to the section or the hub.
+    var page by rememberSaveable { mutableStateOf("hub") }
+    var toolFromSection by rememberSaveable { mutableStateOf(false) }
+    val toolGroup = mapOf(
+        "Download" to "Download",
+        "Playlists" to "Library", "Folders" to "Library",
+        "Duplicates" to "Library", "Edit" to "Library",
+        "Backup" to "Create", "Export" to "Create", "Lyrics" to "Create",
+        "Rewind" to "Stats",
+    )
+    val currentGroup = when {
+        page.startsWith("section:") -> page.removePrefix("section:")
+        page.startsWith("tool:") -> toolGroup[page.removePrefix("tool:")]
+        else -> null
+    }
+    val goBack: () -> Unit = {
+        page = if (page.startsWith("tool:") && toolFromSection &&
+            currentGroup != null
+        ) {
+            "section:$currentGroup"
+        } else {
+            "hub"
+        }
+    }
+    BackHandler(enabled = page != "hub") { goBack() }
+
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Atelier", vm)
+        TopAppBar(
+            title = {
+                Text(
+                    when {
+                        page == "hub" -> "Atelier"
+                        page.startsWith("section:") ->
+                            page.removePrefix("section:")
+                        else -> page.removePrefix("tool:")
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            },
+            navigationIcon = {
+                if (page != "hub") {
+                    IconButton(onClick = goBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Atelier",
+                        )
+                    }
+                }
+            },
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("Download", "Library", "Create", "Stats").forEach { tab ->
+                FilterChip(
+                    selected = currentGroup == tab,
+                    onClick = { page = "section:$tab" },
+                    label = { Text(tab) },
+                )
+            }
+        }
+        if (busyLabel != null || status != null) {
+            Card(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (busyLabel != null) CircularProgressIndicator()
+                    Text(
+                        busyLabel ?: status.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(atelierScroll)
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp),
         ) {
-            AtelierHero(
-                deviceCount = deviceSongs.size,
-                downloadedCount = downloaded.size,
-                likedCount = liked.size,
-            )
-            AtelierQuickGrid { label ->
-                val target = sectionOffsets[label] ?: 0
-                scope.launch { atelierScroll.animateScrollTo(target) }
-            }
-            if (busyLabel != null || status != null) {
-                Card(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            if (page == "hub") {
+                AtelierHero(
+                    deviceCount = deviceSongs.size,
+                    downloadedCount = downloaded.size,
+                    likedCount = liked.size,
+                )
+                AtelierQuickGrid { label ->
+                    toolFromSection = false
+                    page = "tool:$label"
+                }
+            ToolsSectionTitle("Theme packs")
+            val atelierPrefs by vm.prefs.collectAsState()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf(
+                    Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
+                    Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
+                    Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
+                    Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
+                    Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
+                    Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
+                    Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
+                ).forEach { (choice, name, colour) ->
+                    val selected = atelierPrefs.accentChoice == choice
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colour.copy(alpha = 0.22f))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                vm.updateSettings { it.setAccentChoice(choice) }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (busyLabel != null) CircularProgressIndicator()
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(colour),
+                        )
                         Text(
-                            busyLabel ?: status.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
+                            name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
             }
-
-            AtelierGroupHeader(Icons.Filled.CloudDownload, "Download", "Bring music in from anywhere")
-            ToolsSectionTitle("Download from a link") { sectionOffsets["Download"] = it }
+            }
+            if (page == "section:Library" || page == "section:Create" ||
+                page == "section:Stats"
+            ) {
+                val sectionTools = when (currentGroup) {
+                    "Library" -> listOf(
+                        Triple("Playlists", Icons.Filled.QueueMusic, "Smart playlists from your library"),
+                        Triple("Folders", Icons.Filled.Folder, "Browse folders on this device"),
+                        Triple("Duplicates", Icons.Filled.ContentCopy, "Find copies of the same song"),
+                        Triple("Edit", Icons.Filled.Edit, "Edit title, artist and album"),
+                    )
+                    "Create" -> listOf(
+                        Triple("Backup", Icons.Filled.Backup, "Back up and restore your library"),
+                        Triple("Export", Icons.Filled.IosShare, "M3U8 playlists and collection export"),
+                        Triple("Lyrics", Icons.Filled.Lyrics, "Lyrics provider priority"),
+                    )
+                    else -> listOf(
+                        Triple("Rewind", Icons.Filled.History, "Your listening, recapped"),
+                    )
+                }
+                AtelierGroupHeader(
+                    when (currentGroup) {
+                        "Library" -> Icons.Filled.LibraryMusic
+                        "Create" -> Icons.Filled.Create
+                        else -> Icons.Filled.Insights
+                    },
+                    currentGroup.orEmpty(),
+                    when (currentGroup) {
+                        "Library" -> "Organize what is already yours"
+                        "Create" -> "Back up, export and make it yours"
+                        else -> "Your listening, recapped"
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                sectionTools.forEach { (label, icon, subtitle) ->
+                    Card(
+                        onClick = {
+                            toolFromSection = true
+                            page = "tool:$label"
+                        },
+                        shape = RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 8.dp,
+                            bottomEnd = 20.dp, bottomStart = 8.dp,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme
+                                        .onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (currentGroup == "Stats") {
+                    Card(
+                        onClick = { vm.go(Screen.Stats) },
+                        shape = RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 8.dp,
+                            bottomEnd = 20.dp, bottomStart = 8.dp,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.BarChart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme
+                                        .onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    "Listening stats",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    "Plays, time and top songs",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (page == "section:Download" || page == "tool:Download") {
+            ToolsSectionTitle("Download from a link")
             PasteLinkBar(
                 busy = linkBusy,
                 statusMessage = linkStatus,
@@ -402,9 +662,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     }
                 },
             )
-
-            AtelierGroupHeader(Icons.Filled.LibraryMusic, "Library tools", "Organize what is already yours")
-            ToolsSectionTitle("Smart playlists") { sectionOffsets["Playlists"] = it }
+            }
+            if (page == "tool:Playlists") {
+            ToolsSectionTitle("Smart playlists")
             if (smartLoading) {
                 ToolsLoadingRow("Loading smart playlists...")
             } else {
@@ -419,8 +679,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     },
                 )
             }
-
-            ToolsSectionTitle("Folders on this device") { sectionOffsets["Folders"] = it }
+            }
+            if (page == "tool:Folders") {
+            ToolsSectionTitle("Folders on this device")
             if (foldersLoading) {
                 ToolsLoadingRow("Loading folders...")
             } else {
@@ -437,8 +698,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     },
                 )
             }
-
-            ToolsSectionTitle("Duplicate songs") { sectionOffsets["Duplicates"] = it }
+            }
+            if (page == "tool:Duplicates") {
+            ToolsSectionTitle("Duplicate songs")
             Text(
                 "Find copies of the same song on this device. Review " +
                     "only: Shirabe never deletes anything here.",
@@ -499,8 +761,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     onSongClick = { song -> vm.playSongs(listOf(song), 0) },
                 )
             }
-
-            ToolsSectionTitle("Edit song details") { sectionOffsets["Edit"] = it }
+            }
+            if (page == "tool:Edit") {
+            ToolsSectionTitle("Edit song details")
             Text(
                 "Pick a song from this device to edit its title, " +
                     "artist and album in the device library.",
@@ -575,59 +838,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     }
                 }
             }
-
-            AtelierGroupHeader(Icons.Filled.Create, "Create", "Back up, export and make it yours")
-            ToolsSectionTitle("Theme pack")
-            val atelierPrefs by vm.prefs.collectAsState()
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                listOf(
-                    Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
-                    Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
-                    Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
-                    Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
-                    Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
-                    Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
-                    Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
-                ).forEach { (choice, name, colour) ->
-                    val selected = atelierPrefs.accentChoice == choice
-                    Column(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colour.copy(alpha = 0.22f))
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                            )
-                            .clickable {
-                                vm.updateSettings { it.setAccentChoice(choice) }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(colour),
-                        )
-                        Text(
-                            name,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
             }
-            ToolsSectionTitle("Backup and restore") { sectionOffsets["Backup"] = it }
+            if (page == "tool:Backup") {
+            ToolsSectionTitle("Backup and restore")
             Text(
                 "Export your library, playlists and settings to a JSON " +
                     "file, or merge a backup back in. Importing never " +
@@ -652,8 +865,9 @@ fun ToolsScreen(vm: AppViewModel) {
                     },
                 ) { Text("Import backup") }
             }
-
-            ToolsSectionTitle("Playlists (M3U8)") { sectionOffsets["Export"] = it }
+            }
+            if (page == "tool:Export") {
+            ToolsSectionTitle("Playlists (M3U8)")
             Text(
                 "Export your library as an M3U8 playlist other players " +
                     "can open, or import one as a new playlist.",
@@ -702,14 +916,8 @@ fun ToolsScreen(vm: AppViewModel) {
                 onClick = { collectionExportLauncher.launch(null) },
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) { Text("Choose folder and export") }
-
-            Spacer(
-                Modifier
-                    .height(16.dp)
-                    .onGloballyPositioned {
-                        sectionOffsets["Lyrics"] = it.positionInParent().y.toInt()
-                    },
-            )
+            }
+            if (page == "tool:Lyrics") {
             ToolsSectionTitle("Lyrics providers")
             LyricsProviderPrioritySection(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -719,19 +927,13 @@ fun ToolsScreen(vm: AppViewModel) {
                     vm.loadLyrics(forceRefresh = true)
                 },
             )
-            AtelierGroupHeader(Icons.Filled.Insights, "Stats", "Your listening, recapped")
-            Spacer(
-                Modifier
-                    .height(16.dp)
-                    .onGloballyPositioned {
-                        sectionOffsets["Rewind"] = it.positionInParent().y.toInt()
-                    },
-            )
+            }
+            if (page == "tool:Rewind") {
             ToolsSectionTitle("Rewind recap")
             RewindRecapSection(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-
+            }
         }
     }
 
@@ -755,14 +957,9 @@ fun ToolsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun ToolsSectionTitle(
-    title: String,
-    onPositioned: (Int) -> Unit = {},
-) {
+private fun ToolsSectionTitle(title: String) {
     Row(
-        Modifier
-            .onGloballyPositioned { onPositioned(it.positionInParent().y.toInt()) }
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
