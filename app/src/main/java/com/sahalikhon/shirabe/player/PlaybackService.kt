@@ -188,6 +188,7 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var statsListenedMs: Long = 0L
     @Volatile private var statsLastTickMs: Long = 0L
     @Volatile private var statsEventRowId: Long = 0L
+    @Volatile private var statsAllowedAtStart: Boolean = false
     /** Identity of the current stats event; checkpoint/finalize jobs
      *  capture it and write only if it is still current. */
     @Volatile private var statsEventToken: Long = 0L
@@ -1149,7 +1150,7 @@ class PlaybackService : MediaLibraryService() {
                         .build(),
                 )
             }
-            stopSelf(startId)
+            if (!playerPlaying) stopSelf(startId)
             return START_NOT_STICKY
         }
         // Widget/tile start us as a foreground service; Android kills
@@ -1312,6 +1313,7 @@ class PlaybackService : MediaLibraryService() {
         statsListenedMs = 0L
         statsLastTickMs = 0L
         statsEventRowId = 0L
+        statsAllowedAtStart = cachedPrefs.anonymousStats
     }
 
     /** Write/update the checkpoint row once real listening happened. */
@@ -1325,7 +1327,7 @@ class PlaybackService : MediaLibraryService() {
         val token = statsEventToken
         // Recorded while stats are off: mark never-send at birth, so
         // turning stats back on later cannot upload off-period plays.
-        val neverSend = !cachedPrefs.anonymousStats
+        val neverSend = !(statsAllowedAtStart && cachedPrefs.anonymousStats)
         scope.launch {
             statsMutex.withLock {
                 // Identity check: this job may run after a track
@@ -1360,7 +1362,7 @@ class PlaybackService : MediaLibraryService() {
         val title = statsTitle
         val artist = statsArtist
         val startedAt = statsStartedAtMs
-        val neverSend = !cachedPrefs.anonymousStats
+        val neverSend = !(statsAllowedAtStart && cachedPrefs.anonymousStats)
         // Clear + invalidate identity first so a second call (end +
         // destroy) is a no-op and queued checkpoints cannot write.
         statsSongId = null
@@ -1428,7 +1430,7 @@ class PlaybackService : MediaLibraryService() {
         val title = statsTitle
         val artist = statsArtist
         val startedAt = statsStartedAtMs
-        val neverSend = !cachedPrefs.anonymousStats
+        val neverSend = !(statsAllowedAtStart && cachedPrefs.anonymousStats)
         statsSongId = null
         statsEventToken++
         runCatching {

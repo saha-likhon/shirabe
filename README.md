@@ -57,8 +57,7 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 - Background playback with media notification, lock-screen player and
   artwork, queue persistence across process death
 - Home-screen widget, Quick Settings tile and app shortcuts
-- Android Auto browsing (liked, playlists, recently played) with
-  playback resolution
+- Android Auto browsing (liked, playlists, recently played)
 - Open shared YouTube / YouTube Music links with Shirabe
 
 ### Library
@@ -145,7 +144,7 @@ InnerTube protocol against YouTube Music. No ads, no personal tracking. Anonymou
 Library data stays on your device, and the sign-in cookie, settings,
 queue, database and crash log are excluded from Android backups.
 
-Network contacts (no ads; anonymous stats disclosed below):
+Network contacts:
 
 - **YouTube Music / InnerTube** — search, home, album/artist pages,
   streaming; a random visitor ID, and your sign-in cookie only if
