@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 2.0.11 · Developed by Aakash Sharma</p>
+Version 2.0.15 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 2.0.11
+## Download 1-wave 2.0.15
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.11-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-2.0.11-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.11-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-2.0.11-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.11-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-2.0.11-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.11/1-wave-2.0.11-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.15-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-2.0.15-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.15-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-2.0.15-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.15-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-2.0.15-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -21,16 +21,16 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 2.0.11 on Android
+### 1-wave 2.0.15 on Android
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home Good afternoon timeline</strong><br><br><img src="docs/images/android-home-2011.jpg" width="100%" alt="1-wave 2.0.11 Android Home Good afternoon timeline"></td>
-<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-2011.jpg" width="100%" alt="1-wave 2.0.11 Android player"></td>
+<td width="50%" valign="top" align="center"><strong>Home Good evening Top artists</strong><br><br><img src="docs/images/android-home-2015.jpg" width="100%" alt="1-wave 2.0.15 Android Home Good evening Top artists"></td>
+<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-2015.jpg" width="100%" alt="1-wave 2.0.15 Android player"></td>
 </tr>
 <tr>
+<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-2015.jpg" width="100%" alt="1-wave 2.0.15 Android Search"></td>
 <td width="50%" valign="top" align="center"><strong>Controls Night 5%</strong><br><br><img src="docs/images/android-controls-2011.jpg" width="100%" alt="1-wave 2.0.11 Android Controls Night 5%"></td>
-<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-2011.jpg" width="100%" alt="1-wave 2.0.11 Android Search"></td>
 </tr>
 <tr>
 <td width="50%" valign="top" align="center"><strong>About Version 2.0.11</strong><br><br><img src="docs/images/android-about-2011.jpg" width="100%" alt="1-wave 2.0.11 Android About Version 2.0.11"></td>
@@ -51,14 +51,13 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 2.0.11
+## What's new in 2.0.15
 
-Continuous crossfades and a Home timeline you can seek from. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
+Move up to 10,000 songs per playlist, export playlists as JSON, CSV or text, and review matches. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
-- **Continuous crossfades.** Crossfades now continue through the whole transition instead of cutting off early.
-- **Home timeline seek.** The Home screen now shows elapsed and total time, with tap or drag to seek and a preview while dragging.
-
-
+- **Up to 10,000 songs per playlist.** Move larger playlists in one go.
+- **Export as JSON, CSV or text.** Save a playlist in the format that suits you.
+- **Review matches.** Check the matched songs before you finish.
 
 
 ## Music from everywhere
