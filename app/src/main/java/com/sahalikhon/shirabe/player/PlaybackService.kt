@@ -208,7 +208,7 @@ class PlaybackService : MediaLibraryService() {
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
-            if (!::player.isInitialized || !player.isPlaying) return
+            if (!::player.isInitialized || !player.playWhenReady) return
             scope.launch {
                 val prefs = runCatching { Settings(context).current() }.getOrNull()
                     ?: return@launch
@@ -361,14 +361,15 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun periodicTick() {
                 val snapshot = withContext(Dispatchers.Main) {
                     if (::player.isInitialized && player.isPlaying &&
-                        player.mediaItemCount > 0
+                        player.mediaItemCount > 0 &&
+                        !suppressPersist && !restoring
                     ) {
                         player.currentMediaItemIndex to player.currentPosition
                     } else {
                         null
                     }
                 }
-                if (snapshot != null) {
+                if (snapshot != null && !suppressPersist && !restoring) {
                     runCatching { queueStore.savePosition(snapshot.first, snapshot.second) }
                 }
                 withContext(Dispatchers.Main) {
@@ -730,7 +731,7 @@ class PlaybackService : MediaLibraryService() {
             }
             withContext(Dispatchers.Main) {
                         sleepEndsAtElapsedMs = 0L
-                if (::player.isInitialized && player.isPlaying) {
+                if (::player.isInitialized && player.playWhenReady) {
                     player.pause()
                 }
                 // Restore full volume for the next play press; the
@@ -762,7 +763,7 @@ class PlaybackService : MediaLibraryService() {
         if (!::player.isInitialized) return
         if (!cachedPrefs.pauseOnHeadphoneUnplug) return
         val now = SystemClock.elapsedRealtime()
-        if (player.isPlaying) {
+        if (player.playWhenReady) {
             pausedByUnplugAtMs = now
             runCatching { player.pause() }
         } else if (player.mediaItemCount > 0 &&
@@ -789,7 +790,7 @@ class PlaybackService : MediaLibraryService() {
             pausedByUnplugAtMs = 0L
             return
         }
-        if (!player.isPlaying && player.mediaItemCount > 0) {
+        if (!player.playWhenReady && player.mediaItemCount > 0) {
             pausedByUnplugAtMs = 0L
             runCatching { player.play() }
         }
@@ -1055,11 +1056,13 @@ class PlaybackService : MediaLibraryService() {
                     pendingIndexOffset = 0
                     var startSong: Song? = null
                     var startUri: String? = null
+                    var startPos = -1
                     for (i in startIndex..saved.songs.lastIndex) {
                         val uri = resolve(saved.songs[i])
                         if (uri != null) {
                             startSong = saved.songs[i]
                             startUri = uri
+                            startPos = i
                             break
                         }
                     }
@@ -1077,9 +1080,7 @@ class PlaybackService : MediaLibraryService() {
                                 player.repeatMode = saved.repeatMode
                                 player.setMediaItem(
                                     first.toPlayableMediaItem(startUri),
-                                    if (first.id ==
-                                        saved.songs.getOrNull(saved.index)?.id
-                                    ) {
+                                    if (startPos == saved.index) {
                                         saved.positionMs
                                     } else {
                                         0L
@@ -1095,7 +1096,6 @@ class PlaybackService : MediaLibraryService() {
                                 }
                             }
                         }
-                        val startPos = saved.songs.indexOf(first)
                         for (song in saved.songs.drop(startPos + 1)) {
                             if (generation != queueGeneration) break
                             val uri = resolve(song) ?: continue
@@ -1332,7 +1332,11 @@ class PlaybackService : MediaLibraryService() {
                         }
                         if (!restoring && idle) stopSelf()
                     }
-                } else if (player.isPlaying) {
+                } else if (player.playWhenReady) {
+                    // Explicit pause: never resurrect via plug-resume
+                    // or a pending restore-play.
+                    pausedByUnplugAtMs = 0L
+                    pendingPlay = false
                     player.pause()
                     persistQueue()
                 } else {
@@ -1450,7 +1454,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!::player.isInitialized || !player.isPlaying) {
+        // Buffering (playWhenReady, not yet isPlaying) and an
+        // in-flight restore must survive task removal.
+        if (!::player.isInitialized ||
+            (!player.playWhenReady && !restoring && !pendingPlay)
+        ) {
             stopSelf()
         }
     }
@@ -1681,7 +1689,10 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 lastPauseAtMs = SystemClock.elapsedRealtime()
             }
-            PlayerState.setPlaying(isPlaying)
+            PlayerState.setPlaying(
+                player.playWhenReady &&
+                    player.playbackState != Player.STATE_ENDED,
+            )
             refreshWidget()
             syncFloatingVisualizer()
             syncFloatingMiniPlayer()
@@ -1689,7 +1700,24 @@ class PlaybackService : MediaLibraryService() {
             if (!isPlaying) persistQueue()
         }
 
+        override fun onPlayWhenReadyChanged(
+            playWhenReady: Boolean,
+            reason: Int,
+        ) {
+            PlayerState.setPlaying(
+                playWhenReady &&
+                    player.playbackState != Player.STATE_ENDED,
+            )
+            refreshWidget()
+            syncFloatingVisualizer()
+            syncFloatingMiniPlayer()
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
+            PlayerState.setPlaying(
+                player.playWhenReady &&
+                    playbackState != Player.STATE_ENDED,
+            )
             if (playbackState == Player.STATE_ENDED) {
                 finalizeStatsEvent()
                 maybeExtendQueueWithAutoplay()
@@ -1734,7 +1762,7 @@ class PlaybackService : MediaLibraryService() {
                 title = metadata?.title?.toString(),
                 artist = metadata?.artist?.toString(),
                 artworkUrl = metadata?.artworkUri?.toString(),
-                isPlaying = player.isPlaying,
+                isPlaying = player.playWhenReady,
                 songId = mediaItem?.mediaId?.takeIf { it.isNotEmpty() },
             )
             refreshWidget()
@@ -1826,7 +1854,9 @@ class PlaybackService : MediaLibraryService() {
                     )
                     player.seekTo(index, position)
                     player.prepare()
-                    if (wasPlayWhenReady) player.play()
+                    if (wasPlayWhenReady && player.playWhenReady) {
+                        player.play()
+                    }
                 }
             }
         }
@@ -1846,7 +1876,7 @@ class PlaybackService : MediaLibraryService() {
             val prefs = runCatching { Settings(this@PlaybackService).current() }.getOrNull()
             // Player state read on the main thread only (see restore).
             val playing = withContext(Dispatchers.Main) {
-                ::player.isInitialized && player.isPlaying
+                ::player.isInitialized && player.playWhenReady
             }
             val enabled = prefs != null && prefs.visualizerEnabled &&
                 prefs.floatingVisualizer &&
@@ -1868,7 +1898,7 @@ class PlaybackService : MediaLibraryService() {
                     floatingStopJob = scope.launch {
                         delay(600)
                         val stillPlaying = withContext(Dispatchers.Main) {
-                            ::player.isInitialized && player.isPlaying
+                            ::player.isInitialized && player.playWhenReady
                         }
                         if (!stillPlaying && floatingRunning) {
                             floatingRunning = false

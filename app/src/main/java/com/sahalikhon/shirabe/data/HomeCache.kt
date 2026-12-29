@@ -35,6 +35,7 @@ class HomeCache(private val context: Context) {
 
     private val key = stringPreferencesKey("home_shelves_json")
     private val savedAtKey = longPreferencesKey("home_shelves_saved_at")
+    private val regionKey = stringPreferencesKey("home_shelves_region")
 
     /** When the cached shelves were saved (0 = never / legacy cache). */
     suspend fun savedAtMs(): Long = runCatching {
@@ -46,8 +47,14 @@ class HomeCache(private val context: Context) {
         runCatching { context.homeDataStore.edit { it.clear() } }
     }
 
-    suspend fun load(): List<Shelf> = runCatching {
-        val text = context.homeDataStore.data.first()[key] ?: return emptyList()
+    suspend fun load(
+        region: String = Region.current(),
+    ): List<Shelf> = runCatching {
+        val prefs = context.homeDataStore.data.first()
+        // Shelves are region-curated: a cache saved for another
+        // region (or a legacy untagged cache) must not render.
+        if (prefs[regionKey] != region) return emptyList()
+        val text = prefs[key] ?: return emptyList()
         val root = Json.parseToJsonElement(text) as? JsonArray ?: return emptyList()
         root.mapNotNull { el ->
             val obj = el as? JsonObject ?: return@mapNotNull null
@@ -63,7 +70,10 @@ class HomeCache(private val context: Context) {
         emptyList()
     }
 
-    suspend fun save(shelves: List<Shelf>) {
+    suspend fun save(
+        shelves: List<Shelf>,
+        region: String = Region.current(),
+    ) {
         if (shelves.isEmpty()) return
         runCatching {
             val json = buildJsonArray {
@@ -122,6 +132,7 @@ class HomeCache(private val context: Context) {
             context.homeDataStore.edit {
                 it[key] = json
                 it[savedAtKey] = System.currentTimeMillis()
+                it[regionKey] = region
             }
         }
     }

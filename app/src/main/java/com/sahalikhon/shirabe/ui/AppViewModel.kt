@@ -317,6 +317,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _suggestions.value = emptyList()
         searchJob?.cancel()
         val generation = ++searchGeneration
+        _searchResults.value = SearchResults()
+        _searchError.value = null
         _searchedQuery.value = query.trim()
         searchJob = viewModelScope.launch {
             _searchLoading.value = true
@@ -758,8 +760,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val playerListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(
+            playWhenReady: Boolean,
+            reason: Int,
+        ) {
+            _isPlaying.value = playWhenReady &&
+                controller?.playbackState != Player.STATE_ENDED
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            _isPlaying.value = isPlaying
+            _isPlaying.value = (controller?.playWhenReady ?: isPlaying) &&
+                controller?.playbackState != Player.STATE_ENDED
             // Pause (user, sleep timer, headphone unplug, track end):
             // persist the resume position right away.
             if (!isPlaying) saveResumePosition(onlyWhenReady = true)
@@ -902,6 +913,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             lastRegionOverride = it.regionOverride
             if (lastRegion != null && lastRegion != it.regionOverride) {
                 loadHome(force = true)
+            } else if (lastRegion == null &&
+                it.regionOverride.isNotBlank()
+            ) {
+                // First prefs emission: init's loadHome may already
+                // have run with the auto region before the saved
+                // override landed; reload with the override.
+                loadHome(force = true)
             }
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())
@@ -1013,18 +1031,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _positionMs.value = c.currentPosition.coerceAtLeast(0)
                     val d = c.duration
                     _durationMs.value = if (d > 0) d else 0L
-                    _isPlaying.value = c.isPlaying
+                    _isPlaying.value = c.playWhenReady &&
+                        c.playbackState != Player.STATE_ENDED
                 }
+                val actuallyPlaying = controller?.isPlaying == true
                 // Resume position: persist every ~10 s while playing,
                 // so process death loses at most a few seconds.
-                if (++ticks % 20 == 0 && _isPlaying.value) {
+                if (++ticks % 20 == 0 && actuallyPlaying) {
                     saveResumePosition()
                 }
                 // A-B repeat: jump back to A once B is reached.
                 val abA = _abStartMs.value
                 val abB = _abEndMs.value
                 if (abA != null && abB != null && abB > abA &&
-                    _isPlaying.value && _positionMs.value >= abB
+                    actuallyPlaying && _positionMs.value >= abB
                 ) {
                     seekTo(abA)
                 }
@@ -1033,7 +1053,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // tracks over 30 seconds only). Seeking does not
                 // count — only time actually played.
                 val scrobbleSong = _currentSong.value
-                if (_isPlaying.value && scrobbleSong != null &&
+                if (actuallyPlaying && scrobbleSong != null &&
                     scrobbleSong.id == scrobbleSongId &&
                     !scrobbledThisPlay
                 ) {
@@ -1110,7 +1130,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun syncFromPlayer() {
         val c = controller ?: return
         runCatching {
-            _isPlaying.value = c.isPlaying
+            _isPlaying.value = c.playWhenReady &&
+                c.playbackState != Player.STATE_ENDED
             _shuffle.value = c.shuffleModeEnabled
             _repeatMode.value = c.repeatMode
             _queueIndex.value = c.currentMediaItemIndex
@@ -1373,7 +1394,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePlay() {
         val c = controller ?: return
         runCatching {
-            if (c.isPlaying) {
+            if (c.playWhenReady) {
                 saveResumePosition()
                 c.pause()
             } else {
@@ -1722,12 +1743,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val index = c.currentMediaItemIndex
             val position = c.currentPosition
-            val wasPlaying = c.isPlaying
+            val wasPlaying = c.playWhenReady
             runCatching {
                 c.replaceMediaItem(index, mediaItem(song, uri))
                 c.seekTo(index, position)
                 c.prepare()
-                if (wasPlaying) c.play()
+                if (wasPlaying && c.playWhenReady) c.play()
             }.onFailureNotCancelled { showMessage("Video switch failed: ${it.message}") }
             _videoMode.value = target
             _loading.value = false
