@@ -25,6 +25,7 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -1799,13 +1800,13 @@ class PlaybackService : MediaLibraryService() {
                         }
                         else -> return@runCatching LibraryResult
                             .ofError<ImmutableList<MediaItem>>(
-                                LibraryResult.RESULT_ERROR_BAD_VALUE,
+                                SessionError.ERROR_BAD_VALUE,
                             )
                     }
                     LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
                 }.getOrElse {
                     LibraryResult.ofError<ImmutableList<MediaItem>>(
-                        LibraryResult.RESULT_ERROR_UNKNOWN,
+                        SessionError.ERROR_UNKNOWN,
                     )
                 }
                 future.set(result)

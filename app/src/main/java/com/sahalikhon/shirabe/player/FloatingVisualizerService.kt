@@ -240,7 +240,7 @@ class FloatingVisualizerService : Service() {
         }
 
         private fun drawBars(canvas: Canvas) {
-            super.onDraw(canvas)
+            // View.onDraw is a no-op; bars are drawn directly below.
             val levels = VisualizerBus.levels.value
             if (levels.isEmpty() || width == 0 || height == 0) return
 

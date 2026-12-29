@@ -217,7 +217,7 @@ fun AdaptiveContent(
     maxContentWidth: Dp = 840.dp,
     content: @Composable () -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .widthIn(max = maxContentWidth)

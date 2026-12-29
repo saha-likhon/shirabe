@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,7 +111,7 @@ import kotlinx.coroutines.delay
  * visualizer when not in video mode. Video toggle, download, EQ and
  * the sleep timer stay reachable from the top bar / overflow menu.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
     val song by vm.currentSong.collectAsState()
