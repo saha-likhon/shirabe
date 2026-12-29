@@ -50,6 +50,13 @@ import kotlinx.coroutines.launch
  */
 class FloatingVisualizerService : Service() {
 
+    private data class FloatingInputs(
+        val prefs: Settings.Prefs,
+        val foreground: Boolean,
+        val playing: Boolean,
+        val lockVisible: Boolean,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private var windowManager: WindowManager? = null
@@ -76,9 +83,10 @@ class FloatingVisualizerService : Service() {
                     Settings(applicationContext).prefs,
                     AppForeground.flow,
                     PlayerState.isPlaying,
-                ) { prefs, foreground, playing ->
-                    Triple(prefs, foreground, playing)
-                }.collect { (prefs, foreground, playing) ->
+                    AppForeground.lockScreenFlow,
+                ) { prefs, foreground, playing, lockVisible ->
+                    FloatingInputs(prefs, foreground, playing, lockVisible)
+                }.collect { (prefs, foreground, playing, lockVisible) ->
                     if (destroyed) return@collect
                     if (!prefs.floatingVisualizer ||
                         !prefs.visualizerEnabled
@@ -101,6 +109,7 @@ class FloatingVisualizerService : Service() {
                         appForeground = foreground,
                         hasContent = true,
                         canDrawOverlays = true,
+                        lockScreenVisible = lockVisible,
                     )
                     if (!show) {
                         detachOverlay()
@@ -294,8 +303,14 @@ class FloatingVisualizerService : Service() {
             }
             lastFrameNanos = frameNanos
             val speedPct = prefs.visualizerSpeedPct.coerceIn(50, 200)
-            hueShift = (hueShift +
-                dtMs * 360f / (12000f * 100f / speedPct)) % 360f
+            // Static colour never reads hueShift: don't advance it
+            // (battery) unless Auto RGB is actually showing.
+            if (prefs.visualizerColorMode ==
+                VisualizerColorMode.AUTO_RGB
+            ) {
+                hueShift = (hueShift +
+                    dtMs * 360f / (12000f * 100f / speedPct)) % 360f
+            }
             // Pause fade: ~320 ms in/out, frame-time based.
             val fadeRate = dtMs / 320f
             fadeAlpha = if (playing) {

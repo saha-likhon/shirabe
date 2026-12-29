@@ -96,6 +96,10 @@ class HomeCache(private val context: Context) {
                                             put("artist", album.artist)
                                             album.year?.let { put("year", it) }
                                             album.artworkUrl?.let { put("artworkUrl", it) }
+                                            // Chart/playlist browse token:
+                                            // without it a cached chart
+                                            // card opens with no tracks.
+                                            album.params?.let { put("params", it) }
                                         },
                                     )
                                 }
@@ -144,6 +148,7 @@ class HomeCache(private val context: Context) {
             artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "",
             year = obj["year"]?.jsonPrimitive?.contentOrNull,
             artworkUrl = httpsOnlyUrl(obj["artworkUrl"]?.jsonPrimitive?.contentOrNull),
+            params = obj["params"]?.jsonPrimitive?.contentOrNull,
         )
     }
 

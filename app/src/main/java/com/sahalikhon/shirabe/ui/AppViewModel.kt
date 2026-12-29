@@ -380,7 +380,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val generation = ++albumGeneration
         albumJob = viewModelScope.launch {
             _albumLoading.value = true
-            val result = runCatching { innerTube.album(id, params) }
+            val result = runCatching {
+                innerTube.album(id, params, fallbackTitle = title)
+            }
             if (generation != albumGeneration || !isActive) return@launch
             result
                 .onSuccess { _albumPage.value = it }
@@ -880,6 +882,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Baseline for region-change detection: first prefs emission
+    // only records it, later changes reload Home shelves.
+    private var lastRegionOverride: String? = null
+
     init {
         collectSafely(settings.prefs) {
             val previous = _prefs.value
@@ -889,6 +895,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             com.sahalikhon.shirabe.data.Region.override =
                 it.regionOverride
             _prefsLoaded.value = true
+            // Region/country change reloads Home shelves at once
+            // (curated queries + InnerTube locale follow it);
+            // the first emission is just the baseline.
+            val lastRegion = lastRegionOverride
+            lastRegionOverride = it.regionOverride
+            if (lastRegion != null && lastRegion != it.regionOverride) {
+                loadHome(force = true)
+            }
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())
             }
