@@ -1,3 +1,7 @@
+// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
+// file-wide instead of propagating the marker to every caller.
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.sahalikhon.shirabe.player
 
 import android.content.BroadcastReceiver
@@ -88,7 +92,12 @@ class LockScreenActivity : ComponentActivity() {
             )
         }
         runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
             receiverRegistered = true
         }
 

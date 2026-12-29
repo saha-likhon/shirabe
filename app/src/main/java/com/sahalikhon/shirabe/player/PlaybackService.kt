@@ -1449,7 +1449,12 @@ class PlaybackService : MediaLibraryService() {
     private fun registerScreenReceiverOnce() {
         if (screenReceiverRegistered) return
         runCatching {
-            registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
             screenReceiverRegistered = true
         }
     }

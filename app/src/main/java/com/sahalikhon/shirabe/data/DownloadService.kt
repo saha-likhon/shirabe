@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -58,8 +60,22 @@ class DownloadService : Service() {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
-                    val manager = getSystemService(NotificationManager::class.java)
-                    manager?.notify(NOTIFICATION_ID, buildNotification(active))
+                    // POST_NOTIFICATIONS is a runtime permission on
+                    // Android 13+; the foreground-service notification
+                    // itself is exempt, this progress update is not.
+                    if (Build.VERSION.SDK_INT < 33 ||
+                        ContextCompat.checkSelfPermission(
+                            this@DownloadService,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        val manager =
+                            getSystemService(NotificationManager::class.java)
+                        manager?.notify(
+                            NOTIFICATION_ID,
+                            buildNotification(active),
+                        )
+                    }
                 }
             }
         }

@@ -111,7 +111,11 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- Legacy browse action Android Auto hosts query for -->
+                <action android:name="android.media.browse.MediaBrowserService" />
                 <action android:name="android.media.session.MediaButtonReceiver" />
+                <!-- Android Auto / Assistant voice search ("play X on Shirabe") -->
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
             </intent-filter>
         </service>
 

@@ -1,6 +1,7 @@
 package com.sahalikhon.shirabe.features
 
 import android.content.Context
+import androidx.annotation.ChecksSdkIntAtLeast
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 // ---------------------------------------------------------------------
 
 /** True only where Material You dynamic color exists (Android 12+). */
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
 fun isDynamicColorAvailable(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 

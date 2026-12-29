@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.features
 
+import android.annotation.SuppressLint
+
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
@@ -82,6 +84,7 @@ data class DeviceSongInfo(
  * [DeviceMusic.hasPermission] first; returns empty without it.
  * SAF-folder songs are not included (MediaStore may not know them).
  */
+@SuppressLint("MissingPermission") // checked via DeviceMusic.hasPermission above the query
 suspend fun queryDeviceSongInfo(context: Context): List<DeviceSongInfo> =
     withContext(Dispatchers.IO) {
         if (!DeviceMusic.hasPermission(context)) return@withContext emptyList()
