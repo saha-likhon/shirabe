@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.FontChoice
 
 /**
  * Figma redesign typography: Plus Jakarta Sans for headlines,
@@ -102,3 +103,45 @@ val ShirabeTypography = Typography(
         fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.2.sp,
     ),
 )
+
+/**
+ * Font family for a [FontChoice], for previews. Bundled families
+ * (Jakarta, Inter, Hind Siliguri) ship with the app; System, Serif
+ * and Monospace are the platform families, so nothing downloads.
+ */
+fun fontFamilyFor(choice: FontChoice): FontFamily = when (choice) {
+    FontChoice.DEFAULT, FontChoice.JAKARTA -> Jakarta
+    FontChoice.INTER -> Inter
+    FontChoice.HIND_SILIGURI -> HindSiliguri
+    FontChoice.SYSTEM -> FontFamily.Default
+    FontChoice.SERIF -> FontFamily.Serif
+    FontChoice.MONO -> FontFamily.Monospace
+}
+
+/**
+ * Typography for the user's font choice. DEFAULT keeps the identity
+ * pairing (Jakarta headlines, Inter body); every other choice
+ * applies one family app-wide at the same sizes and weights.
+ */
+fun shirabeTypography(choice: FontChoice): Typography {
+    if (choice == FontChoice.DEFAULT) return ShirabeTypography
+    val family = fontFamilyFor(choice)
+    val base = ShirabeTypography
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family),
+    )
+}

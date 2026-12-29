@@ -8,9 +8,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -238,6 +247,7 @@ private fun ColorScheme.asAmoled(
 @Composable
 fun ShirabeTheme(
     prefs: Settings.Prefs,
+    coverColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -296,6 +306,27 @@ fun ShirabeTheme(
         }
     }
 
+    // Cover-colour theming (opt-in, default off): the current
+    // artwork's dominant colour drives the accent and lightly
+    // tints the surfaces. Animated between songs; turning the
+    // toggle off (coverColor = null) restores the theme pack.
+    var lastCover by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(coverColor) {
+        if (coverColor != null) lastCover = coverColor
+    }
+    val animatedCover by animateColorAsState(
+        targetValue = lastCover ?: Color.Transparent,
+        animationSpec = tween(600),
+        label = "coverColor",
+    )
+    if (coverColor != null && lastCover != null) {
+        scheme = scheme.withCoverColor(
+            animatedCover,
+            dark = dark,
+            amoled = prefs.themeMode == ThemeMode.AMOLED,
+        )
+    }
+
     // System bars follow the theme: without this the nav bar stayed
     // light (dark icons on light scrim) in Dark/AMOLED. Edge-to-edge is
     // on, so appearance flags decide icon colour; bar colours are set
@@ -317,7 +348,7 @@ fun ShirabeTheme(
     }
     MaterialTheme(
         colorScheme = scheme,
-        typography = ShirabeTypography,
+        typography = shirabeTypography(prefs.fontChoice),
         // Material 3 Expressive shape tokens (identity radii kept,
         // extra-large a touch rounder); see ShirabeExpressive.
         shapes = ShirabeExpressive.shapes,
@@ -338,5 +369,59 @@ fun ShirabeTheme(
             dynamicColor = dynamicColor,
         ),
         content = content,
+    )
+}
+
+/**
+ * Recolour a scheme from cover art: the cover hue becomes the
+ * accent (saturation/value normalised so text stays readable on
+ * both light and dark), containers and surfaces take a light
+ * tint of it. AMOLED keeps its true-black background.
+ */
+private fun ColorScheme.withCoverColor(
+    cover: Color,
+    dark: Boolean,
+    amoled: Boolean,
+): ColorScheme {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(
+        android.graphics.Color.rgb(
+            (cover.red * 255).toInt().coerceIn(0, 255),
+            (cover.green * 255).toInt().coerceIn(0, 255),
+            (cover.blue * 255).toInt().coerceIn(0, 255),
+        ),
+        hsv,
+    )
+    val accent = Color.hsv(
+        hue = hsv[0],
+        saturation = hsv[1].coerceIn(0.35f, 0.85f),
+        value = if (dark) 0.88f else 0.52f,
+    )
+    val onAccent = if (accent.luminance() > 0.45f) {
+        Color(0xFF171F0B)
+    } else {
+        Color.White
+    }
+    return copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = lerp(surfaceContainerHigh, accent, 0.38f),
+        onPrimaryContainer = onSurface,
+        surfaceTint = accent,
+        background = if (amoled) {
+            Color.Black
+        } else {
+            lerp(background, accent, if (dark) 0.10f else 0.06f)
+        },
+        surface = lerp(surface, accent, if (dark) 0.14f else 0.08f),
+        surfaceContainer = lerp(
+            surfaceContainer, accent, if (dark) 0.12f else 0.07f,
+        ),
+        surfaceContainerHigh = lerp(
+            surfaceContainerHigh, accent, if (dark) 0.16f else 0.10f,
+        ),
+        surfaceContainerLow = lerp(
+            surfaceContainerLow, accent, if (dark) 0.10f else 0.05f,
+        ),
     )
 }

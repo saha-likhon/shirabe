@@ -261,6 +261,11 @@ fun LyricsScreen(vm: AppViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 24.dp),
+                    contentPadding = androidx.compose.foundation.layout
+                        .PaddingValues(
+                            bottom = com.sahalikhon.shirabe.features
+                                .LocalBottomChromeInset.current,
+                        ),
                 ) {
                     item { Spacer(Modifier.height(24.dp)) }
                     itemsIndexed(

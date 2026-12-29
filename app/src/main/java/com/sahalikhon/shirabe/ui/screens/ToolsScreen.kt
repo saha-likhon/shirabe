@@ -91,6 +91,7 @@ import com.sahalikhon.shirabe.features.FolderBrowseList
 import com.sahalikhon.shirabe.features.LinkDownloads
 import com.sahalikhon.shirabe.features.LocalMetadata
 import com.sahalikhon.shirabe.features.LocalMetadataEditor
+import com.sahalikhon.shirabe.features.LocalBottomChromeInset
 import com.sahalikhon.shirabe.features.LyricsProviderPrioritySection
 import com.sahalikhon.shirabe.features.M3u8
 import com.sahalikhon.shirabe.features.MetadataEditDialog
@@ -441,15 +442,16 @@ fun ToolsScreen(vm: AppViewModel) {
                 ScrollState(0)
             }
         }
+        // Always scrollable: the hub now carries the look-and-feel
+        // card too, and the bottom inset keeps the last card clear
+        // of the floating mini-player/nav glass.
         Column(
-            if (page == "hub" && busyLabel == null && status == null) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(pageScroll)
-                    .padding(bottom = 32.dp)
-            },
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(pageScroll)
+                .padding(
+                    bottom = 32.dp + LocalBottomChromeInset.current,
+                ),
         ) {
             if (page == "hub") {
                 AtelierHero(
@@ -547,6 +549,45 @@ fun ToolsScreen(vm: AppViewModel) {
                             name,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            ToolsSectionTitle("Look and feel")
+            Card(
+                onClick = { vm.go(Screen.Settings) },
+                shape = RoundedCornerShape(
+                    topStart = 20.dp, topEnd = 8.dp,
+                    bottomEnd = 20.dp, bottomStart = 8.dp,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Glass, cover colour and fonts",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Frosted glass blur, cover-colour theming " +
+                                "and font choice live in " +
+                                "Settings > Appearance. Search " +
+                                "settings to jump straight there.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
                         )
                     }
                 }

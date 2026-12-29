@@ -377,6 +377,9 @@ object ShirabeBackup {
         put("floatingVisualizer", p.floatingVisualizer)
         put("lockScreenPlayer", p.lockScreenPlayer)
         put("liquidGlass", p.liquidGlass)
+        put("frostedGlass", p.frostedGlass)
+        put("coverColorTheme", p.coverColorTheme)
+        put("fontChoice", p.fontChoice.name)
         put("autoUpdateCheck", p.autoUpdateCheck)
         put("librarySource", p.librarySource.name)
         put("selectedFoldersOnly", p.selectedFoldersOnly)
@@ -615,6 +618,13 @@ object ShirabeBackup {
         bool("floatingVisualizer")?.let { settings.setFloatingVisualizer(it) }
         bool("lockScreenPlayer")?.let { settings.setLockScreenPlayer(it) }
         bool("liquidGlass")?.let { settings.setLiquidGlass(it) }
+        bool("frostedGlass")?.let { settings.setFrostedGlass(it) }
+        bool("coverColorTheme")?.let { settings.setCoverColorTheme(it) }
+        string("fontChoice")?.let {
+            runCatching {
+                com.sahalikhon.shirabe.data.FontChoice.valueOf(it)
+            }.getOrNull()?.let { value -> settings.setFontChoice(value) }
+        }
         bool("autoUpdateCheck")?.let { settings.setAutoUpdateCheck(it) }
         string("librarySource")?.let {
             runCatching { LibrarySource.valueOf(it) }.getOrNull()

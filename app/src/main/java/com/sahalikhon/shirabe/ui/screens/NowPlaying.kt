@@ -39,8 +39,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OndemandVideo
@@ -97,6 +95,7 @@ import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.PlayerDesign
 import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.features.AnimatedLikeButton
 import com.sahalikhon.shirabe.features.PlayingIndicator
 import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.features.WaveformSeekBar
@@ -825,14 +824,11 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        IconButton(onClick = { vm.toggleLikeCurrent() }) {
-                            Icon(
-                                if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = if (liked) "Unlike" else "Like",
-                                tint = if (liked) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        AnimatedLikeButton(
+                            liked = liked,
+                            onClick = { vm.toggleLikeCurrent() },
+                            burstKey = current.id,
+                        )
                     }
                 }
             }

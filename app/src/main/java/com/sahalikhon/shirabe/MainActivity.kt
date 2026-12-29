@@ -19,6 +19,7 @@ import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.Song
+import com.sahalikhon.shirabe.features.rememberCoverColor
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.screens.ShirabeRoot
 import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
@@ -62,7 +63,14 @@ open class MainActivity : ComponentActivity() {
             val themePrefs = if (prefsLoaded) prefs else initialPrefs ?: prefs
             // English-only (Bengali removed 2026-12-27): no locale wrapper,
             // so LocalContext remains this Activity for launcher-result walks.
-            ShirabeTheme(prefs = themePrefs) {
+            // Cover-colour theming: only extracted while the
+            // opt-in toggle is on, so the default theme is free.
+            val currentSong by vm.currentSong.collectAsState()
+            val coverColor = rememberCoverColor(
+                artworkUrl = currentSong?.artworkUrl,
+                enabled = themePrefs.coverColorTheme,
+            )
+            ShirabeTheme(prefs = themePrefs, coverColor = coverColor) {
                 ShirabeRoot(vm)
             }
         }

@@ -81,7 +81,7 @@
     <string name="pitch_label">Pitch</string>
     <string name="reverse">Reverse</string>
     <string name="settings_subtitle">Theme, visualizer and display options</string>
-    <string name="appearance_sub">Light/Dark/AMOLED, Liquid Glass</string>
+    <string name="appearance_sub">Theme, Liquid Glass, cover colour, fonts</string>
     <string name="visualizer_sub">Style, colour and sensitivity</string>
     <string name="lock_screen">Lock screen</string>
     <string name="lock_screen_sub">Lock-screen visualizer</string>
@@ -94,7 +94,7 @@
     <string name="cancel">Cancel</string>
     <string name="amoled_desc">AMOLED is true black for OLED screens.</string>
     <string name="liquid_glass">Liquid Glass</string>
-    <string name="liquid_glass_desc">Translucent mini-player and navigation bar.</string>
+    <string name="liquid_glass_desc">Frosted-glass mini-player and navigation bar over your music.</string>
     <string name="lock_screen_player">Lock screen player</string>
     <string name="lock_screen_player_desc">Show the player with artwork, controls and seek bar over the lock screen while music plays.</string>
     <string name="visualizer_preview">Preview — actual height %1$d dp (%2$d%%)</string>
