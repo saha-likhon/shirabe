@@ -1,6 +1,7 @@
 package com.sahalikhon.shirabe.player
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -213,6 +214,10 @@ object CarUsb {
      * [trackSampleRate] prefers a bit-perfect profile matching the
      * current track when the phone offers several.
      */
+    // App-internal Media3 unstable API use (ExoPlayer.setPreferredAudioDevice);
+    // opt-in declared below, lint detector does not accept it.
+    @SuppressLint("UnsafeOptInUsageError")
+    @OptIn(androidx.media3.common.util.UnstableApi::class)
     fun applyUsbExact(
         context: Context,
         player: ExoPlayer,
