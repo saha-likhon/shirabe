@@ -1365,8 +1365,6 @@ fun HomeScreen(vm: AppViewModel) {
 
 @Composable
 fun SearchScreen(vm: AppViewModel) {
-    val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
-    val ctx0 = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val results by vm.searchResults.collectAsState()
@@ -1563,8 +1561,8 @@ fun LibraryScreen(vm: AppViewModel) {
     val folderMode = prefs.musicSourceChoice == MusicSourceChoice.FOLDER &&
         prefs.onboardingFolderUri.isNotBlank()
     val likedIds by vm.likedIds.collectAsState()
-    val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
     val ctx0 = LocalContext.current
+    val libPrefs = remember { ctx0.getSharedPreferences("library_ui", android.content.Context.MODE_PRIVATE) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) } // 0 All, 1 Favorites, 2 Recent
     var source by rememberSaveable { mutableIntStateOf(libPrefs.getInt("source", 2)) } // 0 Library, 1 Device, 2 All Songs
