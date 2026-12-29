@@ -146,8 +146,8 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
         // While a hand is on the record it says where the song would be.
         val h = hand.value; AnimatedVisibility(h != null, Modifier.align(Alignment.TopCenter).padding(top = side * 0.12f), enter = fadeIn() + scaleIn(Springs.settle, 0.8f), exit = fadeOut()) { var last by remember { mutableFloatStateOf(0f) }; if (h != null) last = h; Box(Modifier.clip(CircleShape).background(Color.Black.copy(0.72f)).padding(horizontal = 16.dp, vertical = 8.dp)) { Rolling(time(last.toLong()), Type.head, Color.White) } } } } }
 
-private val fromFilm = Regex("""(?i)\s*[\[(]\s*from\s+["“'‘]?(.+?)["”'’]?\s*[\])]""")
-private val soundtrack = Regex("""(?i)\s*[-–:(\[]\s*(?:original\s+)?(?:motion picture|film|movie)\s+soundtrack[\])]?\s*$""")
+private val fromFilm = Regex("""(?i)\s*(?:[\[(]\s*|[-–—]\s+)from\s+(?:(?:the\s+)?(?:film|movie)\s+)?["“'‘]?(.+?)["”'’]?\s*(?:[\])]|$)""")
+private val soundtrack = Regex("""(?i)\s*[-–—:(\[]\s*(?:original\s+)?(?:(?:motion\s+picture|film|movie)\s+)?(?:soundtrack|ost)\s*[\])]?\s*(?:[-–—]\s*(?:ep|single))?\s*$""")
 
 internal fun playerCredits(t: Track): Pair<String, String?> {
     if (t.live || t.source == Source.Archive) return t.title to null
@@ -159,15 +159,55 @@ internal fun playerCredits(t: Track): Pair<String, String?> {
     return title.ifBlank { t.title } to movie?.takeIf { it.isNotBlank() }
 }
 
+/** Search rows often carry richer credits than the same song on a Home shelf. */
+internal fun creditMatch(song: Track, rows: List<Track>): Track? {
+    fun key(s: String) = s.trim().lowercase().replace(Regex("""\s+"""), " ")
+    val title = key(playerCredits(song).first)
+    val artists = song.artists.map { key(it.name) }.filter { it.isNotEmpty() }
+    val candidates = rows.filter { row ->
+        playerCredits(row).second != null || row.album?.name?.let { it.isNotBlank() && !it.equals(row.title, true) } == true
+    }
+    return candidates.firstOrNull { it.id == song.id } ?: candidates.firstOrNull { other ->
+        title.isNotEmpty() && key(playerCredits(other).first) == title &&
+            other.artists.any { key(it.name) in artists } &&
+            (song.seconds <= 0 || other.seconds <= 0 || abs(song.seconds - other.seconds) <= 4)
+    }
+}
+
+@Composable
+private fun resolvedCredit(song: Track): Track? {
+    val name = song.album?.name
+    if (song.source != Source.YouTube || (!name.isNullOrBlank() && !name.equals(song.title, true)) || LocalStill.current) return null
+    val lookup = load("credits:${song.id}", 240) {
+        delay(450)
+        val rows = withTimeoutOrNull(5000) {
+            val r = YtMusic.search((song.title + " " + song.artists.firstOrNull()?.name.orEmpty()).trim(), SearchKind.Songs)
+            (listOfNotNull(r.top) + r.entries).filterIsInstance<Song>().map { it.track }
+        }.orEmpty()
+        java.util.Optional.ofNullable(creditMatch(song, rows))
+    }
+    return (lookup.state.value as? Load.Done)?.v?.orElse(null)
+}
+
+internal fun soundtrackCard(film: String, results: Results): Card? =
+    (listOfNotNull(results.top) + results.entries).filterIsInstance<Tile>().map { it.card }
+        .filter { it.kind == Kind.Album && it.id.isNotBlank() && it.title.replace(soundtrack, "").trim().equals(film, true) }
+        .maxByOrNull { if (soundtrack.containsMatchIn(it.title)) 1 else 0 }
+
 @Composable
 private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit) {
     val shape = CircleShape
+    val movie = kind == "Movie"
+    val glass = Brush.verticalGradient(listOf(Color.White.copy(if (movie) .25f else .14f), Color.White.copy(if (movie) .13f else .06f)))
     Row(Modifier.widthIn(max = if (big) 226.dp else 176.dp)
         .tap(shape, label = "Open $kind, $name", onClick = action)
-        .heightIn(min = 44.dp).padding(vertical = 4.dp).background(Color.White.copy(.10f), shape).border(1.dp, Color.White.copy(.14f), shape).padding(horizontal = 12.dp, vertical = 5.dp),
+        .heightIn(min = 48.dp).padding(vertical = 5.dp).background(glass, shape)
+        .border(1.dp, Color.White.copy(if (movie) .32f else .15f), shape).padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        T(name, Type.item.copy(fontWeight = FontWeight.Medium, fontSize = if (big) 17.sp else 15.sp),
-            Modifier.weight(1f, false), Color.White.copy(.84f))
+        if (movie) T("Movie", Type.small.copy(fontSize = 12.sp), Modifier.padding(end = 6.dp), Color.White.copy(.78f))
+        else if (kind == "Album") { Ic(Icons.Rounded.Album, 16.dp, Color.White.copy(.78f)); Spacer(Modifier.width(6.dp)) }
+        T(name, Type.item.copy(fontWeight = if (movie) FontWeight.SemiBold else FontWeight.Medium, fontSize = if (big) 17.sp else 15.sp),
+            Modifier.weight(1f, false), Color.White.copy(if (movie) 1f else .90f))
         Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 16.dp, Color.White.copy(.56f))
     }
 }
@@ -179,20 +219,42 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
         (fadeIn(tween(260, 80)) + slideInVertically(spring(0.85f, 300f)) { it / 4 }) togetherWith
             (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 5 }) using null
     }, label = "title") { x ->
-        val (title, film) = remember(x) { playerCredits(x) }
-        val album = x.album?.takeIf { it.name.isNotBlank() }
+        val detail = resolvedCredit(x)
+        val (title, originalFilm) = remember(x) { playerCredits(x) }
+        val film = originalFilm ?: detail?.let { playerCredits(it).second }
+        val album = detail?.album ?: x.album?.takeIf { it.name.isNotBlank() }
         val artists = remember(x) { x.artists.filter { it.name.isNotBlank() } }
+        val scope = rememberCoroutineScope()
+        var finding by remember(x.id) { mutableStateOf(false) }
+        fun search(query: String) {
+            nav.close()
+            nav.side = null
+            nav.ask = query
+            nav.spot = true
+        }
         fun collection(movie: Boolean) {
             val id = album?.id
-            if (album != null && !id.isNullOrBlank() && (!movie || album.name.equals(film, true) || (soundtrack.containsMatchIn(album.name) && album.name.contains(film.orEmpty(), true)))) {
+            if (album != null && !id.isNullOrBlank() && (!movie || album.name.replace(soundtrack, "").trim().equals(film, true))) {
                 val kind = if (x.source == Source.Archive) Kind.Concert else Kind.Album
                 nav.go(Page.Opened(Card(kind, if (x.source == Source.Server) "server:$id" else id, album.name, art = x.art)))
-            } else {
-                nav.close()
-                nav.side = null
-                nav.ask = if (movie) "$film movie songs" else album?.name.orEmpty() + " album " + artists.firstOrNull()?.name.orEmpty()
-                nav.spot = true
-            }
+            } else if (movie && film != null) {
+                if (finding) return
+                finding = true
+                scope.launch {
+                    try {
+                        val card = try {
+                            withTimeoutOrNull(5000) {
+                                withContext(Dispatchers.IO) {
+                                    soundtrackCard(film, YtMusic.search("$film soundtrack", SearchKind.Albums))
+                                }
+                            }
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                        if (nav.open && x.id == t.id) {
+                            if (card != null) nav.go(Page.Opened(card)) else search("$film movie songs")
+                        }
+                    } finally { finding = false }
+                }
+            } else search((album?.name ?: title) + " album " + artists.firstOrNull()?.name.orEmpty())
         }
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,13 +263,16 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier, like: Bool
                 if (like) Heart(x, 46.dp)
             }
             if (x.live) Names(x)
-            else if (artists.isNotEmpty() || film != null || album != null) key(x.id) {
+            else if (artists.isNotEmpty() || film != null || album != null || x.source == Source.YouTube) key(x.id) {
                 LazyRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
                     contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)) {
+                    if (film != null) item { Credit("Movie", if (finding) "Opening…" else film, big) { collection(true) } }
                     artists.firstOrNull()?.let { a -> item { Credit("Artist", a.name, big) { nav.artist(a) } } }
-                    if (film != null) item { Credit("Movie", film, big) { collection(true) } }
-                    if (album != null && !album.name.equals(film, true) && !album.name.equals(x.title, true) && (film == null || !fromFilm.containsMatchIn(album.name))) item {
+                    if (album != null && !album.name.replace(soundtrack, "").trim().equals(film, true) && !album.name.equals(x.title, true) && (film == null || !fromFilm.containsMatchIn(album.name))) item {
                         Credit(if (x.source == Source.Archive) "Concert" else "Album", album.name, big) { collection(false) }
+                    }
+                    if (film == null && x.source == Source.YouTube && (album == null || album.name.equals(x.title, true))) item {
+                        Credit("Album", "Find album", big) { collection(false) }
                     }
                     artists.drop(1).forEach { a -> item { Credit("Artist", a.name, big) { nav.artist(a) } } }
                 }

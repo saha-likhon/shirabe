@@ -22,7 +22,25 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
     val size: Long get() = dir.listFiles()?.sumOf { it.length() } ?: 0
     /** What is being heard or downloaded right now stays. */
     fun clear() { val kept = synchronized(open) { open.values.filter { !it.held }.forEach { it.close(); open.remove(it.key) }; open.keys.mapTo(HashSet()) { name(it) } }; dir.listFiles()?.forEach { if (it.name.removeSuffix(".part") !in kept) it.delete() } }
-    private fun trim() { val l = dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedBy { it.lastModified() } ?: return; var over = l.sumOf { it.length() } - limit(); for (f in l.dropLast(3)) { if (over <= 0) break; over -= f.length(); f.delete() } }
+    private fun trim() {
+        val files = dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedBy { it.lastModified() } ?: return
+        var over = files.sumOf { it.length() } - limit()
+        if (over <= 0) return
+        synchronized(open) {
+            val active = open.values.associateBy { name(it.key) }
+            for (f in files.dropLast(3)) {
+                if (over <= 0) break
+                val entry = active[f.name]
+                if (entry != null) {
+                    if (entry.held || !entry.complete) continue
+                    entry.close()
+                    open.remove(entry.key)
+                }
+                val bytes = f.length()
+                if (f.delete()) over -= bytes
+            }
+        }
+    }
 
     fun get(key: String, url: String, headers: Map<String, String> = emptyMap()): Entry = synchronized(open) {
         open.values.filter { it.idle }.sortedBy { it.touched }.dropLast(4).forEach { it.close(); open.remove(it.key) }
@@ -51,7 +69,16 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
 
         init {
             if (done.length() > 0) { length = done.length(); pieces = count(length); have.set(0, pieces); file = RandomAccessFile(done, "r"); job = Job().apply { complete() } }
-            else { file = RandomAccessFile(part, "rw").apply { setLength(0) }; job = scope.launch(Dispatchers.IO) { fetch() } }
+            else {
+                file = RandomAccessFile(part, "rw").apply { setLength(0) }
+                job = scope.launch(Dispatchers.IO) {
+                    try { fetch() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        synchronized(lock) { error = e as? IOException ?: IOException("Unable to cache this track", e); lock.notifyAll() }
+                    }
+                }
+            }
         }
         private fun count(l: Long) = ((l + PIECE - 1) / PIECE).toInt()
 
@@ -72,23 +99,43 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
             synchronized(lock) { if (!closed) { file?.close(); try { if (!part.renameTo(done)) { part.copyTo(done, true); part.delete() } } catch (e: IOException) { done.delete(); error = e }; file = RandomAccessFile(if (done.exists()) done else part, "r"); lock.notifyAll() } }
             trim()
         }
+        // Some servers cap ranges below PIECE. Only release a piece to readers
+        // once its last byte has arrived, even across several short responses.
+        private var partialEnd = 0L
         private suspend fun piece(i: Int, span: Int) = runInterruptible(Dispatchers.IO) {
-            val from = i.toLong() * PIECE
-            val req = Request.Builder().url(url).header("User-Agent", Net.BROWSER).apply { headers.forEach { (k, v) -> header(k, v) } }.header("Range", "bytes=$from-${from + span.toLong() * PIECE - 1}").build()
+            val base = i.toLong() * PIECE
+            val from = if (partialEnd in base until base + PIECE) partialEnd else base
+            val req = Request.Builder().url(url).header("User-Agent", Net.BROWSER).apply { headers.forEach { (k, v) -> header(k, v) } }.header("Range", "bytes=$from-${base + span.toLong() * PIECE - 1}").build()
             Net.media.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) throw HttpError(r.code, url)
                 val whole = r.code == 200
-                if (length < 0) synchronized(lock) {
-                    length = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: r.body.contentLength()
-                    if (length <= 0) throw IOException("The song's size is unknown")
-                    pieces = count(length)
+                val range = r.header("Content-Range").orEmpty().substringAfter("bytes ", "")
+                val total = if (whole) r.body.contentLength() else range.substringAfter('/').toLongOrNull() ?: -1L
+                if (total <= 0 || total > Int.MAX_VALUE.toLong() * PIECE) throw IOException("Invalid song size")
+                val last = if (whole) total - 1 else range.substringAfter('-').substringBefore('/').toLongOrNull() ?: -1L
+                if (!whole && (r.code != 206 || range.substringBefore('-').toLongOrNull() != from || last !in from until total))
+                    throw IOException("Unexpected audio range")
+                synchronized(lock) {
+                    if (length >= 0 && length != total) throw IOException("The song size changed during transfer")
+                    pieces = count(total)
+                    length = total
+                    lock.notifyAll()
                 }
-                val input = r.body.byteStream(); val buf = ByteArray(PIECE); var at = if (whole) 0 else i; val end = if (whole) pieces else minOf(pieces, i + span)
-                while (at < end) {
-                    val need = minOf(PIECE.toLong(), length - at.toLong() * PIECE).toInt(); var n = 0
+                val input = r.body.byteStream(); val buf = ByteArray(PIECE)
+                var offset = if (whole) 0L else from
+                while (offset <= last) {
+                    val at = (offset / PIECE).toInt()
+                    val pieceEnd = minOf(total, (at + 1L) * PIECE)
+                    val need = (minOf(pieceEnd, last + 1) - offset).toInt(); var n = 0
                     while (n < need) { val k = input.read(buf, n, need - n); if (k < 0) throw IOException("The line dropped"); n += k }
-                    synchronized(lock) { if (closed) return@runInterruptible; file!!.seek(at.toLong() * PIECE); file!!.write(buf, 0, need); have.set(at); lock.notifyAll() }
-                    at++
+                    synchronized(lock) {
+                        if (closed) return@runInterruptible
+                        file!!.seek(offset)
+                        file!!.write(buf, 0, need)
+                        offset += need
+                        partialEnd = offset
+                        if (offset == pieceEnd) { have.set(at); lock.notifyAll() }
+                    }
                     // The listener jumped somewhere else: go there first.
                     if (!whole && synchronized(lock) { want !in i..at + 4 && !have[want] }) return@runInterruptible
                 }
