@@ -289,9 +289,9 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
 @Composable
 internal fun Modifier.raisedCard(shape: Shape): Modifier {
     val p = paint
-    val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 4.dp else 8.dp
+    val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 6.dp else 9.dp
     return shadow(depth, shape, clip = false).clip(shape)
-        .background(if (p.dark) Color(0xFF19191B) else Color(0xFFF4F4F6))
-        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .115f else .94f), Color.Transparent, Color.Black.copy(if (p.dark) .08f else .025f))))
+        .background(if (p.dark) Color(0xFF19191B) else Color(0xFFF1F2F5))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .15f else .98f), Color.White.copy(if (p.dark) .04f else .42f), Color.Black.copy(if (p.dark) .12f else .018f))))
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .18f else .96f), p.text.copy(.065f))), shape)
 }
