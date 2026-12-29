@@ -24,6 +24,9 @@ import java.io.RandomAccessFile
  */
 object TagEmbed {
 
+    /** Cap for a kept FLAC metadata block read into memory. */
+    private const val MAX_KEPT_BLOCK_BYTES = 8 * 1024 * 1024
+
     enum class Result { EMBEDDED, SIDECAR, NONE }
 
     data class Tags(
@@ -187,33 +190,43 @@ object TagEmbed {
      * picture. Audio frames after the metadata are copied as-is.
      */
     private fun embedFlac(file: File, tags: Tags): Boolean {
-        val bytes = file.readBytes()
-        if (bytes.size < 8 ||
-            bytes.copyOfRange(0, 4).decodeToString() != "fLaC"
-        ) {
-            return false
-        }
-        var pos = 4
+        // Streamed: only the metadata blocks are read into memory.
+        // Concert FLAC downloads can be hundreds of MB — loading the
+        // whole file (the first version did) risks OOM on the phone.
         val kept = mutableListOf<Pair<Int, ByteArray>>()
-        var audioStart = -1
-        while (pos + 4 <= bytes.size) {
-            val header = bytes[pos].toInt() and 0xFF
-            val isLast = (header and 0x80) != 0
-            val type = header and 0x7F
-            val length = ((bytes[pos + 1].toInt() and 0xFF) shl 16) or
-                ((bytes[pos + 2].toInt() and 0xFF) shl 8) or
-                (bytes[pos + 3].toInt() and 0xFF)
-            if (pos + 4 + length > bytes.size) return false
-            val payload = bytes.copyOfRange(pos + 4, pos + 4 + length)
-            // 0=STREAMINFO (required first), 4=Vorbis comment,
-            // 6=PICTURE, 1=PADDING (dropped, re-added implicitly).
-            if (type != 4 && type != 6 && type != 1) {
-                kept += type to payload
-            }
-            pos += 4 + length
-            if (isLast) {
-                audioStart = pos
-                break
+        var audioStart = -1L
+        RandomAccessFile(file, "r").use { raf ->
+            if (raf.length() < 8) return false
+            val magic = ByteArray(4)
+            raf.readFully(magic)
+            if (magic.decodeToString() != "fLaC") return false
+            var pos = 4L
+            while (pos + 4 <= raf.length()) {
+                raf.seek(pos)
+                val header = raf.read()
+                if (header < 0) return false
+                val isLast = (header and 0x80) != 0
+                val type = header and 0x7F
+                val length = (raf.read() shl 16) or
+                    (raf.read() shl 8) or raf.read()
+                if (length < 0 || pos + 4 + length > raf.length()) {
+                    return false
+                }
+                // 0=STREAMINFO (required first), 4=Vorbis comment,
+                // 6=PICTURE, 1=PADDING (dropped, re-added implicitly).
+                if (type != 4 && type != 6 && type != 1) {
+                    // Kept blocks are small (STREAMINFO is 34 bytes);
+                    // cap anyway so a corrupt header cannot OOM us.
+                    if (length > MAX_KEPT_BLOCK_BYTES) return false
+                    val payload = ByteArray(length)
+                    raf.readFully(payload)
+                    kept += type to payload
+                }
+                pos += 4 + length
+                if (isLast) {
+                    audioStart = pos
+                    break
+                }
             }
         }
         if (audioStart < 0 || kept.none { it.first == 0 }) return false
@@ -236,7 +249,16 @@ object TagEmbed {
                     out.write(payload.size and 0xFF)
                     out.write(payload)
                 }
-                out.write(bytes, audioStart, bytes.size - audioStart)
+                // Audio frames: streamed copy, never fully in memory.
+                file.inputStream().buffered().use { input ->
+                    var remaining = audioStart
+                    while (remaining > 0) {
+                        val skipped = input.skip(remaining)
+                        if (skipped <= 0) break
+                        remaining -= skipped
+                    }
+                    input.copyTo(out)
+                }
             }
             return replace(file, tmp)
         } finally {
