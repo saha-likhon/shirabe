@@ -81,10 +81,10 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
         Rows(Modifier.fillMaxSize().sweep { w -> val i = parts.indexOf(part) + w; if (i in parts.indices) { pick(parts[i].name); true } else i < 0 && app.nav.back() }, st, PaddingValues(bottom = LocalFoot.current + 28.dp)) {
             item(key = "head") { Column { val foot = RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp); Box(Modifier.fillMaxWidth().height(h - if (tv) 70.dp else 56.dp).clip(foot)) {
                 // The picture as it is, darker only where words stand on it, whatever it shows.
-                Art(art, Modifier.fillMaxSize().graphicsLayer { translationY = if (st.firstVisibleItemIndex == 0) st.firstVisibleItemScrollOffset * 0.35f else 0f }, RectangleShape, 1440, Icons.Rounded.Person, BiasAlignment(0f, -0.55f)); val shade = calm(lerp(Color(0xFF0B0B0E), p.glow, 0.22f), 0.03f)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(0.46f), 0.24f to Color.Black.copy(0.06f), 0.42f to shade.copy(0.05f), 0.70f to shade.copy(0.72f), 1f to shade.copy(0.95f))))
+                Art(art, Modifier.fillMaxSize().graphicsLayer { translationY = if (st.firstVisibleItemIndex == 0) st.firstVisibleItemScrollOffset * 0.35f else 0f }, RectangleShape, 1440, Icons.Rounded.Person, BiasAlignment(0f, -0.55f)); val shade = p.ground
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(0.46f), 0.24f to Color.Black.copy(0.06f), 0.42f to shade.copy(0.05f), 0.70f to shade.copy(0.88f), 1f to shade)))
                 if (!tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, Color.White, Color.Black.copy(0.38f), Modifier.padding(top = LocalHead.current + 10.dp, start = sd)) { app.nav.back() }
-                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = sd, vertical = 20.dp)) { T(name, Type.hero.copy(shadow = Shadow(Color.Black.copy(0.35f), Offset(0f, 3f), 14f)), Modifier.semantics { heading() }, Color.White, 2); a?.listeners?.let { Spacer(Modifier.height(4.dp)); T(it, Type.item, color = Color.White.copy(0.86f)) } } }
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = sd, vertical = 20.dp)) { T(name, Type.hero, Modifier.semantics { heading() }, p.text, 2); a?.listeners?.let { Spacer(Modifier.height(4.dp)); T(it, Type.item, color = p.soft) } } }
                 run { val slim = !wide && !tv; Row(Modifier.fillMaxWidth().padding(horizontal = sd).padding(top = 16.dp, bottom = 6.dp).focusGroup(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { if (a != null) { Pill("Shuffle", Icons.Rounded.Shuffle, true, true, if (slim) Modifier.weight(1.15f) else Modifier) { app.scope.launch { val t = runCatching { YtMusic.radio(null, a.shuffle ?: a.radio).tracks }.getOrNull()?.ifEmpty { null } ?: a.top; if (t.isNotEmpty()) app.player.play(t, 0, name, station = a.radio) } }
                         val f = d.saved.any { it.id == id }; Pill(if (f) "Following" else "Follow", if (slim) null else if (f) Icons.Rounded.Check else Icons.Rounded.Add, big = true, modifier = if (slim) Modifier.weight(1f) else Modifier) { app.library.keep(a.card.copy(id = id, kind = Kind.Artist, art = art, subtitle = "Artist")) }
                         if (a.radio != null) RoundB(Icons.Rounded.Sensors, "Station", 48.dp, 24.dp, fill = p.high.part(0.9f), modifier = Modifier.border(1.dp, p.line, CircleShape)) { app.scope.launch { runCatching { YtMusic.radio(null, a.radio) }.onSuccess { r -> app.player.play(r.tracks, 0, "Station: $name", station = a.radio) }.onFailure { app.say("That didn't load") } } } }
@@ -113,9 +113,18 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
                     item { BigPlay(mine, name, Modifier.padding(horizontal = sd, vertical = 8.dp)) }; g.forEach { (t, x) -> item { Heading(t, modifier = Modifier.padding(top = 14.dp)) }; items(x.size) { i -> SongRow(x[i]) { app.player.play(x, i, name) } } } }
                 else -> { when (s) { Load.Busy -> item { Busy() }; is Load.Failed -> { if (mine.isNotEmpty()) { item { Heading("Your songs") }; items(mine.size) { i -> SongRow(mine[i]) { app.player.play(mine, i, name) } } }; item { Sorry(s.why) { l.again() } } }
                     is Load.Done -> { val top = a!!.top; val new = tiles(parts.mapNotNull { it.shelf }).filter { year(it) > 0 }.maxByOrNull(::year)
-                        if (wide && !tv && top.isNotEmpty() && new != null) item { Row(Modifier.fillMaxWidth().padding(top = 8.dp)) { Column(Modifier.weight(1f)) { Heading("Popular", more = { pick("Songs") }); top.take(5).forEachIndexed { i, t -> SongRow(t, number = i + 1) { app.player.play(top, i, name) } } }; Column(Modifier.width(330.dp).padding(end = sd)) { Heading("Newest release", pad = 8.dp); Newest(new, true) } } }
-                        else { if (top.isNotEmpty()) { item { Heading("Popular", more = { pick("Songs") }) }; items(minOf(top.size, 5)) { i -> SongRow(top[i], number = i + 1) { app.player.play(top, i, name) } } }
-                            if (new != null) item { Column(Modifier.padding(top = 20.dp)) { Heading("Newest release"); Box(Modifier.padding(horizontal = sd, vertical = 6.dp)) { Newest(new, false) } } } }
+                        if (wide && !tv && top.isNotEmpty() && new != null) item { Row(Modifier.fillMaxWidth().padding(top = 8.dp)) { Column(Modifier.weight(1f)) { Heading("Top songs", more = { pick("Songs") }); top.take(5).forEachIndexed { i, t -> SongRow(t, number = i + 1) { app.player.play(top, i, name) } } }; Column(Modifier.width(330.dp).padding(end = sd)) { Heading("Newest release", pad = 8.dp); Newest(new, true) } } }
+                        else {
+                            val releases = tiles(parts.mapNotNull { it.shelf }).filter { it.kind == Kind.Album && year(it) > 0 }.sortedByDescending(::year).take(3)
+                            if (releases.isNotEmpty()) {
+                                item { Heading("Latest releases") }
+                                items(releases.size) { i -> CardRow(releases[i]) }
+                            }
+                            if (top.isNotEmpty()) {
+                                item { Heading("Top songs", more = { pick("Songs") }) }
+                                items(minOf(top.size, 5)) { i -> SongRow(top[i], number = i + 1) { app.player.play(top, i, name) } }
+                            }
+                        }
                         items(a.shelves.size) { i -> val x = a.shelves[i]; val go = parts.firstOrNull { it.shelf === x }; Box(Modifier.padding(top = 22.dp)) { ShelfView(x, more = go?.let { g -> { pick(g.name) } }) } }
                         if (!a.about.isNullOrBlank()) item { Column(Modifier.padding(top = 26.dp)) { Heading("About"); Box(Modifier.padding(horizontal = sd, vertical = 6.dp).widthIn(max = 860.dp).tap(RoundedCornerShape(12.dp), sink = 0.99f) { full = !full }) { T(a.about, Type.body.copy(lineHeight = 22.sp), color = p.soft, lines = if (full) 100 else 5) } } } } } } }
         } } }
