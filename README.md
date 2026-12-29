@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 2.0.15 · Developed by Aakash Sharma</p>
+Version 2.0.16 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 2.0.15
+## Download 1-wave 2.0.16
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.15-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-2.0.15-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.15-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-2.0.15-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.15-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-2.0.15-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.15/1-wave-2.0.15-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.16-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-2.0.16-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.16-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-2.0.16-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.16-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-2.0.16-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -21,7 +21,7 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 2.0.15 on Android
+### 1-wave 2.0.16 on Android
 
 <table>
 <tr>
@@ -38,26 +38,28 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-### On Windows and Linux
+### 1-wave 2.0.16 on Windows and Linux
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>1-wave 2.0.5 desktop Home, Good night</strong><br><br><img src="docs/images/desktop-home-203.png" width="100%" alt="1-wave 2.0.5 desktop Home, Good night"></td>
-<td width="50%" valign="top" align="center"><strong>Discover</strong><br><br><img src="docs/images/desktop-discover.png" width="100%" alt="1-wave desktop recommendations, Because you played Akhil"></td>
+<td width="50%" valign="top" align="center"><strong>Home Good night</strong><br><br><img src="docs/images/desktop-home-2016.png" width="100%" alt="1-wave 2.0.16 desktop Home Good night"></td>
+<td width="50%" valign="top" align="center"><strong>Search Honey Singh</strong><br><br><img src="docs/images/desktop-search-2016.png" width="100%" alt="1-wave 2.0.16 desktop Search Honey Singh"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Lyrics</strong><br><br><img src="docs/images/desktop-lyrics.png" width="100%" alt="1-wave desktop vinyl player with Controls Night 5%"></td>
-<td width="50%" valign="top" align="center"><strong>Up next</strong><br><br><img src="docs/images/desktop-up-next.png" width="100%" alt="1-wave desktop player with Up next queue"></td>
+<td width="50%" valign="top" align="center"><strong>About Version 2.0.16</strong><br><br><img src="docs/images/desktop-about-2016.png" width="100%" alt="1-wave 2.0.16 desktop About Version 2.0.16"></td>
+<td width="50%" valign="top" align="center"></td>
 </tr>
 </table>
 
-## What's new in 2.0.15
+## What's new in 2.0.16
 
-Move up to 10,000 songs per playlist, export playlists as JSON, CSV or text, and review matches. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
+Choose up to ten favourite artists on Home to build a **Made for you** mix. Search by name, skip setup, or change your picks later under **Your artists**. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
-- **Up to 10,000 songs per playlist.** Move larger playlists in one go.
-- **Export as JSON, CSV or text.** Save a playlist in the format that suits you.
-- **Review matches.** Check the matched songs before you finish.
+- **Playback.** Home and the full player now share a seek line with elapsed and remaining time, a draggable thumb and an outlined play button. The clock keeps moving with reduced motion enabled.
+- **Library sidebar on desktop.** On larger screens, Windows and Linux have a library sidebar with search, local files, downloads and playlist shortcuts. Playback controls stay in the bottom dock.
+- **Search in phone navigation.** Search sits inside the expanded phone navigation bar.
+- **Calmer design.** A neutral palette, raised song rows and a responsive Controls sheet keep the focus on the artwork.
+- **Updates.** Automatic checks start at launch when enabled, and the new update card shows download progress. Delayed checks can no longer clear a download that has already started.
 
 
 ## Music from everywhere
