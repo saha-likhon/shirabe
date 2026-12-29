@@ -802,7 +802,6 @@ internal fun drawShareCardBackground(
                 0f, bandTop, widthPx.toFloat(), heightPx.toFloat(),
                 Paint().apply { color = band },
             )
-            }
         }
         return
     }
