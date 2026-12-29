@@ -21,6 +21,7 @@ enum class Form { Phone, Desk, Tv }
 
 /** What only the platform itself can do. */
 interface Platform {
+    fun orderKeys(keys: List<String>): IntArray? = null
     fun localFlac(path: String): String? = File(path).takeIf { it.isAbsolute && it.isFile }?.inputStream()?.use { flacDetails(it) }
     val form: Form
     val version: String
@@ -120,8 +121,93 @@ class Bbm(val platform: Platform) {
     /** On a car's screen right now. */
     var car by mutableStateOf(false)
     var own by mutableStateOf<List<Track>?>(null)
-    fun readOwn() { scope.launch { own = runCatching { platform.ownMusic(library.data.value.settings.musicFolders) }.getOrElse { emptyList() }.map(::detailed) } }
-    private fun detailed(t: Track) = library.data.value.details[t.id]?.let { d -> t.copy(artists = t.artists.ifEmpty { d.artists }, album = t.album ?: d.album, art = d.art ?: t.art) } ?: t
+    var scanning by mutableStateOf(false)
+        private set
+    var lookupProgress by mutableStateOf<String?>(null)
+        private set
+    private var lookup: Job? = null
+
+    fun readOwn() {
+        if (scanning) return
+        scanning = true
+        lookup?.cancel()
+        scope.launch {
+            try {
+                val raw = platform.ownMusic(library.data.value.settings.musicFolders)
+                own = withContext(Dispatchers.IO) { raw.map { t ->
+                    val local = t.copy(album = t.album?.takeUnless { it.name == "<unknown>" })
+                    val cached = cachedDetail(local)
+                    if (cached == null) local else mergeDetail(local, cached, cached.art != null && platform.hasArt(local))
+                } }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (own == null) own = emptyList(); say("Could not read your music. Check folder access.") }
+            finally { scanning = false }
+        }
+    }
+
+    private fun cachedDetail(t: Track) = library.data.value.details[t.id]?.takeIf {
+        it.title == t.title && it.seconds == t.seconds && (it.art != null || it.artists.isNotEmpty() || it.album != null)
+    }
+    private fun mergeDetail(t: Track, d: Track, keepArt: Boolean = false) =
+        t.copy(artists = t.artists.ifEmpty { d.artists }, album = t.album ?: d.album,
+            art = if (keepArt) t.art else d.art ?: t.art, year = t.year ?: d.year)
+
+    private suspend fun lookupTrack(t: Track, bulk: Boolean = false): Track? = withContext(Dispatchers.IO) {
+        if (!library.data.value.settings.findCovers || t.source != Source.File || t.title.isBlank()) return@withContext null
+        val art = platform.hasArt(t)
+        if (art && t.artists.isNotEmpty() && (!bulk || t.album != null)) return@withContext null
+        val cached = cachedDetail(t)
+        if (cached != null && (art || cached.art != null)) {
+            if (!bulk && mergeDetail(t, cached, art) != t) return@withContext cached.copy(art = cached.art.takeUnless { art })
+            return@withContext null
+        }
+        if (bulk) delay(500)
+        if (!library.data.value.settings.findCovers) return@withContext null
+        val match = withTimeoutOrNull(12000) { YtMusic.sure(t) } ?: return@withContext null
+        val detail = Track(t.id, t.title, match.artists, match.album, match.art.takeUnless { art },
+            t.seconds, source = Source.File, year = match.year)
+        detail.takeIf { mergeDetail(t, it) != t }
+    }
+
+    private suspend fun applyDetails(found: List<Track>) {
+        if (found.isEmpty()) return
+        val byId = found.associateBy { it.id }
+        val before = own
+        val updated = withContext(Dispatchers.Default) {
+            library.rememberDetails(found)
+            before?.map { t -> byId[t.id]?.let { mergeDetail(t, it) } ?: t }
+        }
+        if (own === before) own = updated
+        player.queue.value.current?.let { t -> byId[t.id]?.let { player.better(mergeDetail(t, it)) } }
+    }
+
+    fun toggleLookup() {
+        if (lookup?.isActive == true) { lookup?.cancel(); return }
+        val tracks = own ?: return
+        if (scanning || !library.data.value.settings.findCovers) return
+        lookup = scope.launch {
+            var total = 0
+            var errors = 0
+            try {
+                for ((batch, chunk) in tracks.chunked(12).withIndex()) {
+                    val found = mutableListOf<Track>()
+                    for ((i, t) in chunk.withIndex()) {
+                        ensureActive()
+                        if (!library.data.value.settings.findCovers) return@launch
+                        lookupProgress = (batch * 12 + i + 1).toString() + " / " + tracks.size
+                        try {
+                            lookupTrack(t, bulk = true)?.let { found.add(it) }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { errors++; delay(1500) }
+                    }
+                    applyDetails(found)
+                    total += found.size
+                    if (errors >= 5) break
+                }
+                say("Updated " + songCount(total) + if (errors > 0) " · Some lookups failed" else "")
+            } finally { lookupProgress = null }
+        }
+    }
     val verse = Verse(this)
 
     init {
@@ -135,10 +221,16 @@ class Bbm(val platform: Platform) {
             }
         }
     }
-    init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
-        val art = withContext(Dispatchers.IO) { platform.hasArt(t) }; if (art && t.artists.isNotEmpty()) return@collectLatest
-        val f = try { YtMusic.sure(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@collectLatest }
-        val d = Track(t.id, t.title, f?.artists.orEmpty(), f?.album, f?.art.takeIf { !art }, t.seconds, source = Source.File); library.detail(d); if (f != null) { player.better(detailed(t)); own = own?.map { if (it.id == t.id) detailed(it) else it } } } } }
+    init { scope.launch {
+        player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t ->
+            if (t?.source != Source.File) return@collectLatest
+            delay(1500)
+            if (lookup?.isActive == true) return@collectLatest
+            try { lookupTrack(t)?.let { applyDetails(listOf(it)) } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Offline. Retry on a later play. */ }
+        }
+    } }
     fun link(text: String): Boolean {
         val t = text.trim()
         Import.youtubeList(t)?.let { nav.go(Page.Opened(Card(Kind.Playlist, "VL${it.removePrefix("VL")}", "Playlist"))); return true }
