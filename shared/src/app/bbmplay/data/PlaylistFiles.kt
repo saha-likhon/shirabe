@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Transfer metadata only. Do not include file paths, account state or stream URLs. */
 object PlaylistFiles {
+    const val LIMIT = 10_000
     @Serializable data class Item(val title: String, val artist: String, val seconds: Int, val video: String? = null)
     @Serializable data class Document(val format: String, val name: String, val songs: List<Item>)
     private val id = Regex("[a-zA-Z0-9_-]{11}")
@@ -15,10 +16,10 @@ object PlaylistFiles {
     fun encode(doc: Document) = json.encodeToString(Document.serializer(), doc)
     fun read(text: String): Document {
         val doc = json.decodeFromString(Document.serializer(), text)
-        require(doc.format == "1-wave/1" && doc.songs.size in 1..5000 &&
+        require(doc.format == "1-wave/1" && doc.songs.size in 1..LIMIT &&
             doc.songs.all { it.title.isNotBlank() && it.title.length <= 1000 && it.artist.length <= 1000 &&
                 it.seconds >= 0 && (it.video == null || id.matches(it.video)) }) {
-            "Choose a 1-wave playlist with 1 to 5,000 songs"
+            "Choose a 1-wave playlist with 1 to 10,000 songs"
         }
         return doc
     }
