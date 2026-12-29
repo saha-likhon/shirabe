@@ -176,7 +176,7 @@ object CarUsb {
                     }
                 }
                 AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
+                22 /* TYPE_USB_HEADSET, API 26 */ ,
                 AudioDeviceInfo.TYPE_USB_ACCESSORY,
                 -> usbName = name.ifBlank { "USB audio device" }
             }
@@ -201,7 +201,7 @@ object CarUsb {
             audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
                 ?.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        it.type == 22 /* TYPE_USB_HEADSET */ ||
                         it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
                 }
         }.getOrNull()

@@ -109,10 +109,12 @@ object LocalAudioInfo {
                     bitrate = format.getInteger(MediaFormat.KEY_BIT_RATE) / 1000
                 }
                 if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                    // Literal encoding values: the 24/32-bit
+                    // constants are API 31+, minSdk is 24.
                     bitDepth = when (format.getInteger(MediaFormat.KEY_PCM_ENCODING)) {
                         AudioFormat.ENCODING_PCM_16BIT -> 16
-                        AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
-                        AudioFormat.ENCODING_PCM_32BIT -> 32
+                        21 /* ENCODING_PCM_24BIT_PACKED */ -> 24
+                        22 /* ENCODING_PCM_32BIT */ -> 32
                         AudioFormat.ENCODING_PCM_8BIT -> 8
                         else -> 0
                     }
