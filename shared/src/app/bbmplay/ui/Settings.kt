@@ -120,7 +120,15 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
 
 /** The settings. On a phone a list of subjects, each with a page of its own; where there is room the subjects stay at the side. */
 @Composable
-fun SettingsView() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val s = d.settings; val p = paint; val menu = LocalMenu.current; val form = LocalForm.current; val still = LocalStill.current; fun set(f: (Settings) -> Settings) = app.library.settings(f)
+fun SettingsView() {
+    val p = paint
+    CompositionLocalProvider(LocalPaint provides p.copy(accent = p.text, onAccent = p.ground, glow = p.soft, second = p.faint)) {
+        SettingsContent()
+    }
+}
+
+@Composable
+private fun SettingsContent() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val s = d.settings; val p = paint; val menu = LocalMenu.current; val form = LocalForm.current; val still = LocalStill.current; fun set(f: (Settings) -> Settings) = app.library.settings(f)
     val sc = rememberCoroutineScope(); val both = LocalWide.current
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
@@ -292,9 +300,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         val shape = RoundedCornerShape(26.dp)
         Column(
             modifier.fillMaxWidth().tap(shape, label = "About 1-wave") { app.nav.go(Page.About) }
-                .background(p.panel, shape)
-                
-                .border(1.dp, p.line, shape).padding(if (both) 14.dp else 18.dp)
+                .raisedCard(shape).padding(if (both) 14.dp else 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Logo(if (both) 44.dp else 58.dp)
