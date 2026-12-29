@@ -96,6 +96,7 @@ import com.sahalikhon.shirabe.BuildConfig
 import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.CrashLog
+import com.sahalikhon.shirabe.data.Logcat
 import com.sahalikhon.shirabe.data.DeviceMusic
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
@@ -918,6 +919,9 @@ private fun AboutSection() {
     var crashEntry by remember { mutableStateOf(CrashLog.lastEntry(context)) }
     var showCrash by remember { mutableStateOf(false) }
     var crashCopied by remember { mutableStateOf(false) }
+    var showLogcat by remember { mutableStateOf(false) }
+    var logcatText by remember { mutableStateOf("") }
+    var logcatCopied by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxWidth(),
@@ -1014,6 +1018,17 @@ private fun AboutSection() {
         )
     }
     ListItem(
+        headlineContent = { Text("Logcat") },
+        supportingContent = { Text("View, copy or share this app's recent logs") },
+        trailingContent = {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        },
+        modifier = Modifier.clickable {
+            logcatText = "Loading…"
+            showLogcat = true
+        },
+    )
+    ListItem(
         headlineContent = { Text(stringResource(R.string.about_email)) },
         supportingContent = { Text("sahalikhon.official@gmail.com") },
         trailingContent = {
@@ -1086,6 +1101,48 @@ private fun AboutSection() {
                     showCrash = false
                 }) { Text(stringResource(R.string.crash_log_clear)) }
                 TextButton(onClick = { showCrash = false }) { Text("OK") }
+            },
+        )
+    }
+    if (showLogcat) {
+        LaunchedEffect(showLogcat) {
+            logcatText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                Logcat.dump()
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showLogcat = false },
+            title = { Text("Logcat") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                ) {
+                    SelectionContainer {
+                        Text(logcatText, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    }
+                    if (logcatCopied) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Copied", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(logcatText)); logcatCopied = true
+                }) { Text("Copy") }
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Shirabe logcat")
+                                putExtra(Intent.EXTRA_TEXT, logcatText)
+                            }, "Share logcat"))
+                    }
+                }) { Text("Share") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogcat = false }) { Text("OK") }
             },
         )
     }
