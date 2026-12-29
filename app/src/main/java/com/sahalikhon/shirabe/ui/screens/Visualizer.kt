@@ -22,6 +22,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -82,7 +83,7 @@ fun BottomVisualizer(
             .fillMaxWidth()
             .height(reservedHeightDp.dp)
             .background(Color.Transparent)
-            .androidx.compose.ui.draw.alpha(vizAlpha),
+            .alpha(vizAlpha),
     )
 }
 
