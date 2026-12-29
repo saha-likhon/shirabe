@@ -16,27 +16,11 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import app.bbmplay.Bbm
 import app.bbmplay.Form
-import app.bbmplay.data.LibraryData
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
+import app.bbmplay.data.SongReaction as Reaction
+import kotlinx.coroutines.flow.collectLatest
+
 import kotlin.math.PI
 import kotlin.math.sin
-
-private enum class Reaction { Like, Unlike, Hide }
-
-// Restores and imports replace several collections at once. Only respond to a
-// single change to the current collection, never the initial library snapshot.
-private fun LibraryData.reactionAfter(old: LibraryData): Reaction? {
-    if (!settings.kiss || !settings.motion || playlists !== old.playlists || saved !== old.saved) return null
-    return when {
-        liked === old.liked && hidden.size == old.hidden.size + 1 -> Reaction.Hide
-        hidden !== old.hidden -> null
-        liked.size == old.liked.size + 1 -> Reaction.Like
-        liked.size == old.liked.size - 1 -> Reaction.Unlike
-        else -> null
-    }
-}
 
 /** One short reaction at a time, drawn in a small layer above the player.
  *  No touch target or focus node, so a second press goes straight through. */
@@ -48,24 +32,13 @@ fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier, compact: Boolean = 
     val tv = LocalForm.current == Form.Tv
     var face by remember(app) { mutableStateOf<Reaction?>(null) }
     val phase = remember(app) { Animatable(0f) }
-    LaunchedEffect(app, tv) {
-        var old = app.library.data.value
-        var flight: Job? = null
-        app.library.data.collect { current ->
-            val reaction = current.reactionAfter(old)
-            old = current
-            if (!current.settings.kiss || !current.settings.motion) {
-                flight?.cancel()
-                face = null
-            } else if (reaction != null) {
-                flight?.cancel()
-                flight = launch {
-                    phase.snapTo(0f)
-                    face = reaction
-                    phase.animateTo(1f, tween(if (light || tv || compact) 900 else 1240, easing = LinearEasing))
-                    face = null
-                }
-            }
+    LaunchedEffect(app, tv, compact, light) {
+        app.library.reactions.collectLatest { reaction ->
+            phase.snapTo(0f)
+            face = reaction
+            try {
+                phase.animateTo(1f, tween(if (compact || tv) 1120 else 1440, easing = LinearEasing))
+            } finally { face = null }
         }
     }
     val mood = face ?: return
@@ -175,7 +148,7 @@ fun ReactionOverlay(app: Bbm, modifier: Modifier = Modifier, compact: Boolean = 
                         }
                     } else {
                         drawArc(ink, 205f, 130f, false, Offset(41f, 61f), Size(18f, 15f), style = rounded)
-                        if (mood == Reaction.Hide) {
+                        if (mood == Reaction.Hide || mood == Reaction.Unlike) {
                             // Stagger droplets without individual timers or new paths per frame.
                             for (side in sides) for (i in 0 until (if (tv) 1 else 2)) {
                                 val fall = (t - 0.15f - i * 0.26f - side * 0.045f) / 0.48f
