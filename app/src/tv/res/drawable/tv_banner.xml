@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV banner, 320x180dp: olive field, lime disc, dark note stem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#10110F"
+        android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#20221E"
+        android:pathData="M0,132h320v48h-320z" />
+    <path android:fillColor="#D7FA77"
+        android:pathData="M160,38m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+    <path android:fillColor="#171F0B"
+        android:pathData="M166,20h7v44h-7z" />
+    <path android:fillColor="#171F0B"
+        android:pathData="M152,64m-11,0a11,9 0,1 1,22 0a11,9 0,1 1,-22 0" />
+    <path android:fillColor="#D7FA77"
+        android:pathData="M96,148h128v7h-128z" />
+    <path android:fillColor="#ADB0A7"
+        android:pathData="M126,162h68v5h-68z" />
+</vector>

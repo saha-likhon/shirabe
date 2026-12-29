@@ -16,6 +16,8 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.sahalikhon.shirabe.MainActivity
+import com.sahalikhon.shirabe.data.AppForeground
+import com.sahalikhon.shirabe.data.OverlayVisibility
 import com.sahalikhon.shirabe.data.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,8 +63,9 @@ class FloatingMiniPlayerService : Service() {
                     PlayerState.title,
                     PlayerState.artist,
                     PlayerState.isPlaying,
-                ) { prefs, title, artist, playing ->
-                    State(prefs.floatingMiniPlayer, title, artist, playing)
+                    AppForeground.flow,
+                ) { prefs, title, artist, playing, foreground ->
+                    State(prefs.floatingMiniPlayer, title, artist, playing, foreground)
                 }.collect { state ->
                     if (destroyed) return@collect
                     if (!state.enabled ||
@@ -73,7 +76,17 @@ class FloatingMiniPlayerService : Service() {
                         stopSelf()
                         return@collect
                     }
-                    if (state.title.isNullOrBlank()) {
+                    if (!OverlayVisibility.shouldShow(
+                            enabled = state.enabled,
+                            appForeground = state.foreground,
+                            hasContent = !state.title.isNullOrBlank(),
+                            canDrawOverlays = true,
+                        )
+                    ) {
+                        // In-app (or nothing loaded): hide the card but
+                        // keep the service alive so it returns instantly
+                        // when the app leaves the foreground. Never show
+                        // alongside the in-app mini player.
                         detach()
                     } else {
                         attachIfNeeded()
@@ -100,6 +113,7 @@ class FloatingMiniPlayerService : Service() {
         val title: String?,
         val artist: String?,
         val playing: Boolean,
+        val foreground: Boolean,
     )
 
     private fun attachIfNeeded() {

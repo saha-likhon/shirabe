@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.AppForeground
+import com.sahalikhon.shirabe.data.OverlayVisibility
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
 import kotlin.math.pow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -47,12 +49,17 @@ class FloatingVisualizerService : Service() {
     private var overlayView: FloatingVisualizerView? = null
     private var surfaceAcquired = false
     private var destroyed = false
+    private var collecting = false
 
     private val invalidateLoop = object : Runnable {
         override fun run() {
             if (destroyed) return
-            // In-app wave is showing: overlay would duplicate it.
-            if (AppForeground.isForeground) { stopSelf(); return }
+            // In-app wave is showing: overlay is detached by the
+            // collector; just skip drawing, do not kill the service
+            // (killing it made the overlay return late or never).
+            if (AppForeground.isForeground) {
+                handler.postDelayed(this, FRAME_MS); return
+            }
             runCatching { overlayView?.invalidate() }
             handler.postDelayed(this, FRAME_MS)
         }
@@ -65,13 +72,20 @@ class FloatingVisualizerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (overlayView != null) return START_NOT_STICKY
+        if (collecting) return START_NOT_STICKY
+        collecting = true
 
         // Collect prefs live: attach on first emission, then follow
         // style/colour/size/speed changes without a restart.
         scope.launch {
             runCatching {
-                Settings(applicationContext).prefs.collect { prefs ->
+                combine(
+                    Settings(applicationContext).prefs,
+                    AppForeground.flow,
+                    PlayerState.isPlaying,
+                ) { prefs, foreground, playing ->
+                    Triple(prefs, foreground, playing)
+                }.collect { (prefs, foreground, playing) ->
                     if (destroyed) return@collect
                     if (!prefs.floatingVisualizer ||
                         !prefs.visualizerEnabled
@@ -85,13 +99,24 @@ class FloatingVisualizerService : Service() {
                         stopSelf()
                         return@collect
                     }
-                    val view = overlayView
-                    if (view == null) {
-                        if (PlayerState.isPlaying.value) attachOverlay(prefs)
+                    val show = OverlayVisibility.shouldShow(
+                        enabled = prefs.floatingVisualizer &&
+                            prefs.visualizerEnabled,
+                        appForeground = foreground,
+                        hasContent = playing,
+                        canDrawOverlays = true,
+                    )
+                    if (!show) {
+                        detachOverlay()
                     } else {
-                        view.prefs = prefs
-                        updateOverlayHeight(prefs)
-                        view.invalidate()
+                        val view = overlayView
+                        if (view == null) {
+                            attachOverlay(prefs)
+                        } else {
+                            view.prefs = prefs
+                            updateOverlayHeight(prefs)
+                            view.invalidate()
+                        }
                     }
                 }
             }
@@ -155,8 +180,7 @@ class FloatingVisualizerService : Service() {
         handler.post(invalidateLoop)
     }
 
-    override fun onDestroy() {
-        destroyed = true
+    private fun detachOverlay() {
         handler.removeCallbacks(invalidateLoop)
         overlayView?.let { view ->
             runCatching { windowManager?.removeView(view) }
@@ -166,6 +190,11 @@ class FloatingVisualizerService : Service() {
             VisualizerBus.releaseSurface()
             surfaceAcquired = false
         }
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        detachOverlay()
         scope.cancel()
         super.onDestroy()
     }
