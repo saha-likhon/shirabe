@@ -93,15 +93,17 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
 }
 
 /** A sign on a small lens of clear glass, drawn with the same fine line as those of the bar. [on] is on the bright field of what is chosen. */
-@Composable internal fun Lens(i: ImageVector, size: Dp = 38.dp, on: Boolean = false, turn: () -> Float = { 0f }) { val p = paint; val dark = p.dark && !on
-    Box(Modifier.size(size).drawBehind { val r = this.size.minDimension / 2; val c = center
-        for (k in 3 downTo 1) drawCircle(Color.Black.copy(if (dark) 0.10f else 0.035f), r - 0.5.dp.toPx() + k * 0.7.dp.toPx(), c + Offset(0f, k * 0.8.dp.toPx()))
-        // The glass: denser at its head, clear in the middle, with light gathered at its foot.
-        if (!dark) drawCircle(Color.White.copy(0.92f), r); drawCircle(Brush.verticalGradient(if (dark) if (p.pure) listOf(Color.White.copy(0.34f), Color.White.copy(0.17f), Color.White.copy(0.24f)) else listOf(Color.White.copy(0.26f), Color.White.copy(0.09f), Color.White.copy(0.15f)) else listOf(Color(0xFF1A2030).copy(0.035f), Color(0xFF1A2030).copy(0.115f), Color(0xFF1A2030).copy(0.03f))), r)
-        drawCircle(Brush.radialGradient(listOf(lerp(Color.White, p.glow, 0.45f).copy(if (dark) 0.30f else 0.34f), Color.Transparent), Offset(c.x, c.y + r * 0.95f), r * 1.1f), r)
-        drawOval(Brush.verticalGradient(listOf(Color.White.copy(if (dark) 0.30f else 0.95f), Color.White.copy(0f)), c.y - r * 0.92f, c.y - r * 0.1f), Offset(c.x - r * 0.68f, c.y - r * 0.92f), Size(r * 1.36f, r * 0.84f))
-        val w = 1.1.dp.toPx(); drawCircle(Brush.linearGradient(listOf(Color.White.copy(if (dark) 0.75f else 1f), Color.White.copy(if (dark) 0.10f else 0.5f), Color.White.copy(if (dark) 0.42f else 1f)), Offset(c.x - r * 0.7f, c.y - r * 0.7f), Offset(c.x + r * 0.7f, c.y + r * 0.7f)), r - w / 2, style = Stroke(w)); if (!dark) drawCircle(Color(0xFF14161A).copy(0.09f), r, style = Stroke(0.6.dp.toPx()))
-    }, contentAlignment = Alignment.Center) { Ic(i, size * 0.55f, if (on) Color(0xFF131418) else p.text, Modifier.graphicsLayer { rotationZ = turn() }) } }
+@Composable internal fun Lens(i: ImageVector, size: Dp = 38.dp, on: Boolean = false, turn: () -> Float = { 0f }) { val p = paint; 
+    val shape = RoundedCornerShape(30)
+    val tones = if (p.dark && !on) listOf(Color(0xFF38414B), Color(0xFF1B2027))
+        else listOf(Color(0xFFF8F9FA), Color(0xFFE6E9EC))
+    Box(Modifier.size(size).background(Brush.verticalGradient(tones), shape)
+        .border(1.dp, if (p.dark) Color.White.copy(.20f) else Color.Black.copy(.10f), shape),
+        contentAlignment = Alignment.Center) {
+        Ic(i, size * .54f, if (p.dark && !on) Color.White else Color(0xFF191C21),
+            Modifier.graphicsLayer { rotationZ = turn() })
+    }
+}
 
 /** A look, seen before it is chosen: a small screen with a page, its cards and its bar. */
 @Composable private fun LookCard(kind: Int, name: String, on: Boolean, modifier: Modifier, pick: () -> Unit) { val p = paint; val sh = RoundedCornerShape(15.dp); val lead = p.accent
@@ -124,7 +126,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
-    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier.reflectiveRim(RoundedCornerShape(26.dp), p.dark), radius = 26.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
+    @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
     // One subject: nothing to wade through.
     @Composable fun Body(part: String) { key(part) {
@@ -283,34 +285,14 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         T("No settings found. Try a different word.", Type.body, Modifier.padding(16.dp), p.soft, lines = 3)
     }
     @Composable fun CategoryIcon(x: Subject) {
-        val tint = when (x.id) {
-            "Look" -> Color(0xFF6753BE)
-            "Player" -> Color(0xFF9144B7)
-            "Lyrics" -> Color(0xFFC63262)
-            "Sound" -> Color(0xFF1466CE)
-            "Car" -> Color(0xFF475566)
-            "Music" -> Color(0xFFB3411B)
-            "Downloads" -> Color(0xFF087761)
-            "Network" -> Color(0xFF126A97)
-            "Backup" -> Color(0xFF4055AD)
-            else -> Color(0xFF526272)
-        }
-        val iconShape = RoundedCornerShape(30)
-        Box(
-            Modifier.size(if (form == Form.Tv) 44.dp else if (both) 36.dp else 42.dp)
-                .background(Brush.verticalGradient(listOf(lerp(tint, Color.White, .16f), tint)), iconShape)
-                .border(1.dp, Color.White.copy(.18f), iconShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Ic(x.icon, if (form == Form.Tv) 26.dp else if (both) 21.dp else 23.dp, Color.White)
-        }
+        Lens(x.icon, if (form == Form.Tv) 44.dp else if (both) 36.dp else 40.dp)
     }
     @Composable fun Brand(modifier: Modifier) {
         val shape = RoundedCornerShape(26.dp)
         Column(
             modifier.fillMaxWidth().tap(shape, label = "About 1-wave") { app.nav.go(Page.About) }
                 .background(p.panel, shape)
-                .background(Brush.linearGradient(listOf(p.glow.copy(0.18f), p.second.copy(0.08f))), shape)
+                
                 .border(1.dp, p.line, shape).padding(if (both) 14.dp else 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -337,7 +319,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
             choose(x)
         }.semantics { if (both) selected = chosen }
         Row(
-            touch.then(if (chosen) Modifier.background(if (p.dark) Color(0x88476880) else Color(0x889EC6EA), shape).reflectiveRim(shape, p.dark) else Modifier)
+            touch.then(if (chosen) Modifier.background(p.text.copy(.09f), shape).reflectiveRim(shape, p.dark) else Modifier)
                 .heightIn(min = if (both) 62.dp else 72.dp)
                 .padding(start = if (both) 9.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -362,7 +344,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             T(title, Type.small.copy(fontWeight = FontWeight.SemiBold),
                 Modifier.padding(start = 14.dp, bottom = 7.dp).semantics { heading() }, p.soft)
-            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).padding(6.dp)) {
+            Column(Modifier.fillMaxWidth().background(p.panel, RoundedCornerShape(24.dp)).padding(5.dp)) {
                 entries.forEachIndexed { i, x -> key(x.id) { CategoryRow(x, i == entries.lastIndex) } }
             }
         }
@@ -406,13 +388,13 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
         Column(Modifier.fillMaxSize().padding(top = LocalHead.current)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp)
-                    .pane(RoundedCornerShape(28.dp)).reflectiveRim(RoundedCornerShape(28.dp), p.dark).heightIn(min = 56.dp)
+                    .heightIn(min = 54.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RoundB(Icons.AutoMirrored.Rounded.ArrowBack,
                     if (here != null) "Back to settings" else if (query.isNotEmpty()) "Clear search" else "Back",
-                    48.dp, 24.dp, color = p.accent) {
+                    48.dp, 24.dp, color = p.text, fill = p.panel) {
                     focus.clearFocus()
                     when {
                         here != null -> open = ""
@@ -420,12 +402,11 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                         else -> app.nav.back()
                     }
                 }
-                Column(Modifier.weight(1f).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (here != null && !LocalLow.current) T("Settings", Type.tag, color = p.soft)
-                    T(here?.name ?: "Settings", Type.head.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                Column(Modifier.weight(1f).padding(vertical = 4.dp), horizontalAlignment = Alignment.Start) {
+                    T(here?.name ?: "Settings", Type.head.copy(fontSize = 23.sp, lineHeight = 28.sp),
                         Modifier.semantics { heading() }, lines = 2, align = TextAlign.Center)
                 }
-                RoundB(Icons.Rounded.Search, "Find a setting", 48.dp, 23.dp, color = p.accent) {
+                if (here != null) RoundB(Icons.Rounded.Search, "Find a setting", 48.dp, 23.dp, color = p.text) {
                     open = ""
                     find = true
                 }

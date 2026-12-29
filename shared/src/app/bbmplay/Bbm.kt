@@ -126,7 +126,7 @@ class Bbm(val platform: Platform) {
     init {
         library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
-        scope.launch { delay(4000); while (true) { if (library.data.value.settings.updates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
+        scope.launch { delay(650); while (true) { if (library.data.value.settings.updates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
     }
     init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
         val art = withContext(Dispatchers.IO) { platform.hasArt(t) }; if (art && t.artists.isNotEmpty()) return@collectLatest
@@ -368,7 +368,7 @@ class Updates(private val app: Bbm) {
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
             if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null
-                if (!quiet) shown = true else if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) else offer() }
+                if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
             else if (!installing) { note = "You have the newest version"; found = null; ready = null; withContext(Dispatchers.IO) { dir.deleteRecursively() } }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
     }
