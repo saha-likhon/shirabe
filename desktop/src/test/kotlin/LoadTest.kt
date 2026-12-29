@@ -113,6 +113,40 @@ class LoadTest {
         assertTrue(Track("c", "c", quality = "FLAC 24-bit 96 kHz").highResolution)
     }
 
+    @Test fun personalServerFlacChecksStructureBeforeSaving() {
+        // One silent 16-sample mono frame with CRC-8 and CRC-16.
+        val frame = byteArrayOf(-1, -8, 105, 8, 0, 15, 48, 0, 0, 0, 70, -128)
+        val info = ByteArray(42).apply {
+            "fLaC".toByteArray().copyInto(this)
+            this[4] = -128
+            this[7] = 34
+            this[9] = 16
+            this[11] = 16
+            this[14] = 12
+            this[17] = 12
+            this[18] = 10
+            this[19] = -60
+            this[20] = 64
+            this[21] = -16
+            this[25] = 16
+        }
+        fun inspect(bytes: ByteArray) = serverFlacDetails(bytes.inputStream())
+        val native = info + frame
+        val expected = "FLAC 16-bit 44.1 kHz"
+        assertEquals(expected, inspect(native))
+        for (end in native.indices) assertNull(inspect(native.copyOf(end)))
+        val tagged = byteArrayOf(73, 68, 51, 4, 0, 0, 0, 0, 0, 2, 0, 0) + native
+        assertEquals(expected, inspect(tagged))
+        assertNull(inspect(tagged.apply { this[9] = -1 }))
+        assertNull(inspect(ByteArray(128)))
+        assertNull(inspect(info + ByteArray(12)))
+        assertNull(inspect(native.copyOf().apply { this[11] = 15 }))
+        val first = info.copyOf().apply { this[4] = 0 }
+        assertEquals(expected, inspect(first + byteArrayOf(-127, 0, 0, 2, 0, 0) + frame))
+        assertNull(inspect(first + byteArrayOf(-127, 0, 1, 0) + frame))
+        assertNull(inspect(first + byteArrayOf(-128, 0, 0, 0) + frame))
+    }
+
     @Test fun shortRangesResumeAtTheExactByte() = serve { url -> app({ a, p ->
         val track = Track("$url/capped", "Short range", source = Source.Archive)
         a.downloads.add(listOf(track))

@@ -1,5 +1,6 @@
 package app.bbmplay
 
+import app.bbmplay.data.PlaylistFiles
 import app.bbmplay.data.Import
 import app.bbmplay.data.json
 import kotlinx.coroutines.runBlocking
@@ -7,6 +8,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ImportReadTest {
+    @Test fun tenThousandEntriesRoundTripWithRepeatedSongs() = runBlocking {
+        val rows = List(10_000) { i ->
+            val key = i % 9999
+            PlaylistFiles.Item("Track, \"$key\"", "Artist $key", 213, key.toString().padStart(11, '0'))
+        }
+        val doc = PlaylistFiles.Document("1-wave/1", "Mix", rows)
+        assertEquals(doc, PlaylistFiles.read(PlaylistFiles.encode(doc)))
+        val csv = Import.read(PlaylistFiles.csv(rows)).wanted
+        assertEquals(rows, csv.map { PlaylistFiles.Item(it.title, it.artist, it.seconds, it.video) })
+        val excess = Import.read(PlaylistFiles.csv(rows + rows.first()))
+        assertEquals(10_000, excess.wanted.size)
+        assertNotNull(excess.notice)
+    }
+
+    @Test fun spotifyAccountExportKeepsSeparateLists() {
+        val row = """{"track":{"trackName":"Song","artistName":"Singer"}}"""
+        val large = List(10_000) { row }.joinToString(",")
+        val lists = Import.spotifyFile("""{"playlists":[{"name":"First","items":[$large]},{"name":"Other","items":[{"track":null},$row]}]}""")
+        assertEquals(listOf("First", "Other"), lists.map { it.name })
+        assertEquals(10_000, lists.first().wanted.size)
+        assertEquals(Import.Wanted("Song", "Singer", 0), lists.last().wanted.single())
+        assertNotNull(lists.last().notice)
+    }
+
     @Test fun structuredCreditsKeepPublicSongsInOrder() {
         val html = """<script type="application/ld+json">{"@type":"MusicPlaylist","name":"Demo","track":{"itemListElement":[{"item":{"@type":"MusicRecording","name":"First","duration":"PT2M5S","byArtist":{"name":"Artist"}}},{"item":{"@type":"MusicRecording","name":"Second"}}]}}</script>"""
         val result = Import.publicCredits(html, "Gaana")
