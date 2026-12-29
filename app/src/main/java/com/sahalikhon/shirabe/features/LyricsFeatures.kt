@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +220,15 @@ fun LyricsSharePicker(
     var cardStyle by remember { mutableStateOf(ShareCardStyle.Artwork) }
     val selectedLines = lines.filterIndexed { index, _ -> index in selected }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    // Bounded height + scrollable body + sticky button row: the
+    // preview/list used to push Share/Text buttons off the bottom
+    // of the dialog where they could not be seen or tapped.
+    Column(modifier = modifier.fillMaxWidth().heightIn(max = 640.dp)) {
+      Column(
+        Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState()),
+      ) {
         Text(
             "Tap up to $MAX_SHARE_LINES lines to put on the card.",
             style = MaterialTheme.typography.bodyMedium,
@@ -429,13 +438,13 @@ fun LyricsSharePicker(
 
         if (lines.isEmpty()) {
             Text("No lyrics to share for this song yet.")
-            return@Column
+            return@LyricsSharePicker
         }
 
         LazyColumn(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 280.dp),
+                .height(190.dp),
         ) {
             itemsIndexed(lines) { index, line ->
                 val isSelected = index in selected
@@ -500,6 +509,8 @@ fun LyricsSharePicker(
                 }
             }
         }
+      }
+        Spacer(Modifier.height(12.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
