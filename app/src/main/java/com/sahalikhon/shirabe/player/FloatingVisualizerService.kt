@@ -337,7 +337,9 @@ class FloatingVisualizerService : Service() {
                 ) {
                     Color.HSVToColor(
                         floatArrayOf(
-                            (hueShift + index * 360f / displayed.size) % 360f,
+                            (hueShift + VisualizerBandMap.distanceFromCenter(
+                                index, displayed.size,
+                            ) * 360f / displayed.size) % 360f,
                             0.65f,
                             0.9f,
                         ),
@@ -352,8 +354,11 @@ class FloatingVisualizerService : Service() {
                     VisualizerStyle.BOX -> 0.72f
                 }
                 val barHeight = (level * height).coerceAtLeast(3f)
-                // Bass glow on kick/bass hits.
-                if (index < 8 && level > 0.35f) {
+                // Bass glow on kick/bass hits: bass bars are at
+                // both far edges in the symmetric mapping.
+                if (VisualizerBandMap.isBassEdge(index, displayed.size) &&
+                    level > 0.35f
+                ) {
                     paint.alpha = (26f * level * fadeAlpha).toInt()
                     rect.set(
                         index * slot,

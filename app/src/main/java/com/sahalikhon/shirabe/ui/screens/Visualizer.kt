@@ -38,6 +38,7 @@ import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
+import com.sahalikhon.shirabe.player.VisualizerBandMap
 import com.sahalikhon.shirabe.player.VisualizerBus
 import kotlin.math.exp
 import kotlin.math.pow
@@ -264,7 +265,10 @@ fun VisualizerCanvas(
             // never hide text or controls.
             val color = if (colorMode == VisualizerColorMode.AUTO_RGB) {
                 Color.hsv(
-                    (hueShift + index * 360f / values.size) % 360f,
+                    // Symmetric hue: mirrored bars share a colour.
+                    (hueShift + VisualizerBandMap.distanceFromCenter(
+                        index, values.size,
+                    ) * 360f / values.size) % 360f,
                     0.65f, 0.9f,
                 ).copy(alpha = 0.25f)
             } else {
@@ -276,9 +280,12 @@ fun VisualizerCanvas(
                 VisualizerStyle.BOX -> 0.72f
             }
             val barHeight = (level * maxBarHeight).coerceAtLeast(3f)
-            // Bass glow: low bars get a soft halo so kick/bass
-            // hits read as a pulse, not just taller bars.
-            if (index < 8 && level > 0.35f) {
+            // Bass glow: the bass bars live at both far edges in
+            // the symmetric mapping, so the halo pulses on both
+            // sides on kick/bass hits.
+            if (VisualizerBandMap.isBassEdge(index, values.size) &&
+                level > 0.35f
+            ) {
                 drawRoundRect(
                     color = color.copy(alpha = 0.10f * level),
                     topLeft = Offset(index * slot, size.height - barHeight),

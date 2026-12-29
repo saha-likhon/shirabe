@@ -74,8 +74,18 @@ sealed interface Screen {
     data object Library : Screen
     data object Playlists : Screen
     data class PlaylistDetail(val id: Long) : Screen
-    data class AlbumDetail(val id: String) : Screen
-    data class ArtistDetail(val id: String) : Screen
+    /** Title/params ride along so the page shows the real name
+     *  immediately (no generic "Album" while loading) and chart
+     *  cards keep their browse params token. */
+    data class AlbumDetail(
+        val id: String,
+        val title: String = "",
+        val params: String? = null,
+    ) : Screen
+    data class ArtistDetail(
+        val id: String,
+        val name: String = "",
+    ) : Screen
     data object NowPlaying : Screen
     data object Lyrics : Screen
     data object Equalizer : Screen
@@ -257,7 +267,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     cache(cached.flatMap { it.songs })
                 }
             }
-            val result = runCatching { innerTube.home() }
+            // Personalised Home seeds from local history/likes.
+            val seedArtists = (_history.value.map { it.artist } +
+                _liked.value.map { it.artist })
+                .filter { it.isNotBlank() }
+                .groupingBy { it }.eachCount()
+                .entries.sortedByDescending { it.value }
+                .map { it.key }
+            val seedSongs = _history.value.map { it.title }
+                .filter { it.isNotBlank() }
+            val result = runCatching {
+                innerTube.home(seedArtists, seedSongs)
+            }
             if (generation != homeGeneration || !isActive) return@launch
             result
                 .onSuccess { shelves ->
@@ -346,15 +367,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openAlbum(id: String, navigate: Boolean = true) {
+    fun openAlbum(
+        id: String,
+        title: String = "",
+        params: String? = null,
+        navigate: Boolean = true,
+    ) {
         _albumPage.value = null
         _albumError.value = null
-        if (navigate) go(Screen.AlbumDetail(id))
+        if (navigate) go(Screen.AlbumDetail(id, title, params))
         albumJob?.cancel()
         val generation = ++albumGeneration
         albumJob = viewModelScope.launch {
             _albumLoading.value = true
-            val result = runCatching { innerTube.album(id) }
+            val result = runCatching { innerTube.album(id, params) }
             if (generation != albumGeneration || !isActive) return@launch
             result
                 .onSuccess { _albumPage.value = it }
@@ -365,10 +391,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openArtist(id: String, navigate: Boolean = true) {
+    fun openArtist(
+        id: String,
+        name: String = "",
+        navigate: Boolean = true,
+    ) {
         _artistPage.value = null
         _artistError.value = null
-        if (navigate) go(Screen.ArtistDetail(id))
+        if (navigate) go(Screen.ArtistDetail(id, name))
         artistJob?.cancel()
         val generation = ++artistGeneration
         artistJob = viewModelScope.launch {
@@ -856,6 +886,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _prefs.value = it
             // Encrypted DNS switch follows the saved setting.
             com.sahalikhon.shirabe.data.DohDns.provider = it.dohProvider
+            com.sahalikhon.shirabe.data.Region.override =
+                it.regionOverride
             _prefsLoaded.value = true
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())

@@ -57,6 +57,10 @@ data class AlbumItem(
     val artist: String,
     val year: String? = null,
     val artworkUrl: String? = null,
+    /** InnerTube browse params token from the card's endpoint.
+     *  Chart/playlist cards (e.g. Daily Top Music Videos) return
+     *  no tracks without it. In-memory only, never persisted. */
+    val params: String? = null,
 )
 
 data class ArtistItem(
