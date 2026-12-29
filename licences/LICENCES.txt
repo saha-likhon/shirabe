@@ -34,6 +34,7 @@ BSD 3-Clause License
   ANGLE, on Windows only, Copyright 2018 The ANGLE Project Authors
 
 SIL Open Font License 1.1
+  Inter, Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
   Figtree, Copyright 2022 The Figtree Project Authors
 
 Others
@@ -1838,6 +1839,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 SIL Open Font License 1.1
 ============================================================
 
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
