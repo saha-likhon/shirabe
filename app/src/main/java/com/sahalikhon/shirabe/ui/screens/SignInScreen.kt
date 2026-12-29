@@ -52,7 +52,10 @@ fun SignInScreen(vm: AppViewModel) {
         val cookies = runCatching {
             CookieManager.getInstance().getCookie(MUSIC_URL)
         }.getOrNull()
-        if (!cookies.isNullOrBlank() && cookies.contains("SAPISID")) {
+        val hasSapisid = cookies?.split(';')?.any {
+            it.trim().startsWith("SAPISID=")
+        } == true
+        if (!cookies.isNullOrBlank() && hasSapisid) {
             saved = true
             vm.saveCookie(cookies)
         }

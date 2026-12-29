@@ -414,8 +414,34 @@ object ShirabeBackup {
         put("floatingMiniPlayer", p.floatingMiniPlayer)
         // Toggle only: Last.fm key/secret/session never travel.
         put("lastFmScrobble", p.lastFmScrobble)
+        // Sound Lab + Batch 3 (non-secret only).
+        put("masterBypass", p.masterBypass)
+        put("losslessMode", p.losslessMode)
+        put("carAutoEq", p.carAutoEq)
+        put("carManual", p.carManual)
+        put("carEqCurve", p.carEqCurve)
+        put("carEqPresetName", p.carEqPresetName)
+        put("autoEqEnabled", p.autoEqEnabled)
+        put("autoEqName", p.autoEqName)
+        put("autoEqSource", p.autoEqSource)
+        put("autoEqProfile", p.autoEqProfile)
+        put("peqEnabled", p.peqEnabled)
+        put("peqBands", p.peqBands)
+        put("peqPresets", p.peqPresets)
+        put("bassControl", p.bassControl)
+        put("clarityControl", p.clarityControl)
+        put("stereoWidth", p.stereoWidth)
+        put("roomAmount", p.roomAmount)
+        put("soundMode", p.soundMode)
+        put("nightEnabled", p.nightEnabled)
+        put("nightVolumePct", p.nightVolumePct)
+        put("usbExactOutput", p.usbExactOutput)
+        put("dohProvider", p.dohProvider.name)
+        put("embedDownloadTags", p.embedDownloadTags)
+        put("regionOverride", p.regionOverride)
         // Excluded on purpose: cookie, accountName, visitorData,
-        // lastFmApiKey, bandsintownAppId, statsInstallId,
+        // lastFmApiKey/Secret/SessionKey, bandsintownAppId,
+        // statsInstallId, subsonicUrl/User/Password,
         // onboardingFolderUri, onboardingAccepted, timestamps.
     }
 
@@ -687,6 +713,56 @@ object ShirabeBackup {
             settings.setFloatingMiniPlayer(it)
         }
         bool("lastFmScrobble")?.let { settings.setLastFmScrobble(it) }
+        bool("masterBypass")?.let { settings.setMasterBypass(it) }
+        bool("losslessMode")?.let { settings.setLosslessMode(it) }
+        bool("carAutoEq")?.let { settings.setCarAutoEq(it) }
+        bool("carManual")?.let { settings.setCarManual(it) }
+        val carCurve = string("carEqCurve")
+        if (carCurve != null) {
+            settings.setCarEqCurve(
+                carCurve,
+                string("carEqPresetName") ?: "Road",
+            )
+        }
+        // AutoEq identity travels as one unit (enabled+name+source+
+        // profile), matching Settings.setAutoEq.
+        val autoEqProfile = string("autoEqProfile")
+        if (autoEqProfile != null) {
+            settings.setAutoEq(
+                enabled = bool("autoEqEnabled") ?: false,
+                name = string("autoEqName").orEmpty(),
+                source = string("autoEqSource").orEmpty(),
+                profile = autoEqProfile,
+            )
+        } else {
+            bool("autoEqEnabled")?.let { settings.setAutoEqEnabled(it) }
+        }
+        bool("peqEnabled")?.let { settings.setPeqEnabled(it) }
+        string("peqBands")?.let { settings.setPeqBands(it) }
+        string("peqPresets")?.let { settings.setPeqPresets(it) }
+        int("bassControl")?.let { settings.setBassControl(it) }
+        int("clarityControl")?.let { settings.setClarityControl(it) }
+        int("stereoWidth")?.let { settings.setStereoWidth(it) }
+        int("roomAmount")?.let { settings.setRoomAmount(it) }
+        string("soundMode")
+            ?.takeIf {
+                it in setOf(
+                    "NONE", "SLOWED", "SPED", "EIGHT_D", "SING_ALONG",
+                )
+            }
+            ?.let { settings.setSoundMode(it) }
+        bool("nightEnabled")?.let { settings.setNightEnabled(it) }
+        int("nightVolumePct")?.let { settings.setNightVolumePct(it) }
+        bool("usbExactOutput")?.let { settings.setUsbExactOutput(it) }
+        string("dohProvider")?.let {
+            runCatching {
+                com.sahalikhon.shirabe.data.DohProvider.valueOf(it)
+            }.getOrNull()?.let { value -> settings.setDohProvider(value) }
+        }
+        bool("embedDownloadTags")?.let {
+            settings.setEmbedDownloadTags(it)
+        }
+        string("regionOverride")?.let { settings.setRegionOverride(it) }
     }
 
     /** Write the backup to a user-picked document (CreateDocument). */
