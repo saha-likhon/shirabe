@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 
 /** Runs [f] on each frame while the song plays, and now and then while it doesn't. */
 @Composable fun rememberPosition(every: Long = 0): State<Long> { val app = LocalApp.current; val s by app.player.state.collectAsState(); val q by app.player.queue.collectAsState(); val pos = remember { mutableLongStateOf(app.player.positionMs) }
-    val awake = LocalAwake.current; if (!LocalStill.current) LaunchedEffect(s.playing, q.current?.id, every, awake) { while (true) { pos.longValue = app.player.positionMs; if (!s.playing || !awake) delay(300) else if (every > 0) delay(every) else withFrameMillis { } } }; return pos }
+    val awake = LocalAwake.current; val still = LocalStill.current; LaunchedEffect(s.playing, q.current?.id, every, awake, still) { while (true) { pos.longValue = app.player.positionMs; if (!s.playing || !awake || still) delay(300) else if (every > 0) delay(every) else withFrameMillis { } } }; return pos }
 
 @Composable fun rememberLyrics(t: Track?): Load<Lyrics?> = lyricsOf(t).first
 /** The words, and the way to ask for them once more. */
@@ -87,25 +87,35 @@ fun staged(p: app.bbmplay.ui.Paint) = p.copy(dark = true, ground = if (p.pure) C
 @Composable fun OnStage(content: @Composable () -> Unit) { val w = staged(paint)
     CompositionLocalProvider(LocalPaint provides w) { ProvideTextStyle(LocalTextStyle.current.copy(color = Color.White), content) } }
 
-/** Where the song is: its own shape as far as it has been heard, and dots where nobody has listened yet. */
-@Composable fun WaveBar(modifier: Modifier = Modifier, slim: Boolean = false, tall: Dp = if (slim) 28.dp else 44.dp) { val app = LocalApp.current; val p = paint; val tv = LocalForm.current == Form.Tv; val pos = rememberPosition(if (tv) 500 else if (slim) 66 else 0); val s by app.player.state.collectAsState(); val q by app.player.queue.collectAsState(); val drag = remember(q.current?.id) { mutableStateOf<Float?>(null) }; var focus by remember { mutableStateOf(false) }; val id = q.current?.id.orEmpty(); val live = q.current?.live == true
-    val dur = remember(id, s.stream, s.waiting) { app.player.durationMs }.let { if (it > 0) it else app.player.durationMs }; val a = remember(id) { Heard.of(id) }; val fat = animateFloatAsState(if (drag.value != null || focus) 1f else 0f, Springs.settle, label = "fat"); val still = LocalStill.current
-    val rest = animateFloatAsState(if (s.playing) 1f else 0f, tween(400), label = "rest"); val now = remember { floatArrayOf(0f) }
+/** Shared timeline with a buffered track, drag preview and keyboard seeking. */
+@Composable fun WaveBar(modifier: Modifier = Modifier, slim: Boolean = false, tall: Dp = if (slim) 28.dp else 44.dp) { val app = LocalApp.current; val p = paint; val tv = LocalForm.current == Form.Tv; val pos = rememberPosition(if (tv) 500 else if (slim) 160 else 100); val s by app.player.state.collectAsState(); val q by app.player.queue.collectAsState(); val drag = remember(q.current?.id) { mutableStateOf<Float?>(null) }; var focus by remember { mutableStateOf(false) }; val id = q.current?.id.orEmpty(); val live = q.current?.live == true
+    val dur = remember(id, s.stream, s.waiting) { app.player.durationMs }.let { if (it > 0) it else app.player.durationMs }; val fat = animateFloatAsState(if (drag.value != null || focus) 1f else 0f, Springs.settle, label = "fat")
+
     val sec = remember { derivedStateOf { pos.value / 1000 * 1000 } }; val wound = remember { longArrayOf(0) }
     Column(modifier) {
+        if (!slim) Row(Modifier.fillMaxWidth()) { TimeText(pos, dur, drag, live); Spacer(Modifier.weight(1f)); if (!live && dur > 0) TimeText(pos, dur, drag, live, true) }
         Canvas(Modifier.fillMaxWidth().height(tall).onFocusChanged { focus = it.isFocused }.onPreviewKeyEvent { e -> val d = when (e.key) { Key.DirectionLeft -> -10_000L; Key.DirectionRight -> 10_000L; else -> 0L }; if (d != 0L && !live && dur > 0L) { if (e.type == KeyEventType.KeyDown) { val n = System.nanoTime() / 1_000_000; if (n - wound[0] > 170) { wound[0] = n; app.player.seek((app.player.positionMs + d).coerceIn(0, dur)) } }; true } else false }.focusable()
             .semantics { contentDescription = "Position"; val at = sec.value; stateDescription = "${time(at)} of ${time(dur)}"; progressBarRangeInfo = ProgressBarRangeInfo(if (dur > 0) (at.toFloat() / dur).coerceIn(0f, 1f) else 0f, 0f..1f); if (!live && dur > 0L) setProgress { app.player.seek((it.coerceIn(0f, 1f) * dur).toLong()); true } }
             .pointerInput(id, dur, live) { if (dur > 0 && !live) detectTapGestures { app.player.seek((it.x / size.width * dur).toLong()) } }.pointerInput(id, dur, live) { if (dur > 0 && !live) detectHorizontalDragGestures({ drag.value = (it.x / size.width).coerceIn(0f, 1f) }, { drag.value?.let { d -> app.player.seek((d * dur).toLong()) }; drag.value = null }, { drag.value = null }) { c, _ -> c.consume(); drag.value = (c.position.x / size.width).coerceIn(0f, 1f) } }) {
-            if (focus && tv) { val e = 10.dp.toPx(); val o = Offset(-e, -e / 2); val z = Size(size.width + 2 * e, size.height + e); val r = CornerRadius(16.dp.toPx()); drawRoundRect(p.text.copy(0.12f), o, z, r); drawRoundRect(p.text, o, z, r, style = Stroke(3.dp.toPx())) }; val step = 5.5.dp.toPx(); val n = (size.width / step).toInt().coerceAtLeast(8); val g = size.width / n; val w = 2.6.dp.toPx(); val t = pos.value; val x = if (live) 1f else drag.value ?: if (dur > 0) (t.toFloat() / dur).coerceIn(0f, 1f) else 0f; val load = if (dur > 0) app.player.bufferedMs.toFloat() / dur else 0f; val mid = size.height / 2; val top = size.height * (0.88f + 0.12f * fat.value)
-            now[0] += (Meter.level - now[0]) * 0.35f
-            for (i in 0 until n) { val u = (i + 0.5f) / n; val past = u <= x; val here = !live && abs(u - x) * n < 0.75f; var v = a[(u * Heard.N).toInt().coerceIn(0, Heard.N - 1)]; if (live) v = now[0] * (0.45f + 0.55f * abs(sin(i * 1.3f + t / 260f))) * rest.value
-                // The bars just behind the needle still ring with the music, and the swing runs out backwards.
-                else if (past && !still) { val d = (x - u) * n; if (d < 26f) v += now[0] * 0.42f * exp(-d * d / 150f) * (0.55f + 0.45f * sin(t / 95f + d * 0.55f)) * rest.value; v = v.coerceAtMost(1f) }
-                if (here && !still) v = max(v, now[0] * rest.value); if (past) v = max(v, 0.10f)
-                // Loud and quiet are made plainer than they are, or every modern song would be one block.
-                val h = max(w, top * v * v.coerceAtLeast(0.25f)); val c = if (past) p.text else p.text.copy(if (u <= load) 0.36f else 0.22f); drawRoundRect(c, Offset((i + 0.5f) * g - w / 2, mid - h / 2), Size(w, h), CornerRadius(w / 2)) }
-            if (!live) { val k = (2.2f + 1.6f * fat.value).dp.toPx(); val cx = (x * size.width).coerceIn(k / 2, (size.width - k / 2).coerceAtLeast(k / 2)); val hh = size.height * (0.74f + 0.26f * fat.value); drawRoundRect(p.text, Offset(cx - k / 2, mid - hh / 2), Size(k, hh), CornerRadius(k)) } }
-        if (!slim) Row(Modifier.fillMaxWidth().padding(top = 2.dp)) { TimeText(pos, dur, drag, live); Spacer(Modifier.weight(1f)); if (!live && dur > 0) TimeText(pos, dur, drag, live, true) } } }
+            if (focus && tv) { val e = 10.dp.toPx(); val o = Offset(-e, -e / 2); val z = Size(size.width + 2 * e, size.height + e); val r = CornerRadius(16.dp.toPx()); drawRoundRect(p.text.copy(0.12f), o, z, r); drawRoundRect(p.text, o, z, r, style = Stroke(3.dp.toPx())) }
+            val x = if (live) 1f else drag.value ?: if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
+            val y = size.height / 2
+            val w = (if (slim) 3.dp else 4.dp).toPx()
+            fun line(f: Float, color: Color) {
+                drawLine(color, Offset(0f, y), Offset(size.width * f, y), w, StrokeCap.Round)
+            }
+            line(1f, p.text.copy(.13f))
+            if (dur > 0) line((app.player.bufferedMs.toFloat() / dur).coerceIn(0f, 1f), p.text.copy(.16f))
+            line(x, p.text)
+            if (!live && dur > 0) {
+                val thumb = Offset(size.width * x, y)
+                val radius = (6f + 3f * fat.value).dp.toPx()
+                drawCircle(p.text.copy(.1f), radius * 1.6f, thumb)
+                drawCircle(p.text, radius, thumb)
+            }
+        }
+    }
+}
 /** Asks for new words once a second, and not with every picture. */
 @Composable fun TimeText(pos: State<Long>, dur: Long, drag: State<Float?>? = null, live: Boolean = false, left: Boolean = false, style: TextStyle = Type.small, color: Color = paint.faint) { val words by remember(dur, live, left) { derivedStateOf { val at = drag?.value?.let { (it * dur).toLong() } ?: pos.value; if (live) "LIVE" else if (left) "-" + time((dur - at).coerceAtLeast(0)) else time(at) } }; if (live) T(words, style, color = color) else Rolling(words, style, color) }
 
@@ -495,13 +505,13 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         }
 }
 
-@Composable private fun PlayerTransport(focus: FocusRequester, small: Boolean) {
+@Composable internal fun PlayerTransport(focus: FocusRequester?, small: Boolean) {
     val player = LocalApp.current.player
     val q by player.queue.collectAsState()
     Row(Modifier.widthIn(max = 396.dp).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Way(Icons.Rounded.Shuffle, if (q.shuffled) "Shuffle is on" else "Shuffle", q.shuffled, 48.dp, false, false) { player.toggleShuffle() }
         RoundB(Icons.Rounded.SkipPrevious, "Previous", 48.dp, 30.dp) { player.previous() }
-        PlayPause(if (small) 56.dp else 66.dp, focus = focus)
+        PlayPause(if (small) 56.dp else 66.dp, focus = focus, outlined = true)
         RoundB(Icons.Rounded.SkipNext, "Next", 48.dp, 30.dp) { player.next() }
         Way(if (q.repeat == Repeat.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
             "Repeat: " + q.repeat.name.lowercase(), q.repeat != Repeat.Off, 48.dp, false, true) { player.cycleRepeat() }

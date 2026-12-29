@@ -133,13 +133,13 @@ fun Modifier.engraved(shape: Shape): Modifier = composed { val p = paint; backgr
 
 /** What one reaches for while listening, on one pane: tiles that light up, and two fat sliders. */
 @Composable private fun Controls(modifier: Modifier, close: () -> Unit) { val app = LocalApp.current; val open = LocalMenu.current; val d by app.library.data.collectAsState(); val s by app.player.state.collectAsState(); val q by app.player.queue.collectAsState(); val p = paint; val form = LocalForm.current; val t = q.current; val tv = form == Form.Tv
-    @Composable fun Tile(i: ImageVector, name: String, now: String, on: Boolean, m: Modifier, f: () -> Unit) { val sh = RoundedCornerShape(24.dp); val c by animateColorAsState(if (on) p.accent else p.text.copy(0.10f), tween(220), label = "tile"); val ic by animateColorAsState(if (on) p.onAccent else p.text, tween(220), label = "tile"); Row(m.height(68.dp).tap(sh, sink = 0.95f, label = name, onClick = f).semantics { stateDescription = now }.clip(sh).background(p.text.copy(if (p.dark) 0.07f else 0.05f)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(42.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) { Ic(i, 22.dp, ic) }; Spacer(Modifier.width(11.dp)); Column { T(name, Type.item.copy(fontSize = 14.sp)); T(now, Type.small, color = p.soft) } } }
+    @Composable fun Tile(i: ImageVector, name: String, now: String, on: Boolean, m: Modifier, f: () -> Unit) { val sh = RoundedCornerShape(24.dp); val c by animateColorAsState(if (on) p.text else p.text.copy(0.08f), tween(220), label = "tile"); val ic by animateColorAsState(if (on) p.ground else p.text, tween(220), label = "tile"); Row(m.heightIn(min = 76.dp).raisedCard(sh).tap(sh, sink = 0.95f, label = name, onClick = f).semantics { stateDescription = now }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(36.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) { Ic(i, 22.dp, ic) }; Spacer(Modifier.width(11.dp)); Column { T(name, Type.item.copy(fontSize = 14.sp), lines = 2); T(now, Type.small.copy(fontSize = 12.sp), color = p.soft, lines = 2) } } }
     @Composable fun Fat(i: ImageVector, name: String, v: Float, range: ClosedFloatingPointRange<Float>, words: String, set: (Float) -> Unit) { val sh = RoundedCornerShape(22.dp); val u = ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f); val st = (range.endInclusive - range.start) / 20; val now by rememberUpdatedState(v); var focus by remember { mutableStateOf(false) }; fun at(x: Float, w: Int) = range.start + (x / w).coerceIn(0f, 1f) * (range.endInclusive - range.start)
         Row(Modifier.fillMaxWidth().height(56.dp).onFocusChanged { focus = it.isFocused }.onPreviewKeyEvent { e -> val k = when (e.key) { Key.DirectionLeft -> -st; Key.DirectionRight -> st; else -> 0f }; if (k != 0f) { if (e.type == KeyEventType.KeyDown) set((now + k).coerceIn(range)); true } else false }.focusable().border(if (focus) 2.5.dp else 0.dp, if (focus) p.accent else Color.Transparent, sh).semantics { contentDescription = name; stateDescription = words; progressBarRangeInfo = ProgressBarRangeInfo(v, range); setProgress { set(it.coerceIn(range)); true } }
             .pointerInput(Unit) { detectTapGestures { set(at(it.x, size.width)) } }.pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> c.consume(); set(at(c.position.x, size.width)) } }.clip(sh).background(p.text.copy(0.09f)).drawBehind { drawRect(if (p.dark) Color.White else p.accent, size = Size(size.width * u, size.height)) }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) { val c = if (u > 0.12f) if (p.dark) Color.Black else p.onAccent else p.text; Ic(i, 23.dp, c); Spacer(Modifier.weight(1f)); T(words, Type.item, color = if (u > 0.9f) (if (p.dark) Color.Black else p.onAccent) else p.text) } }
     Column(modifier.padding(horizontal = 18.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T("Controls", Type.head, Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-        if (form != Form.Desk) AppVolume(Modifier.background(p.text.copy(0.06f), RoundedCornerShape(20.dp)).padding(vertical = 12.dp))
+        if (form != Form.Desk) AppVolume(Modifier.raisedCard(RoundedCornerShape(24.dp)).padding(vertical = 12.dp))
         val left = s.sleepAt?.let { "${((it - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" } ?: if (s.sleepAfterSong) "After this song" else "Off"
         val l = buildList<@Composable (Modifier) -> Unit> {
             add { m -> Tile(Icons.Rounded.Bedtime, "Sleep timer", left, left != "Off", m) { open(Menu.Sleep) } }
@@ -149,7 +149,14 @@ fun Modifier.engraved(shape: Shape): Modifier = composed { val p = paint; backgr
             if (t?.source == Source.YouTube) add { m -> Tile(Icons.Rounded.Sensors, "Station", "Like this song", false, m) { close(); app.player.playRadio(t, "Station: ${t.title}") } }
             if (app.platform.floats) add { m -> Tile(Icons.Rounded.PictureInPictureAlt, "Small player", "Above other apps", false, m) { close(); app.platform.float() } }
         }
-        l.chunked(2).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { r.forEach { it(Modifier.weight(1f)) }; } }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val count = if (maxWidth < 340.dp) 1 else if (maxWidth >= 640.dp) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                l.chunked(count).forEach { group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { group.forEach { it(Modifier.weight(1f)) } }
+                }
+            }
+        }
         if (form == Form.Desk) Fat(Icons.AutoMirrored.Rounded.VolumeUp, "Volume", d.settings.volume, 0f..1f, "${(d.settings.volume * 100).roundToInt()} %") { app.player.volume(it) }
         val sp = d.sound.speed; Fat(Icons.Rounded.Speed, "Speed", sp, 0.5f..2f, "%.2f×".format(sp)) { v -> val x = (v * 20).roundToInt() / 20f; if (x != app.library.data.value.sound.speed) app.library.sound { it.copy(speed = x) } }
     } }
