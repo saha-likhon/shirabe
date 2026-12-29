@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.widget
 
 import android.app.PendingIntent
@@ -29,6 +25,7 @@ import kotlin.concurrent.thread
  * pending intents; the service mirrors state into [PlayerState] and calls
  * [updateAll] on every change, so the widget needs no periodic updates.
  */
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class ShirabeWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(

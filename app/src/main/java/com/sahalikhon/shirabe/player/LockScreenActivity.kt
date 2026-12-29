@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.player
 
 import android.content.BroadcastReceiver
@@ -66,6 +62,7 @@ import kotlinx.coroutines.delay
  * Reads [PlayerState] flows; controls go back to [PlaybackService] as
  * ACTION_* intents. Finishes by itself once nothing is loaded any more.
  */
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class LockScreenActivity : ComponentActivity() {
 
     // If the user turns the screen off again, close instead of fighting
@@ -147,6 +144,7 @@ class LockScreenActivity : ComponentActivity() {
     }
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun LockScreenPlayer(
     prefs: Settings.Prefs,
@@ -165,8 +163,7 @@ private fun LockScreenPlayer(
     // Nothing loaded -> close. Small grace period so a track transition
     // (or a cold start racing the first PlayerState publish) does not
     // flash the activity shut.
-    val lockActivity = androidx.compose.ui.platform.LocalContext.current
-        as? android.app.Activity
+    val lockActivity = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(isPlaying) {
         // Keep screen on only while actually playing; paused lock
         // screen must be allowed to sleep (battery).

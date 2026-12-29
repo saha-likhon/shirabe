@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.ui
 
 import android.app.Application
@@ -89,6 +85,7 @@ sealed interface Screen {
     data object Tools : Screen
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val repo: Repo = Repo(app)

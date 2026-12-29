@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.player
 
 import android.app.Service
@@ -40,6 +36,7 @@ import kotlinx.coroutines.launch
  * through [PlaybackService]'s token-guarded ACTION_* intents.
  * Tapping the title opens Shirabe; dragging moves the card.
  */
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class FloatingMiniPlayerService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

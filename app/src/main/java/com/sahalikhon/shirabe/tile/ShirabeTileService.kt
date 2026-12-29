@@ -1,7 +1,3 @@
-// PlaybackService/PlayerView are Media3 @UnstableApi surface; opt in
-// file-wide instead of propagating the marker to every caller.
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.sahalikhon.shirabe.tile
 
 import android.graphics.drawable.Icon
@@ -19,6 +15,7 @@ import com.sahalikhon.shirabe.player.PlayerState
  * (ACTION_TOGGLE); if nothing is loaded the service stops itself again.
  * Tile state is refreshed from [PlayerState] whenever the panel opens.
  */
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class ShirabeTileService : TileService() {
 
     override fun onStartListening() {
