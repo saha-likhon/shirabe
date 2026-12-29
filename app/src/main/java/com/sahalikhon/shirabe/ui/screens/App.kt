@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -121,6 +122,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -961,7 +963,7 @@ fun HomeSkeleton() {
 
 /**
  * Online tab, Lovable preview layout: time greeting + "Find your
- * sound", settings + lime avatar, pill search (opens [Screen.Search]),
+ * sound", settings + Shirabe icon avatar, pill search (opens [Screen.Search]),
  * FEATURED MIX lime card and "Trending now" rows from the first home
  * shelf's real data, then the existing chips, sign-in card, Recent
  * rows and the remaining shelves below — no feature loss.
@@ -1024,21 +1026,15 @@ fun HomeScreen(vm: AppViewModel) {
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
+            Image(
+                painter = painterResource(R.drawable.shirabe_icon),
+                contentDescription = "Shirabe",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
                     .clickable { vm.go(Screen.Settings) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "S",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
+            )
         }
         val homeError by vm.homeError.collectAsState()
         LoadingOrError(loading = false, error = homeError)
