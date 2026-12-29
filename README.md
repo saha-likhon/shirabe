@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable-nodpi/shirabe_icon.png" width="128" alt="Shirabe app icon" />
+<img src="docs/readme/hero.png" width="100%" alt="Shirabe — Your melody, your way, free and open source" />
 
 # Shirabe
 
@@ -40,7 +40,13 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
   playlists, likes and downloads stay on your device. Sign-in is
   optional; the app works fully signed-out.
 
+![What's in Shirabe](docs/readme/features.png)
+
 ## Screenshots
+
+![Listen your way](docs/readme/strip-listen.png)
+
+![Make it yours](docs/readme/strip-yours.png)
 
 | Online | Library | Equalizer |
 |:---:|:---:|:---:|
