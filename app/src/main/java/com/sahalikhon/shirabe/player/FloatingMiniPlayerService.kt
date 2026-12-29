@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.player
 
+import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -36,6 +37,8 @@ import kotlinx.coroutines.launch
  * through [PlaybackService]'s token-guarded ACTION_* intents.
  * Tapping the title opens Shirabe; dragging moves the card.
  */
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 class FloatingMiniPlayerService : Service() {
 

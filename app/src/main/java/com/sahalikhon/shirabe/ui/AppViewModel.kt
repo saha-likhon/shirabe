@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.ui
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
@@ -85,6 +86,8 @@ sealed interface Screen {
     data object Tools : Screen
 }
 
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 

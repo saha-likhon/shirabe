@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.tile
 
+import android.annotation.SuppressLint
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -15,6 +16,8 @@ import com.sahalikhon.shirabe.player.PlayerState
  * (ACTION_TOGGLE); if nothing is loaded the service stops itself again.
  * Tile state is refreshed from [PlayerState] whenever the panel opens.
  */
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 class ShirabeTileService : TileService() {
 

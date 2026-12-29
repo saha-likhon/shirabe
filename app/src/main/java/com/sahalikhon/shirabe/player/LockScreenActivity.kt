@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.player
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -62,6 +63,8 @@ import kotlinx.coroutines.delay
  * Reads [PlayerState] flows; controls go back to [PlaybackService] as
  * ACTION_* intents. Finishes by itself once nothing is loaded any more.
  */
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 class LockScreenActivity : ComponentActivity() {
 
@@ -144,6 +147,8 @@ class LockScreenActivity : ComponentActivity() {
     }
 }
 
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun LockScreenPlayer(

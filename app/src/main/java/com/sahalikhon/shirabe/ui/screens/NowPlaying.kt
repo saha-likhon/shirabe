@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.core.animateFloatAsState
 import android.content.Intent
 import android.net.Uri
@@ -111,6 +112,8 @@ import kotlinx.coroutines.delay
  * visualizer when not in video mode. Video toggle, download, EQ and
  * the sleep timer stay reachable from the top bar / overflow menu.
  */
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(ExperimentalMaterial3Api::class, androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
