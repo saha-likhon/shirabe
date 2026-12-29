@@ -199,6 +199,7 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             "MIDNIGHT_ICE" -> Triple(0xFFA8D8FF.toInt(), 0xFF0C2438.toInt(), R.drawable.widget_play_sky)
             "TEAL_LAGOON" -> Triple(0xFF7FD1C8.toInt(), 0xFF07302E.toInt(), R.drawable.widget_play_ocean)
             "POOKIE" -> Triple(0xFFFFB3D1.toInt(), 0xFF4A1730.toInt(), R.drawable.widget_play_rose)
+            "DOCTOR_DOOM" -> Triple(0xFF7FB069.toInt(), 0xFF10240E.toInt(), R.drawable.widget_play_mint)
             else -> Triple(WidgetPalette.ACCENT, 0xFF171F0B.toInt(), R.drawable.widget_play_background)
         }
     }

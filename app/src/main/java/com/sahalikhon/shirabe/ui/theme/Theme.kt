@@ -115,6 +115,13 @@ private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
         Color(0xFF5E2140),
         darkBg = Color(0xFF1B1118), darkSurface = Color(0xFF32202C), lightBg = Color(0xFFFFF6F9), lightSurface = Color(0xFFFBE3EC),
     )
+    // Doctor Doom: dark green cloak, steel silver, gold (colours only).
+    AccentChoice.DOCTOR_DOOM -> AccentPalette(
+        Color(0xFF7FB069), Color(0xFF10240E), Color(0xFF2C4A2A),
+        Color(0xFFDDEBD2), Color(0xFF2F5D33), Color(0xFFD9EAD2),
+        Color(0xFF1C3A1E),
+        darkBg = Color(0xFF0B120C), darkSurface = Color(0xFF1B2A1D), lightBg = Color(0xFFF4F8F1), lightSurface = Color(0xFFDDE8D6),
+    )
 }
 
 private fun figmaScheme(
