@@ -330,7 +330,10 @@ class Downloads(private val app: Bbm) {
         val f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
         set(t.id) { it.copy(at = At.Writing, got = f.length(), total = f.length(), speed = 0) }
         val details = if (t.flac || s.codec.contains("FLAC", true)) withContext(Dispatchers.IO) {
-            f.inputStream().use { flacDetails(it) }
+            if (t.source == Source.Server) {
+                f.inputStream().use { serverFlacDetails(it) }
+                    ?: throw java.io.IOException("Expected a FLAC file. Check the original on your music server and retry.")
+            } else f.inputStream().use { flacDetails(it) }
         } else null
         val track = if (details != null) t.copy(quality = details) else t
         val at = app.platform.store(f, track, s.codec, app.library.data.value.settings.downloadPlace)
