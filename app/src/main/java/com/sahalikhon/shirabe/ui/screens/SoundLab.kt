@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -44,6 +45,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -108,12 +110,22 @@ private val PEQ_PRESETS: List<Pair<String, List<PeqBand>>> = listOf(
 
 @Composable
 private fun SoundCard(title: String, subtitle: String, content: @Composable () -> Unit) {
+    // Settings search lands here: highlight + scroll anchor.
+    val searchTarget = LocalSettingsSearchTarget.current
+    val highlighted = searchTarget.matches(title)
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = if (highlighted) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
         ),
         shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        modifier = Modifier
+            .settingsSearchAnchor(title, searchTarget)
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -140,8 +152,26 @@ private fun SoundSwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val searchTarget = LocalSettingsSearchTarget.current
+    val highlighted = searchTarget.matches(title)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier
+            .settingsSearchAnchor(title, searchTarget)
+            .fillMaxWidth()
+            .then(
+                if (highlighted) {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer
+                                .copy(alpha = 0.55f),
+                        )
+                        .padding(horizontal = 8.dp)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -899,12 +929,15 @@ fun SoundSettingsSection(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     MasterLosslessCard(vm, prefs)
     NightCard(vm, prefs)
+    AutoEqCard(
+        vm, prefs,
+        bypass = prefs.masterBypass || prefs.losslessMode,
+    )
     CarCard(vm, prefs)
     UsbCard(vm, prefs)
     Text(
-        "Parametric EQ, AutoEq headphone correction, bass/clarity/" +
-            "width/room and listening modes live in the Equalizer " +
-            "tab and Atelier > Sound.",
+        "Parametric EQ, bass/clarity/width/room and listening " +
+            "modes live in the Equalizer tab and Atelier > Sound.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

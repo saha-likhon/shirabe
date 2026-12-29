@@ -124,7 +124,7 @@ class Settings(private val context: Context) {
         val lastFmSecret: String = "",
         val lastFmSessionKey: String = "",
         /** Real backdrop blur on the Liquid Glass surfaces. */
-        val frostedGlass: Boolean = true,
+        val frostedGlass: Boolean = false,
         /** Tint the app from the current cover art (default off). */
         val coverColorTheme: Boolean = false,
         val fontChoice: FontChoice = FontChoice.DEFAULT,
@@ -337,7 +337,7 @@ class Settings(private val context: Context) {
             lastFmScrobble = p[Keys.lastFmScrobble] ?: false,
             lastFmSecret = p[Keys.lastFmSecret] ?: "",
             lastFmSessionKey = p[Keys.lastFmSessionKey] ?: "",
-            frostedGlass = p[Keys.frostedGlass] ?: true,
+            frostedGlass = p[Keys.frostedGlass] ?: false,
             coverColorTheme = p[Keys.coverColorTheme] ?: false,
             fontChoice = runCatching {
                 FontChoice.valueOf(p[Keys.fontChoice] ?: "DEFAULT")

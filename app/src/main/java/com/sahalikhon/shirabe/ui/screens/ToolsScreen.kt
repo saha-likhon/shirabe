@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.ImportExport
@@ -361,6 +362,7 @@ fun ToolsScreen(vm: AppViewModel) {
         "Duplicates" to "Library", "Edit" to "Library",
         "Backup" to "Create", "Export" to "Create", "Lyrics" to "Create",
         "Rewind" to "Stats",
+        "Sound" to "Sound",
         "Import" to "Discover", "Movie" to "Discover",
         "Server" to "Discover", "Concerts" to "Discover",
     )
@@ -414,7 +416,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Download", "Library", "Create", "Discover", "Stats").forEach { tab ->
+            listOf("Download", "Library", "Create", "Discover", "Sound", "Stats").forEach { tab ->
                 FilterChip(
                     selected = currentGroup == tab,
                     onClick = { page = "section:$tab" },
@@ -677,6 +679,94 @@ fun ToolsScreen(vm: AppViewModel) {
                     }
                 }
             }
+            }
+            if (page == "section:Sound") {
+                AtelierGroupHeader(
+                    Icons.Filled.GraphicEq,
+                    "Sound",
+                    "Sound Lab, equalizer and visualizer",
+                )
+                Spacer(Modifier.height(12.dp))
+                listOf(
+                    Triple(
+                        "Sound Lab",
+                        Icons.Filled.GraphicEq,
+                        "Master preset, lossless, night volume, " +
+                            "AutoEq, car EQ and USB DAC",
+                    ),
+                    Triple(
+                        "Equalizer",
+                        Icons.Filled.Equalizer,
+                        "Bands, presets and the full Sound Lab",
+                    ),
+                    Triple(
+                        "Visualizer",
+                        Icons.Filled.BarChart,
+                        "Style, colour, floating wave and " +
+                            "lock-screen wave (Settings > Visualizer)",
+                    ),
+                ).forEach { (label, icon, subtitle) ->
+                    Card(
+                        onClick = {
+                            when (label) {
+                                "Sound Lab" -> {
+                                    toolFromSection = true
+                                    page = "tool:Sound"
+                                }
+                                "Equalizer" -> vm.go(Screen.Equalizer)
+                                else -> vm.go(Screen.Settings)
+                            }
+                        },
+                        shape = RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 8.dp,
+                            bottomEnd = 20.dp, bottomStart = 8.dp,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement =
+                                Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        MaterialTheme.colorScheme
+                                            .primaryContainer,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme
+                                        .onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography
+                                        .titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    subtitle,
+                                    style = MaterialTheme.typography
+                                        .bodySmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
             if (page == "section:Library" || page == "section:Create" ||
                 page == "section:Stats" || page == "section:Discover"
