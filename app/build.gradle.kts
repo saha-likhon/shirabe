@@ -32,6 +32,12 @@ android {
     }
 
     buildTypes {
+        create("tv") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".tv"
+            versionNameSuffix = "-tv"
+            matchingFallbacks += listOf("release")
+        }
         release {
             signingConfig = if (
                 System.getenv("SHIRABE_KEYSTORE_PATH").isNullOrBlank()

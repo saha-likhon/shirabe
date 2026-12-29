@@ -22,7 +22,7 @@ import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.screens.ShirabeRoot
 import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
 
     private val viewModelRef: AppViewModel by viewModels()
     private var notificationAsked = false
