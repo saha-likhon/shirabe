@@ -26,7 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
@@ -59,6 +59,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -85,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
@@ -139,43 +143,134 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
     var overflowMenu by remember { mutableStateOf(false) }
 
     val current = song
+    val shareCurrent: () -> Unit = {
+        val target = current
+        if (target != null) {
+            vm.notify("Finding a share link…")
+            vm.shareSongLink(target) { link ->
+                if (link == null) {
+                    vm.notify("No share link for device songs")
+                } else {
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "${target.title} — " +
+                                            "${target.artist}\n$link",
+                                    ),
+                                "Share song link",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.now_playing)) },
+            title = {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "PLAYING FROM",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 2.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        current?.album?.takeIf { it.isNotBlank() }
+                            ?: current?.artist
+                            ?: stringResource(R.string.now_playing),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
             navigationIcon = {
                 // In the tablet two-pane layout this is a side pane,
-                // not a pushed screen: no back arrow.
-                if (!embedded) IconButton(onClick = { vm.back() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                // not a pushed screen: no back chevron.
+                if (!embedded) FilledIconButton(
+                    onClick = { vm.back() },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = "Back",
+                    )
                 }
             },
             actions = {
-                // Device songs have no video stream and are already
-                // on the phone: hide both actions for them.
-                if (current != null && !current.isLocal) {
-                    IconButton(onClick = { vm.toggleVideoMode() }) {
-                        Icon(
-                            Icons.Filled.OndemandVideo,
-                            contentDescription = "Toggle video",
-                            tint = if (videoMode) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                    IconButton(onClick = { vm.download(current) }) {
-                        Icon(Icons.Filled.Download, contentDescription = "Download")
-                    }
-                }
                 Box {
-                    IconButton(onClick = { overflowMenu = true }) {
+                    FilledIconButton(
+                        onClick = { overflowMenu = true },
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More")
                     }
                     DropdownMenu(
                         expanded = overflowMenu,
                         onDismissRequest = { overflowMenu = false },
                     ) {
+                        // Device songs have no video stream and are
+                        // already on the phone: hide both for them.
+                        if (current != null && !current.isLocal) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (videoMode) "Video: On"
+                                        else "Video: Off",
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.OndemandVideo,
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = if (videoMode) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "On",
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    overflowMenu = false
+                                    vm.toggleVideoMode()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Download") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Download,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    overflowMenu = false
+                                    vm.download(current)
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.equalizer)) },
                             leadingIcon = {
@@ -203,32 +298,7 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             },
                             onClick = {
                                 overflowMenu = false
-                                val target = current
-                                if (target != null) {
-                                    vm.notify("Finding a share link…")
-                                    vm.shareSongLink(target) { link ->
-                                        if (link == null) {
-                                            vm.notify(
-                                                "No share link for device songs",
-                                            )
-                                        } else {
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent.createChooser(
-                                                        Intent(Intent.ACTION_SEND)
-                                                            .setType("text/plain")
-                                                            .putExtra(
-                                                                Intent.EXTRA_TEXT,
-                                                                "${target.title} — " +
-                                                                    "${target.artist}\n$link",
-                                                            ),
-                                                        "Share song link",
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                shareCurrent()
                             },
                         )
                         DropdownMenuItem(
@@ -747,20 +817,19 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             },
                         )
                     }
-                    IconButton(onClick = { vm.go(Screen.Lyrics) }) {
-                        Icon(
-                            Icons.Filled.Lyrics,
-                            contentDescription = stringResource(R.string.lyrics),
-                        )
-                    }
                     val liked = current.id in likedIds
-                    IconButton(onClick = { vm.toggleLikeCurrent() }) {
-                        Icon(
-                            if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = if (liked) "Unlike" else "Like",
-                            tint = if (liked) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        IconButton(onClick = { vm.toggleLikeCurrent() }) {
+                            Icon(
+                                if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = if (liked) "Unlike" else "Like",
+                                tint = if (liked) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -967,11 +1036,19 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { vm.prev() }, modifier = Modifier.size(56.dp)) {
+                FilledIconButton(
+                    onClick = { vm.prev() },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier.size(56.dp),
+                ) {
                     Icon(
                         Icons.Filled.SkipPrevious,
                         contentDescription = "Previous",
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                 }
                 val playScale by animateFloatAsState(
@@ -981,10 +1058,20 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                 )
                 FilledIconButton(
                     onClick = { vm.togglePlay() },
-                    shape = ShirabeExpressive.pillShape,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     modifier = Modifier
-                        .size(72.dp)
-                        .scale(playScale),
+                        .size(76.dp)
+                        .scale(playScale)
+                        .shadow(
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = MaterialTheme.colorScheme.primary,
+                            spotColor = MaterialTheme.colorScheme.primary,
+                        ),
                 ) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -992,11 +1079,19 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                         modifier = Modifier.size(40.dp),
                     )
                 }
-                IconButton(onClick = { vm.next() }, modifier = Modifier.size(56.dp)) {
+                FilledIconButton(
+                    onClick = { vm.next() },
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier.size(56.dp),
+                ) {
                     Icon(
                         Icons.Filled.SkipNext,
                         contentDescription = "Next",
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                 }
                 IconButton(onClick = { vm.cycleRepeat() }) {
@@ -1020,6 +1115,62 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { vm.go(Screen.Lyrics) },
+                ) {
+                    Row(
+                        Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Lyrics,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.lyrics),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { shareCurrent() },
+                ) {
+                    Row(
+                        Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Share",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
         }
