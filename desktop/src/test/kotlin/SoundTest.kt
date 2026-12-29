@@ -8,6 +8,26 @@ import org.junit.Test
 import kotlin.math.*
 
 class SoundTest {
+    @Test fun localGroupingAndPlaylistNames() {
+        val a = Track("a", "Echo", listOf(Ref("One"), Ref("Two")), Ref("Day"), quality = "FLAC 24-bit")
+        val b = Track("b", "Bird", listOf(Ref("Two")), Ref("Night"), quality = "MP3")
+        val names = playlistTitles(listOf(Playlist("1", "Search", listOf(a)), Playlist("2", "Search", listOf(a))))
+        assertEquals(2, names.values.toSet().size)
+        assertFalse("Search" in names.values)
+        val platform = Shots.Fake(Form.Desk, kotlin.io.path.createTempDirectory().toFile())
+        val songs = listOf(a,b)
+        assertEquals(listOf(b,a), app.bbmplay.ui.deviceView(platform,songs,2,"Two","",0,1).songs)
+        assertEquals(listOf(a), app.bbmplay.ui.deviceView(platform,songs,1,"Day","echo",2,0).songs)
+        assertEquals(emptyList<Track>(), app.bbmplay.ui.deviceView(platform,songs,1,"Night","",2,0).songs)
+    }
+
+    @Test fun nativeOrderMatchesJvm() {
+        val keys = List(10000) { listOf("", "द", "Z", "a", "🙂", "a")[it % 6] }
+        if (javaClass.getResource("/native/" + System.mapLibraryName("wave_sort")) != null) {
+            assertEquals(keys.indices.sortedBy { keys[it] }, LocalOrder.sort(keys)?.toList())
+        }
+    }
+
     @Test fun equaliserAlwaysHasOneValuePerBand() {
         val original = SoundSettings(sliders = Presets.equaliser.getValue("Rock"))
         assertSame(original, original.studioSafe())
