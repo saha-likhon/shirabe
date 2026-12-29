@@ -47,20 +47,17 @@ open class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Theme-flash mitigation: read the saved theme synchronously
-        // (bounded) so the first frame is not the default theme.
-        val initialPrefs = runCatching {
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(300) {
-                    Settings(applicationContext).current()
-                }
-            }
-        }.getOrNull()
+        // No blocking read before the first frame: the old
+        // runBlocking(300ms) settings read delayed the first
+        // frame and showed a blank white window on cold start.
+        // The window splash (theme background + icon) covers the
+        // gap, then Compose shows a branded loading state until
+        // prefs arrive; the system theme is the default until then.
         setContent {
             val vm: AppViewModel = viewModelRef
             val prefs by vm.prefs.collectAsState()
             val prefsLoaded by vm.prefsLoaded.collectAsState()
-            val themePrefs = if (prefsLoaded) prefs else initialPrefs ?: prefs
+            val themePrefs = prefs
             // English-only (Bengali removed 2026-12-27): no locale wrapper,
             // so LocalContext remains this Activity for launcher-result walks.
             // Cover-colour theming: only extracted while the

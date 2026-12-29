@@ -14,6 +14,9 @@ import android.util.Log
 import com.sahalikhon.shirabe.data.StreamInfo
 import com.sahalikhon.shirabe.data.httpsOnlyUrl
 import java.security.MessageDigest
+import java.util.Calendar
+import java.util.Locale
+import kotlin.random.Random
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -102,7 +105,29 @@ class InnerTube(
      * (FEmusic_charts returns tracks signed-out). visitorData is
      * bootstrapped from responseContext / homepage (see postDetailed).
      */
-    suspend fun home(): List<Shelf> {
+    /** Region for InnerTube: the device country (BD for Saha's
+     *  phone), so trending/charts are local, not US. Language
+     *  stays English (the app UI is English-only). */
+    private fun regionGl(): String =
+        com.sahalikhon.shirabe.data.Region.current()
+
+    /**
+     * Home shelves: the server feed (its "Year end bangers" shelf
+     * is kept first-class), then personalised shelves from the
+     * user's recent/liked artists, then curated popular shelves
+     * (Bangladeshi Band, Hindi Hits, Bengali Songs, Bollywood,
+     * English Trending) built from InnerTube search so every
+     * shelf has real songs + albums/playlists. Deduped across
+     * shelves by videoId and title+artist, obvious lyric-video /
+     * status / ringtone junk filtered, items rotated with a
+     * date seed so Home feels fresh each day. Offline: server
+     * failure still throws so the cached shelves stay on screen;
+     * curated shelves are best-effort and never fail Home.
+     */
+    suspend fun home(
+        seedArtists: List<String> = emptyList(),
+        seedSongs: List<String> = emptyList(),
+    ): List<Shelf> {
         if (cachedVisitorData.isBlank()) refreshVisitorData()
         val (homeShelves, homeFailed) = browseShelves("FEmusic_home")
         val shelves = homeShelves.toMutableList()
@@ -112,13 +137,121 @@ class InnerTube(
             val known = shelves.map { it.title }.toSet()
             shelves.addAll(charts.filter { it.title !in known })
         }
+        val extra = runCatching {
+            curatedShelves(seedArtists, seedSongs)
+        }.getOrDefault(emptyList())
+        if (extra.isNotEmpty()) {
+            // Keep "Year end bangers" where the server put it and
+            // insert personalised + curated shelves right after
+            // it; without it, after the first shelf.
+            val yearEnd = shelves.indexOfFirst {
+                it.title.contains("year end", ignoreCase = true) ||
+                    it.title.contains("bangers", ignoreCase = true)
+            }
+            val insertAt = when {
+                yearEnd >= 0 -> yearEnd + 1
+                shelves.isNotEmpty() -> 1
+                else -> 0
+            }
+            shelves.addAll(insertAt, extra)
+        }
+        val cleaned = dedupeShelves(shelves)
         Log.i(
             TAG,
-            "home: ${shelves.size} shelves, " +
-                "${shelves.sumOf { it.songs.size }} songs, " +
-                "${shelves.sumOf { it.albums.size }} cards",
+            "home: ${cleaned.size} shelves, " +
+                "${cleaned.sumOf { it.songs.size }} songs, " +
+                "${cleaned.sumOf { it.albums.size }} cards",
         )
-        return shelves
+        return cleaned
+    }
+
+    /** Personalised + curated shelves via parallel search. */
+    private suspend fun curatedShelves(
+        seedArtists: List<String>,
+        seedSongs: List<String>,
+    ): List<Shelf> = coroutineScope {
+        val year = Calendar.getInstance().get(Calendar.YEAR)
+        val queries = mutableListOf<Pair<String, String>>()
+        // (b) Based on recent/liked listening.
+        seedArtists.filter { it.isNotBlank() }.distinct()
+            .take(2).forEach { artist ->
+                queries.add("Because you listen to $artist" to "$artist songs")
+            }
+        seedSongs.filter { it.isNotBlank() }.distinct()
+            .take(1).forEach { song ->
+                queries.add("More like $song" to "$song similar songs")
+            }
+        // (c) Curated popular mixes for the detected region
+        // (BD: Bangladeshi Band/Hindi/Bengali/Bollywood/English;
+        // other regions: local popular + English trending).
+        // Unfiltered search returns songs + albums + playlists
+        // in one request per shelf.
+        queries.addAll(
+            com.sahalikhon.shirabe.data.Region
+                .curatedQueries(regionGl(), year),
+        )
+        val daySeed = Calendar.getInstance().let {
+            it.get(Calendar.YEAR) * 1000L + it.get(Calendar.DAY_OF_YEAR)
+        }
+        queries.map { (title, query) ->
+            async {
+                val (results, failed) = searchFiltered(query, null)
+                if (failed) return@async null
+                val (songs, albums, artists) = results
+                val cleanSongs = songs.filterNot { isJunkTrack(it) }
+                    .ifEmpty { songs }
+                if (cleanSongs.isEmpty() && albums.isEmpty()) {
+                    return@async null
+                }
+                // Fresh rotation: same shelf, different order
+                // each day (date-seeded, stable within the day).
+                val random = Random(daySeed + title.hashCode())
+                Shelf(
+                    title = title,
+                    songs = cleanSongs.shuffled(random).take(12),
+                    albums = albums.shuffled(random).take(10),
+                    artists = artists.take(8),
+                )
+            }
+        }.mapNotNull { it.await() }
+    }
+
+    /** Lyric-video / status / ringtone style junk, not real tracks. */
+    private fun isJunkTrack(song: Song): Boolean {
+        val title = song.title.lowercase(Locale.US)
+        return listOf(
+            "lyric video", "lyrics video", "whatsapp status",
+            "ringtone", "karaoke", "8d audio", "slowed + reverb",
+            "slowed and reverb", "nightcore", "status video",
+            "full screen status", "lyrical video",
+        ).any { it in title }
+    }
+
+    /** Cross-shelf dedupe by videoId and normalised title+artist;
+     *  a song already shown above never repeats below. */
+    private fun dedupeShelves(shelves: List<Shelf>): List<Shelf> {
+        val seenIds = mutableSetOf<String>()
+        val seenKeys = mutableSetOf<String>()
+        val seenAlbums = mutableSetOf<String>()
+        return shelves.mapNotNull { shelf ->
+            val songs = shelf.songs.filter { song ->
+                val key = (song.title.lowercase(Locale.US).trim() +
+                    "|" + song.artist.lowercase(Locale.US).trim())
+                if (song.id in seenIds || key in seenKeys) {
+                    false
+                } else {
+                    seenIds.add(song.id); seenKeys.add(key); true
+                }
+            }
+            val albums = shelf.albums.filter { seenAlbums.add(it.id) }
+            if (songs.isEmpty() && albums.isEmpty() &&
+                shelf.artists.isEmpty()
+            ) {
+                null
+            } else {
+                shelf.copy(songs = songs, albums = albums)
+            }
+        }
     }
 
     /** Shelves + whether the request itself failed (offline/HTTP). */
@@ -269,13 +402,63 @@ class InnerTube(
         return out.distinct()
     }
 
-    suspend fun album(browseId: String): AlbumPage {
-        val root = post("browse", buildJsonObject { put("browseId", browseId) })
-            ?: throw OfflineException()
+    /**
+     * Album / playlist / chart page. Chart cards such as "Daily
+     * Top Music Videos" carry a browse [params] token: without it
+     * the browse returns a header with no tracks ("No songs found
+     * for this album"). So: send params when the card had them,
+     * parse every track shape (list rows, two-row video cards,
+     * playlist panel rows), follow one continuation, and if still
+     * empty retry via the "next" playlist endpoint with the VL
+     * prefix stripped.
+     */
+    suspend fun album(browseId: String, params: String? = null): AlbumPage {
+        val root = post(
+            "browse",
+            buildJsonObject {
+                put("browseId", browseId)
+                if (!params.isNullOrBlank()) put("params", params)
+            },
+        ) ?: throw OfflineException()
         val songs = mutableListOf<Song>()
-        walk(root) { item -> parseListItem(item)?.let { songs.add(it) } }
+        fun collect(from: JsonObject) {
+            walk(from) { item ->
+                parseListItem(item)?.let { songs.add(it) }
+                parseTwoRow(item)?.third?.let { songs.add(it) }
+                parsePlaylistPanel(item)?.let { songs.add(it) }
+            }
+        }
+        collect(root)
+        if (songs.isEmpty()) {
+            // One continuation page (chart shelves paginate).
+            val token = findFirst(root, "nextContinuationData")
+                ?.get("continuation").str()
+            if (!token.isNullOrBlank()) {
+                post(
+                    "browse",
+                    buildJsonObject { put("continuation", token) },
+                )?.let { collect(it) }
+            }
+        }
+        if (songs.isEmpty() &&
+            (browseId.startsWith("VL") || browseId.startsWith("PL") ||
+                browseId.startsWith("RD"))
+        ) {
+            // Playlist fallback: "next" with the bare playlist id
+            // returns playlistPanelVideoRenderer tracks.
+            val playlistId = browseId.removePrefix("VL")
+            post(
+                "next",
+                buildJsonObject {
+                    put("playlistId", playlistId)
+                    put("isAudioOnly", true)
+                },
+            )?.let { collect(it) }
+        }
         val header = findFirst(root, "musicDetailHeaderRenderer")
             ?: findFirst(root, "musicResponsiveHeaderRenderer")
+            ?: findFirst(root, "musicPlaylistHeaderRenderer")
+            ?: findFirst(root, "musicImmersiveHeaderRenderer")
         val title = header?.let { runsText(it["title"]) } ?: "Album"
         val subtitle = header?.let { runsText(it["subtitle"]) } ?: ""
         val parts = subtitle.split("•").map { it.trim() }.filter { it.isNotEmpty() }
@@ -308,6 +491,22 @@ class InnerTube(
             artist = ArtistItem(browseId, name, artwork),
             topSongs = songs.distinctBy { it.id },
             albums = albums.distinctBy { it.id },
+        )
+    }
+
+    /** playlistPanelVideoRenderer -> Song (chart/playlist pages). */
+    private fun parsePlaylistPanel(obj: JsonObject): Song? {
+        val renderer = obj["playlistPanelVideoRenderer"] as? JsonObject
+            ?: return null
+        val id = renderer["videoId"].str() ?: return null
+        val title = runsText(renderer["title"]) ?: return null
+        val byline = runsText(renderer["longBylineText"]) ?: ""
+        return Song(
+            id = id,
+            title = title,
+            artist = byline.split("•").firstOrNull()?.trim() ?: "",
+            durationSec = parseDuration(runsText(renderer["lengthText"])),
+            artworkUrl = thumbnailUrl(renderer),
         )
     }
 
@@ -696,7 +895,7 @@ class InnerTube(
                             put("clientName", "WEB")
                             put("clientVersion", CLIENT_WEB_SAFARI.version)
                             put("hl", "en")
-                            put("gl", "US")
+                            put("gl", regionGl())
                         }
                     }
                 }
@@ -1097,7 +1296,7 @@ class InnerTube(
                         put("clientName", client.name)
                         put("clientVersion", client.version)
                         put("hl", "en")
-                        put("gl", "US")
+                        put("gl", regionGl())
                         client.androidSdk?.let { put("androidSdkVersion", it) }
                         client.osName?.let { put("osName", it) }
                         client.osVersion?.let { put("osVersion", it) }
@@ -1360,13 +1559,17 @@ class InnerTube(
             pageType == "MUSIC_PAGE_TYPE_ARTIST" || browseId.startsWith("UC") ->
                 null to ArtistItem(browseId, title, artwork)
             pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPRE") ||
-                browseId.startsWith("OLAK") -> {
+                browseId.startsWith("OLAK") || browseId.startsWith("VL") ||
+                browseId.startsWith("PL") || browseId.startsWith("RD") -> {
                 val year = parts.firstOrNull { it.matches(Regex("\\d{4}")) }
                 val artist = parts.firstOrNull {
                     it != "Album" && it != "Single" && it != "EP" &&
                         !it.matches(Regex("\\d{4}"))
                 } ?: ""
-                AlbumItem(browseId, title, artist, year, artwork) to null
+                AlbumItem(
+                    browseId, title, artist, year, artwork,
+                    params = endpoint["params"].str(),
+                ) to null
             }
             else -> null
         }
@@ -1415,12 +1618,24 @@ class InnerTube(
                     it != "Album" && it != "Single" && it != "EP" &&
                         !it.matches(Regex("\\d{4}"))
                 } ?: ""
-                Triple(AlbumItem(browseId, title, artist, year, artwork), null, null)
+                Triple(
+                    AlbumItem(
+                        browseId, title, artist, year, artwork,
+                        params = endpoint["params"].str(),
+                    ),
+                    null, null,
+                )
             }
             // Playlist / mix / chart card.
             browseId.startsWith("VL") || browseId.startsWith("PL") ||
                 browseId.startsWith("RD") || browseId.startsWith("OLAK") ->
-                Triple(AlbumItem(browseId, title, subtitle, null, artwork), null, null)
+                Triple(
+                    AlbumItem(
+                        browseId, title, subtitle, null, artwork,
+                        params = endpoint["params"].str(),
+                    ),
+                    null, null,
+                )
             else -> null
         }
     }

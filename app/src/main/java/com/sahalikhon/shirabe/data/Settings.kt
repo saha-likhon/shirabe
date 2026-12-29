@@ -171,6 +171,8 @@ class Settings(private val context: Context) {
         val subsonicPassword: String = "",
         /** Embed cover + lyrics into downloads when possible. */
         val embedDownloadTags: Boolean = true,
+        /** Home region override ("" = auto from locale/timezone). */
+        val regionOverride: String = "",
     )
 
     private object Keys {
@@ -262,6 +264,7 @@ class Settings(private val context: Context) {
         val subsonicUser = stringPreferencesKey("subsonic_user")
         val subsonicPassword = stringPreferencesKey("subsonic_password")
         val embedDownloadTags = booleanPreferencesKey("embed_download_tags")
+        val regionOverride = stringPreferencesKey("region_override")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -368,6 +371,7 @@ class Settings(private val context: Context) {
             subsonicUser = p[Keys.subsonicUser] ?: "",
             subsonicPassword = p[Keys.subsonicPassword] ?: "",
             embedDownloadTags = p[Keys.embedDownloadTags] ?: true,
+            regionOverride = p[Keys.regionOverride] ?: "",
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -524,6 +528,10 @@ class Settings(private val context: Context) {
     }
     suspend fun setEmbedDownloadTags(v: Boolean) =
         edit { it[Keys.embedDownloadTags] = v }
+    suspend fun setRegionOverride(v: String) {
+        Region.override = v
+        edit { it[Keys.regionOverride] = v }
+    }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

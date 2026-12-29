@@ -41,6 +41,62 @@ object PreampGain {
     }
 }
 
+/**
+ * Symmetric eye-like band mapping (Saha, 2026-12-29): the raw FFT
+ * bands run bass->treble (0..31, log-spaced 40 Hz..12 kHz), but the
+ * DISPLAY order is mirrored around the centre so the wave reads
+ * like an eye, not a random equaliser:
+ *  - centre bars = mid/vocal band (~500-700 Hz): when the pitch /
+ *    voice rises, the centre beams rise;
+ *  - moving outward = higher instrumental tones (presence/treble);
+ *  - far edges = bass/sub-bass: kick and bass hits pulse on both
+ *    sides at once.
+ * Left and right are exact mirrors: display i and display
+ * (BAR_COUNT-1-i) always show the same source band.
+ */
+object VisualizerBandMap {
+    /** Source band for each step outward from the centre (16 steps
+     *  for 32 bars): vocal mids first, then rising tones, then
+     *  low-mid, bass and sub-bass at the far edge. */
+    val CENTER_OUT_BANDS = intArrayOf(
+        15, 16, 17, 18, 19, 20, 21, 22,
+        23, 24, 25, 26, 11, 8, 5, 2,
+    )
+
+    /** Steps from the centre for a display bar (0 = centre pair). */
+    fun distanceFromCenter(displayIndex: Int, barCount: Int): Int {
+        val mirrored = minOf(displayIndex, barCount - 1 - displayIndex)
+        return (barCount / 2 - 1 - mirrored).coerceAtLeast(0)
+    }
+
+    fun sourceBandForDisplay(displayIndex: Int, barCount: Int): Int {
+        val d = distanceFromCenter(displayIndex, barCount)
+            .coerceAtMost(CENTER_OUT_BANDS.lastIndex)
+        return CENTER_OUT_BANDS[d].coerceIn(0, barCount - 1)
+    }
+
+    fun isBassEdge(displayIndex: Int, barCount: Int): Boolean =
+        distanceFromCenter(displayIndex, barCount) >= CENTER_OUT_BANDS.size - 2
+
+    fun isVocalCenter(displayIndex: Int, barCount: Int): Boolean =
+        distanceFromCenter(displayIndex, barCount) <= 1
+
+    /** Map frequency-ordered [raw] levels into display order.
+     *  Neighbouring bands are blended so the eye shape is smooth
+     *  instead of jumping between isolated FFT bins. */
+    fun mapLevels(raw: FloatArray, out: FloatArray) {
+        val bars = minOf(raw.size, out.size)
+        for (i in 0 until bars) {
+            val band = sourceBandForDisplay(i, bars)
+            val center = raw[band]
+            val low = raw[(band - 1).coerceAtLeast(0)]
+            val high = raw[(band + 1).coerceAtMost(raw.lastIndex)]
+            out[i] = (center * 0.6f + low * 0.2f + high * 0.2f)
+                .coerceIn(0f, 1f)
+        }
+    }
+}
+
 object VisualizerBus {
     const val BAR_COUNT = 32
 
@@ -299,8 +355,11 @@ class FftAudioProcessor : BaseAudioProcessor() {
             // Fast attack (catch the beat), musical decay.
             val rate = if (level > smoothed[band]) 0.82f else 0.26f
             smoothed[band] += (level - smoothed[band]) * rate
-            result[band] = smoothed[band].coerceIn(0f, 1f)
         }
+        // Publish in symmetric display order (vocal centre, bass
+        // edges); every surface — in-app overlay, floating wave,
+        // lock screen — gets the same eye-like mapping.
+        VisualizerBandMap.mapLevels(smoothed, result)
         VisualizerBus.publish(result)
     }
 

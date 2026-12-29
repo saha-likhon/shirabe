@@ -174,6 +174,7 @@ private val settingsSearchEntries = listOf(
     SettingsSearchEntry("Night listening", SettingsSection.PLAYBACK, "night volume fine 1 percent quiet"),
     SettingsSearchEntry("Car mode EQ", SettingsSection.PLAYBACK, "car android auto bluetooth eq preset"),
     SettingsSearchEntry("USB DAC exact output", SettingsSection.PLAYBACK, "usb dac exact bit perfect output"),
+    SettingsSearchEntry("Home region", SettingsSection.PLAYBACK, "region country home trending bangladesh locale"),
     SettingsSearchEntry("Encrypted DNS", SettingsSection.PLAYBACK, "encrypted dns doh cloudflare google privacy resolver"),
     SettingsSearchEntry("Embed cover and lyrics in downloads", SettingsSection.PLAYBACK, "embed cover lyrics download tags id3 flac sidecar"),
     SettingsSearchEntry("Navidrome server", SettingsSection.PLAYBACK, "navidrome subsonic server own collection"),
@@ -840,9 +841,13 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         }
     }
     val t = tickMs / 1000.0 * (prefs.visualizerSpeedPct / 100.0)
+    // Symmetric preview, same eye shape as the real wave: centre
+    // beams breathe with the "voice", edges pulse like bass.
     val fakeLevels = FloatArray(VisualizerBus.BAR_COUNT) { i ->
-        val wave = 0.55 + 0.45 * sin(t * 2.2 + i * 0.6)
-        val envelope = 0.65 + 0.35 * sin(t * 0.9 + i * 0.23)
+        val d = com.sahalikhon.shirabe.player.VisualizerBandMap
+            .distanceFromCenter(i, VisualizerBus.BAR_COUNT)
+        val wave = 0.55 + 0.45 * sin(t * 2.2 + d * 0.6)
+        val envelope = 0.65 + 0.35 * sin(t * 0.9 + d * 0.23)
         (wave * envelope).coerceIn(0.05, 1.0).toFloat()
     }
     VisualizerCanvas(
@@ -1476,6 +1481,31 @@ private fun AccountSection(vm: AppViewModel, prefs: Settings.Prefs) {
 
 @Composable
 private fun PlaybackSection(vm: AppViewModel, prefs: Settings.Prefs) {
+    SettingsLabel("Home region")
+    SettingsBodyText(
+        "Trending and Home shelves follow your country, like " +
+            "YouTube Music. Auto detects it from your phone's " +
+            "locale and timezone; pick a country to override. " +
+            "Currently: " +
+            com.sahalikhon.shirabe.data.Region.displayName(
+                com.sahalikhon.shirabe.data.Region.current(),
+            ) + ". Refresh Home after changing.",
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsChipRows(
+        options = listOf(
+            "" to "Auto",
+            "BD" to "Bangladesh",
+            "IN" to "India",
+            "PK" to "Pakistan",
+            "US" to "United States",
+            "GB" to "United Kingdom",
+        ),
+        selected = prefs.regionOverride,
+        onSelect = { v ->
+            vm.updateSettings { it.setRegionOverride(v) }
+        },
+    )
     SettingsLabel("Encrypted DNS")
     SettingsBodyText(
         "Route the app's lookups (search, lyrics, downloads, " +

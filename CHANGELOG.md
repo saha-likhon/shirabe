@@ -6,6 +6,24 @@ or the [website](https://getshirabe.asf.run).
 
 ## v1.2.0 — Unreleased
 
+- Home recommendations: "Year end bangers" kept, then shelves
+  based on your recent/liked artists, then Bangladeshi Band,
+  Hindi Hits, Bengali Songs, Bollywood and English Trending —
+  popular songs + albums/playlists, deduped, lyric-video/status
+  junk filtered, rotated fresh each day. Region now follows the
+  device country (Bangladesh trending, not US).
+- Symmetric visualizer: vocal/pitch beams in the centre, higher
+  tones moving outward, bass pulsing at both far edges — an
+  eye-like wave instead of random bars, in-app and floating.
+- Cold start: branded splash + loading state instead of a blank
+  white screen; first frame no longer waits on a blocking read.
+- Home scrolling: fixed ghosting/overlap of rows over the header
+  and featured card (opaque clipped surfaces, fade-only screen
+  transitions).
+- Album/artist pages: real title immediately, one spinner.
+- Chart playlists such as Daily Top Music Videos now load their
+  tracks (browse params + playlist fallback).
+
 - Frosted glass blur: Liquid Glass surfaces blur the content
   behind them for real (Settings > Appearance).
 - Cover colour: optional tinting of the whole app from the

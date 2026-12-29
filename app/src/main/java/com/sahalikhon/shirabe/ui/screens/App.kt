@@ -133,6 +133,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -229,11 +230,33 @@ fun ShirabeRoot(vm: AppViewModel) {
         }
     }
     if (!prefsLoaded) {
+        // Branded loading state, never a blank white screen while
+        // settings load on cold start.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    painter = painterResource(R.drawable.shirabe_icon),
+                    contentDescription = "Shirabe",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Shirabe",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(16.dp))
+                CircularProgressIndicator()
+            }
+        }
         return
     }
     if (!prefs.onboardingAccepted) {
@@ -352,7 +375,12 @@ fun ShirabeRoot(vm: AppViewModel) {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = {
-                        fadeIn(spring(dampingRatio = 0.9f, stiffness = 500f)) togetherWith fadeOut(androidx.compose.animation.core.tween(0))
+                        // Fade-only, both directions short: the old
+                        // spring fade-in over an instant fade-out
+                        // left the outgoing screen ghosting over
+                        // Home rows during back transitions.
+                        fadeIn(androidx.compose.animation.core.tween(160)) togetherWith
+                            fadeOut(androidx.compose.animation.core.tween(120))
                     },
                     label = "screenTransition",
                 ) { targetScreen ->
@@ -369,8 +397,8 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.Library -> LibraryScreen(vm)
                     Screen.Playlists -> PlaylistsScreen(vm)
                     is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
-                    is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
-                    is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
+                    is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id, s.title, s.params)
+                    is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id, s.name)
                     Screen.NowPlaying -> NowPlayingScreen(vm)
                     Screen.Lyrics -> LyricsScreen(vm)
                     Screen.Equalizer -> EqualizerScreen(vm)
@@ -586,8 +614,8 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
         Screen.Library -> LibraryScreen(vm)
         Screen.Playlists -> PlaylistsScreen(vm)
         is Screen.PlaylistDetail -> PlaylistDetailScreen(vm, s.id)
-        is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id)
-        is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id)
+        is Screen.AlbumDetail -> AlbumDetailScreen(vm, s.id, s.title, s.params)
+        is Screen.ArtistDetail -> ArtistDetailScreen(vm, s.id, s.name)
         Screen.NowPlaying -> NowPlayingScreen(vm)
         Screen.Lyrics -> LyricsScreen(vm)
         Screen.Equalizer -> EqualizerScreen(vm)
@@ -958,14 +986,14 @@ fun SongRow(
                             DropdownMenuItem(
                                 text = { Text("Go to album") },
                                 leadingIcon = { Icon(Icons.Filled.Album, contentDescription = null) },
-                                onClick = { menuOpen = false; vm.openAlbum(song.albumId) },
+                                onClick = { menuOpen = false; vm.openAlbum(song.albumId, song.album ?: "") },
                             )
                         }
                         if (song.artistId != null) {
                             DropdownMenuItem(
                                 text = { Text("Go to artist") },
                                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                                onClick = { menuOpen = false; vm.openArtist(song.artistId) },
+                                onClick = { menuOpen = false; vm.openArtist(song.artistId, song.artist) },
                             )
                         }
                     }
@@ -1037,7 +1065,7 @@ fun AlbumCard(vm: AppViewModel, album: AlbumItem) {
     Card(
         modifier = Modifier
             .width(148.dp)
-            .clickable { vm.openAlbum(album.id) },
+            .clickable { vm.openAlbum(album.id, album.title, album.params) },
     ) {
         Column {
             AsyncImage(
@@ -1074,7 +1102,7 @@ fun ArtistCard(vm: AppViewModel, artist: ArtistItem) {
     Card(
         modifier = Modifier
             .width(128.dp)
-            .clickable { vm.openArtist(artist.id) },
+            .clickable { vm.openArtist(artist.id, artist.name) },
     ) {
         Column(
             Modifier.padding(10.dp),
@@ -1120,6 +1148,12 @@ fun SectionTitle(
 @Composable
 fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
     if (shelf.songs.isEmpty() && shelf.albums.isEmpty() && shelf.artists.isEmpty()) return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .clipToBounds(),
+    ) {
     SectionTitle(shelf.title)
     if (shelf.albums.isNotEmpty()) {
         LazyRow(
@@ -1143,6 +1177,7 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
     }
     shelf.songs.forEachIndexed { index, song ->
         SongRow(vm, song, onClick = { vm.playSongs(shelf.songs, index) })
+    }
     }
 }
 
@@ -1215,7 +1250,14 @@ fun HomeScreen(vm: AppViewModel) {
         null
     }
     var showAllTrending by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
+    // Opaque background + clipping: scrolling rows must never
+    // ghost over the fixed header/search pill.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .clipToBounds(),
+    ) {
         Row(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1310,7 +1352,10 @@ fun HomeScreen(vm: AppViewModel) {
                     }
         }
         LazyColumn(
-            Modifier.weight(1f),
+            Modifier
+                .weight(1f)
+                .clipToBounds()
+                .background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 bottom = LocalBottomChromeInset.current,
             ),
@@ -1319,7 +1364,7 @@ fun HomeScreen(vm: AppViewModel) {
                 HomeNowPlayingSection(vm)
             }
             if (featuredShelf != null || featuredAlbum != null) {
-                item {
+                item(key = "home-featured") {
                     val primary = MaterialTheme.colorScheme.primary
                     val onPrimary = MaterialTheme.colorScheme.onPrimary
                     val title = featuredShelf?.title ?: featuredAlbum?.title ?: ""
@@ -1354,7 +1399,7 @@ fun HomeScreen(vm: AppViewModel) {
                                 if (featuredShelf != null) {
                                     vm.playSongs(featuredShelf.songs, 0)
                                 } else if (featuredAlbum != null) {
-                                    vm.openAlbum(featuredAlbum.id)
+                                    vm.openAlbum(featuredAlbum.id, featuredAlbum.title, featuredAlbum.params)
                                 }
                             }
                             .padding(20.dp),
@@ -1388,7 +1433,7 @@ fun HomeScreen(vm: AppViewModel) {
                                 if (featuredShelf != null) {
                                     vm.playSongs(featuredShelf.songs, 0)
                                 } else if (featuredAlbum != null) {
-                                    vm.openAlbum(featuredAlbum.id)
+                                    vm.openAlbum(featuredAlbum.id, featuredAlbum.title, featuredAlbum.params)
                                 }
                             },
                             shape = CircleShape,
@@ -1410,7 +1455,7 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
             if (featuredShelf != null) {
-                item {
+                item(key = "home-trending-header") {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -1781,7 +1826,7 @@ fun SearchScreen(vm: AppViewModel) {
                     results.albums, key = { index, a -> "$index-${a.id}" },
                 ) { _, album ->
                     ListItem(
-                        modifier = Modifier.clickable { vm.openAlbum(album.id) },
+                        modifier = Modifier.clickable { vm.openAlbum(album.id, album.title, album.params) },
                         leadingContent = {
                             AsyncImage(
                                 model = album.artworkUrl,
@@ -1810,7 +1855,7 @@ fun SearchScreen(vm: AppViewModel) {
                     results.artists, key = { index, a -> "$index-${a.id}" },
                 ) { _, artist ->
                     ListItem(
-                        modifier = Modifier.clickable { vm.openArtist(artist.id) },
+                        modifier = Modifier.clickable { vm.openArtist(artist.id, artist.name) },
                         leadingContent = {
                             AsyncImage(
                                 model = artist.artworkUrl,
@@ -2639,7 +2684,12 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
 }
 
 @Composable
-fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
+fun AlbumDetailScreen(
+    vm: AppViewModel,
+    albumId: String,
+    albumTitle: String = "",
+    albumParams: String? = null,
+) {
     val albumContext = LocalContext.current
     val albumScope = rememberCoroutineScope()
     var albumDownloadBusy by remember { mutableStateOf(false) }
@@ -2651,15 +2701,21 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
     val albumLoading by vm.albumLoading.collectAsState()
     val albumError by vm.albumError.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(page?.album?.title ?: "Album", vm)
-        LoadingOrError(loading = albumLoading, error = albumError)
+        // Real title immediately from the tapped card; only the
+        // error line here — the single spinner is centred below
+        // (two spinners showed before).
+        ScreenTopBar(
+            page?.album?.title ?: albumTitle.ifBlank { "Album" },
+            vm,
+        )
+        LoadingOrError(loading = false, error = albumError)
         val current = page
         if (current == null) {
             val loadError = albumError
             val loadingNow = albumLoading
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (loadError != null && !loadingNow) {
-                    Button(onClick = { vm.openAlbum(albumId, navigate = false) }) {
+                    Button(onClick = { vm.openAlbum(albumId, albumTitle, albumParams, navigate = false) }) {
                         Text("Retry")
                     }
                 } else {
@@ -2786,7 +2842,11 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
 }
 
 @Composable
-fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
+fun ArtistDetailScreen(
+    vm: AppViewModel,
+    artistId: String,
+    artistName: String = "",
+) {
     val prefs by vm.prefs.collectAsState()
     val page by vm.artistPage.collectAsState()
     val followed by vm.followedArtists.collectAsState()
@@ -2795,15 +2855,18 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
     val artistLoading by vm.artistLoading.collectAsState()
     val artistError by vm.artistError.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(page?.artist?.name ?: "Artist", vm)
-        LoadingOrError(loading = artistLoading, error = artistError)
+        ScreenTopBar(
+            page?.artist?.name ?: artistName.ifBlank { "Artist" },
+            vm,
+        )
+        LoadingOrError(loading = false, error = artistError)
         val current = page
         if (current == null) {
             val loadError = artistError
             val loadingNow = artistLoading
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (loadError != null && !loadingNow) {
-                    Button(onClick = { vm.openArtist(artistId, navigate = false) }) {
+                    Button(onClick = { vm.openArtist(artistId, artistName, navigate = false) }) {
                         Text("Retry")
                     }
                 } else {
