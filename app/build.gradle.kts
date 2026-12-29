@@ -132,3 +132,13 @@ tasks.matching { it.name == "mergeTvAssets" }.configureEach {
         }
     }
 }
+
+// CI runs testReleaseUnitTest; AGP 9 only creates the debug unit
+// test variant by default, so enable unit tests for all variants.
+androidComponents {
+    beforeVariants { variantBuilder ->
+        (variantBuilder as?
+            com.android.build.api.variant.HasUnitTestBuilder)
+            ?.enableUnitTest = true
+    }
+}
