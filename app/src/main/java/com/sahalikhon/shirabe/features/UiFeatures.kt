@@ -217,11 +217,21 @@ fun AdaptiveContent(
 object ShirabeExpressive {
     /** Theme shapes: same radii as before, extra-large a touch rounder. */
     val shapes = Shapes(
-        extraSmall = RoundedCornerShape(8.dp),
-        small = RoundedCornerShape(12.dp),
-        medium = RoundedCornerShape(16.dp),
-        large = RoundedCornerShape(20.dp),
-        extraLarge = RoundedCornerShape(32.dp),
+        extraSmall = RoundedCornerShape(10.dp),
+        small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(28.dp),
+        extraLarge = RoundedCornerShape(36.dp),
+    )
+
+    /** Expressive card silhouette used across Atelier/home/player. */
+    val cardShape = RoundedCornerShape(
+        topStart = 24.dp, topEnd = 10.dp,
+        bottomEnd = 24.dp, bottomStart = 10.dp,
+    )
+    val blobShape = RoundedCornerShape(
+        topStart = 36.dp, topEnd = 14.dp,
+        bottomEnd = 36.dp, bottomStart = 14.dp,
     )
 
     /** Asymmetric hero/artwork shape, the one expressive silhouette. */

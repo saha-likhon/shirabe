@@ -7,6 +7,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
@@ -80,6 +87,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -274,6 +282,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 onClick = { vm.goRoot(Screen.Home) },
                                 icon = { Icon(Icons.Filled.Language, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_online)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Library ||
@@ -283,18 +292,21 @@ fun ShirabeRoot(vm: AppViewModel) {
                                 onClick = { vm.goRoot(Screen.Library) },
                                 icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_library)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Tools,
                                 onClick = { vm.goRoot(Screen.Tools) },
-                                icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
                                 label = { Text("Atelier") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                             NavigationBarItem(
                                 selected = screen is Screen.Equalizer,
                                 onClick = { vm.goRoot(Screen.Equalizer) },
                                 icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_equalizer)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
                             )
                         }
                     }
@@ -317,7 +329,15 @@ fun ShirabeRoot(vm: AppViewModel) {
                 )
               } else {
               AdaptiveContent(Modifier.fillMaxSize()) {
-                when (val s = screen) {
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        (slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 320f)) { it / 8 } + fadeIn()) togetherWith
+                            (slideOutHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { -it / 10 } + fadeOut())
+                    },
+                    label = "screenTransition",
+                ) { targetScreen ->
+                when (val s = targetScreen) {
                     Screen.Home -> HomeScreen(vm)
                     Screen.Search -> SearchScreen(vm)
                     Screen.Library -> LibraryScreen(vm)
@@ -333,6 +353,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Stats -> StatsScreen(vm)
                     Screen.Tools -> ToolsScreen(vm)
+                }
                 }
               }
               }
@@ -443,7 +464,7 @@ private fun MiniPlayer(vm: AppViewModel) {
         // Figma glass mini-player: floating rounded card, 12dp radius.
         color = MaterialTheme.colorScheme.surfaceContainerLow
             .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 12.dp, bottomEnd = 24.dp, bottomStart = 12.dp),
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
         modifier = Modifier
@@ -461,8 +482,8 @@ private fun MiniPlayer(vm: AppViewModel) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(6.dp)),
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 6.dp, bottomEnd = 16.dp, bottomStart = 6.dp)),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -517,7 +538,7 @@ fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
     val canGoBack by vm.canGoBack.collectAsState()
     val effectiveShowBack = showBack ?: canGoBack
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold) },
         navigationIcon = {
             if (effectiveShowBack) {
                 IconButton(onClick = { vm.back() }) {
