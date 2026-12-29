@@ -66,11 +66,8 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         val cachedArt = cachedArtwork
         if (cachedArt != null && cachedArtworkUrl == PlayerState.artworkUrl.value) {
             views.setImageViewBitmap(R.id.widget_art, cachedArt)
-            // Blurred backdrop: tiny downscale, stretched by the view.
-            val blurred = Bitmap.createScaledBitmap(cachedArt, 24, 24, true)
-            views.setImageViewBitmap(R.id.widget_bg_art, blurred)
         } else {
-            views.setImageViewResource(R.id.widget_art, R.drawable.ic_notification)
+            views.setImageViewResource(R.id.widget_art, R.drawable.shirabe_icon)
         }
         // No reflection calls here: setClipToOutline is not a
         // @RemotableViewMethod and made launchers fail to load
