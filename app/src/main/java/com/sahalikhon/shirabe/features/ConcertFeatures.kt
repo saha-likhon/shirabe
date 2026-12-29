@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.features
 
+import com.sahalikhon.shirabe.data.DohDns
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -94,7 +96,7 @@ class ConcertRepo(
     private val songkickApiKey: String = "",
     private val setlistFmApiKey: String = "",
 ) {
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         // Setlist.fm took ~14 s to answer a probe; give it room.
         .readTimeout(20, TimeUnit.SECONDS)

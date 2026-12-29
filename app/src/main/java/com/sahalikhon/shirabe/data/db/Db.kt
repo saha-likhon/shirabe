@@ -40,7 +40,11 @@ data class SongEntity(
         fun from(song: Song) = SongEntity(
             id = song.id, title = song.title, artist = song.artist,
             artistId = song.artistId, album = song.album, albumId = song.albumId,
-            durationSec = song.durationSec, artworkUrl = song.artworkUrl,
+            durationSec = song.durationSec,
+            // Subsonic cover URLs carry an auth token: never persist.
+            artworkUrl = song.artworkUrl?.takeUnless {
+                song.id.startsWith(Song.SUBSONIC_ID_PREFIX)
+            },
         )
     }
 }

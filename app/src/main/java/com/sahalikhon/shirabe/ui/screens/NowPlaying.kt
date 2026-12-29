@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -418,13 +419,45 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
         }
 
         if (showQueue) {
-            Text(
-                stringResource(R.string.queue),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            LazyColumn(Modifier.weight(1f)) {
+            // Visible queue list: tap to jump, arrows reorder,
+            // X removes, current song highlighted + auto-scrolled.
+            val queueListState = rememberLazyListState()
+            LaunchedEffect(showQueue, queueIndex) {
+                if (showQueue && queueIndex in queue.indices) {
+                    runCatching {
+                        queueListState.animateScrollToItem(queueIndex)
+                    }
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.queue) +
+                        " (${queue.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (queueIndex >= 0 && queueIndex < queue.lastIndex) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { vm.clearUpcomingQueue() },
+                    ) { Text("Clear upcoming") }
+                }
+            }
+            if (queue.isEmpty()) {
+                Text(
+                    "Queue is empty. Play a song or add songs " +
+                        "with Add to queue.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            LazyColumn(Modifier.weight(1f), state = queueListState) {
                 itemsIndexed(queue, key = { index, s -> "$index-${s.id}" }) { index, item ->
                     ListItem(
                         modifier = Modifier.clickable { vm.jumpToQueue(index) },
@@ -450,7 +483,15 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                             )
                         },
                         supportingContent = {
-                            Text(item.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (index == queueIndex) {
+                                    "Now playing • ${item.artist}"
+                                } else {
+                                    item.artist
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         },
                         trailingContent = {
                             Row(verticalAlignment = Alignment.CenterVertically) {

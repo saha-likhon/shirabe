@@ -242,7 +242,16 @@ object QueueHistory {
                         .put("title", song.title)
                         .put("artist", song.artist)
                         .put("dur", song.durationSec)
-                        .put("art", song.artworkUrl ?: "")
+                        .put(
+                            "art",
+                            // Subsonic cover URLs carry a token.
+                            song.artworkUrl?.takeUnless {
+                                song.id.startsWith(
+                                    com.sahalikhon.shirabe.data.Song
+                                        .SUBSONIC_ID_PREFIX,
+                                )
+                            } ?: "",
+                        )
                         .put("local", song.localUri ?: ""),
                 )
             }

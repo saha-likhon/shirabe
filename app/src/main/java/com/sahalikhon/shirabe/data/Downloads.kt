@@ -96,7 +96,7 @@ object DownloadManager {
     // Short read timeout: a throttled/stalled googlevideo drip must
     // fail fast so the retry loop can re-resolve and resume, instead
     // of sitting at 1% forever (Saha phone bug, Dec 28).
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().dns(DohDns)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -234,8 +234,18 @@ object DownloadManager {
                     )
                     delay(1500L * attempt)
                 }
+                // Subsonic/Archive songs carry a direct URL.
+                val directUrl = if (song.isDirectStream) {
+                    DirectStreams.streamUrl(song, settings)
+                } else {
+                    null
+                }
                 val stream = try {
-                    innerTube.stream(song.id, video = false)
+                    if (directUrl != null) {
+                        null
+                    } else {
+                        innerTube.stream(song.id, video = false)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -246,7 +256,10 @@ object DownloadManager {
                     stream.mimeType?.contains("mpegURL") == true)
                 val url: String?
                 val userAgent: String
-                if (stream != null && !hls) {
+                if (directUrl != null) {
+                    url = directUrl
+                    userAgent = "Mozilla/5.0"
+                } else if (stream != null && !hls) {
                     url = stream.url
                     userAgent = stream.userAgent
                 } else if (prefs?.jioSaavnFallback ?: true) {
@@ -289,6 +302,10 @@ object DownloadManager {
             }
             val target = fileFor(context, song.id)
             if (ok) {
+                // Cover + lyrics into the file (or sidecars).
+                // Best-effort: a tagging failure never fails the
+                // download itself.
+                runCatching { embedDownloadTags(context, song, target) }
                 val dao = ShirabeDb.get(context).dao()
                 dao.insertSong(SongEntity.from(song))
                 dao.song(song.id)?.let { entity ->
@@ -393,6 +410,68 @@ object DownloadManager {
             }
         }
         return resumed
+    }
+
+    /**
+     * Feature 21: fetch cover + lyrics and embed them into the
+     * finished download (MP3/FLAC) or write .lrc/.jpg sidecars.
+     * Honours Settings > Playback "Embed cover and lyrics".
+     */
+    private suspend fun embedDownloadTags(
+        context: Context,
+        song: Song,
+        file: File,
+    ) {
+        val prefs = runCatching {
+            Settings(context).current()
+        }.getOrNull()
+        if (prefs?.embedDownloadTags == false) return
+        val cover = withContext(Dispatchers.IO) {
+            val artUrl = httpsOnlyUrl(song.artworkUrl)
+                ?: song.artworkUrl?.takeIf {
+                    it.startsWith("https://")
+                }
+            artUrl?.let { url ->
+                runCatching {
+                    http.newCall(
+                        Request.Builder().url(url)
+                            .header("User-Agent", "Mozilla/5.0")
+                            .build(),
+                    ).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            null
+                        } else {
+                            val bytes = response.body?.bytes()
+                            val mime = response.header("Content-Type")
+                                ?.substringBefore(';')?.trim()
+                                ?.takeIf { it.startsWith("image/") }
+                                ?: "image/jpeg"
+                            bytes?.takeIf { it.isNotEmpty() }?.let {
+                                it to mime
+                            }
+                        }
+                    }
+                }.getOrNull()
+            }
+        }
+        val lyrics = kotlinx.coroutines.withTimeoutOrNull(25_000) {
+            runCatching {
+                LyricsRepo(ShirabeDb.get(context).dao(), context)
+                    .lyrics(song)
+            }.getOrNull()
+        }
+        val tags = TagEmbed.Tags(
+            title = song.title,
+            artist = song.artist,
+            album = song.album,
+            coverJpegOrPng = cover?.first,
+            coverMime = cover?.second ?: "image/jpeg",
+            lyricsPlain = lyrics?.plain?.takeIf { it.isNotBlank() },
+            lyricsSyncedLrc = lyrics?.lines
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { TagEmbed.toLrc(it) },
+        )
+        withContext(Dispatchers.IO) { TagEmbed.embed(file, tags) }
     }
 
     /**
@@ -728,7 +807,12 @@ object DownloadManager {
                             put("artist", song.artist)
                             song.album?.let { put("album", it) }
                             put("durationSec", song.durationSec)
-                            song.artworkUrl?.let { put("artworkUrl", it) }
+                            // Subsonic cover URLs carry a token.
+                            song.artworkUrl?.takeUnless {
+                                song.id.startsWith(
+                                    Song.SUBSONIC_ID_PREFIX,
+                                )
+                            }?.let { put("artworkUrl", it) }
                         })
                     }
                 }

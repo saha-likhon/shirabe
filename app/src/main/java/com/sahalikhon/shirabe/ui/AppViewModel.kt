@@ -854,6 +854,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         collectSafely(settings.prefs) {
             val previous = _prefs.value
             _prefs.value = it
+            // Encrypted DNS switch follows the saved setting.
+            com.sahalikhon.shirabe.data.DohDns.provider = it.dohProvider
             _prefsLoaded.value = true
             if (it.floatingMiniPlayer) {
                 FloatingMiniPlayerService.start(getApplication())
@@ -1104,6 +1106,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         skipDownload: Boolean = false,
     ): String? {
         song.localContentUri()?.let { return if (video) null else it }
+        // Subsonic / Archive direct streams (never via InnerTube).
+        if (!video && song.isDirectStream) {
+            return com.sahalikhon.shirabe.data.DirectStreams
+                .streamUrl(song, settings)
+        }
         if (!video && !skipDownload) {
             val path = runCatching { dao.song(song.id)?.downloadPath }.getOrNull()
             if (!path.isNullOrBlank() && File(path).exists()) {
@@ -1271,7 +1278,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             queueFillJob = viewModelScope.launch {
                 val following: List<Song>
                 val preceding: List<Song>
-                if (songs.size == 1 && !tapped.isLocal) {
+                if (songs.size == 1 && !tapped.isLocal && !tapped.isDirectStream) {
                     val related = runCatching { innerTube.related(tapped.id) }
                         .getOrDefault(emptyList())
                         .filter { it.id != tapped.id }
@@ -1618,6 +1625,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFromQueue(index: Int) {
         runCatching { controller?.removeMediaItem(index) }
         syncFromPlayer()
+    }
+
+    /** Remove every queued song after the current one. */
+    fun clearUpcomingQueue() {
+        val c = controller ?: return
+        runCatching {
+            val current = c.currentMediaItemIndex
+            if (current >= 0 && c.mediaItemCount > current + 1) {
+                c.removeMediaItems(current + 1, c.mediaItemCount)
+            }
+        }
+        syncFromPlayer()
+        showMessage("Upcoming queue cleared")
+    }
+
+    /** Save [songs] as a new local playlist (import/movie tools). */
+    fun saveSongsAsPlaylist(name: String, songs: List<Song>) {
+        if (name.isBlank() || songs.isEmpty()) return
+        viewModelScope.launch {
+            runCatching {
+                val id = repo.createPlaylist(name.trim())
+                songs.forEach { repo.addToPlaylist(id, it) }
+            }.onSuccess { showMessage("Saved playlist: ${name.trim()}") }
+                .onFailureNotCancelled {
+                    showMessage("Save failed: ${it.message}")
+                }
+        }
     }
 
     fun moveQueue(from: Int, to: Int) {

@@ -23,7 +23,7 @@ object UpdateCheck {
                     "Shirabe/${com.sahalikhon.shirabe.BuildConfig.VERSION_NAME}",
                 )
                 .build()
-            OkHttpClient().newCall(request).execute().use { response ->
+            OkHttpClient.Builder().dns(DohDns).build().newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching null
                 val body = response.body?.string() ?: return@runCatching null
                 val obj = Json.parseToJsonElement(body) as? JsonObject

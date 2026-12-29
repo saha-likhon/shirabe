@@ -30,6 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
@@ -483,6 +485,10 @@ private fun WhatsNewDialog(onDismiss: () -> Unit) {
         "A little heart" to
             "Liking a song now answers with a small heart burst, " +
             "in lists and in Now Playing.",
+        "Subtle visualizer" to
+            "The wave is now a thin, soft strip at the very " +
+            "bottom that never covers buttons or text, and it " +
+            "fades away when you pause.",
         "Sound Lab" to
             "Equalizer and Atelier > Sound now hold car EQ " +
             "(Android Auto / car Bluetooth, auto on and off), " +
@@ -493,6 +499,23 @@ private fun WhatsNewDialog(onDismiss: () -> Unit) {
             "Slowed + reverb, sped up, 8D and sing-along chips " +
             "in Now Playing and Sound Lab, plus night volume " +
             "down to 1% in 1% steps.",
+        "Import playlists" to
+            "Atelier > Import brings a public Spotify, Apple " +
+            "Music, Deezer, Tidal or JioSaavn playlist — or a CSV " +
+            "file — into your library, matched song by song.",
+        "Movie soundtracks & concerts" to
+            "Atelier > Movie finds a film's soundtrack songs; " +
+            "Atelier > Concerts streams and downloads FLAC live " +
+            "concerts from the Internet Archive.",
+        "Your own server" to
+            "Atelier > Server connects your Navidrome/Subsonic " +
+            "server: search, browse albums and play your own " +
+            "collection inside Shirabe.",
+        "Encrypted DNS & tagged downloads" to
+            "Settings > Playback can route app lookups through " +
+            "Cloudflare or Google encrypted DNS, and downloads " +
+            "now carry their cover and lyrics inside the file " +
+            "where the format allows.",
         "Master, lossless & USB DAC" to
             "One tap Master preset disables every effect and " +
             "restores your sound after. Lossless untouched path, " +
@@ -1233,14 +1256,11 @@ fun HomeScreen(vm: AppViewModel) {
         val voiceSearch = rememberVoiceSearch { text ->
             vm.go(Screen.Search); vm.search(text)
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                bottom = LocalBottomChromeInset.current,
-            ),
-        ) {
-            item {
-                Surface(
+        // Search pill lives in the fixed header column, NOT inside
+        // the LazyColumn: as a list item it clipped on scroll /
+        // state restore. Spacer keeps the original rhythm.
+        Spacer(Modifier.height(4.dp))
+        Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
@@ -1280,8 +1300,13 @@ fun HomeScreen(vm: AppViewModel) {
                             )
                         }
                     }
-                }
-            }
+        }
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             item(key = "home-now-playing") {
                 HomeNowPlayingSection(vm)
             }
@@ -1420,6 +1445,7 @@ fun HomeScreen(vm: AppViewModel) {
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 8.dp, top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1436,7 +1462,12 @@ fun HomeScreen(vm: AppViewModel) {
                         label = { Text(stringResource(R.string.downloads)) },
                         leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
                     )
-                    Spacer(Modifier.weight(1f))
+                    // Movie soundtrack pill (Atelier > Movie).
+                    AssistChip(
+                        onClick = { vm.go(Screen.Tools) },
+                        label = { Text("Movie soundtrack") },
+                        leadingIcon = { Icon(Icons.Filled.Movie, contentDescription = null) },
+                    )
                     IconButton(
                         onClick = { vm.loadHome() },
                         enabled = !homeLoading,

@@ -159,6 +159,18 @@ class Settings(private val context: Context) {
         val nightEnabled: Boolean = false,
         val nightVolumePct: Int = 20, // 1..100, 1% steps
         val usbExactOutput: Boolean = false,
+        // ---- Batch 3 ----
+        /** Encrypted DNS (DoH) provider for app HTTP clients. */
+        val dohProvider: DohProvider = DohProvider.OFF,
+        /** Navidrome/Subsonic server (user's own). Password stays
+         *  on-device in DataStore like the sign-in cookie; it is
+         *  never logged and only sent to this server (as a salted
+         *  MD5 token, per the Subsonic API). */
+        val subsonicUrl: String = "",
+        val subsonicUser: String = "",
+        val subsonicPassword: String = "",
+        /** Embed cover + lyrics into downloads when possible. */
+        val embedDownloadTags: Boolean = true,
     )
 
     private object Keys {
@@ -245,6 +257,11 @@ class Settings(private val context: Context) {
         val nightEnabled = booleanPreferencesKey("night_enabled")
         val nightVolumePct = intPreferencesKey("night_volume_pct")
         val usbExactOutput = booleanPreferencesKey("usb_exact_output")
+        val dohProvider = stringPreferencesKey("doh_provider")
+        val subsonicUrl = stringPreferencesKey("subsonic_url")
+        val subsonicUser = stringPreferencesKey("subsonic_user")
+        val subsonicPassword = stringPreferencesKey("subsonic_password")
+        val embedDownloadTags = booleanPreferencesKey("embed_download_tags")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -344,6 +361,13 @@ class Settings(private val context: Context) {
             nightEnabled = p[Keys.nightEnabled] ?: false,
             nightVolumePct = (p[Keys.nightVolumePct] ?: 20).coerceIn(1, 100),
             usbExactOutput = p[Keys.usbExactOutput] ?: false,
+            dohProvider = runCatching {
+                DohProvider.valueOf(p[Keys.dohProvider] ?: "OFF")
+            }.getOrDefault(DohProvider.OFF),
+            subsonicUrl = p[Keys.subsonicUrl] ?: "",
+            subsonicUser = p[Keys.subsonicUser] ?: "",
+            subsonicPassword = p[Keys.subsonicPassword] ?: "",
+            embedDownloadTags = p[Keys.embedDownloadTags] ?: true,
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -488,6 +512,18 @@ class Settings(private val context: Context) {
         edit { it[Keys.nightVolumePct] = v.coerceIn(1, 100) }
     suspend fun setUsbExactOutput(v: Boolean) =
         edit { it[Keys.usbExactOutput] = v }
+    suspend fun setDohProvider(v: DohProvider) {
+        // Flip the live resolver at once; DataStore persists it.
+        DohDns.provider = v
+        edit { it[Keys.dohProvider] = v.name }
+    }
+    suspend fun setSubsonic(url: String, user: String, password: String) = edit {
+        it[Keys.subsonicUrl] = url.trim().trimEnd('/')
+        it[Keys.subsonicUser] = user.trim()
+        it[Keys.subsonicPassword] = password
+    }
+    suspend fun setEmbedDownloadTags(v: Boolean) =
+        edit { it[Keys.embedDownloadTags] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

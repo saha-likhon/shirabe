@@ -74,7 +74,10 @@ class QueueStore(private val context: Context) {
                         song.album?.let { put("album", it) }
                         song.albumId?.let { put("albumId", it) }
                         put("durationSec", song.durationSec)
-                        song.artworkUrl?.let { put("artworkUrl", it) }
+                        // Subsonic cover URLs carry an auth token.
+                        song.artworkUrl?.takeUnless {
+                            song.id.startsWith(Song.SUBSONIC_ID_PREFIX)
+                        }?.let { put("artworkUrl", it) }
                         song.localUri?.let { put("localUri", it) }
                     },
                 )
