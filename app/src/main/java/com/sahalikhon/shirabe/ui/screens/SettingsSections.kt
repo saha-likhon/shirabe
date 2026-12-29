@@ -1018,6 +1018,10 @@ private fun AboutSection() {
         )
     }
     ListItem(
+        headlineContent = { Text("Credits: Metrolist and Hibiki (GPL-3.0)") },
+        supportingContent = { Text("Shirabe is free and open-source under GPL-3.0") },
+    )
+    ListItem(
         headlineContent = { Text("Logcat") },
         supportingContent = { Text("View, copy or share this app's recent logs") },
         trailingContent = {
