@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.Song
@@ -69,6 +70,9 @@ open class MainActivity : ComponentActivity() {
         // same intent would replay a shared song / shortcut route.
         if (savedInstanceState == null) runCatching { handleIntent(intent) }
     }
+
+    override fun onStart() { super.onStart(); AppForeground.isForeground = true }
+    override fun onStop() { AppForeground.isForeground = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

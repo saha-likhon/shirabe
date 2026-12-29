@@ -1,6 +1,8 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import android.app.Activity
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
@@ -1121,6 +1123,9 @@ fun HomeScreen(vm: AppViewModel) {
         }
         val homeError by vm.homeError.collectAsState()
         LoadingOrError(loading = false, error = homeError)
+        val voiceSearch = rememberVoiceSearch { text ->
+            vm.go(Screen.Search); vm.search(text)
+        }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Surface(
@@ -1151,7 +1156,8 @@ fun HomeScreen(vm: AppViewModel) {
                             Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable { voiceSearch() },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1425,6 +1431,33 @@ fun HomeScreen(vm: AppViewModel) {
     }
 }
 
+
+/** Real voice search via the system recognizer (no mic permission:
+ *  the recognizer app owns the mic). Returns a launch lambda. */
+@Composable
+private fun rememberVoiceSearch(onText: (String) -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val text = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()?.trim().orEmpty()
+            if (text.isNotBlank()) onText(text)
+        }
+    }
+    return {
+        runCatching {
+            launcher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a song, artist or album")
+                },
+            )
+        }
+    }
+}
+
 @Composable
 fun SearchScreen(vm: AppViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -1438,6 +1471,7 @@ fun SearchScreen(vm: AppViewModel) {
     val searchScope = rememberCoroutineScope()
     var linkBusy by remember { mutableStateOf(false) }
     var linkStatus by remember { mutableStateOf<String?>(null) }
+    val voiceSearch = rememberVoiceSearch { text -> query = text; vm.search(text) }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -1452,6 +1486,10 @@ fun SearchScreen(vm: AppViewModel) {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = ""; vm.clearSearch() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Clear")
+                    }
+                } else {
+                    IconButton(onClick = { voiceSearch() }) {
+                        Icon(Icons.Filled.Mic, contentDescription = "Voice search")
                     }
                 }
             },

@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.QueueStore
 import com.sahalikhon.shirabe.data.SavedQueue
@@ -1661,7 +1662,7 @@ class PlaybackService : MediaLibraryService() {
                 ::player.isInitialized && player.isPlaying
             }
             val want = prefs != null && prefs.visualizerEnabled &&
-                prefs.floatingVisualizer && playing &&
+                prefs.floatingVisualizer && playing && !AppForeground.isForeground &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             if (want == floatingRunning) return@launch
@@ -1688,7 +1689,7 @@ class PlaybackService : MediaLibraryService() {
             val prefs = runCatching {
                 Settings(this@PlaybackService).current()
             }.getOrNull() ?: return@launch
-            if (prefs.floatingMiniPlayer &&
+            if (prefs.floatingMiniPlayer && !AppForeground.isForeground &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             ) {

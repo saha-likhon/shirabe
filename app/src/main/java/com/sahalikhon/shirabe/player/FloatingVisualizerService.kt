@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import com.sahalikhon.shirabe.data.Settings
+import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
 import kotlin.math.pow
@@ -50,6 +51,8 @@ class FloatingVisualizerService : Service() {
     private val invalidateLoop = object : Runnable {
         override fun run() {
             if (destroyed) return
+            // In-app wave is showing: overlay would duplicate it.
+            if (AppForeground.isForeground) { stopSelf(); return }
             runCatching { overlayView?.invalidate() }
             handler.postDelayed(this, FRAME_MS)
         }
