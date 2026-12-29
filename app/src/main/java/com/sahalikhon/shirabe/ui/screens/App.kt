@@ -496,7 +496,9 @@ fun ShirabeRoot(vm: AppViewModel) {
         // zero reserved layout space, touches pass through. This
         // replaces the old reserved bottom strip, which left a
         // blank gap above the mini-player while paused.
-        if (currentSong != null) {
+        // Settings has its own visualizer preview; the root
+        // overlay there would duplicate it over the controls.
+        if (currentSong != null && screen !is Screen.Settings) {
             FullScreenVisualizerOverlay(prefs, rootIsPlaying)
         }
         }

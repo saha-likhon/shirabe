@@ -395,6 +395,9 @@ private fun ColorScheme.withCoverColor(
         ),
         hsv,
     )
+    // Hue gate: a near-grey cover has no meaningful hue; forcing
+    // saturation would invent a random tint. Keep the theme pack.
+    if (hsv[1] < 0.18f) return this
     val accent = Color.hsv(
         hue = hsv[0],
         saturation = hsv[1].coerceIn(0.35f, 0.85f),

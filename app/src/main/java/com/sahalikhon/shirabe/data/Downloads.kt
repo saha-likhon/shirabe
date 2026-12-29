@@ -151,6 +151,18 @@ object DownloadManager {
                 paused.remove(song.id)
                 cancelled.remove(song.id)
             } else if (song.id in paused || song.id in cancelled) {
+                // Settle a stale Queued row instead of leaving it
+                // spinning forever with no job behind it.
+                if (song.id in paused) {
+                    setProgress(
+                        song.id,
+                        _progress.value[song.id]?.percent ?: 0,
+                        "Paused",
+                        song.title,
+                    )
+                } else {
+                    _progress.update { it - song.id }
+                }
                 return false
             }
             active[song.id] ?: resumeScope.async {
@@ -189,10 +201,24 @@ object DownloadManager {
         settings: Settings,
     ): Boolean {
         appContext = context.applicationContext
-        if (isPausedOrCancelled(song.id)) return false
+        if (isPausedOrCancelled(song.id)) {
+            if (synchronized(registryLock) { song.id in paused }) {
+                setProgress(
+                    song.id,
+                    _progress.value[song.id]?.percent ?: 0,
+                    "Paused",
+                    song.title,
+                )
+            } else {
+                _progress.update { it - song.id }
+            }
+            return false
+        }
         val dao0 = ShirabeDb.get(context).dao()
         val existingPath = runCatching { dao0.song(song.id)?.downloadPath }.getOrNull()
         if (!existingPath.isNullOrBlank() && java.io.File(existingPath).exists()) {
+            _progress.update { it - song.id }
+            withContext(Dispatchers.IO) { removePending(context, song.id) }
             return true
         }
         val prefs = runCatching { settings.current() }.getOrNull()
@@ -213,6 +239,16 @@ object DownloadManager {
             // Paused/cancelled while waiting at the Wi-Fi gate.
             if (job != null) {
                 synchronized(registryLock) { jobs.remove(song.id, job) }
+            }
+            if (synchronized(registryLock) { song.id in paused }) {
+                setProgress(
+                    song.id,
+                    _progress.value[song.id]?.percent ?: 0,
+                    "Paused",
+                    song.title,
+                )
+            } else {
+                _progress.update { it - song.id }
             }
             return false
         }
