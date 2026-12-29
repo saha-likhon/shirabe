@@ -70,8 +70,29 @@ object DownloadManager {
     private val _progress = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val progress: StateFlow<Map<String, Progress>> = _progress.asStateFlow()
 
+    /** Guards jobs/paused/cancelled/active: pause, cancel, queue and
+     *  UI calls arrive on different threads and must agree. */
+    private val registryLock = Any()
     private val jobs = mutableMapOf<String, Job>()
     private val paused = mutableSetOf<String>()
+    /** Cancelled in this process: a queued/retry/resume call must
+     *  not resurrect the song; only an explicit new download (or a
+     *  fresh album/playlist Download action) clears this. */
+    private val cancelled = mutableSetOf<String>()
+    private val active =
+        mutableMapOf<String, kotlinx.coroutines.Deferred<Boolean>>()
+
+    fun isPausedOrCancelled(songId: String): Boolean =
+        synchronized(registryLock) { songId in paused || songId in cancelled }
+
+    /** A fresh user Download-all/album action may retry songs that
+     *  were paused/cancelled in an earlier queue. Called once at
+     *  queue start, never by the retry pass. */
+    fun prepareQueue(songs: List<Song>) {
+        synchronized(registryLock) {
+            songs.forEach { paused.remove(it.id); cancelled.remove(it.id) }
+        }
+    }
     // Short read timeout: a throttled/stalled googlevideo drip must
     // fail fast so the retry loop can re-resolve and resume, instead
     // of sitting at 1% forever (Saha phone bug, Dec 28).
@@ -121,17 +142,43 @@ object DownloadManager {
         song: Song,
         innerTube: InnerTube,
         settings: Settings,
+        userInitiated: Boolean = false,
     ): Boolean {
-        if (jobs.containsKey(song.id)) return false
-        val deferred = resumeScope.async {
-            downloadInternal(context, song, innerTube, settings)
+        // Atomic claim: duplicate calls join the same transfer
+        // instead of racing the same file or reporting failure.
+        val deferred = synchronized(registryLock) {
+            if (userInitiated) {
+                paused.remove(song.id)
+                cancelled.remove(song.id)
+            } else if (song.id in paused || song.id in cancelled) {
+                return false
+            }
+            active[song.id] ?: resumeScope.async {
+                downloadInternal(context, song, innerTube, settings)
+            }.also { created ->
+                active[song.id] = created
+                created.invokeOnCompletion {
+                    synchronized(registryLock) {
+                        if (active[song.id] === created) {
+                            active.remove(song.id)
+                        }
+                    }
+                }
+            }
         }
         return try {
             deferred.await()
         } catch (e: CancellationException) {
-            // Caller went away; the download itself keeps running
-            // in resumeScope unless pause() cancelled its job.
-            if (song.id in paused) false else throw e
+            // Pause/cancel of THIS song is a normal false result,
+            // never a queue-aborting exception. Only propagate when
+            // the calling coroutine itself was cancelled.
+            if (isPausedOrCancelled(song.id) ||
+                currentCoroutineContext()[Job]?.isActive == true
+            ) {
+                false
+            } else {
+                throw e
+            }
         }
     }
 
@@ -142,7 +189,7 @@ object DownloadManager {
         settings: Settings,
     ): Boolean {
         appContext = context.applicationContext
-        if (jobs.containsKey(song.id)) return false
+        if (isPausedOrCancelled(song.id)) return false
         val dao0 = ShirabeDb.get(context).dao()
         val existingPath = runCatching { dao0.song(song.id)?.downloadPath }.getOrNull()
         if (!existingPath.isNullOrBlank() && java.io.File(existingPath).exists()) {
@@ -161,8 +208,14 @@ object DownloadManager {
             return false
         }
         val job = currentCoroutineContext()[Job]
-        if (job != null) jobs[song.id] = job
-        paused.remove(song.id)
+        if (job != null) synchronized(registryLock) { jobs[song.id] = job }
+        if (isPausedOrCancelled(song.id)) {
+            // Paused/cancelled while waiting at the Wi-Fi gate.
+            if (job != null) {
+                synchronized(registryLock) { jobs.remove(song.id, job) }
+            }
+            return false
+        }
         return try {
             // Up to 3 attempts: googlevideo URLs expire / get
             // throttled; a stall or 403 re-resolves a fresh URL and
@@ -170,7 +223,7 @@ object DownloadManager {
             var ok = false
             var lastError = "network error"
             for (attempt in 1..3) {
-                if (song.id in paused) break
+                if (isPausedOrCancelled(song.id)) break
                 if (attempt > 1) {
                     innerTube.invalidateStream(song.id)
                     setProgress(
@@ -249,9 +302,15 @@ object DownloadManager {
                 runCatching { metaFor(context, song.id).delete() }
                 removePendingIfOwner(context, song.id, job)
                 _progress.update { it - song.id }
-            } else if (song.id in paused) {
-                // Pending entry already removed by pause().
-                setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
+            } else if (isPausedOrCancelled(song.id)) {
+                // Pending entry already removed by pause()/cancel().
+                if (synchronized(registryLock) { song.id in paused }) {
+                    setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
+                } else {
+                    runCatching { target.delete() }
+                    runCatching { metaFor(context, song.id).delete() }
+                    _progress.update { it - song.id }
+                }
             } else {
                 setProgress(
                     song.id,
@@ -262,10 +321,18 @@ object DownloadManager {
             }
             ok
         } catch (e: CancellationException) {
-            if (song.id in paused) {
-                // Pause is implemented as cancellation: keep the partial
-                // file and report Paused instead of propagating.
-                setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
+            if (isPausedOrCancelled(song.id)) {
+                // Pause/cancel are implemented as cancellation and
+                // are authoritative: pause keeps the partial file,
+                // cancel deletes it (again here, after the writer
+                // has unwound, so it cannot reappear).
+                if (synchronized(registryLock) { song.id in paused }) {
+                    setProgress(song.id, _progress.value[song.id]?.percent ?: 0, "Paused")
+                } else {
+                    runCatching { fileFor(context, song.id).delete() }
+                    runCatching { metaFor(context, song.id).delete() }
+                    _progress.update { it - song.id }
+                }
                 false
             } else {
                 removePendingIfOwner(context, song.id, job)
@@ -279,8 +346,11 @@ object DownloadManager {
         } finally {
             // Conditional: a cancel+redownload may have registered a
             // newer job for this song; don't unregister that one.
-            if (job != null) jobs.remove(song.id, job)
-            if (jobs.isEmpty()) DownloadService.stop(context)
+            val noneLeft = synchronized(registryLock) {
+                if (job != null) jobs.remove(song.id, job)
+                jobs.isEmpty()
+            }
+            if (noneLeft) DownloadService.stop(context)
         }
     }
 
@@ -308,7 +378,8 @@ object DownloadManager {
         val pending = withContext(Dispatchers.IO) { readPending(context) }
         var resumed = 0
         for (song in pending) {
-            if (jobs.containsKey(song.id)) continue
+            if (isPausedOrCancelled(song.id)) continue
+            if (synchronized(registryLock) { active.containsKey(song.id) }) continue
             val path = runCatching {
                 ShirabeDb.get(context).dao().song(song.id)?.downloadPath
             }.getOrNull()
@@ -375,12 +446,20 @@ object DownloadManager {
                         val rangeTotal = response.header("Content-Range")
                             ?.substringAfter('/', "")?.trim()?.toLongOrNull()
                         val known = storedTotal ?: rangeTotal
-                        if (known != null && known > 0 && written >= known) {
-                            ChunkOutcome.Complete
-                        } else if (!restarted && written > 0) {
-                            ChunkOutcome.Restart
-                        } else {
-                            ChunkOutcome.Incomplete
+                        when {
+                            known != null && known > 0 && written == known ->
+                                ChunkOutcome.Complete
+                            known != null && written > known ->
+                                // Longer than the real file: corrupt,
+                                // never a false "complete".
+                                if (!restarted) ChunkOutcome.Restart
+                                else ChunkOutcome.Corrupt
+                            known == null && written > 0 ->
+                                // Previous 206 range was validated and
+                                // filled exactly; start==EOF now.
+                                ChunkOutcome.Complete
+                            !restarted && written > 0 -> ChunkOutcome.Restart
+                            else -> ChunkOutcome.Incomplete
                         }
                     }
                     response.code == 403 || response.code == 410 ->
@@ -398,14 +477,50 @@ object DownloadManager {
                             }
                             // After restart written==0, handled below.
                         }
+                        // A 206 without a valid Content-Range
+                        // starting exactly at our offset proves
+                        // nothing about where these bytes belong:
+                        // never append it, never call it complete.
+                        val contentRange = response.header("Content-Range")
+                        val rangeMatch = contentRange?.let {
+                            Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""")
+                                .find(it.trim())
+                        }
+                        if (response.code == 206 &&
+                            (rangeMatch == null ||
+                                rangeMatch.groupValues[1].toLongOrNull() != written)
+                        ) {
+                            if (!restarted) {
+                                return@use ChunkOutcome.Restart
+                            }
+                            throw IOException(
+                                "server sent an invalid range response",
+                            )
+                        }
                         if (response.code == 200) written = 0L
                         val append = written > 0
-                        val rangeTotal = response.header("Content-Range")
-                            ?.substringAfter('/', "")?.trim()?.toLongOrNull()
+                        val rangeEnd = rangeMatch?.groupValues?.get(2)
+                            ?.toLongOrNull()
+                        val rangeTotal = rangeMatch?.groupValues?.get(3)
+                            ?.toLongOrNull()
+                        val expectedChunk = if (response.code == 206 &&
+                            rangeEnd != null
+                        ) {
+                            rangeEnd - written + 1
+                        } else {
+                            -1L
+                        }
+                        if (expectedChunk == 0L || expectedChunk < -1L) {
+                            throw IOException(
+                                "server sent an invalid range response",
+                            )
+                        }
+                        // For 206, Content-Length is the CHUNK
+                        // length, not the file total.
                         val total = when {
                             rangeTotal != null && rangeTotal > 0 -> rangeTotal
-                            body.contentLength() > 0 ->
-                                body.contentLength() + if (append) written else 0
+                            response.code == 206 -> storedTotal ?: -1L
+                            body.contentLength() > 0 -> body.contentLength()
                             else -> -1L
                         }
                         if (append && storedTotal != null && total > 0 &&
@@ -418,6 +533,7 @@ object DownloadManager {
                             runCatching { meta.writeText(total.toString()) }
                         }
                         var chunkWritten = 0L
+                        var overshoot = false
                         body.byteStream().use { input ->
                             java.io.FileOutputStream(target, append).use { output ->
                                 val buffer = ByteArray(64 * 1024)
@@ -425,6 +541,18 @@ object DownloadManager {
                                     currentCoroutineContext().ensureActive()
                                     val read = input.read(buffer)
                                     if (read < 0) break
+                                    // More bytes than the range/total
+                                    // allows means the partial is
+                                    // corrupt; stop instead of
+                                    // splicing past the end.
+                                    if ((expectedChunk > 0 &&
+                                            chunkWritten + read > expectedChunk) ||
+                                        (total > 0 &&
+                                            written + chunkWritten + read > total)
+                                    ) {
+                                        overshoot = true
+                                        break
+                                    }
                                     output.write(buffer, 0, read)
                                     chunkWritten += read
                                     val now = written + chunkWritten
@@ -437,16 +565,36 @@ object DownloadManager {
                                 }
                             }
                         }
+                        if (overshoot) {
+                            return@use if (!restarted) {
+                                ChunkOutcome.Restart
+                            } else {
+                                ChunkOutcome.Corrupt
+                            }
+                        }
                         written += chunkWritten
                         when {
-                            total > 0 && written >= total ->
+                            total > 0 && written == total ->
                                 ChunkOutcome.Complete
+                            total > 0 && written > total ->
+                                if (!restarted) ChunkOutcome.Restart
+                                else ChunkOutcome.Corrupt
                             chunkWritten == 0L ->
                                 throw IOException("connection stalled")
                             response.code == 200 ->
-                                // No Range support: whole body read.
+                                // Whole body read to EOF. With a
+                                // known length, short is incomplete;
+                                // with unknown length, HTTP EOF
+                                // (chunked/close) IS the end.
                                 if (total > 0) ChunkOutcome.Incomplete
-                                else ChunkOutcome.UnknownTotal
+                                else ChunkOutcome.Complete
+                            total <= 0 && expectedChunk > 0 &&
+                                chunkWritten < expectedChunk ->
+                                // Unknown total + short final range:
+                                // EOF reached inside the range. With
+                                // a known total this is just a short
+                                // chunk and the loop requests more.
+                                ChunkOutcome.Complete
                             else -> ChunkOutcome.More
                         }
                     }
@@ -454,8 +602,23 @@ object DownloadManager {
             }
             when (outcome) {
                 ChunkOutcome.Complete -> {
+                    val known = storedTotal
+                    if (known != null && known > 0 &&
+                        target.length() != known
+                    ) {
+                        // On-disk size disagrees with the total:
+                        // corrupt partial, retry from zero.
+                        runCatching { target.delete() }
+                        runCatching { meta.delete() }
+                        return false
+                    }
                     onPercent(100)
                     return target.length() > 0
+                }
+                ChunkOutcome.Corrupt -> {
+                    runCatching { target.delete() }
+                    runCatching { meta.delete() }
+                    return false
                 }
                 ChunkOutcome.More -> continue
                 ChunkOutcome.Restart -> {
@@ -477,13 +640,18 @@ object DownloadManager {
     }
 
     private enum class ChunkOutcome {
-        Complete, More, Restart, Incomplete, UnknownTotal,
+        Complete, More, Restart, Incomplete, UnknownTotal, Corrupt,
     }
 
     fun pause(songId: String) {
-        paused.add(songId)
-        jobs[songId]?.cancel()
-        _progress.value[songId]?.let { setProgress(songId, it.percent, "Paused") }
+        val job = synchronized(registryLock) {
+            paused.add(songId)
+            cancelled.remove(songId)
+            jobs[songId]
+        }
+        job?.cancel()
+        val existing = _progress.value[songId]
+        setProgress(songId, existing?.percent ?: 0, "Paused", existing?.title ?: "")
         // Paused is user intent: do not auto-resume on next launch.
         // (The foreground service stops via download()'s finally once
         // the job unwinds, and also stops itself when nothing is in
@@ -492,14 +660,23 @@ object DownloadManager {
     }
 
     fun cancel(context: Context, songId: String) {
-        paused.remove(songId)
-        jobs[songId]?.cancel()
-        jobs.remove(songId)
+        // Keep the registry entry until the writer unwinds, so a
+        // duplicate call joins the dying transfer instead of
+        // starting a second writer on the same file. The cancelled
+        // mark stops queue/retry/resume resurrecting it meanwhile.
+        val job = synchronized(registryLock) {
+            paused.remove(songId)
+            cancelled.add(songId)
+            jobs[songId]
+        }
+        job?.cancel()
         runCatching { fileFor(context, songId).delete() }
         runCatching { metaFor(context, songId).delete() }
         removePending(context, songId)
         _progress.update { it - songId }
-        if (jobs.isEmpty()) DownloadService.stop(context)
+        if (synchronized(registryLock) { jobs.isEmpty() }) {
+            DownloadService.stop(context)
+        }
     }
 
     suspend fun delete(context: Context, song: Song) {
@@ -573,6 +750,7 @@ object DownloadManager {
     fun enqueuePending(context: Context, songs: List<Song>) {
         appContext = context.applicationContext
         songs.forEach { song ->
+            if (isPausedOrCancelled(song.id)) return@forEach
             addPending(context, song)
             if (_progress.value[song.id] == null) {
                 setProgress(song.id, 0, "Queued", song.title)
@@ -605,7 +783,7 @@ object DownloadManager {
      */
     private suspend fun removePendingIfOwner(context: Context, songId: String, job: Job?) {
         withContext(Dispatchers.IO) {
-            val current = jobs[songId]
+            val current = synchronized(registryLock) { jobs[songId] }
             if (job == null || current == null || current == job) {
                 removePending(context, songId)
             }
@@ -613,6 +791,13 @@ object DownloadManager {
     }
 
     private fun setProgress(songId: String, percent: Int, state: String, title: String = "") {
+        // A cancelled song's late progress callbacks must not
+        // resurrect its row.
+        if (state != "Paused" &&
+            synchronized(registryLock) { songId in cancelled }
+        ) {
+            return
+        }
         _progress.update {
             val keptTitle = title.ifBlank { it[songId]?.title ?: "" }
             it + (songId to Progress(songId, percent, state, keptTitle))

@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
@@ -431,11 +433,23 @@ fun ToolsScreen(vm: AppViewModel) {
                 }
             }
         }
+        // Hub fits one screen (no scroll); every other page keeps
+        // its OWN scroll position, keyed by page, so returning to
+        // a section/tool never inherits another page's offset.
+        val pageScroll = key(page) {
+            rememberSaveable(page, saver = ScrollState.Saver) {
+                ScrollState(0)
+            }
+        }
         Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+            if (page == "hub" && busyLabel == null && status == null) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(pageScroll)
+                    .padding(bottom = 32.dp)
+            },
         ) {
             if (page == "hub") {
                 AtelierHero(
@@ -446,6 +460,42 @@ fun ToolsScreen(vm: AppViewModel) {
                 AtelierQuickGrid { label ->
                     toolFromSection = false
                     page = "tool:$label"
+                }
+                Card(
+                    onClick = { vm.go(Screen.Downloads) },
+                    shape = RoundedCornerShape(
+                        topStart = 20.dp, topEnd = 8.dp,
+                        bottomEnd = 20.dp, bottomStart = 8.dp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.CloudDownload,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Downloads",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "${downloaded.size} downloaded · " +
+                                    "progress, pause and resume",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             ToolsSectionTitle("Theme packs")
             val atelierPrefs by vm.prefs.collectAsState()
@@ -458,12 +508,14 @@ fun ToolsScreen(vm: AppViewModel) {
             ) {
                 listOf(
                     Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
-                    Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
-                    Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
+                    Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFFB59A)),
+                    Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF8FE3E0)),
                     Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
                     Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
                     Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
-                    Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
+                    Triple(AccentChoice.MONO, "Mono", Color(0xFFE8E8E8)),
+                    Triple(AccentChoice.MINT, "Mint", Color(0xFF7BF1C0)),
+                    Triple(AccentChoice.SKY, "Sky", Color(0xFF8FD3FF)),
                 ).forEach { (choice, name, colour) ->
                     val selected = atelierPrefs.accentChoice == choice
                     Column(
@@ -482,12 +534,12 @@ fun ToolsScreen(vm: AppViewModel) {
                             .clickable {
                                 vm.updateSettings { it.setAccentChoice(choice) }
                             }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(colour),
+                            Modifier.size(24.dp).clip(CircleShape).background(colour),
                         )
                         Text(
                             name,
@@ -959,7 +1011,7 @@ fun ToolsScreen(vm: AppViewModel) {
 @Composable
 private fun ToolsSectionTitle(title: String) {
     Row(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -984,14 +1036,14 @@ private fun AtelierHero(deviceCount: Int, downloadedCount: Int, likedCount: Int)
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 12.dp, bottomEnd = 32.dp, bottomStart = 12.dp))
             .background(
                 Brush.linearGradient(
                     listOf(primary.copy(alpha = 0.85f), surface, surface),
                 ),
             )
-            .padding(20.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -1009,13 +1061,15 @@ private fun AtelierHero(deviceCount: Int, downloadedCount: Int, likedCount: Int)
             Text(
                 "ATELIER",
                 fontFamily = BebasNeue,
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                "Download, organize, create and recap — everything in one place, two taps away.",
-                style = MaterialTheme.typography.bodyMedium,
+                "Download, organize, create and recap — two taps away.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AtelierStatPill("$deviceCount on device")
@@ -1054,11 +1108,11 @@ private fun AtelierQuickGrid(onTap: (String) -> Unit) {
         AtelierAction("Lyrics", Icons.Filled.Lyrics),
     )
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         actions.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { action ->
                     Card(
                         onClick = { onTap(action.label) },
@@ -1066,13 +1120,13 @@ private fun AtelierQuickGrid(onTap: (String) -> Unit) {
                         modifier = Modifier.weight(1f),
                     ) {
                         Column(
-                            Modifier.padding(vertical = 14.dp).fillMaxWidth(),
+                            Modifier.padding(vertical = 9.dp).fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Box(
                                 Modifier
-                                    .size(40.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,

@@ -45,7 +45,7 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "Is Shirabe really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Shirabe is free and open source under the GPL-3.0 license. There is no paid tier. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings." } },
-    { "@type": "Question", "name": "Does Shirabe show ads or track me?", "acceptedAnswer": { "@type": "Answer", "text": "No ads, no personal tracking. Anonymous usage stats can be turned off in Settings. Your library, playlists, likes and downloads stay on your device." } },
+    { "@type": "Question", "name": "Does Shirabe show ads or track me?", "acceptedAnswer": { "@type": "Answer", "text": "No ads, no personal tracking. Anonymous usage stats are on by default and can be turned off in Settings: each play sends a random install ID, a random event ID, the song ID (device songs send only the word local), song title and artist including device songs, the exact start date and time, seconds listened, app and Android version, and country from your locale. Never name, email, phone or file paths." } },
     { "@type": "Question", "name": "Can I play songs already on my phone, offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Shirabe can scan every song on your phone, or play from just one folder you choose. Offline playback needs no internet." } },
     { "@type": "Question", "name": "Do I need to sign in?", "acceptedAnswer": { "@type": "Answer", "text": "No. Browsing, searching and playing work signed-out. Sign-in is optional for likes, playlists and subscriptions, and using a third-party client may violate YouTube's Terms of Service, so it is your choice and your risk." } },
     { "@type": "Question", "name": "Which Android versions are supported?", "acceptedAnswer": { "@type": "Answer", "text": "Shirabe runs on Android 7.0 to Android 16." } },
@@ -195,7 +195,7 @@ figure img{width:210px}
 <div class="grid">
 <article class="card"><h3>🎧 Online music</h3><p>Home shelves and search for songs, albums, artists and playlists. Browse as guest, or sign in for likes and subscriptions.</p></article>
 <article class="card"><h3>📱 Offline library</h3><p>Every song on your phone, or just one folder you choose — plus downloads, playlists, favorites and history.</p></article>
-<article class="card"><h3>🎤 Synced lyrics</h3><p>Line-synced lyrics with tap-to-seek, plain-lyrics fallback and an offline cache.</p></article>
+<article class="card"><h3>🎤 Synced lyrics</h3><p>Line-synced lyrics with tap-to-seek, plain-lyrics fallback, an offline cache and shareable lyric cards.</p></article>
 <article class="card"><h3>🎛️ Studio equalizer</h3><p>Draggable band curve, built-in, device and saved presets, preamp, bass boost, virtualizer and loudness — applied live.</p></article>
 <article class="card"><h3>🌈 Live visualizer</h3><p>An FFT visualizer that moves with your music — in the app, on the lock screen, and as an optional floating overlay.</p></article>
 <article class="card"><h3>🎚️ Full playback control</h3><p>Queue, autoplay, shuffle, repeat, ±10s, speed 0.25×–2×, pitch, sleep timer, widget, Quick Settings tile and Android Auto.</p></article>
@@ -232,14 +232,14 @@ figure img{width:210px}
 <h2>Frequently asked questions</h2>
 <p class="sub">Everything people ask about Shirabe.</p>
 <details><summary>Is Shirabe really free?</summary><p>Yes. Shirabe is free and open source under the GPL-3.0 license. There is no paid tier. No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.</p></details>
-<details><summary>Does Shirabe show ads or track me?</summary><p>No ads, no personal tracking. Anonymous usage stats can be turned off in Settings. Your library, playlists, likes and downloads stay on your device.</p></details>
+<details><summary>Does Shirabe show ads or track me?</summary><p>No ads, no personal tracking. Anonymous usage stats are on by default and can be turned off in Settings: each play sends a random install ID, a random event ID, the song ID (device songs send only the word “local”), song title and artist including device songs, the exact start date and time, seconds listened, app and Android version, and country from your locale — never name, email, phone or file paths. Your library, playlists, likes and downloads stay on your device.</p></details>
 <details><summary>Can I play songs already on my phone, offline?</summary><p>Yes. Shirabe can scan every song on your phone, or play from just one folder you choose. Offline playback needs no internet, and you can change the source anytime in Settings.</p></details>
 <details><summary>Do I need to sign in?</summary><p>No. Browsing, searching and playing work signed-out. Sign-in is optional for likes, playlists and subscriptions — and using a third-party client may violate YouTube's Terms of Service, so it is your choice and your risk.</p></details>
 <details><summary>Which Android versions are supported?</summary><p>Shirabe runs on Android 7.0 to Android 16.</p></details>
 <details><summary>How do I update Shirabe?</summary><p>Shirabe checks GitHub Releases for updates in the app (you can turn this off in Settings &gt; Updates). Download the newest APK from the <a href="https://github.com/saha-likhon/shirabe/releases">releases page</a> and install it over the old version — your library stays.</p></details>
 <details><summary>Is Shirabe open source?</summary><p>Yes, the full source code is on <a href="https://github.com/saha-likhon/shirabe">GitHub</a> under the GPL-3.0 license. You may use, study, share and modify it under that license.</p></details>
 <details><summary>What sound features does Shirabe have?</summary><p>A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus a live FFT visualizer in the app, on the lock screen and as an optional floating overlay.</p></details>
-<details><summary>Can I download songs for offline listening?</summary><p>Yes. Downloads include progress, pause and resume, and an optional Wi-Fi-only setting.</p></details>
+<details><summary>Can I download songs for offline listening?</summary><p>Yes. Downloads include a queue with progress, pause, resume and cancel, an optional Wi-Fi-only setting, and album, playlist and pasted-link downloads.</p></details>
 </div>
 </section>
 
@@ -254,7 +254,7 @@ figure img{width:210px}
 
 <footer>
 <div class="wrap">
-<span>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist, Hibiki and InnerTubeX (GPL-3.0); yt-dlp (Unlicense).</span>
+<span>Shirabe is free software licensed under GPL-3.0. Credits: Metrolist, Hibiki and InnerTubeX (GPL-3.0); yt-dlp (Unlicense); Plus Jakarta Sans, Inter, Hind Siliguri and Bebas Neue fonts (SIL OFL-1.1).</span>
 <span class="sp"></span>
 <a href="https://github.com/saha-likhon/shirabe">GitHub</a>
 <a href="https://github.com/saha-likhon/shirabe/releases">Releases</a>

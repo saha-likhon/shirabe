@@ -40,7 +40,14 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             }
             runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
         }
-        loadArtworkIfNeeded(context, appWidgetManager, appWidgetIds)
+        // goAsync keeps the process alive for the artwork fetch;
+        // without it the system may kill us mid-download and the
+        // widget keeps the placeholder until the next update.
+        val pendingResult = runCatching { goAsync() }.getOrNull()
+        val started = loadArtworkIfNeeded(context, appWidgetManager, appWidgetIds) {
+            runCatching { pendingResult?.finish() }
+        }
+        if (!started) runCatching { pendingResult?.finish() }
     }
 
     private fun buildViews(context: Context): RemoteViews {
@@ -138,27 +145,61 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         val title: Int
         val artist: Int
         val accent: Int
+        val onAccent: Int
         val icon: Int
+        val playBackground: Int
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             dynamicColorEnabled(context)
         ) {
             title = context.getColor(android.R.color.system_neutral1_50)
             artist = context.getColor(android.R.color.system_neutral2_200)
             accent = context.getColor(android.R.color.system_accent1_200)
+            onAccent = 0xFF171F0B.toInt()
             icon = context.getColor(android.R.color.system_neutral1_100)
+            playBackground = R.drawable.widget_play_background
         } else {
+            // The user's accent choice, mirrored by Settings.
+            val (accentColor, onAccentColor, background) =
+                accentPalette(context)
             title = WidgetPalette.TITLE
             artist = WidgetPalette.ARTIST
-            accent = WidgetPalette.ACCENT
+            accent = accentColor
+            onAccent = onAccentColor
             icon = WidgetPalette.ICON
+            playBackground = background
         }
         views.setTextColor(R.id.widget_title, title)
         views.setTextColor(R.id.widget_artist, artist)
+        views.setTextColor(R.id.widget_brand, accent)
+        // Accent play button: per-accent oval background resource.
+        views.setInt(
+            R.id.widget_play, "setBackgroundResource", playBackground,
+        )
         // ImageView.setColorFilter(int) via RemoteViews reflection;
         // available on every supported API level.
-        views.setInt(R.id.widget_play, "setColorFilter", 0xFF171F0B.toInt())
+        views.setInt(R.id.widget_play, "setColorFilter", onAccent)
         views.setInt(R.id.widget_prev, "setColorFilter", icon)
         views.setInt(R.id.widget_next, "setColorFilter", icon)
+    }
+
+    /** Accent colour + on-accent + play-button drawable, matching
+     *  the in-app dark palettes in Theme.kt. */
+    private fun accentPalette(context: Context): Triple<Int, Int, Int> {
+        val name = runCatching {
+            context.getSharedPreferences("shirabe_widget", Context.MODE_PRIVATE)
+                .getString("accent_choice", "LIME")
+        }.getOrNull() ?: "LIME"
+        return when (name) {
+            "MINT" -> Triple(0xFF7BF1C0.toInt(), 0xFF06281A.toInt(), R.drawable.widget_play_mint)
+            "SKY" -> Triple(0xFF8FD3FF.toInt(), 0xFF06283D.toInt(), R.drawable.widget_play_sky)
+            "VIOLET" -> Triple(0xFFCDB4FF.toInt(), 0xFF2A1452.toInt(), R.drawable.widget_play_violet)
+            "ROSE" -> Triple(0xFFFFB3C7.toInt(), 0xFF471222.toInt(), R.drawable.widget_play_rose)
+            "AMBER" -> Triple(0xFFFFD479.toInt(), 0xFF3A2803.toInt(), R.drawable.widget_play_amber)
+            "SUNSET" -> Triple(0xFFFFB59A.toInt(), 0xFF4A1D08.toInt(), R.drawable.widget_play_sunset)
+            "OCEAN" -> Triple(0xFF8FE3E0.toInt(), 0xFF06333A.toInt(), R.drawable.widget_play_ocean)
+            "MONO" -> Triple(0xFFE8E8E8.toInt(), 0xFF1A1A1A.toInt(), R.drawable.widget_play_mono)
+            else -> Triple(WidgetPalette.ACCENT, 0xFF171F0B.toInt(), R.drawable.widget_play_background)
+        }
     }
 
     /**
@@ -180,20 +221,24 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
      * Artwork is fetched off the main thread and cached by URL; once loaded,
      * the widget is repainted. Any failure just leaves the placeholder icon.
      */
+    /** Returns true when a fetch started; [onDone] then runs on
+     *  the fetch thread so the caller can finish its goAsync. */
     private fun loadArtworkIfNeeded(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
-    ) {
-        val url = PlayerState.artworkUrl.value ?: return
+        onDone: () -> Unit = {},
+    ): Boolean {
+        val url = PlayerState.artworkUrl.value ?: return false
         // HTTPS only: artwork URLs are sanitised upstream, and the
         // widget refuses anything else rather than fetching cleartext.
-        if (!url.startsWith("https://")) return
-        if (url == cachedArtworkUrl && cachedArtwork != null) return
-        if (url == loadingArtworkUrl) return
+        if (!url.startsWith("https://")) return false
+        if (url == cachedArtworkUrl && cachedArtwork != null) return false
+        if (url == loadingArtworkUrl) return false
         loadingArtworkUrl = url
         val appContext = context.applicationContext
         thread(name = "shirabe-widget-art") {
+          try {
             val bitmap = runCatching {
                 // Sampled decode at widget size with a byte cap: a
                 // full-size decode risks the RemoteViews bitmap limit.
@@ -251,7 +296,11 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
                     }
                 }
             }
+          } finally {
+            onDone()
+          }
         }
+        return true
     }
 
     companion object {

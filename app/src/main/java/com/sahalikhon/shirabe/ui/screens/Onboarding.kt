@@ -91,8 +91,9 @@ private val termCards = listOf(
             "an optional Online section (YouTube Music) for discovering " +
             "more — that part needs internet, and it works signed-out " +
             "as a guest. Some features also contact other services " +
-            "automatically while you use them (the full list is in " +
-            "the \"Who Shirabe talks to online\" card below). " +
+            "automatically while you use them (the main ones are " +
+            "in the \"Who Shirabe talks to online\" card below; " +
+            "Settings has the fuller details). " +
             "There are no ads and no personal tracking. Signing in " +
             "to YouTube Music is entirely your call: it may go against " +
             "YouTube's Terms of Service, so the choice — and the risk — " +
@@ -104,9 +105,10 @@ private val termCards = listOf(
         "Shirabe reads the audio files that already live on your " +
             "phone, purely so it can list them and play them back to " +
             "you. Your songs, playlists, favorites and settings stay " +
-            "on this device. What leaves the phone is only what the " +
-            "cards below describe: requests to the online services " +
-            "you use.",
+            "on this device. What leaves the phone is requests to " +
+            "the online services behind the features you use — " +
+            "the cards below name the main ones, and Settings " +
+            "describes them in fuller detail.",
     ),
     TermCard(
         Icons.Filled.MusicNote,

@@ -27,14 +27,15 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 - 🎧 **Online + offline in one library** — stream from YouTube Music with
   Shirabe's own InnerTube client, or play songs stored on your phone
   (all audio, or just one folder you choose), no internet needed.
-- 🎤 **Synced lyrics** with tap-to-seek, plain-lyrics fallback and an
-  offline cache.
+- 🎤 **Synced lyrics** with tap-to-seek, plain-lyrics fallback, an
+  offline cache and shareable lyric cards.
 - 🎛️ **Studio equalizer** — draggable band curve, built-in / device /
   saved presets, preamp, bass boost, virtualizer and loudness.
 - 🌈 **Live visualizer** in the player, on the lock screen, and as an
   optional floating overlay.
-- ⬇️ **Offline downloads** with progress, pause/resume and a
-  Wi-Fi-only option.
+- ⬇️ **Offline downloads** with a queue, progress, pause/resume/cancel
+  and a Wi-Fi-only option — single songs, albums, playlists and
+  pasted links.
 - 🔒 **No ads, no personal tracking. Anonymous usage stats can be turned off in Settings.** Your library,
   playlists, likes and downloads stay on your device. Sign-in is
   optional; the app works fully signed-out.
@@ -66,7 +67,10 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 - Search songs, albums and artists; home shelves; album and artist pages
 - Likes, listening history, playlists with full editing and reordering,
   saved albums, followed artists
-- JSON export / import of your library
+- Atelier workshop: smart playlists, folder browse, duplicate review,
+  backup/restore, M3U8 and collection export, Rewind recap
+- JSON backup / restore of your library, playlists and settings
+  (sign-in cookie and API keys are never included)
 - Offline device music: all-audio scan or a single chosen folder,
   changeable anytime in Settings
 - First-launch Welcome/terms and music-source choice
@@ -75,9 +79,9 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 - Equalizer with presets (built-in, device, custom saved), export/import,
   preamp, bass, virtualizer, loudness — applied live
 - FFT visualizer (in-app, lock screen, optional floating overlay)
-- Olive-black + lime design in Light, Dark and AMOLED themes, optional
-  Material You dynamic color, Plus Jakarta Sans + Inter typography,
-  English UI
+- Olive-black + lime design in Light, Dark and AMOLED themes, accent
+  theme packs, optional Material You dynamic color, three player
+  designs, Plus Jakarta Sans + Inter typography, English UI
 
 ### Account & updates
 - Optional YouTube Music sign-in for account library and like sync;
@@ -127,11 +131,13 @@ See [PLAN.md](PLAN.md) for the feature plan and
 |---|---|
 | Internet / network state | Streaming, search, lyrics, downloads, Wi-Fi-only check |
 | Foreground service (media playback) | Background playback + notification |
+| Foreground service (data sync) | Offline downloads keep running in the background |
 | Notifications | Playback controls notification (asked after first-launch setup) |
 | Wake lock | Keep playback running with the screen off |
 | Music and audio *(runtime, optional)* | Find and play songs stored on your phone; folder mode needs no permission |
-| Display over other apps *(optional)* | Only for the floating visualizer, if you turn it on |
+| Display over other apps *(optional)* | Only for the floating visualizer / floating mini player, if you turn them on |
 | Modify audio settings | Equalizer, bass boost, virtualizer, loudness |
+| Vibrate | Optional music haptics and small UI ticks |
 
 ## Privacy
 
@@ -157,11 +163,19 @@ Network contacts (no ads; anonymous stats disclosed below):
 - **Album-art image servers** — artwork thumbnails.
 - **Shirabe anonymous stats server**
   (`shirabe-stats.sahalikhon-official.workers.dev`) — anonymous
-  listening stats (random install ID, song title/artist, play
-  counts and listening time, app/Android version, country from
-  locale; never name, email or phone). On by default, disclosed
-  in Settings, and can be turned off there anytime; plays while
-  it is off are never uploaded later.
+  listening stats. Exactly what each play event sends: a random
+  install ID (resettable in Settings), a random per-event ID,
+  the song ID (YouTube video ID; device songs send only the
+  word `local`), the song title and artist — including songs
+  stored on your phone — the exact date and time playback
+  started, and seconds listened. Each request also sends the
+  app version, Android version, and country from your phone
+  locale (never GPS). Never name, email, phone, file paths or
+  hardware identifiers. On by default, disclosed in Settings,
+  and can be turned off there anytime; turning it off removes
+  unsent events from the upload queue (they stay only in Your
+  Stats on the phone), and plays while it is off are never
+  uploaded later.
 - **Lyrics translation** (Google Translate unofficial endpoint,
   MyMemory fallback) — lyric lines, only when you turn
   translation/romanization on in the lyrics screen.
@@ -178,7 +192,10 @@ can change if the service changes. Use at your own responsibility.
 Third-party: yt-dlp EJS solver (Unlicense) with meriyah (ISC) and
 astring (MIT) for stream signature deciphering, bundled in
 `assets/ytsolver` with license texts in `assets/licenses`.
-Plus Jakarta Sans and Inter fonts (OFL-1.1).
+Fonts (all SIL OFL-1.1, license texts in `assets/licenses`):
+Plus Jakarta Sans and Inter for the UI, Hind Siliguri for
+Bengali text and Bebas Neue for big English lyric lines on
+share cards.
 
 ## Credits and license
 Shirabe is licensed under GPL-3.0.

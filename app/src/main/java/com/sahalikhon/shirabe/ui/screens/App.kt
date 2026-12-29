@@ -254,9 +254,14 @@ fun ShirabeRoot(vm: AppViewModel) {
     BackHandler(enabled = canGoBack) { vm.back() }
 
     val showChrome = screen !is Screen.NowPlaying && screen !is Screen.SignIn
-    // Tablet / expanded width (>= 840dp): list/detail two-pane with
-    // Now Playing as the detail pane beside the current screen.
-    val expandedWidth = LocalConfiguration.current.screenWidthDp >= 840
+    // Tablet / expanded WINDOW width (>= 840dp): list/detail
+    // two-pane. Measured from the actual window (BoxWithConstraints),
+    // not the physical screen, so split-screen/foldable postures
+    // get the layout that fits the space Shirabe really has.
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize(),
+    ) {
+    val expandedWidth = maxWidth >= 840.dp
     val twoPane = expandedWidth && showChrome && currentSong != null
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -365,6 +370,7 @@ fun ShirabeRoot(vm: AppViewModel) {
               }
             }
         }
+    }
 }
 
 /** What's New cards, shown once per app version after an update. */
@@ -2152,6 +2158,10 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
     val entities by entitiesFlow.collectAsState(initial = emptyList())
     val songs = entities.map { it.toSong() }
     var editMode by remember { mutableStateOf(false) }
+    val playlistContext = LocalContext.current
+    val playlistScope = rememberCoroutineScope()
+    var downloadBusy by remember { mutableStateOf(false) }
+    var downloadStatus by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(playlist?.name ?: "Playlist", vm)
@@ -2180,6 +2190,54 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                enabled = songs.isNotEmpty() && !downloadBusy,
+                onClick = {
+                    downloadBusy = true
+                    downloadStatus = "Downloading playlist..."
+                    playlistScope.launch {
+                        val result = runCatching {
+                            LinkDownloads.downloadSongs(
+                                context = playlistContext,
+                                songs = songs,
+                                innerTube = vm.repo.innerTube,
+                                settings = vm.repo.settings,
+                                onProgress = { done, total, title ->
+                                    if (title.isNotBlank()) {
+                                        downloadStatus =
+                                            "Downloading ${done + 1} " +
+                                            "of $total: $title"
+                                    }
+                                },
+                            )
+                        }.getOrNull()
+                        downloadBusy = false
+                        downloadStatus = result?.message
+                            ?: "Playlist download failed. " +
+                            "Check your connection and try again."
+                    }
+                },
+            ) {
+                Icon(Icons.Filled.Download, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (downloadBusy) "Downloading..." else "Download all")
+            }
+            downloadStatus?.let { statusText ->
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(
@@ -2544,19 +2602,12 @@ fun DownloadsScreen(vm: AppViewModel) {
                                 )
                             }
                             when (item.state) {
-                                "Downloading" -> TextButton(
+                                "Downloading", "Queued",
+                                "Waiting for Wi-Fi" -> TextButton(
                                     onClick = {
                                         DownloadManager.pause(item.songId)
                                     },
                                 ) { Text("Pause") }
-                                // Waiting resumes by itself on Wi-Fi;
-                                // a Resume button would only re-queue.
-                                "Waiting for Wi-Fi" -> Text(
-                                    "Auto-resume on Wi-Fi",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme
-                                        .colorScheme.onSurfaceVariant,
-                                )
                                 else -> TextButton(
                                     onClick = {
                                         vm.resumeDownload(item.songId, item.title)

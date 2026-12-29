@@ -5,7 +5,10 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.DeviceMusic
+import com.sahalikhon.shirabe.data.PlayerDesign
+import com.sahalikhon.shirabe.data.StatsSender
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
@@ -189,11 +192,22 @@ suspend fun queryDeviceSongInfo(context: Context): List<DeviceSongInfo> =
         }.getOrDefault(emptyList())
     }
 
-/** "/storage/emulated/0/Music/x.mp3" -> "Music/". */
+/**
+ * "/storage/emulated/0/Music/x.mp3" -> "Music/" (not "0/Music/").
+ * SD cards: "/storage/1234-ABCD/Music/x.mp3" -> "Music/".
+ * Root files and unknown shapes -> "" (Internal storage).
+ */
 internal fun relativePathFromData(dataPath: String): String {
-    val parts = dataPath.split('/')
-    if (parts.size < 5) return ""
-    return parts.drop(3).dropLast(1).joinToString("/") + "/"
+    val parts = dataPath.split('/').filter { it.isNotEmpty() }
+    val drop = when {
+        parts.size >= 3 && parts[0] == "storage" &&
+            parts[1] == "emulated" -> 3
+        parts.size >= 2 && parts[0] == "storage" -> 2
+        parts.size >= 2 && parts[0] == "sdcard" -> 1
+        else -> return ""
+    }
+    val folders = parts.drop(drop).dropLast(1)
+    return if (folders.isEmpty()) "" else folders.joinToString("/") + "/"
 }
 
 /** Lowercase, punctuation/bracket/feat. noise removed, for matching. */
@@ -389,6 +403,11 @@ object ShirabeBackup {
         put("musicHaptics", p.musicHaptics)
         put("musicHapticsIntensity", p.musicHapticsIntensity)
         put("resumeLongSongs", p.resumeLongSongs)
+        put("accentChoice", p.accentChoice.name)
+        put("playerDesign", p.playerDesign.name)
+        put("floatingMiniPlayer", p.floatingMiniPlayer)
+        // Toggle only: Last.fm key/secret/session never travel.
+        put("lastFmScrobble", p.lastFmScrobble)
         // Excluded on purpose: cookie, accountName, visitorData,
         // lastFmApiKey, bandsintownAppId, statsInstallId,
         // onboardingFolderUri, onboardingAccepted, timestamps.
@@ -537,6 +556,14 @@ object ShirabeBackup {
         if (importSettings && settingsObj != null) {
             settingsApplied = runCatching {
                 applySettings(Settings(context), settingsObj)
+                // Importing stats=off must behave like the Settings
+                // toggle: purge unsent events so they can never
+                // upload after the restore.
+                val statsOff = (settingsObj["anonymousStats"]
+                    as? JsonPrimitive)?.booleanOrNull == false
+                if (statsOff) {
+                    runCatching { StatsSender(context).purgeQueue() }
+                }
                 true
             }.getOrElse {
                 warnings += "Settings could not be applied: ${it.message}"
@@ -635,6 +662,18 @@ object ShirabeBackup {
             settings.setMusicHapticsIntensity(it)
         }
         bool("resumeLongSongs")?.let { settings.setResumeLongSongs(it) }
+        string("accentChoice")?.let {
+            runCatching { AccentChoice.valueOf(it) }.getOrNull()
+                ?.let { value -> settings.setAccentChoice(value) }
+        }
+        string("playerDesign")?.let {
+            runCatching { PlayerDesign.valueOf(it) }.getOrNull()
+                ?.let { value -> settings.setPlayerDesign(value) }
+        }
+        bool("floatingMiniPlayer")?.let {
+            settings.setFloatingMiniPlayer(it)
+        }
+        bool("lastFmScrobble")?.let { settings.setLastFmScrobble(it) }
     }
 
     /** Write the backup to a user-picked document (CreateDocument). */
@@ -1202,7 +1241,15 @@ object LinkDownloads {
                         .getOrDefault(emptyList())
                         .firstOrNull { it.id == link.videoId }
                     ?: Song(id = link.videoId, title = "Downloaded song", artist = "")
-                listOf(match) to "Song: ${match.title}"
+                listOf(match) to if (link.playlistId != null) {
+                    // Honest: a watch+list link downloads only the
+                    // song; the playlist part is not fetched.
+                    "Song: ${match.title} (only this song — the " +
+                        "playlist in that link is not downloaded; " +
+                        "paste the playlist link itself for that)"
+                } else {
+                    "Song: ${match.title}"
+                }
             }
             is ParsedLink.Artist ->
                 emptyList<Song>() to
@@ -1235,25 +1282,44 @@ object LinkDownloads {
         onProgress: (done: Int, total: Int, currentTitle: String) -> Unit = { _, _, _ -> },
     ): Result {
         val online = songs.filter { !it.isLocal }.distinctBy { it.id }
+        // Fresh Download action: earlier pause/cancel marks for
+        // these songs no longer apply. Pause/cancel DURING this
+        // queue stays authoritative (retry pass does not clear).
+        DownloadManager.prepareQueue(online)
         // Persist the WHOLE queue before the first transfer: album
         // downloads used to lose every track after the first when
         // the page/process went away mid-queue.
         DownloadManager.enqueuePending(context, online)
         var downloaded = 0
         var queued = 0
+        var pausedOrCancelled = 0
         val failed = mutableListOf<String>()
         val failedSongs = mutableListOf<Song>()
         online.forEachIndexed { index, song ->
             onProgress(index, online.size, song.title)
+            if (DownloadManager.isPausedOrCancelled(song.id)) {
+                pausedOrCancelled++
+                return@forEachIndexed
+            }
             val ok = try {
                 DownloadManager.download(context, song, innerTube, settings)
             } catch (error: CancellationException) {
-                throw error
+                // Cancelling one song must not abort the queue;
+                // only this queue job's own cancellation does.
+                if (kotlinx.coroutines.currentCoroutineContext()
+                        [kotlinx.coroutines.Job]?.isActive == true
+                ) {
+                    false
+                } else {
+                    throw error
+                }
             } catch (_: Exception) {
                 false
             }
             when {
                 ok -> downloaded++
+                DownloadManager.isPausedOrCancelled(song.id) ->
+                    pausedOrCancelled++
                 DownloadManager.progress.value[song.id]?.state
                     ?.contains("Wi-Fi") == true -> queued++
                 else -> { failed += song.title; failedSongs += song }
@@ -1265,20 +1331,40 @@ object LinkDownloads {
             val retry = failedSongs.toList()
             failed.clear(); failedSongs.clear()
             retry.forEach { song ->
+                // Retry never resurrects a paused/cancelled song.
+                if (DownloadManager.isPausedOrCancelled(song.id)) {
+                    pausedOrCancelled++
+                    return@forEach
+                }
                 onProgress(online.size - retry.size, online.size, song.title)
                 val ok = try {
                     DownloadManager.download(context, song, innerTube, settings)
                 } catch (error: CancellationException) {
-                    throw error
+                    if (kotlinx.coroutines.currentCoroutineContext()
+                            [kotlinx.coroutines.Job]?.isActive == true
+                    ) {
+                        false
+                    } else {
+                        throw error
+                    }
                 } catch (_: Exception) { false }
-                if (ok) downloaded++ else failed += song.title
+                when {
+                    ok -> downloaded++
+                    DownloadManager.isPausedOrCancelled(song.id) ->
+                        pausedOrCancelled++
+                    else -> failed += song.title
+                }
             }
         }
         onProgress(online.size, online.size, "")
-        val skippedLocal = songs.size - online.size
+        val skippedLocal = songs.filter { it.isLocal }
+            .distinctBy { it.id }.size
         val message = buildString {
             append("Downloaded $downloaded of ${online.size} songs.")
             if (queued > 0) append(" $queued waiting for Wi-Fi.")
+            if (pausedOrCancelled > 0) {
+                append(" $pausedOrCancelled paused or cancelled.")
+            }
             if (failed.isNotEmpty()) append(" ${failed.size} failed.")
             if (skippedLocal > 0) {
                 append(" $skippedLocal already on this device, skipped.")
