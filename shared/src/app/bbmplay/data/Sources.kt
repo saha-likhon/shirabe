@@ -153,9 +153,9 @@ object AutoEq {
 
 /** Playlists from elsewhere, read from their public pages. */
 object Import {
-    data class Wanted(val title: String, val artist: String, val seconds: Int)
+    data class Wanted(val title: String, val artist: String, val seconds: Int, val video: String? = null)
     data class Found(val name: String, val wanted: List<Wanted> = emptyList(), val card: Card? = null, val notice: String? = null)
-    private const val MAX = 5000
+    private const val MAX = PlaylistFiles.LIMIT
     private const val PREVIEW = "Only publicly listed tracks can be read. For private or incomplete lists, import an exported file."
     private val short = setOf("spotify.link", "link.deezer.com", "deezer.page.link", "dzr.page.link")
     private val hosts = short + setOf("open.spotify.com", "spotify.com", "www.spotify.com", "deezer.com", "www.deezer.com", "api.deezer.com", "music.apple.com", "tidal.com", "www.tidal.com", "listen.tidal.com", "embed.tidal.com", "jiosaavn.com", "www.jiosaavn.com", "saavn.com", "www.saavn.com", "gaana.com", "www.gaana.com")
@@ -180,19 +180,39 @@ object Import {
         return id?.takeIf { it.matches(Regex("""[\w-]{11}""")) }
     }
 
+    // Spotify account data exports can contain multiple playlists and podcast rows.
+    fun spotifyFile(text: String): List<Found> {
+        val root = json.parseToJsonElement(text)
+        val lists = root["playlists"].list.ifEmpty { if (root["items"] != null) listOf(root) else emptyList() }
+        return lists.mapNotNull { p ->
+            val rows = p["items"].list
+            val songs = rows.mapNotNull { row ->
+                val t = row["track"]
+                val title = t["trackName"].str?.trim()?.takeIf { it.isNotEmpty() }
+                title?.let { Wanted(it, t["artistName"].str.orEmpty().trim(), 0) }
+            }
+            if (songs.isEmpty()) null else Found(p["name"].str ?: "Spotify", songs.take(MAX),
+                notice = if (rows.size > minOf(MAX, songs.size))
+                    "Skipped ${rows.size - minOf(MAX, songs.size)} unavailable, non-song or excess entries." else null)
+        }
+    }
+
+    fun matchKey(title: String, artist: String) = title.trim().lowercase() to artist.trim().lowercase()
+
     suspend fun read(link: String): Found {
         val input = link.trim().removePrefix("\uFEFF")
         val header = input.lineSequence().first().lowercase()
         if ((header.contains("track name") || header.contains("track title") ||
             (header.contains("artist") && (header.contains("title") || header.startsWith("name\t")))) &&
             (header.contains(',') || header.contains('\t'))) {
-            return Found("Imported songs", csv(input.lines()).filter { it.title.isNotBlank() }.take(MAX))
+            val songs = csv(input.lines())
+            return Found("Imported songs", songs.take(MAX), notice = if (songs.size > MAX) "Only the first 10,000 songs were read." else null)
         }
         service(input)?.let { return from(it) }
         youtubeList(input)?.let { return Found("", card = Card(Kind.Playlist, "VL" + it.removePrefix("VL"), "Playlist")) }
         if (url.containsMatchIn(input)) throw java.io.IOException("Use a public playlist link from a supported service.")
         val lines = input.lines().filter { it.isNotBlank() }
-        if (lines.size > 1 || " - " in input) return Found("Imported songs", lines.take(MAX).map { line ->
+        if (lines.size > 1 || " - " in input) return Found("Imported songs", notice = if (lines.size > MAX) "Only the first 10,000 songs were read." else null, wanted = lines.take(MAX).map { line ->
             val parts = line.split(" - ", limit = 2)
             if (parts.size == 2) Wanted(parts[1].trim(), parts[0].trim(), 0) else Wanted(line.trim(), "", 0)
         })
@@ -242,7 +262,7 @@ object Import {
         }
         val tracks = found.wanted.filter { it.title.isNotBlank() }.take(MAX)
         if (tracks.isEmpty()) throw gone
-        return found.copy(wanted = tracks, notice = if (tracks.size == MAX) "Only the first 5,000 songs were read." else found.notice)
+        return found.copy(wanted = tracks, notice = if (tracks.size == MAX) "Reached the 10,000 song limit." else found.notice)
     }
     internal fun script(html: String, id: String): kotlinx.serialization.json.JsonElement {
         val open = Regex("""<script\b[^>]*\bid\s*=\s*["']${Regex.escape(id)}["'][^>]*>""", RegexOption.IGNORE_CASE).find(html) ?: throw gone
@@ -373,11 +393,13 @@ object Import {
         val t = head.indexOfFirst { it in setOf("name", "track name", "track title", "title") }
         val a = head.indexOfFirst { it in setOf("artist", "artists", "artist name", "artist name(s)", "artist names", "artist(s)") }
         val d = head.indexOfFirst { "duration" in it || it == "time" }
-        return lines.asSequence().drop(1).map(::cells).filter { t in it.indices }.take(MAX).map {
+        val video = head.indexOf("youtube music url")
+        return lines.asSequence().drop(1).map(::cells).filter { t in it.indices && it[t].isNotBlank() }.take(MAX + 1).map {
             val value = it.getOrNull(d)?.trim().orEmpty()
             val seconds = if (':' in value) value.split(':').fold(0L) { total, part -> total * 60 + (part.toLongOrNull() ?: 0L) }
                 else (value.toLongOrNull() ?: 0L) / (if (head.getOrNull(d) == "time" || head.getOrNull(d)?.contains("seconds") == true) 1 else 1000)
-            Wanted(it[t].trim(), it.getOrNull(a).orEmpty().replace(';', ','), seconds.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+            Wanted(it[t].trim(), it.getOrNull(a).orEmpty().replace(';', ','), seconds.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                it.getOrNull(video)?.takeIf { link -> link.isNotBlank() }?.let(::youtubeVideo))
         }.toList()
     }
 }
