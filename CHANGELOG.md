@@ -33,6 +33,16 @@ or the [website](https://getshirabe.asf.run).
 - Waveform seek bar, resume position for long songs, playing
   indicator, A-B repeat, bookmarks and queue history.
 - Android 7.0 support (Android 7.0–16).
+- Transparent beat-reactive visualizer that no longer glitches on
+  pause or seek, and a floating mini player/visualizer that never
+  duplicates inside the app.
+- Voice search from Home and Search using the system recognizer.
+- Liquid Glass animation, clearer switch colours, and lyrics-card
+  Share/Text buttons that always stay visible.
+- In-app Logcat viewer (Settings > About) for bug reports.
+- CI now runs unit tests and lint on every push.
+- Separate Android TV build (Shirabe TV v1.0.0) with its own APK
+  on the website and Releases page.
 
 ## v1.0.0 — 2026-12-28
 
