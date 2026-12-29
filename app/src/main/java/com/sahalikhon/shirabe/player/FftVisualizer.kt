@@ -104,6 +104,16 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private val samples = FloatArray(MAX_FRAMES)
     private var window = FloatArray(0)
     private var windowFrames = 0
+    // Ring of the latest mono samples across buffers, so bass bands
+    // always get a full 2048-frame window even when each PCM buffer
+    // is short (512 frames cannot resolve 40-120 Hz bass).
+    private val ring = FloatArray(MAX_FRAMES)
+    private var ringWrite = 0
+    private var ringFilled = 0
+    private val rawLevels = FloatArray(VisualizerBus.BAR_COUNT)
+    private var bassAverage = 0f
+    private var beatPulse = 0f
+    private var peakLevel = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRate = inputAudioFormat.sampleRate.coerceIn(8000, 192000)
@@ -163,8 +173,11 @@ class FftAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
-        smoothed.fill(0f)
-        VisualizerBus.clear()
+        // Seek flush: do NOT clear. Zeroing here made bars vanish and
+        // snap back after every seek (visible glitch). Decay gently;
+        // fresh PCM after the seek drives them again.
+        for (i in smoothed.indices) smoothed[i] *= 0.72f
+        beatPulse *= 0.5f
     }
 
     override fun onReset() {
@@ -173,28 +186,12 @@ class FftAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun extractSnapshot(buffer: ByteBuffer) {
-        val now = System.currentTimeMillis()
-        if (now - lastPublishMs < 16) return // ~60 fps cap
-        lastPublishMs = now
-
         val bytesPerSample = if (encoding == C.ENCODING_PCM_FLOAT) 4 else 2
         val bytesPerFrame = channelCount * bytesPerSample
         val availableFrames = buffer.remaining() / bytesPerFrame
-        if (availableFrames < 128) return
-        // 512 frames (~12 ms at 44.1 kHz): shorter window = bars
-        // track transients instead of smearing them (laggy feel).
-        val frames = min(MAX_FRAMES, availableFrames)
-        val startFrame = max(0, availableFrames - frames)
-        buffer.position(buffer.position() + startFrame * bytesPerFrame)
-
-        if (windowFrames != frames) {
-            // Hann window against spectral leakage, cached per size.
-            window = FloatArray(frames) { i ->
-                0.5f - 0.5f * cos(2.0 * PI * i / max(1, frames - 1)).toFloat()
-            }
-            windowFrames = frames
-        }
-        for (i in 0 until frames) {
+        if (availableFrames < 32) return
+        // Accumulate every buffer into the ring (mono mixdown).
+        for (i in 0 until availableFrames) {
             var sum = 0f
             for (ch in 0 until channelCount) {
                 if (buffer.remaining() >= bytesPerSample) {
@@ -205,13 +202,26 @@ class FftAudioProcessor : BaseAudioProcessor() {
                     }
                 }
             }
-            samples[i] = (sum / channelCount) * window[i]
+            ring[ringWrite] = sum / channelCount
+            ringWrite = (ringWrite + 1) % MAX_FRAMES
+            if (ringFilled < MAX_FRAMES) ringFilled++
         }
-
-        // Hand the snapshot to the worker; drop frames while it is
-        // busy instead of queueing stale analysis.
+        val now = System.currentTimeMillis()
+        if (now - lastPublishMs < 16) return // ~60 fps cap
+        if (ringFilled < 512) return
         if (!analysisBusy.compareAndSet(false, true)) return
-        System.arraycopy(samples, 0, snapshot, 0, frames)
+        lastPublishMs = now
+        val frames = ringFilled
+        if (windowFrames != frames) {
+            window = FloatArray(frames) { i ->
+                0.5f - 0.5f * cos(2.0 * PI * i / max(1, frames - 1)).toFloat()
+            }
+            windowFrames = frames
+        }
+        val start = (ringWrite - frames + MAX_FRAMES) % MAX_FRAMES
+        for (i in 0 until frames) {
+            snapshot[i] = ring[(start + i) % MAX_FRAMES] * window[i]
+        }
         snapshotFrames = frames
         snapshotSampleRate = sampleRate
         worker.execute {
@@ -227,7 +237,7 @@ class FftAudioProcessor : BaseAudioProcessor() {
 
     private fun computeBars() {
         val frames = snapshotFrames
-        if (frames < 128) return
+        if (frames < 512) return
         val rate = snapshotSampleRate
         val bars = VisualizerBus.BAR_COUNT
         val minFreq = 40.0
@@ -251,11 +261,43 @@ class FftAudioProcessor : BaseAudioProcessor() {
             var magnitude = sqrt(max(0.0, power)) / frames
             magnitude *= min(6.0, Math.pow(freq / 120.0, 0.45))
             val logged = ln(1.0 + magnitude * 900.0) / ln(901.0)
-            val level = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
+            rawLevels[band] = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
-            // Smooth attack + decay: instant attack / fast decay
-            // made bars jitter frame to frame.
-            val rate = if (level > smoothed[band]) 0.55f else 0.22f
+        }
+        // Beat tracking: bass energy (lowest bands) rising sharply
+        // above its rolling average = a kick/bass hit. The pulse
+        // boosts low bars hardest so the wave moves WITH the beat,
+        // while pitch bands above keep their own shape.
+        var bass = 0f
+        for (band in 0 until 6) bass += rawLevels[band]
+        bass /= 6f
+        val flux = max(0f, bass - bassAverage)
+        bassAverage = bassAverage * 0.92f + bass * 0.08f
+        beatPulse = if (flux > 0.055f) {
+            min(1f, flux * 5.5f)
+        } else {
+            beatPulse * 0.80f
+        }
+        // Gentle AGC: quiet songs still dance, loud songs do not
+        // pin every bar at full height.
+        var peak = 0f
+        for (band in 0 until bars) peak = max(peak, rawLevels[band])
+        peakLevel = max(peakLevel * 0.995f, peak)
+        val gain = if (peakLevel > 0.20f) {
+            (0.92f / peakLevel).coerceIn(0.72f, 1.65f)
+        } else {
+            1f
+        }
+        for (band in 0 until bars) {
+            val bassBoost = if (band < 8) {
+                1f + beatPulse * 0.50f * (1f - band / 8f)
+            } else {
+                1f + beatPulse * 0.10f
+            }
+            val level = (rawLevels[band] * gain * bassBoost)
+                .coerceIn(0f, 1f)
+            // Fast attack (catch the beat), musical decay.
+            val rate = if (level > smoothed[band]) 0.82f else 0.26f
             smoothed[band] += (level - smoothed[band]) * rate
             result[band] = smoothed[band].coerceIn(0f, 1f)
         }
@@ -263,6 +305,6 @@ class FftAudioProcessor : BaseAudioProcessor() {
     }
 
     private companion object {
-        const val MAX_FRAMES = 512
+        const val MAX_FRAMES = 2048
     }
 }

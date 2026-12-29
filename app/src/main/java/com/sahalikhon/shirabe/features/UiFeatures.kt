@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -53,6 +55,27 @@ import kotlinx.coroutines.flow.StateFlow
 /** True only where Material You dynamic color exists (Android 12+). */
 fun isDynamicColorAvailable(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/**
+ * High-contrast switch colours for every toggle in the app. The
+ * Material defaults washed out to grey on Shirabe's tinted light
+ * surfaces (thumb invisible when off); checked = solid primary,
+ * unchecked = outlined track with a clearly visible thumb.
+ */
+@Composable
+fun shirabeSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedBorderColor = MaterialTheme.colorScheme.primary,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+    disabledCheckedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    disabledCheckedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+    disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+)
 
 /**
  * Dynamic color has ONE store: the DataStore `dynamicColor` pref in
@@ -103,6 +126,7 @@ fun DynamicColorToggle(
             checked = enabled && available,
             enabled = available,
             onCheckedChange = onChanged,
+            colors = shirabeSwitchColors(),
         )
     }
 }

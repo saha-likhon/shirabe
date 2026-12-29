@@ -329,6 +329,7 @@ fun EqualizerScreen(vm: AppViewModel) {
                         runCatching { AudioEffects.setEnabled(enabled) }
                         vm.updateSettings { it.setEqEnabled(enabled) }
                     },
+                    colors = com.sahalikhon.shirabe.features.shirabeSwitchColors(),
                 )
             }
             Spacer(Modifier.height(16.dp))

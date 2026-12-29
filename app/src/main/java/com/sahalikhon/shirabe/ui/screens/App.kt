@@ -14,8 +14,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -286,9 +296,13 @@ fun ShirabeRoot(vm: AppViewModel) {
                             MiniPlayer(vm)
                         }
                         NavigationBar(
-                            // Figma glass navigation bar (#161814 / #F6F8EF at 93%).
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
+                            // Liquid Glass: animated sheen surface,
+                            // transparent container so it shows.
+                            containerColor = Color.Transparent,
+                            modifier = Modifier.liquidGlass(
+                                prefs.liquidGlass,
+                                RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                            ),
                         ) {
                             NavigationBarItem(
                                 selected = screen is Screen.Home || screen is Screen.Search,
@@ -473,6 +487,53 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
     }
 }
 
+/**
+ * Liquid Glass surface: translucent tint + a slow animated sheen
+ * sweeping across + bright rim border. Previously the toggle only
+ * changed alpha 0.98 -> 0.82 over an opaque bar, so nothing visibly
+ * moved. Alpha/sheen animate in/out when the toggle flips.
+ */
+@Composable
+private fun Modifier.liquidGlass(enabled: Boolean, shape: Shape): Modifier {
+    val glass by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0f,
+        animationSpec = tween(450),
+        label = "liquidGlass",
+    )
+    val transition = rememberInfiniteTransition(label = "liquidSheen")
+    val sheen by transition.animateFloat(
+        initialValue = -700f,
+        targetValue = 1400f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "liquidSheenX",
+    )
+    val base = MaterialTheme.colorScheme.surfaceContainerLow
+    val rim = MaterialTheme.colorScheme.primary
+    val alpha = 0.98f - 0.34f * glass
+    return this
+        .background(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    base.copy(alpha = alpha),
+                    base.copy(alpha = (alpha - 0.14f * glass).coerceAtLeast(0.45f)),
+                    rim.copy(alpha = 0.16f * glass),
+                    base.copy(alpha = alpha),
+                ),
+                start = Offset(sheen, 0f),
+                end = Offset(sheen + 650f, 320f),
+            ),
+            shape = shape,
+        )
+        .border(
+            width = 1.dp,
+            color = rim.copy(alpha = 0.38f * glass),
+            shape = shape,
+        )
+}
+
 @Composable
 private fun MiniPlayer(vm: AppViewModel) {
     val song by vm.currentSong.collectAsState()
@@ -482,15 +543,17 @@ private fun MiniPlayer(vm: AppViewModel) {
     val durationMs by vm.durationMs.collectAsState()
     val current = song ?: return
     Surface(
-        // Figma glass mini-player: floating rounded card, 12dp radius.
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-            .copy(alpha = if (prefs.liquidGlass) 0.82f else 0.98f),
+        // Liquid Glass mini-player: animated sheen + rim (see
+        // Modifier.liquidGlass); surface itself stays transparent.
+        color = Color.Transparent,
         shape = ShirabeExpressive.cardShape,
-        tonalElevation = 6.dp,
+        tonalElevation = 0.dp,
         shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
+            .liquidGlass(prefs.liquidGlass, ShirabeExpressive.cardShape)
+            .clip(ShirabeExpressive.cardShape)
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
         Column {
