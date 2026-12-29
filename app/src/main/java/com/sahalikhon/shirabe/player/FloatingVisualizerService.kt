@@ -9,18 +9,18 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.provider.Settings as AndroidSettings
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.OverlayVisibility
+import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,40 +30,33 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * Floating visualizer: the bottom FFT wave as a touch-through overlay
- * locked to the bottom of the screen over other apps.
+ * Floating visualizer: FFT bars anchored to the bottom of the
+ * screen over other apps (e.g. the home screen dock), touch-through.
  *
- * Prefs (style/colour/size/speed) are collected live, so changing
- * them in Settings updates the overlay (and its height) at once;
- * turning the feature off stops the service. Levels come from
- * [VisualizerBus] (player PCM, no mic).
- * Needs SYSTEM_ALERT_WINDOW in the manifest plus the user's overlay
- * permission; without the permission the service stops itself.
+ * Animation is frame-driven with [Choreographer] (display refresh,
+ * no Handler polling): displayed levels interpolate toward the
+ * latest FFT publish with frame-time attack/release, so bars glide
+ * instead of stepping at a fixed timer rate. Pause fades the bars
+ * out, then the overlay detaches.
+ *
+ * Mutually exclusive with the in-app full-screen overlay: this
+ * only shows while the app is NOT in the foreground, the in-app
+ * overlay only while it is — never two visualizers at once.
+ *
+ * Prefs (style/colour/size/speed) are collected live; size is the
+ * max bar height. Levels come from [VisualizerBus] (player PCM,
+ * no mic). Needs SYSTEM_ALERT_WINDOW plus the user's overlay
+ * permission; without it the service stops itself.
  */
 class FloatingVisualizerService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val handler = Handler(Looper.getMainLooper())
 
     private var windowManager: WindowManager? = null
     private var overlayView: FloatingVisualizerView? = null
     private var surfaceAcquired = false
     private var destroyed = false
     private var collecting = false
-
-    private val invalidateLoop = object : Runnable {
-        override fun run() {
-            if (destroyed) return
-            // In-app wave is showing: overlay is detached by the
-            // collector; just skip drawing, do not kill the service
-            // (killing it made the overlay return late or never).
-            if (AppForeground.isForeground) {
-                handler.postDelayed(this, FRAME_MS); return
-            }
-            runCatching { overlayView?.invalidate() }
-            handler.postDelayed(this, FRAME_MS)
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -99,11 +92,14 @@ class FloatingVisualizerService : Service() {
                         stopSelf()
                         return@collect
                     }
+                    // hasContent stays true while paused so the
+                    // view can fade out smoothly; it detaches
+                    // itself via onHidden once fully faded.
                     val show = OverlayVisibility.shouldShow(
                         enabled = prefs.floatingVisualizer &&
                             prefs.visualizerEnabled,
                         appForeground = foreground,
-                        hasContent = playing,
+                        hasContent = true,
                         canDrawOverlays = true,
                     )
                     if (!show) {
@@ -111,11 +107,13 @@ class FloatingVisualizerService : Service() {
                     } else {
                         val view = overlayView
                         if (view == null) {
-                            attachOverlay(prefs)
+                            // Nothing to show until first play; the
+                            // view starts faded out and fades in.
+                            if (playing) attachOverlay(prefs, playing)
                         } else {
                             view.prefs = prefs
                             updateOverlayHeight(prefs)
-                            view.invalidate()
+                            view.setPlaying(playing)
                         }
                     }
                 }
@@ -124,12 +122,18 @@ class FloatingVisualizerService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun overlayHeightPx(prefs: Settings.Prefs): Int {
+        // Size setting = max bar height; the window is exactly
+        // that tall, bars anchored to its bottom edge.
+        val heightDp = (BASE_HEIGHT_DP * prefs.visualizerSizePct / 100)
+            .coerceIn(60, MAX_HEIGHT_DP)
+        return (heightDp * resources.displayMetrics.density).toInt()
+    }
+
     private fun updateOverlayHeight(prefs: Settings.Prefs) {
         val view = overlayView ?: return
         val wm = windowManager ?: return
-        val heightDp = (BASE_HEIGHT_DP * prefs.visualizerSizePct / 100)
-            .coerceIn(24, 220)
-        val heightPx = (heightDp * resources.displayMetrics.density).toInt()
+        val heightPx = overlayHeightPx(prefs)
         val params = view.layoutParams as? WindowManager.LayoutParams
             ?: return
         if (params.height != heightPx) {
@@ -138,7 +142,7 @@ class FloatingVisualizerService : Service() {
         }
     }
 
-    private fun attachOverlay(prefs: Settings.Prefs) {
+    private fun attachOverlay(prefs: Settings.Prefs, playing: Boolean) {
         if (overlayView != null) return
         val wm = getSystemService(WindowManager::class.java) ?: run {
             stopSelf()
@@ -146,8 +150,6 @@ class FloatingVisualizerService : Service() {
         }
         windowManager = wm
 
-        val heightDp = (BASE_HEIGHT_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
-        val heightPx = (heightDp * resources.displayMetrics.density).toInt()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -156,7 +158,7 @@ class FloatingVisualizerService : Service() {
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            heightPx,
+            overlayHeightPx(prefs),
             type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -168,6 +170,7 @@ class FloatingVisualizerService : Service() {
         }
 
         val view = FloatingVisualizerView(this, prefs)
+        view.onHidden = { detachOverlay() }
         val added = runCatching { wm.addView(view, params) }.isSuccess
         if (!added) {
             stopSelf()
@@ -176,13 +179,12 @@ class FloatingVisualizerService : Service() {
         overlayView = view
         VisualizerBus.acquireSurface()
         surfaceAcquired = true
-        handler.removeCallbacks(invalidateLoop)
-        handler.post(invalidateLoop)
+        view.setPlaying(playing)
     }
 
     private fun detachOverlay() {
-        handler.removeCallbacks(invalidateLoop)
         overlayView?.let { view ->
+            view.onHidden = null
             runCatching { windowManager?.removeView(view) }
         }
         overlayView = null
@@ -200,10 +202,10 @@ class FloatingVisualizerService : Service() {
     }
 
     companion object {
-        private const val FRAME_MS = 33L
-
-        /** Wave height (dp) at 100% size; mirrors VISUALIZER_BASE_DP. */
-        private const val BASE_HEIGHT_DP = 88
+        /** Max bar height (dp) at 100% size; mirrors the in-app
+         *  overlay's VISUALIZER_BASE_DP. */
+        private const val BASE_HEIGHT_DP = 190
+        private const val MAX_HEIGHT_DP = 380
 
         /** Figma accent lime (ui/theme Accent), static colour mode. */
         private const val STATIC_COLOR = 0xFFD7FA77.toInt()
@@ -223,38 +225,119 @@ class FloatingVisualizerService : Service() {
     }
 
     /**
-     * Canvas twin of the Compose VisualizerCanvas: Beam = one rounded bar
-     * per band, Box = LED-stacked cubes. Colour is static mint or a
-     * time-rotated rainbow (Auto RGB); speed shapes peak response + hue.
+     * Canvas twin of the Compose VisualizerCanvas: smooth rounded
+     * low-alpha bars (Box = wider), anchored to the bottom.
+     * Frame-driven via [Choreographer]: each vsync interpolates
+     * displayed levels toward the latest FFT publish with
+     * frame-time attack/release and advances the pause fade.
      */
     private class FloatingVisualizerView(
         context: Context,
         var prefs: Settings.Prefs,
     ) : View(context) {
 
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        var onHidden: (() -> Unit)? = null
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
         private val rect = RectF()
+        private val displayed = FloatArray(VisualizerBus.BAR_COUNT)
+        private var playing = false
+        private var fadeAlpha = 0f
+        private var lastFrameNanos = 0L
+        private var hueShift = 0f
+        private var framePosted = false
+
+        private val frameCallback = Choreographer.FrameCallback { frameNanos ->
+            framePosted = false
+            if (!isAttachedToWindow) return@FrameCallback
+            step(frameNanos)
+            invalidate()
+            if (playing || fadeAlpha > 0f) {
+                postFrame()
+            } else {
+                // Fully faded out after pause: detach the window.
+                onHidden?.invoke()
+            }
+        }
+
+        fun setPlaying(value: Boolean) {
+            playing = value
+            if (isAttachedToWindow) postFrame()
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            lastFrameNanos = 0L
+            postFrame()
+        }
+
+        override fun onDetachedFromWindow() {
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            framePosted = false
+            super.onDetachedFromWindow()
+        }
+
+        private fun postFrame() {
+            if (framePosted) return
+            framePosted = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+
+        private fun step(frameNanos: Long) {
+            val dtMs = if (lastFrameNanos == 0L) {
+                16f
+            } else {
+                ((frameNanos - lastFrameNanos) / 1_000_000f)
+                    .coerceIn(1f, 50f)
+            }
+            lastFrameNanos = frameNanos
+            val speedPct = prefs.visualizerSpeedPct.coerceIn(50, 200)
+            hueShift = (hueShift +
+                dtMs * 360f / (12000f * 100f / speedPct)) % 360f
+            // Pause fade: ~320 ms in/out, frame-time based.
+            val fadeRate = dtMs / 320f
+            fadeAlpha = if (playing) {
+                (fadeAlpha + fadeRate).coerceAtMost(1f)
+            } else {
+                (fadeAlpha - fadeRate).coerceAtLeast(0f)
+            }
+            val target = if (playing) {
+                VisualizerBus.levels.value
+            } else {
+                EMPTY_LEVELS
+            }
+            // Fast attack (catch the beat), slower release — the
+            // same smoothing as the in-app overlay.
+            val attack = 1f - exp(-dtMs / 30f)
+            val release = 1f - exp(-dtMs / 130f)
+            for (i in displayed.indices) {
+                val t = if (i < target.size) target[i] else 0f
+                val rate = if (t > displayed[i]) attack else release
+                displayed[i] += (t - displayed[i]) * rate
+            }
+        }
 
         override fun onDraw(canvas: Canvas) {
             runCatching { drawBars(canvas) }
         }
 
         private fun drawBars(canvas: Canvas) {
-            // View.onDraw is a no-op; bars are drawn directly below.
-            val levels = VisualizerBus.levels.value
-            if (levels.isEmpty() || width == 0 || height == 0) return
-
+            if (width == 0 || height == 0 || fadeAlpha <= 0f) return
             val speedPct = prefs.visualizerSpeedPct.coerceIn(50, 200)
             val exponent = 1.4f - (speedPct - 50) / 150f * 0.8f
-            val slot = width.toFloat() / levels.size
-            val hueShift = (System.currentTimeMillis() / (12000f / speedPct * 100f) * 360f) % 360f
+            val slot = width.toFloat() / displayed.size
 
-            levels.forEachIndexed { index, raw ->
-                val level = raw.coerceIn(0f, 1f).pow(exponent).coerceAtLeast(0.03f)
-                paint.color = if (prefs.visualizerColorMode == VisualizerColorMode.AUTO_RGB) {
+            displayed.forEachIndexed { index, raw ->
+                val level = raw.coerceIn(0f, 1f).pow(exponent)
+                if (level < 0.02f) return@forEachIndexed
+                paint.color = if (
+                    prefs.visualizerColorMode == VisualizerColorMode.AUTO_RGB
+                ) {
                     Color.HSVToColor(
                         floatArrayOf(
-                            (hueShift + index * 360f / levels.size) % 360f,
+                            (hueShift + index * 360f / displayed.size) % 360f,
                             0.65f,
                             0.9f,
                         ),
@@ -262,30 +345,34 @@ class FloatingVisualizerService : Service() {
                 } else {
                     STATIC_COLOR
                 }
-                when (prefs.visualizerStyle) {
-                    VisualizerStyle.BEAM -> {
-                        val barWidth = slot * 0.55f
-                        val barHeight = (level * height).coerceAtLeast(3f)
-                        val left = index * slot + (slot - barWidth) / 2
-                        rect.set(left, height - barHeight, left + barWidth, height.toFloat())
-                        val radius = barWidth / 2
-                        canvas.drawRoundRect(rect, radius, radius, paint)
-                    }
-                    VisualizerStyle.BOX -> {
-                        val cell = slot * 0.62f
-                        val gap = cell * 0.35f
-                        val rows = ((level * height) / (cell + gap)).toInt().coerceAtLeast(1)
-                        val left = index * slot + (slot - cell) / 2
-                        for (row in 0 until rows) {
-                            val top = height - (row + 1) * (cell + gap) + gap
-                            if (top < -cell) break
-                            rect.set(left, top, left + cell, top + cell)
-                            val radius = cell * 0.25f
-                            canvas.drawRoundRect(rect, radius, radius, paint)
-                        }
-                    }
+                // Subtle over other apps, never opaque blocks.
+                paint.alpha = (100f * fadeAlpha).toInt()
+                val barWidth = slot * when (prefs.visualizerStyle) {
+                    VisualizerStyle.BEAM -> 0.50f
+                    VisualizerStyle.BOX -> 0.72f
                 }
+                val barHeight = (level * height).coerceAtLeast(3f)
+                // Bass glow on kick/bass hits.
+                if (index < 8 && level > 0.35f) {
+                    paint.alpha = (26f * level * fadeAlpha).toInt()
+                    rect.set(
+                        index * slot,
+                        height - barHeight,
+                        (index + 1) * slot,
+                        height.toFloat(),
+                    )
+                    canvas.drawRoundRect(rect, slot / 2, slot / 2, paint)
+                    paint.alpha = (100f * fadeAlpha).toInt()
+                }
+                val left = index * slot + (slot - barWidth) / 2
+                rect.set(left, height - barHeight, left + barWidth, height.toFloat())
+                val radius = barWidth / 2
+                canvas.drawRoundRect(rect, radius, radius, paint)
             }
+        }
+
+        private companion object {
+            val EMPTY_LEVELS = FloatArray(VisualizerBus.BAR_COUNT)
         }
     }
 }

@@ -15,10 +15,17 @@ or the [website](https://getshirabe.asf.run).
 - Settings search with jump-to-option highlighting.
 - Home now-playing card with elapsed/total time and seek slider.
 - Animated heart burst when liking a song.
-- Visualizer fix: thin (max 48dp) low-alpha smooth rounded
-  bars in a reserved bottom strip — it no longer draws tall
-  opaque dotted blocks over Now Playing controls or Home
-  content, and fades out on pause without layout shift.
+- Full-screen visualizer: bars now draw over the whole app
+  screen, anchored to the bottom edge and rising over the
+  content — no strip, no card, zero reserved layout space (the
+  old strip left a blank gap above the mini-player while
+  paused). Low alpha so text/controls stay readable, touches
+  pass straight through, pause fades out, size setting is the
+  max bar height. Frame-driven 60 fps animation with
+  attack/release smoothing; the floating over-other-apps wave
+  got the same smooth frame animation and pause fade, and only
+  one visualizer ever draws at a time (in-app in foreground,
+  floating in background).
 - Sound Lab (Equalizer + Atelier > Sound): car mode EQ with
   Android Auto / car Bluetooth detection, manual toggle and a
   separate preset that restores normal tuning on disconnect;

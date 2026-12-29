@@ -1321,10 +1321,8 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
             }
             Spacer(Modifier.height(8.dp))
         }
-
-        if (!videoMode) {
-            BottomVisualizer(prefs, isPlaying)
-        }
+        // No reserved visualizer strip here: the full-screen
+        // overlay at the app root draws over this screen too.
     }
 }
 
