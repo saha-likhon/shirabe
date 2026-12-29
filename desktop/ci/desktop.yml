@@ -1,0 +1,53 @@
+name: Build Desktop (Windows + Linux)
+
+# NOTE: this file must live at .github/workflows/desktop.yml to run.
+# It is kept here because workflow files cannot be pushed via the GitHub
+# connector (403) — upload it through the GitHub web UI signed in as
+# saha-likhon, or copy it into .github/workflows/ in a browser commit.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer (.exe/.msi)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Package Windows
+        shell: bash
+        run: ./gradlew -p desktop packageExe packageMsi --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-windows
+          path: desktop/build/compose/binaries/main/**
+          if-no-files-found: error
+
+  linux:
+    name: Linux package (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Package Linux
+        run: ./gradlew -p desktop packageDeb --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-linux
+          path: desktop/build/compose/binaries/main/**
+          if-no-files-found: error
