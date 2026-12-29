@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
@@ -67,6 +69,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,6 +102,7 @@ import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.CrashLog
 import com.sahalikhon.shirabe.data.Logcat
 import com.sahalikhon.shirabe.data.DeviceMusic
+import com.sahalikhon.shirabe.data.FontChoice
 import com.sahalikhon.shirabe.data.LibrarySource
 import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.PlayerDesign
@@ -106,6 +111,8 @@ import com.sahalikhon.shirabe.data.ThemeMode
 import com.sahalikhon.shirabe.data.VisualizerColorMode
 import com.sahalikhon.shirabe.data.VisualizerStyle
 import com.sahalikhon.shirabe.features.DynamicColorToggle
+import com.sahalikhon.shirabe.features.LocalBottomChromeInset
+import com.sahalikhon.shirabe.ui.theme.fontFamilyFor
 import com.sahalikhon.shirabe.player.FloatingMiniPlayerService
 import com.sahalikhon.shirabe.player.VisualizerBus
 import com.sahalikhon.shirabe.ui.AppViewModel
@@ -128,6 +135,42 @@ private enum class SettingsSection {
     APPEARANCE, VISUALIZER, LOCK_SCREEN, WIDGETS, LIBRARY,
     UPDATES, ABOUT, ACCOUNT, PLAYBACK, BACKUP, STATS,
 }
+
+/** Setting label to highlight after arriving from search. */
+private val LocalSettingsHighlight =
+    compositionLocalOf<String?> { null }
+
+private data class SettingsSearchEntry(
+    val label: String,
+    val section: SettingsSection,
+    val keywords: String,
+)
+
+/**
+ * Searchable settings index: specific options (highlighted in
+ * their section on arrival) plus the sections themselves.
+ * Keywords carry the words people actually type.
+ */
+private val settingsSearchEntries = listOf(
+    SettingsSearchEntry("Liquid Glass", SettingsSection.APPEARANCE, "glass blur translucent mini player navigation"),
+    SettingsSearchEntry("Frosted glass blur", SettingsSection.APPEARANCE, "blur frosted glass haze backdrop"),
+    SettingsSearchEntry("Cover colour", SettingsSection.APPEARANCE, "cover color artwork album tint theme"),
+    SettingsSearchEntry("Font", SettingsSection.APPEARANCE, "font typeface text inter jakarta hind siliguri serif mono"),
+    SettingsSearchEntry("Theme pack", SettingsSection.APPEARANCE, "theme pack accent colour color olive sapphire"),
+    SettingsSearchEntry("Player design", SettingsSection.APPEARANCE, "player design classic vinyl minimal now playing"),
+    SettingsSearchEntry("Floating mini player", SettingsSection.APPEARANCE, "floating mini player overlay other apps"),
+    SettingsSearchEntry("Theme", SettingsSection.APPEARANCE, "theme light dark amoled system appearance"),
+    SettingsSearchEntry("Visualizer", SettingsSection.VISUALIZER, "visualizer bars wave beam box floating"),
+    SettingsSearchEntry("Lock screen player", SettingsSection.LOCK_SCREEN, "lock screen player"),
+    SettingsSearchEntry("Widgets", SettingsSection.WIDGETS, "widget home screen"),
+    SettingsSearchEntry("Library", SettingsSection.LIBRARY, "library folders device songs source"),
+    SettingsSearchEntry("Updates", SettingsSection.UPDATES, "update version check"),
+    SettingsSearchEntry("Account", SettingsSection.ACCOUNT, "account sign in cookie youtube"),
+    SettingsSearchEntry("Playback & downloads", SettingsSection.PLAYBACK, "playback downloads crossfade sponsorblock wifi speed pitch equalizer lastfm scrobble"),
+    SettingsSearchEntry("Anonymous stats", SettingsSection.STATS, "stats anonymous usage privacy"),
+    SettingsSearchEntry("Backup", SettingsSection.BACKUP, "backup restore export import"),
+    SettingsSearchEntry("About", SettingsSection.ABOUT, "about version licence license"),
+)
 
 private data class SettingsHubItem(
     val section: SettingsSection,
@@ -158,6 +201,13 @@ private fun settingsSectionTitle(section: SettingsSection): String = stringResou
 fun SettingsHome(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     var section by remember { mutableStateOf<SettingsSection?>(null) }
+    var highlight by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(highlight) {
+        if (highlight != null) {
+            delay(4000)
+            highlight = null
+        }
+    }
 
     BackHandler(enabled = section != null) { section = null }
 
@@ -183,7 +233,10 @@ fun SettingsHome(vm: AppViewModel) {
 
         val current = section
         if (current == null) {
-            SettingsHubList(onOpen = { section = it })
+            SettingsHubList(onOpen = { target, label ->
+                section = target
+                highlight = label
+            })
         } else {
             // Each section keeps its own scroll position.
             val sectionScroll = rememberSaveable(
@@ -194,9 +247,56 @@ fun SettingsHome(vm: AppViewModel) {
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(sectionScroll)
-                    .padding(horizontal = 16.dp),
+                    .padding(
+                        start = 16.dp, end = 16.dp,
+                        bottom = LocalBottomChromeInset.current,
+                    ),
             ) {
                 Spacer(Modifier.height(8.dp))
+                val found = highlight
+                if (found != null) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme
+                                .onPrimaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            found,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme
+                                .onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = { highlight = null },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Dismiss",
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                CompositionLocalProvider(
+                    LocalSettingsHighlight provides highlight,
+                ) {
                 when (current) {
                     SettingsSection.APPEARANCE -> AppearanceSection(vm, prefs)
                     SettingsSection.VISUALIZER -> VisualizerSection(vm, prefs)
@@ -210,6 +310,7 @@ fun SettingsHome(vm: AppViewModel) {
                     SettingsSection.BACKUP -> BackupSection(vm)
                     SettingsSection.STATS -> StatsSection(vm, prefs)
                 }
+                }
                 Spacer(Modifier.height(32.dp))
             }
         }
@@ -217,7 +318,10 @@ fun SettingsHome(vm: AppViewModel) {
 }
 
 @Composable
-private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
+private fun SettingsHubList(
+    onOpen: (SettingsSection, String?) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
     val items = listOf(
         SettingsHubItem(
             SettingsSection.APPEARANCE, Icons.Filled.Palette,
@@ -265,7 +369,21 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
             stringResource(R.string.backup), stringResource(R.string.backup_sub),
         ),
     )
-    LazyColumn(Modifier.fillMaxSize()) {
+    val trimmed = query.trim()
+    val results = if (trimmed.isEmpty()) {
+        emptyList()
+    } else {
+        settingsSearchEntries.filter { entry ->
+            entry.label.contains(trimmed, ignoreCase = true) ||
+                entry.keywords.contains(trimmed, ignoreCase = true)
+        }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            bottom = LocalBottomChromeInset.current,
+        ),
+    ) {
         item {
             Text(
                 stringResource(R.string.settings_subtitle),
@@ -273,7 +391,66 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search settings") },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Clear search",
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
+        if (trimmed.isNotEmpty()) {
+            if (results.isEmpty()) {
+                item {
+                    Text(
+                        "No settings match \"$trimmed\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            items(results, key = { it.label }) { entry ->
+                ListItem(
+                    headlineContent = { Text(entry.label) },
+                    supportingContent = {
+                        Text(settingsSectionTitle(entry.section))
+                    },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        onOpen(entry.section, entry.label)
+                    },
+                )
+            }
+        } else {
         items(items, key = { it.section.name }) { item ->
             ListItem(
                 headlineContent = { Text(item.title) },
@@ -288,9 +465,12 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
-                modifier = Modifier.clickable { onOpen(item.section) },
+                modifier = Modifier.clickable {
+                    onOpen(item.section, null)
+                },
             )
             if (item.section == SettingsSection.ABOUT) HorizontalDivider()
+        }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -300,11 +480,25 @@ private fun SettingsHubList(onOpen: (SettingsSection) -> Unit) {
 
 @Composable
 private fun SettingsLabel(text: String) {
+    val highlighted = LocalSettingsHighlight.current == text
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        modifier = Modifier
+            .padding(top = 16.dp, bottom = 8.dp)
+            .then(
+                if (highlighted) {
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                } else {
+                    Modifier
+                },
+            ),
     )
 }
 
@@ -325,9 +519,23 @@ private fun SettingsSwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val highlighted = LocalSettingsHighlight.current == title
     Row(
         Modifier
             .fillMaxWidth()
+            .then(
+                if (highlighted) {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer
+                                .copy(alpha = 0.55f),
+                        )
+                        .padding(horizontal = 8.dp)
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -412,6 +620,58 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
         description = stringResource(R.string.liquid_glass_desc),
         checked = prefs.liquidGlass,
         onCheckedChange = { v -> vm.updateSettings { it.setLiquidGlass(v) } },
+    )
+    SettingsSwitchRow(
+        title = "Frosted glass blur",
+        description = if (prefs.liquidGlass) {
+            "Real backdrop blur behind the mini-player and " +
+                "navigation bar. Turn off if scrolling feels slow."
+        } else {
+            "Turn on Liquid Glass first; this adds real " +
+                "backdrop blur behind it."
+        },
+        checked = prefs.frostedGlass,
+        enabled = prefs.liquidGlass,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setFrostedGlass(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = "Cover colour",
+        description = "Tint the app from the current album " +
+            "cover. Off keeps your theme pack colours.",
+        checked = prefs.coverColorTheme,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setCoverColorTheme(v) }
+        },
+    )
+
+    SettingsLabel("Font")
+    SettingsChipRows(
+        options = listOf(
+            FontChoice.DEFAULT to "Default",
+            FontChoice.INTER to "Inter",
+            FontChoice.JAKARTA to "Plus Jakarta Sans",
+            FontChoice.HIND_SILIGURI to "Hind Siliguri",
+            FontChoice.SYSTEM to "System",
+            FontChoice.SERIF to "Serif",
+            FontChoice.MONO to "Monospace",
+        ),
+        selected = prefs.fontChoice,
+        onSelect = { choice ->
+            vm.updateSettings { it.setFontChoice(choice) }
+        },
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "Find your sound — Shirabe 123",
+        style = MaterialTheme.typography.titleMedium,
+        fontFamily = fontFamilyFor(prefs.fontChoice),
+    )
+    Spacer(Modifier.height(4.dp))
+    SettingsBodyText(
+        "Default pairs Plus Jakarta Sans headlines with Inter. " +
+            "Every other choice applies one font across the app.",
     )
 
     SettingsLabel("Theme pack")

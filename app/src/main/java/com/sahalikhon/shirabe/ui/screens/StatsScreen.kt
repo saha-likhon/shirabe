@@ -41,7 +41,11 @@ fun StatsScreen(vm: AppViewModel) {
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(
+                    start = 16.dp, end = 16.dp,
+                    bottom = com.sahalikhon.shirabe.features
+                        .LocalBottomChromeInset.current,
+                ),
         ) {
         Text(
             stringResource(R.string.your_stats),

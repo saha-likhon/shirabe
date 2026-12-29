@@ -4,6 +4,18 @@ All notable changes to Shirabe are documented here.
 Download builds from [GitHub Releases](https://github.com/saha-likhon/shirabe/releases)
 or the [website](https://getshirabe.asf.run).
 
+## v1.2.0 — Unreleased
+
+- Frosted glass blur: Liquid Glass surfaces blur the content
+  behind them for real (Settings > Appearance).
+- Cover colour: optional tinting of the whole app from the
+  current album cover, off by default.
+- Font choice: Inter, Plus Jakarta Sans, Hind Siliguri, system,
+  serif or monospace across the app.
+- Settings search with jump-to-option highlighting.
+- Home now-playing card with elapsed/total time and seek slider.
+- Animated heart burst when liking a song.
+
 ## v1.1.0 — 2026-12-29
 
 - Library shows the songs on your phone under All songs, Favorites,

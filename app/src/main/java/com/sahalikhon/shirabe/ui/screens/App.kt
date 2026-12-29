@@ -67,8 +67,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -118,6 +116,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -135,6 +134,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -157,6 +158,11 @@ import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
 import com.sahalikhon.shirabe.features.AdaptiveContent
+import com.sahalikhon.shirabe.features.AnimatedLikeButton
+import com.sahalikhon.shirabe.features.HomeNowPlayingCard
+import com.sahalikhon.shirabe.features.LocalBottomChromeInset
+import com.sahalikhon.shirabe.features.LocalHazeState
+import com.sahalikhon.shirabe.features.frostedGlass
 import com.sahalikhon.shirabe.features.AdaptiveTwoPane
 import com.sahalikhon.shirabe.features.ConcertInfoSection
 import com.sahalikhon.shirabe.features.ConcertRepo
@@ -167,6 +173,8 @@ import com.sahalikhon.shirabe.features.ShirabeExpressive
 import com.sahalikhon.shirabe.ui.theme.BebasNeue
 import com.sahalikhon.shirabe.ui.AppViewModel
 import com.sahalikhon.shirabe.ui.Screen
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
@@ -273,16 +281,39 @@ fun ShirabeRoot(vm: AppViewModel) {
     // two-pane. Measured from the actual window (BoxWithConstraints),
     // not the physical screen, so split-screen/foldable postures
     // get the layout that fits the space Shirabe really has.
+    // Frosted glass: screen content is the Haze backdrop source
+    // and the mini-player/nav overlay it, so the blur samples the
+    // real scrolling content. Scrollable screens pad their bottom
+    // by the measured chrome height (LocalBottomChromeInset) so
+    // nothing hides behind the glass.
+    val hazeState = rememberHazeState()
+    var chromeHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val chromeInset = if (showChrome) {
+        with(density) { chromeHeightPx.toDp() }
+    } else {
+        0.dp
+    }
+    CompositionLocalProvider(
+        LocalHazeState provides hazeState,
+        LocalBottomChromeInset provides chromeInset,
+    ) {
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier.fillMaxSize(),
     ) {
     val expandedWidth = maxWidth >= 840.dp
     val twoPane = expandedWidth && showChrome && currentSong != null
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
-                    Snackbar(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Snackbar(
+                        modifier = Modifier.padding(
+                            start = 16.dp, end = 16.dp,
+                            bottom = chromeInset + 16.dp,
+                        ),
+                    ) {
                         Text(
                             data.visuals.message,
                             maxLines = 3,
@@ -291,62 +322,18 @@ fun ShirabeRoot(vm: AppViewModel) {
                     }
                 }
             },
-            bottomBar = {
-                if (showChrome) {
-                    Column {
-                        if (currentSong != null && !twoPane) {
-                            BottomVisualizer(prefs, rootIsPlaying)
-                            MiniPlayer(vm)
-                        }
-                        NavigationBar(
-                            // Liquid Glass: animated sheen surface,
-                            // transparent container so it shows.
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.liquidGlass(
-                                prefs.liquidGlass,
-                                RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-                            ),
-                        ) {
-                            NavigationBarItem(
-                                selected = screen is Screen.Home || screen is Screen.Search,
-                                onClick = { vm.goRoot(Screen.Home) },
-                                icon = { Icon(Icons.Filled.Language, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_online)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Library ||
-                                    screen is Screen.Playlists ||
-                                    screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads || screen is Screen.Stats,
-                                onClick = { vm.goRoot(Screen.Library) },
-                                icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_library)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Tools,
-                                onClick = { vm.goRoot(Screen.Tools) },
-                                icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                                label = { Text("Atelier") },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Equalizer,
-                                onClick = { vm.goRoot(Screen.Equalizer) },
-                                icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_equalizer)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                        }
-                    }
-                }
-            },
         ) { padding ->
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(
+                        top = padding.calculateTopPadding(),
+                        // Two-pane player controls must stay clear
+                        // of the nav; single-pane lists use the
+                        // bottom inset inside their scroll content.
+                        bottom = if (twoPane) chromeInset else 0.dp,
+                    )
+                    .hazeSource(hazeState),
             ) {
               if (twoPane) {
                 AdaptiveTwoPane(
@@ -396,6 +383,77 @@ fun ShirabeRoot(vm: AppViewModel) {
               }
             }
         }
+        if (showChrome) {
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { chromeHeightPx = it.height },
+            ) {
+                        if (currentSong != null && !twoPane) {
+                            BottomVisualizer(prefs, rootIsPlaying)
+                            MiniPlayer(vm)
+                        }
+                        NavigationBar(
+                            // Liquid Glass: animated sheen surface,
+                            // transparent container so it shows.
+                            containerColor = Color.Transparent,
+                            modifier = Modifier
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 22.dp, topEnd = 22.dp,
+                                    ),
+                                )
+                                .frostedGlass(
+                                    hazeState,
+                                    prefs.liquidGlass &&
+                                        prefs.frostedGlass,
+                                    MaterialTheme.colorScheme
+                                        .surfaceContainerLow,
+                                )
+                                .liquidGlass(
+                                    prefs.liquidGlass,
+                                    RoundedCornerShape(
+                                        topStart = 22.dp, topEnd = 22.dp,
+                                    ),
+                                ),
+                        ) {
+                            NavigationBarItem(
+                                selected = screen is Screen.Home || screen is Screen.Search,
+                                onClick = { vm.goRoot(Screen.Home) },
+                                icon = { Icon(Icons.Filled.Language, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_online)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Library ||
+                                    screen is Screen.Playlists ||
+                                    screen is Screen.PlaylistDetail ||
+                                    screen is Screen.Downloads || screen is Screen.Stats,
+                                onClick = { vm.goRoot(Screen.Library) },
+                                icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_library)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Tools,
+                                onClick = { vm.goRoot(Screen.Tools) },
+                                icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+                                label = { Text("Atelier") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            )
+                            NavigationBarItem(
+                                selected = screen is Screen.Equalizer,
+                                onClick = { vm.goRoot(Screen.Equalizer) },
+                                icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_equalizer)) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            )
+                        }
+            }
+        }
+        }
+    }
     }
 }
 
@@ -403,24 +461,27 @@ fun ShirabeRoot(vm: AppViewModel) {
 @Composable
 private fun WhatsNewDialog(onDismiss: () -> Unit) {
     val cards = listOf(
-        "Make it yours" to
-            "Pick an accent colour and a player design — Classic, " +
-            "Vinyl or Minimal — in Settings > Appearance.",
-        "Floating mini player" to
-            "A small draggable player that stays over other apps. " +
-            "Turn it on in Settings > Appearance or Now Playing.",
-        "A-B repeat and bookmarks" to
-            "Loop any section of a song, and bookmark favourite " +
-            "moments to jump back to them from Now Playing.",
-        "Swipe the cover" to
-            "Drag the album cover left or right in Now Playing " +
-            "for the next or previous song.",
-        "Share any song" to
-            "Share a song.link page that opens in Spotify, Apple " +
-            "Music, YouTube and more, from Now Playing.",
-        "Queue history and Last.fm" to
-            "Replay queues you played before, and scrobble to " +
-            "Last.fm with your own API keys in Settings > Playback.",
+        "Frosted glass blur" to
+            "Liquid Glass now blurs the music scrolling behind " +
+            "the mini-player and navigation bar for real. Turn it " +
+            "on in Settings > Appearance.",
+        "Cover colour" to
+            "Let the current album cover tint the whole app. " +
+            "Off by default; enable Cover colour in " +
+            "Settings > Appearance.",
+        "Choose your font" to
+            "Inter, Plus Jakarta Sans, Hind Siliguri, system, " +
+            "serif or monospace — pick in Settings > Appearance " +
+            "and the whole app follows.",
+        "Search settings" to
+            "Type at the top of Settings to jump straight to any " +
+            "option, highlighted where it lives.",
+        "Seek from Home" to
+            "The Home now-playing card shows elapsed and total " +
+            "time with a slider you can drag to seek.",
+        "A little heart" to
+            "Liking a song now answers with a small heart burst, " +
+            "in lists and in Now Playing.",
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -537,6 +598,28 @@ private fun Modifier.liquidGlass(enabled: Boolean, shape: Shape): Modifier {
         )
 }
 
+/** Home timeline card; empty until a song is playing. */
+@Composable
+private fun HomeNowPlayingSection(vm: AppViewModel) {
+    // Collect every flow before the early return: conditional
+    // hook calls would corrupt the slot table when a song starts.
+    val song by vm.currentSong.collectAsState()
+    val isPlaying by vm.isPlaying.collectAsState()
+    val positionMs by vm.positionMs.collectAsState()
+    val durationMs by vm.durationMs.collectAsState()
+    val current = song ?: return
+    HomeNowPlayingCard(
+        song = current,
+        isPlaying = isPlaying,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        onTogglePlay = { vm.togglePlay() },
+        onSeek = { vm.seekTo(it) },
+        onOpen = { vm.go(Screen.NowPlaying) },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
+}
+
 @Composable
 private fun MiniPlayer(vm: AppViewModel) {
     val song by vm.currentSong.collectAsState()
@@ -555,8 +638,13 @@ private fun MiniPlayer(vm: AppViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            .liquidGlass(prefs.liquidGlass, ShirabeExpressive.cardShape)
             .clip(ShirabeExpressive.cardShape)
+            .frostedGlass(
+                LocalHazeState.current,
+                prefs.liquidGlass && prefs.frostedGlass,
+                MaterialTheme.colorScheme.surfaceContainerLow,
+            )
+            .liquidGlass(prefs.liquidGlass, ShirabeExpressive.cardShape)
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
         Column {
@@ -780,14 +868,11 @@ fun SongRow(
                     )
                     Spacer(Modifier.width(4.dp))
                 }
-                IconButton(onClick = { vm.toggleLike(song) }) {
-                    Icon(
-                        if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = if (liked) "Unlike" else "Like",
-                        tint = if (liked) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                AnimatedLikeButton(
+                    liked = liked,
+                    onClick = { vm.toggleLike(song) },
+                    burstKey = song.id,
+                )
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More")
@@ -1127,7 +1212,12 @@ fun HomeScreen(vm: AppViewModel) {
         val voiceSearch = rememberVoiceSearch { text ->
             vm.go(Screen.Search); vm.search(text)
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             item {
                 Surface(
                     shape = CircleShape,
@@ -1170,6 +1260,9 @@ fun HomeScreen(vm: AppViewModel) {
                         }
                     }
                 }
+            }
+            item(key = "home-now-playing") {
+                HomeNowPlayingSection(vm)
             }
             if (featuredShelf != null || featuredAlbum != null) {
                 item {
@@ -1559,7 +1652,11 @@ fun SearchScreen(vm: AppViewModel) {
             },
         )
         if (suggestions.isNotEmpty()) {
-            LazyColumn {
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    bottom = LocalBottomChromeInset.current,
+                ),
+            ) {
                 itemsIndexed(
                     suggestions,
                     key = { index, s -> "$index-$s" },
@@ -1582,7 +1679,12 @@ fun SearchScreen(vm: AppViewModel) {
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.albums)) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.artists)) })
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             val tabEmpty = when (tab) {
                 0 -> results.songs.isEmpty()
                 1 -> results.albums.isEmpty()
@@ -1799,7 +1901,12 @@ fun LibraryScreen(vm: AppViewModel) {
                 )
             }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             item {
                 Card(
                     modifier = Modifier
@@ -2193,7 +2300,12 @@ fun PlaylistsScreen(vm: AppViewModel) {
                 Text("New playlist")
             }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             items(playlists, key = { it.id }) { playlist ->
                 ListItem(
                     modifier = Modifier.clickable { vm.go(Screen.PlaylistDetail(playlist.id)) },
@@ -2383,7 +2495,12 @@ fun PlaylistDetailScreen(vm: AppViewModel, playlistId: Long) {
                 )
             }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             itemsIndexed(
                 songs, key = { index, s -> "$index-${s.id}" },
             ) { index, song ->
@@ -2475,7 +2592,12 @@ fun AlbumDetailScreen(vm: AppViewModel, albumId: String) {
             }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             item {
                 Column(
                     Modifier
@@ -2614,7 +2736,12 @@ fun ArtistDetailScreen(vm: AppViewModel, artistId: String) {
             }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             item {
                 Column(
                     Modifier
@@ -2731,7 +2858,12 @@ fun DownloadsScreen(vm: AppViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = LocalBottomChromeInset.current,
+            ),
+        ) {
             if (progress.isNotEmpty()) {
                 item { SectionTitle("In progress") }
                 items(progress.values.toList(), key = { it.songId }) { item ->

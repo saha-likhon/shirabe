@@ -13,8 +13,8 @@ android {
         applicationId = "com.sahalikhon.shirabe"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.1.0"
+        versionCode = 12
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -106,6 +106,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
+    implementation(libs.haze)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))

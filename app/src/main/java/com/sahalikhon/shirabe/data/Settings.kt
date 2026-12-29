@@ -32,6 +32,9 @@ enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 /** Accent colour choice; LIME is the olive-lime identity default. */
 enum class AccentChoice { LIME, SAPPHIRE, AMETHYST, SOLAR, INDIGO, MORNYE_GREEN, GRAPHITE, MIDNIGHT_ICE, TEAL_LAGOON, POOKIE, DOCTOR_DOOM }
 
+/** App-wide font choice; DEFAULT is Jakarta headlines + Inter body. */
+enum class FontChoice { DEFAULT, INTER, JAKARTA, HIND_SILIGURI, SYSTEM, SERIF, MONO }
+
 /** Now Playing layout designs. */
 enum class PlayerDesign { CLASSIC, VINYL, MINIMAL }
 
@@ -120,6 +123,11 @@ class Settings(private val context: Context) {
         val lastFmScrobble: Boolean = false,
         val lastFmSecret: String = "",
         val lastFmSessionKey: String = "",
+        /** Real backdrop blur on the Liquid Glass surfaces. */
+        val frostedGlass: Boolean = true,
+        /** Tint the app from the current cover art (default off). */
+        val coverColorTheme: Boolean = false,
+        val fontChoice: FontChoice = FontChoice.DEFAULT,
         /** App version whose What's New cards were already shown. */
         val whatsNewSeenVersion: String = "",
     )
@@ -183,6 +191,9 @@ class Settings(private val context: Context) {
         val lastFmScrobble = booleanPreferencesKey("lastfm_scrobble")
         val lastFmSecret = stringPreferencesKey("lastfm_secret")
         val lastFmSessionKey = stringPreferencesKey("lastfm_session_key")
+        val frostedGlass = booleanPreferencesKey("frosted_glass")
+        val coverColorTheme = booleanPreferencesKey("cover_color_theme")
+        val fontChoice = stringPreferencesKey("font_choice")
         val whatsNewSeenVersion = stringPreferencesKey("whats_new_seen_version")
     }
 
@@ -256,6 +267,11 @@ class Settings(private val context: Context) {
             lastFmScrobble = p[Keys.lastFmScrobble] ?: false,
             lastFmSecret = p[Keys.lastFmSecret] ?: "",
             lastFmSessionKey = p[Keys.lastFmSessionKey] ?: "",
+            frostedGlass = p[Keys.frostedGlass] ?: true,
+            coverColorTheme = p[Keys.coverColorTheme] ?: false,
+            fontChoice = runCatching {
+                FontChoice.valueOf(p[Keys.fontChoice] ?: "DEFAULT")
+            }.getOrDefault(FontChoice.DEFAULT),
             whatsNewSeenVersion = p[Keys.whatsNewSeenVersion] ?: "",
         )
     }.catch { error ->
@@ -357,6 +373,12 @@ class Settings(private val context: Context) {
         edit { it[Keys.lastFmSecret] = v.trim() }
     suspend fun setLastFmSessionKey(v: String) =
         edit { it[Keys.lastFmSessionKey] = v.trim() }
+    suspend fun setFrostedGlass(v: Boolean) =
+        edit { it[Keys.frostedGlass] = v }
+    suspend fun setCoverColorTheme(v: Boolean) =
+        edit { it[Keys.coverColorTheme] = v }
+    suspend fun setFontChoice(v: FontChoice) =
+        edit { it[Keys.fontChoice] = v.name }
     suspend fun setWhatsNewSeenVersion(v: String) =
         edit { it[Keys.whatsNewSeenVersion] = v }
     suspend fun signOut() = edit {
