@@ -27,6 +27,12 @@ import com.sahalikhon.shirabe.features.isDynamicColorAvailable
  * Backgrounds and surfaces are the fixed tokens in Color.kt.
  */
 /** One accent palette: primary for dark/light + containers. */
+/**
+ * Seed-derived tonal palette per theme preset, in the spirit of
+ * Google material-color-utilities (Apache-2.0) / MaterialKolor (MIT):
+ * one seed colour drives primary, container and tinted surfaces.
+ * Palettes are hand-tuned constants, no extra dependency.
+ */
 private data class AccentPalette(
     val darkPrimary: Color,
     val onDarkPrimary: Color,
@@ -35,6 +41,10 @@ private data class AccentPalette(
     val lightPrimary: Color,
     val lightContainer: Color,
     val onLightContainer: Color,
+    val darkBg: Color = BgDark,
+    val darkSurface: Color = SurfaceDark,
+    val lightBg: Color = BgLight,
+    val lightSurface: Color = SurfaceLight,
 )
 
 private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
@@ -46,26 +56,56 @@ private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
         Color(0xFF7BF1C0), Color(0xFF06281A), Color(0xFF1E4634),
         Color(0xFFC8F7DE), Color(0xFF0B6B45), Color(0xFFB9EFD2),
         Color(0xFF06301F),
+        darkBg = Color(0xFF0E1512), darkSurface = Color(0xFF1B2922), lightBg = Color(0xFFF4FBF7), lightSurface = Color(0xFFDDEEE4),
     )
     AccentChoice.SKY -> AccentPalette(
         Color(0xFF8FD3FF), Color(0xFF06283D), Color(0xFF1E3D52),
         Color(0xFFCFEAFF), Color(0xFF075E8F), Color(0xFFC2E6FF),
         Color(0xFF06304A),
+        darkBg = Color(0xFF0D1319), darkSurface = Color(0xFF1A2733), lightBg = Color(0xFFF4F9FD), lightSurface = Color(0xFFDCEAF4),
     )
     AccentChoice.VIOLET -> AccentPalette(
         Color(0xFFCDB4FF), Color(0xFF2A1452), Color(0xFF3D2A63),
         Color(0xFFE9DFFF), Color(0xFF5B3FA8), Color(0xFFE2D6FF),
         Color(0xFF2E1A5E),
+        darkBg = Color(0xFF14101D), darkSurface = Color(0xFF251E36), lightBg = Color(0xFFF9F6FF), lightSurface = Color(0xFFE7DEF6),
     )
     AccentChoice.ROSE -> AccentPalette(
         Color(0xFFFFB3C7), Color(0xFF471222), Color(0xFF55263A),
         Color(0xFFFFDCE6), Color(0xFF9C2B4E), Color(0xFFFFD3DF),
         Color(0xFF4A1226),
+        darkBg = Color(0xFF190F14), darkSurface = Color(0xFF2C1B24), lightBg = Color(0xFFFFF7F9), lightSurface = Color(0xFFF4DEE6),
     )
     AccentChoice.AMBER -> AccentPalette(
         Color(0xFFFFD479), Color(0xFF3A2803), Color(0xFF4F3B14),
         Color(0xFFFFEBC2), Color(0xFF7A5200), Color(0xFFFFE3A3),
         Color(0xFF3D2A00),
+        darkBg = Color(0xFF171208), darkSurface = Color(0xFF2A2013),
+        lightBg = Color(0xFFFFFBF2), lightSurface = Color(0xFFF3E8CF),
+    )
+    // Sunset: coral-orange seed, warm plum surfaces.
+    AccentChoice.SUNSET -> AccentPalette(
+        Color(0xFFFFB59A), Color(0xFF4A1D08), Color(0xFF63301B),
+        Color(0xFFFFDBCF), Color(0xFF9A3D14), Color(0xFFFFD9C7),
+        Color(0xFF4A1D08),
+        darkBg = Color(0xFF1A100E), darkSurface = Color(0xFF2C1D19),
+        lightBg = Color(0xFFFFF8F4), lightSurface = Color(0xFFF6E3D8),
+    )
+    // Ocean: deep teal-blue seed, blue-black surfaces.
+    AccentChoice.OCEAN -> AccentPalette(
+        Color(0xFF8FE3E0), Color(0xFF06333A), Color(0xFF174A52),
+        Color(0xFFCFF5F2), Color(0xFF0B6470), Color(0xFFC4ECEA),
+        Color(0xFF06333A),
+        darkBg = Color(0xFF0B1416), darkSurface = Color(0xFF16262B),
+        lightBg = Color(0xFFF4FAFA), lightSurface = Color(0xFFDCECEC),
+    )
+    // Mono: neutral grey seed, pure neutral surfaces.
+    AccentChoice.MONO -> AccentPalette(
+        Color(0xFFE8E8E8), Color(0xFF1A1A1A), Color(0xFF3A3A3A),
+        Color(0xFFF0F0F0), Color(0xFF3D3D3D), Color(0xFFE2E2E2),
+        Color(0xFF1A1A1A),
+        darkBg = Color(0xFF101010), darkSurface = Color(0xFF1F1F1F),
+        lightBg = Color(0xFFFAFAFA), lightSurface = Color(0xFFE8E8E8),
     )
 }
 
@@ -87,9 +127,9 @@ private fun figmaScheme(
             onSecondaryContainer = TextDark,
             tertiary = WaveDark,
             onTertiary = TextDark,
-            background = BgDark,
+            background = palette.darkBg,
             onBackground = TextDark,
-            surface = SurfaceDark,
+            surface = palette.darkSurface,
             onSurface = TextDark,
             surfaceVariant = SurfaceDarkVariant,
             onSurfaceVariant = TextDarkSecondary,
@@ -127,9 +167,9 @@ private fun figmaScheme(
             onSecondaryContainer = TextLight,
             tertiary = WaveLight,
             onTertiary = TextLight,
-            background = BgLight,
+            background = palette.lightBg,
             onBackground = TextLight,
-            surface = SurfaceLight,
+            surface = palette.lightSurface,
             onSurface = TextLight,
             surfaceVariant = SurfaceLightVariant,
             onSurfaceVariant = TextLightSecondary,

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sahalikhon.shirabe.data.AccentChoice
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.features.CollectionExport
 import com.sahalikhon.shirabe.features.DuplicateFinder
@@ -575,6 +577,56 @@ fun ToolsScreen(vm: AppViewModel) {
             }
 
             AtelierGroupHeader(Icons.Filled.Create, "Create", "Back up, export and make it yours")
+            ToolsSectionTitle("Theme pack")
+            val atelierPrefs by vm.prefs.collectAsState()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf(
+                    Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
+                    Triple(AccentChoice.SUNSET, "Sunset", Color(0xFFFF9E73)),
+                    Triple(AccentChoice.OCEAN, "Ocean", Color(0xFF4FC3C0)),
+                    Triple(AccentChoice.VIOLET, "Violet", Color(0xFFCDB4FF)),
+                    Triple(AccentChoice.ROSE, "Pink", Color(0xFFFFB3C7)),
+                    Triple(AccentChoice.AMBER, "Golden", Color(0xFFFFD479)),
+                    Triple(AccentChoice.MONO, "Mono", Color(0xFFBDBDBD)),
+                ).forEach { (choice, name, colour) ->
+                    val selected = atelierPrefs.accentChoice == choice
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colour.copy(alpha = 0.22f))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                vm.updateSettings { it.setAccentChoice(choice) }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(colour),
+                        )
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
             ToolsSectionTitle("Backup and restore") { sectionOffsets["Backup"] = it }
             Text(
                 "Export your library, playlists and settings to a JSON " +
