@@ -648,56 +648,96 @@ fun ImportView(link: String) {
     var missed by remember { mutableStateOf<List<Import.Wanted>>(emptyList()) }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var job by remember { mutableStateOf<Job?>(null) }
-    fun reset() { tracks = emptyList(); missed = emptyList(); note = "" }
-    fun go(raw: String) {
+    var onlyFlac by remember { mutableStateOf(false) }
+    var choices by remember { mutableStateOf<List<Import.Found>>(emptyList()) }
+    fun reset() { tracks = emptyList(); missed = emptyList(); choices = emptyList(); note = "" }
+    fun go(raw: String, selected: Import.Found? = null) {
         if (job != null) return
         reset()
-        if (raw.isBlank()) { note = "Paste a playlist link or select a file"; return }
+        if (selected == null && raw.isBlank()) { note = "Paste a playlist link or select a file"; return }
         job = sc.launch(start = CoroutineStart.LAZY) {
-            note = "Reading playlist…"
+            note = "Reading playlist."
             try {
-                val (doc, found) = withContext(Dispatchers.IO) {
+                val lists = withContext(Dispatchers.Default) {
                     val input = raw.trim().removePrefix("\uFEFF")
-                    val file = if (input.startsWith("{")) PlaylistFiles.read(input) else null
-                    file to if (file == null) Import.read(input) else Import.Found(file.name,
-                        file.songs.map { Import.Wanted(it.title, it.artist, it.seconds) })
+                    when {
+                        selected != null -> listOf(selected)
+                        !input.startsWith("{") -> listOf(Import.read(input))
+                        else -> Import.spotifyFile(input).ifEmpty {
+                            val file = PlaylistFiles.read(input)
+                            listOf(Import.Found(file.name, file.songs.map { Import.Wanted(it.title, it.artist, it.seconds, it.video) }))
+                        }
+                    }
                 }
+                if (lists.size > 1) {
+                    choices = lists
+                    note = "Choose a Spotify playlist"
+                    return@launch
+                }
+                val found = lists.single()
                 val card = found.card
                 var extra = found.notice.orEmpty()
+                var wanted = found.wanted
+                name = found.name
                 if (card != null) {
-                    val c = YtMusic.collection(card)
+                    val c = withContext(Dispatchers.Default) { YtMusic.collection(card) }
                     name = c.card.title
                     val all = c.tracks.toMutableList()
                     val seen = mutableSetOf<String>()
                     var n = c.next
-                    while (n != null && all.size < 5000 && seen.add(n)) {
-                        ensureActive()
-                        note = all.size.toString() + " songs found…"
-                        val (chunk, next) = YtMusic.collectionMore(n)
+                    while (all.size < PlaylistFiles.LIMIT) {
+                        val token = n ?: break
+                        if (!seen.add(token)) break
+                        note = "${all.size} songs found."
+                        val (chunk, next) = withContext(Dispatchers.Default) { YtMusic.collectionMore(token) }
                         all.addAll(chunk)
-                        n = next.takeIf { chunk.isNotEmpty() }
+                        n = next
+                        if (chunk.isEmpty()) break
                     }
-                    if (n != null || all.size > 5000) extra = "Only the first available songs are shown."
-                    tracks = all.take(5000)
-                } else {
-                    name = found.name
-                    val wanted = found.wanted.take(5000)
-                    val matches = mutableListOf<Track?>()
-                    for (batch in wanted.indices.chunked(4)) {
+                    if (n != null || all.size > PlaylistFiles.LIMIT) extra = "Only the first available songs are shown (up to 10,000)."
+                    val visible = all.take(PlaylistFiles.LIMIT)
+                    if (onlyFlac) wanted = visible.map { Import.Wanted(it.title, it.artist, it.seconds) }
+                    else tracks = visible
+                }
+                if (wanted.isNotEmpty()) {
+                    note = if (onlyFlac) "Checking FLAC files on this device…" else "Matching songs…"
+                    val local = if (onlyFlac) withContext(Dispatchers.IO) {
+                        app.platform.ownMusic(app.library.data.value.settings.musicFolders)
+                            .filter { it.flac || it.id.endsWith(".flac", true) }
+                            .groupBy { Import.matchKey(it.title, it.artist) }
+                    } else emptyMap()
+                    val unique = withContext(Dispatchers.Default) { wanted.distinct() }
+                    val matches = HashMap<Import.Wanted, Track?>()
+                    var start = 0
+                    while (start < unique.size) {
                         ensureActive()
-                        note = "Matching " + (batch.last() + 1) + " of " + wanted.size
-                        done = matches.size.toFloat() / wanted.size
-                        matches.addAll(coroutineScope { batch.map { i -> async {
-                            val w = wanted[i]
-                            val id = doc?.songs?.get(i)?.video
-                            if (id != null) Track(id, w.title, listOf(Ref(w.artist)), art = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", seconds = w.seconds)
-                            else try { YtMusic.match(w.title, w.artist, w.seconds) }
-                            catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { null }
-                        } }.awaitAll() })
+                        val end = minOf(unique.size, start + if (onlyFlac || unique[start].video != null) 128 else 8)
+                        val block = unique.subList(start, end)
+                        val results = withContext(Dispatchers.IO) {
+                            block.chunked(4).flatMap { batch ->
+                                batch.map { w -> async {
+                                    val id = w.video
+                                    try {
+                                        when {
+                                            onlyFlac -> local[Import.matchKey(w.title, w.artist)]?.firstNotNullOfOrNull { t ->
+                                                if (w.seconds > 0 && t.seconds > 0 && kotlin.math.abs(w.seconds - t.seconds) > 4) null
+                                                else app.platform.localFlac(t.id)?.let { t.copy(quality = it) }
+                                            }
+                                            id != null -> Track(id, w.title, listOf(Ref(w.artist)), art = "https://i.ytimg.com/vi/$id/hqdefault.jpg", seconds = w.seconds)
+                                            else -> YtMusic.match(w.title, w.artist, w.seconds)
+                                        }
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { null }
+                                } }.awaitAll()
+                            }
+                        }
+                        block.forEachIndexed { i, w -> matches[w] = results[i] }
+                        start = end
+                        done = end.toFloat() / unique.size
+                        note = "Checked $end of ${unique.size} distinct songs"
                     }
-                    missed = wanted.filterIndexed { i, _ -> matches[i] == null }
-                    tracks = matches.filterNotNull()
+                    missed = wanted.filter { matches[it] == null }
+                    tracks = wanted.mapNotNull { matches[it] }
                 }
                 note = (if (tracks.isEmpty()) "No matches. Try another link or file." else name + " · " + tracks.size + " matched") +
                     (if (missed.isEmpty()) "" else " · " + missed.size + " unmatched") + "\n" + extra
@@ -712,8 +752,9 @@ fun ImportView(link: String) {
         item {
             PageTop("Import playlist")
             Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                T("Use a public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana or JioSaavn link. You can also open a 1-wave playlist, CSV or text list.", Type.body, color = p.soft, lines = 8)
+                T("Import up to 10,000 songs from Spotify playlist JSON, 1-wave JSON, CSV or text. Public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana and JioSaavn links may show only a preview.", Type.body, color = p.soft, lines = 8)
                 if (job == null) {
+                    Toggle("FLAC only", "Match files on this device by title and artist. Skip songs without a FLAC header.", onlyFlac) { onlyFlac = !onlyFlac; tracks = emptyList(); missed = emptyList() }
                     Field(text, "Playlist link or song list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 4) { reset(); text = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("Preview", Icons.Rounded.Link, true) { go(text) }
@@ -732,9 +773,18 @@ fun ImportView(link: String) {
                     }
                 }
                 if (missed.isNotEmpty()) Pill("Export unmatched", Icons.Rounded.FileDownload) {
-                    val csv = PlaylistFiles.csv(missed.map { PlaylistFiles.Item(it.title, it.artist, it.seconds) })
-                    app.platform.saveText("unmatched.csv", csv) { if (it) app.say("Saved") }
+                    val pending = missed
+                    sc.launch {
+                        val csv = withContext(Dispatchers.Default) { PlaylistFiles.csv(pending.map { PlaylistFiles.Item(it.title, it.artist, it.seconds, it.video) }) }
+                        app.platform.saveText("unmatched.csv", csv) { if (it) app.say("Saved") }
+                    }
                 }
+            }
+        }
+        items(choices.size) { i ->
+            val choice = choices[i]
+            Box(Modifier.padding(horizontal = side(), vertical = 4.dp)) {
+                Pill(choice.name + " · " + choice.wanted.size, Icons.AutoMirrored.Rounded.QueueMusic) { go("", choice) }
             }
         }
         items(missed.size) { i -> T("Missing · " + missed[i].title + "  " + missed[i].artist, Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), color = p.soft) }
