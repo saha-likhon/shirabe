@@ -48,14 +48,6 @@ in one fast app. No ads, no personal tracking. Anonymous usage stats can be turn
 
 ![Make it yours](docs/readme/strip-yours.png)
 
-| Online | Library | Equalizer |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/online.png" width="220" alt="Online home" /> | <img src="docs/screenshots/library.png" width="220" alt="Library" /> | <img src="docs/screenshots/equalizer.png" width="220" alt="Equalizer" /> |
-
-| Settings | Appearance | About |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/settings.png" width="220" alt="Settings" /> | <img src="docs/screenshots/appearance.png" width="220" alt="Appearance" /> | <img src="docs/screenshots/about.png" width="220" alt="About" /> |
-
 ## Features
 
 ### Playback
