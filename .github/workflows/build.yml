@@ -67,6 +67,10 @@ jobs:
           chmod +x ./gradlew
           ./gradlew testDebugUnitTest lintRelease --stacktrace
         
+      - name: Print lint report
+        if: always()
+        run: find app/build -name 'lint-results*.txt' -exec cat {} +
+        
       - name: Build release APK (permanently signed)
         if: steps.keystore.outputs.available == 'true'
         env:
