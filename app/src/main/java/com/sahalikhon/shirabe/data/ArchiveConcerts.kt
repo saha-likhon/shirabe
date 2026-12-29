@@ -179,7 +179,7 @@ object ArchiveConcerts {
     }
 
     internal fun escapeSolr(text: String): String =
-        text.replace(Regex("""([+\-&|!(){}[\]^"~*?:\\/])"""), """\\$1""")
+        text.replace(Regex("""([+\-&|!(){}\[\]^"~*?:\\/])"""), """\\$1""")
 
     private fun getJson(url: String): JsonObject? = try {
         val request = Request.Builder()

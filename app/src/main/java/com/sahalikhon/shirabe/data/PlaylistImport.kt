@@ -1,7 +1,6 @@
 package com.sahalikhon.shirabe.data
 
 import com.sahalikhon.shirabe.data.innertube.InnerTube
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
