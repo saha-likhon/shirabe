@@ -345,6 +345,7 @@ private fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
+            colors = com.sahalikhon.shirabe.features.shirabeSwitchColors(),
         )
     }
 }

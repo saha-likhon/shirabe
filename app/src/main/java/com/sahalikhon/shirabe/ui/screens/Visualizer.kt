@@ -19,7 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -55,14 +56,15 @@ fun BottomVisualizer(
     if (!prefs.visualizerEnabled) return
     val reservedHeightDp =
         (VISUALIZER_BASE_DP * prefs.visualizerSizePct / 100).coerceIn(24, 220)
-    // Collapse smoothly while paused instead of reserving a big
-    // empty block above the mini-player (looked like an empty card).
-    val animatedHeight by animateDpAsState(
-        targetValue = if (isPlaying) reservedHeightDp.dp else 0.dp,
-        animationSpec = tween(280),
-        label = "vizHeight",
+    // Stable height, transparent surface: collapsing on pause/seek
+    // made the whole player jump (seek glitch) and the reserved
+    // strip read as an opaque empty card. Bars simply fade down
+    // while paused; layout never moves.
+    val vizAlpha by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.30f,
+        animationSpec = tween(320),
+        label = "vizAlpha",
     )
-    if (!isPlaying && animatedHeight == 0.dp) return
     // State object (not delegated value): levels are read inside the
     // Canvas draw block, so 60 fps publishes redraw only the wave
     // instead of recomposing this whole subtree every frame.
@@ -71,7 +73,6 @@ fun BottomVisualizer(
         VisualizerBus.acquireSurface()
         onDispose { VisualizerBus.releaseSurface() }
     }
-    val heightDp = animatedHeight.value.toInt().coerceAtLeast(1)
     VisualizerCanvas(
         magnitudesState = magnitudesState,
         style = prefs.visualizerStyle,
@@ -79,7 +80,9 @@ fun BottomVisualizer(
         speedPct = prefs.visualizerSpeedPct,
         modifier = modifier
             .fillMaxWidth()
-            .height(heightDp.dp),
+            .height(reservedHeightDp.dp)
+            .background(Color.Transparent)
+            .androidx.compose.ui.draw.alpha(vizAlpha),
     )
 }
 
@@ -122,8 +125,8 @@ fun VisualizerCanvas(
                 val dt = if (last == 0L) 16f else (now - last).coerceIn(1, 50).toFloat()
                 last = now
                 val target = magnitudesState.value
-                val attack = 1f - kotlin.math.exp(-dt / 55f)
-                val decay = 1f - kotlin.math.exp(-dt / 150f)
+                val attack = 1f - kotlin.math.exp(-dt / 32f)
+                val decay = 1f - kotlin.math.exp(-dt / 115f)
                 for (i in displayed.indices) {
                     val t = if (i < target.size) target[i] else 0f
                     val rate = if (t > displayed[i]) attack else decay
@@ -149,6 +152,16 @@ fun VisualizerCanvas(
                 VisualizerStyle.BEAM -> {
                     val barWidth = slot * 0.55f
                     val barHeight = (level * size.height).coerceAtLeast(3f)
+                    // Bass glow: low bars get a soft halo so kick/bass
+                    // hits read as a pulse, not just taller bars.
+                    if (index < 8 && level > 0.35f) {
+                        drawRoundRect(
+                            color = color.copy(alpha = 0.20f * level),
+                            topLeft = Offset(index * slot, size.height - barHeight),
+                            size = Size(slot, barHeight),
+                            cornerRadius = CornerRadius(slot / 2, slot / 2),
+                        )
+                    }
                     drawRoundRect(
                         color = color,
                         topLeft = Offset(index * slot + (slot - barWidth) / 2, size.height - barHeight),
