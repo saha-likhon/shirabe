@@ -1591,7 +1591,6 @@ fun LibraryScreen(vm: AppViewModel) {
         permissionGranted = granted
         permissionDenied = !granted
         if (granted) {
-            tab = 3
             vm.scanDeviceSongs(force = true)
         }
     }
@@ -1602,7 +1601,6 @@ fun LibraryScreen(vm: AppViewModel) {
         permissionGranted = DeviceMusic.hasPermission(context)
         when {
             folderMode -> vm.scanDeviceSongs()
-            }
             permissionGranted -> vm.scanDeviceSongs()
             // Respect onboarding Skip: no auto-nag; Device tab tap asks.
             prefs.musicSourceChoice == MusicSourceChoice.SKIPPED -> Unit
@@ -1621,7 +1619,6 @@ fun LibraryScreen(vm: AppViewModel) {
                 if (granted && !permissionGranted) {
                     permissionGranted = true
                     permissionDenied = false
-                    tab = 3
                     vm.scanDeviceSongs(force = true)
                 } else {
                     permissionGranted = granted
