@@ -1,0 +1,2774 @@
+# AutoEq headphone index (name|source|path under results/<source>/)
+# Source: https://github.com/jaakkopasanen/AutoEq (MIT, see licenses/AutoEq-MIT.txt)
+1Custom SA02|crinacle|711 in-ear/1Custom SA02
+1Custom SA03|crinacle|711 in-ear/1Custom SA03
+1Custom SA05|crinacle|711 in-ear/1Custom SA05
+1MORE Dual Driver|crinacle|711 in-ear/1MORE Dual Driver
+1MORE MK801|crinacle|GRAS 43AG-7 over-ear/1MORE MK801
+1MORE Piston|crinacle|711 in-ear/1MORE Piston
+1MORE Quad Driver|crinacle|711 in-ear/1MORE Quad Driver
+1MORE Quad Driver|oratory1990|in-ear/1MORE Quad Driver
+1MORE Single Driver|crinacle|711 in-ear/1MORE Single Driver
+1MORE Single Driver|oratory1990|in-ear/1MORE Single Driver
+1MORE SonoFlow|oratory1990|over-ear/1MORE SonoFlow
+1MORE Stylish|crinacle|711 in-ear/1MORE Stylish
+1MORE Triple Driver LTNG|oratory1990|in-ear/1MORE Triple Driver LTNG
+1MORE Triple Driver Over Ear|oratory1990|over-ear/1MORE Triple Driver Over Ear
+1MORE Triple Driver|crinacle|711 in-ear/1MORE Triple Driver
+64 Audio A12t (CIEM)|crinacle|711 in-ear/64 Audio A12t (CIEM
+64 Audio A12t (m15 Apex module)|oratory1990|in-ear/64 Audio A12t (m15 Apex module
+64 Audio A12t (m20 Apex module)|oratory1990|in-ear/64 Audio A12t (m20 Apex module
+64 Audio A12t|crinacle|711 in-ear/64 Audio A12t
+64 Audio A18s (CIEM)|crinacle|711 in-ear/64 Audio A18s (CIEM
+64 Audio A2e|crinacle|711 in-ear/64 Audio A2e
+64 Audio A4t|crinacle|711 in-ear/64 Audio A4t
+64 Audio A6t (m20 Apex module)|crinacle|711 in-ear/64 Audio A6t (m20 Apex module
+64 Audio A6t|crinacle|711 in-ear/64 Audio A6t
+64 Audio A6|crinacle|711 in-ear/64 Audio A6
+64 Audio Duo|crinacle|711 in-ear/64 Audio Duo
+64 Audio N8  (CIEM)|crinacle|711 in-ear/64 Audio N8  (CIEM
+64 Audio N8  (m15 Apex module)|crinacle|711 in-ear/64 Audio N8  (m15 Apex module
+64 Audio N8 (CIEM, m15 Apex module)|crinacle|711 in-ear/64 Audio N8 (CIEM, m15 Apex module
+64 Audio N8 (CIEM, m20 Apex module)|crinacle|711 in-ear/64 Audio N8 (CIEM, m20 Apex module
+64 Audio N8 (dd disabled)|crinacle|711 in-ear/64 Audio N8 (dd disabled
+64 Audio N8 (m20 Apex module, modded)|crinacle|711 in-ear/64 Audio N8 (m20 Apex module, modded
+64 Audio N8 (modded)|crinacle|711 in-ear/64 Audio N8 (modded
+64 Audio N8 (vent blocked)|crinacle|711 in-ear/64 Audio N8 (vent blocked
+64 Audio N8t (m15 Apex module)|crinacle|711 in-ear/64 Audio N8t (m15 Apex module
+64 Audio Nio (m15 Apex module)|crinacle|711 in-ear/64 Audio Nio (m15 Apex module
+64 Audio Nio (m20 Apex module)|crinacle|711 in-ear/64 Audio Nio (m20 Apex module
+64 Audio Nio (m20 Apex module)|crinacle|Bruel & Kjaer 4620 in-ear/64 Audio Nio (m20 Apex module
+64 Audio Nio (mX Apex module)|crinacle|711 in-ear/64 Audio Nio (mX Apex module
+64 Audio Tia Fourte Noir|crinacle|711 in-ear/64 Audio Tia Fourte Noir
+64 Audio Tia Fourte|crinacle|711 in-ear/64 Audio Tia Fourte
+64 Audio Tia Trio|crinacle|711 in-ear/64 Audio Tia Trio
+64 Audio U12t|crinacle|711 in-ear/64 Audio U12t
+64 Audio U18S|crinacle|711 in-ear/64 Audio U18S
+64 Audio U18t (2014)|crinacle|711 in-ear/64 Audio U18t (2014
+64 Audio U18t (2017)|crinacle|711 in-ear/64 Audio U18t (2017
+64 Audio U18t (m20 apex module)|crinacle|711 in-ear/64 Audio U18t (m20 apex module
+64 Audio U18t|crinacle|711 in-ear/64 Audio U18t
+7Hz Eternal|crinacle|711 in-ear/7Hz Eternal
+7Hz Eternal|crinacle|Bruel & Kjaer 4620 in-ear/7Hz Eternal
+7Hz Salnotes Dioko|crinacle|711 in-ear/7Hz Salnotes Dioko
+7Hz Salnotes Dioko|oratory1990|in-ear/7Hz Salnotes Dioko
+7Hz Salnotes Zero|crinacle|711 in-ear/7Hz Salnotes Zero
+7Hz Salnotes Zero|crinacle|Bruel & Kjaer 4620 in-ear/7Hz Salnotes Zero
+7Hz Salnotes Zero|oratory1990|in-ear/7Hz Salnotes Zero
+7Hz Timeless AE|crinacle|Bruel & Kjaer 4620 in-ear/7Hz Timeless AE
+7Hz Timeless|crinacle|711 in-ear/7Hz Timeless
+7Hz Timeless|oratory1990|in-ear/7Hz Timeless
+7Hz x Crinacle Zero 2|crinacle|711 in-ear/7Hz x Crinacle Zero 2
+7Hz x Crinacle Zero 2|crinacle|Bruel & Kjaer 4620 in-ear/7Hz x Crinacle Zero 2
+AAW (Advanced AcousticWerkes) ASH|crinacle|711 in-ear/AAW (Advanced AcousticWerkes
+AAW (Advanced AcousticWerkes) Canary|crinacle|711 in-ear/AAW (Advanced AcousticWerkes
+AAW A2H V2|crinacle|711 in-ear/AAW A2H V2
+AAW A3H (2019)|crinacle|711 in-ear/AAW A3H (2019
+AAW A3H Plus|crinacle|711 in-ear/AAW A3H Plus
+AAW A3H V2|crinacle|711 in-ear/AAW A3H V2
+AAW A3H|crinacle|711 in-ear/AAW A3H
+AAW ACH|crinacle|711 in-ear/AAW ACH
+AAW AXH (2019)|crinacle|711 in-ear/AAW AXH (2019
+AAW AXH|crinacle|711 in-ear/AAW AXH
+AAW Halcyon (bass filter)|crinacle|711 in-ear/AAW Halcyon (bass filter
+AAW Halcyon (norm filter)|crinacle|711 in-ear/AAW Halcyon (norm filter
+AAW Halcyon (Vokal filter)|crinacle|711 in-ear/AAW Halcyon (Vokal filter
+AAW Kingfisher|crinacle|711 in-ear/AAW Kingfisher
+AAW Mockingbird|crinacle|711 in-ear/AAW Mockingbird
+AAW Nightingale|crinacle|711 in-ear/AAW Nightingale
+AAW W500|crinacle|711 in-ear/AAW W500
+AAW W900|crinacle|711 in-ear/AAW W900
+AAW x Custom Art Project 4+2 (bass filter)|crinacle|711 in-ear/AAW x Custom Art Project 4+2 (bass filter
+AAW x Custom Art Project 4+2 (norm filter)|crinacle|711 in-ear/AAW x Custom Art Project 4+2 (norm filter
+AAW x Custom Art Project 4+2 (Vokal filter)|crinacle|711 in-ear/AAW x Custom Art Project 4+2 (Vokal filter
+Abyss AB-1266 Phi CC Lite|crinacle|EARS + 711 over-ear/Abyss AB-1266 Phi CC Lite
+Abyss AB-1266 Phi CC|crinacle|GRAS 43AG-7 over-ear/Abyss AB-1266 Phi CC
+Abyss AB-1266 Phi|crinacle|GRAS 43AG-7 over-ear/Abyss AB-1266 Phi
+Abyss AB1-266 Phi TC|oratory1990|over-ear/Abyss AB1-266 Phi TC
+Abyss Diana Phi|crinacle|EARS + 711 over-ear/Abyss Diana Phi
+Abyss Diana Phi|crinacle|GRAS 43AG-7 over-ear/Abyss Diana Phi
+Abyss Diana V2|crinacle|GRAS 43AG-7 over-ear/Abyss Diana V2
+Acoustic Research AR-H1|crinacle|GRAS 43AG-7 over-ear/Acoustic Research AR-H1
+Acoustune HS1001|crinacle|711 in-ear/Acoustune HS1001
+Acoustune HS1003|crinacle|711 in-ear/Acoustune HS1003
+Acoustune HS1004|crinacle|711 in-ear/Acoustune HS1004
+Acoustune HS1300|crinacle|711 in-ear/Acoustune HS1300
+Acoustune HS1501|crinacle|711 in-ear/Acoustune HS1501
+Acoustune HS1503|crinacle|711 in-ear/Acoustune HS1503
+Acoustune HS1551|crinacle|711 in-ear/Acoustune HS1551
+Acoustune HS1650|crinacle|711 in-ear/Acoustune HS1650
+Acoustune HS1655|crinacle|711 in-ear/Acoustune HS1655
+Acoustune HS1657|crinacle|711 in-ear/Acoustune HS1657
+Acoustune HS1670|crinacle|711 in-ear/Acoustune HS1670
+Acoustune HS1677|crinacle|711 in-ear/Acoustune HS1677
+Acoustune HS1695|crinacle|711 in-ear/Acoustune HS1695
+Acoustune HS1697|crinacle|711 in-ear/Acoustune HS1697
+Acoustune HS1750|crinacle|711 in-ear/Acoustune HS1750
+Acoustune HS1790|crinacle|711 in-ear/Acoustune HS1790
+Acoustune HS2000MX|crinacle|711 in-ear/Acoustune HS2000MX
+Adam SP-5|oratory1990|over-ear/Adam SP-5
+Advanced 747 (ANC off)|crinacle|711 in-ear/Advanced 747 (ANC off
+Advanced 747 (ANC on)|crinacle|711 in-ear/Advanced 747 (ANC on
+Advanced Elise|crinacle|711 in-ear/Advanced Elise
+Advanced Evo X|crinacle|711 in-ear/Advanced Evo X
+Advanced Furai|crinacle|Bruel & Kjaer 4620 in-ear/Advanced Furai
+Advanced GT-R|oratory1990|over-ear/Advanced GT-R
+Advanced GT3 (bass)|crinacle|711 in-ear/Advanced GT3 (bass
+Advanced GT3 (ref)|crinacle|711 in-ear/Advanced GT3 (ref
+Advanced GT3 (treble)|crinacle|711 in-ear/Advanced GT3 (treble
+Advanced GT3 Superbass (bass)|crinacle|711 in-ear/Advanced GT3 Superbass (bass
+Advanced GT3 Superbass (ref)|crinacle|711 in-ear/Advanced GT3 Superbass (ref
+Advanced GT3 Superbass (treble)|crinacle|711 in-ear/Advanced GT3 Superbass (treble
+Advanced M3|crinacle|711 in-ear/Advanced M3
+Advanced M4|crinacle|711 in-ear/Advanced M4
+Advanced M51D|crinacle|711 in-ear/Advanced M51D
+Advanced M55D|crinacle|711 in-ear/Advanced M55D
+Advanced Model X|crinacle|711 in-ear/Advanced Model X
+Advanced S2000|crinacle|711 in-ear/Advanced S2000
+Advanced Sleeper|crinacle|Bruel & Kjaer 4620 in-ear/Advanced Sleeper
+Aiaiai TMA-2 HD Wireless|oratory1990|over-ear/Aiaiai TMA-2 HD Wireless
+AKG K240 MKII|oratory1990|over-ear/AKG K240 MKII
+AKG K240 Sextett (Dekoni Choice Leather DT earpads)|oratory1990|over-ear/AKG K240 Sextett (Dekoni Choice Leather DT earpads
+AKG K240 Sextett|oratory1990|over-ear/AKG K240 Sextett
+AKG K240 Studio|crinacle|GRAS 43AG-7 over-ear/AKG K240 Studio
+AKG K240 Studio|oratory1990|over-ear/AKG K240 Studio
+AKG K250|oratory1990|over-ear/AKG K250
+AKG K267|oratory1990|over-ear/AKG K267
+AKG K271 MKII|oratory1990|over-ear/AKG K271 MKII
+AKG K280 Parabolic|oratory1990|over-ear/AKG K280 Parabolic
+AKG K3003|oratory1990|in-ear/AKG K3003
+AKG K361|oratory1990|over-ear/AKG K361
+AKG K371 (Brainwavz oval earpads)|oratory1990|over-ear/AKG K371 (Brainwavz oval earpads
+AKG K371|crinacle|GRAS 43AG-7 over-ear/AKG K371
+AKG K371|oratory1990|over-ear/AKG K371
+AKG K52|crinacle|GRAS 43AG-7 over-ear/AKG K52
+AKG K52|oratory1990|over-ear/AKG K52
+AKG K553|oratory1990|over-ear/AKG K553
+AKG K601 (Dekoni sheepskin earpads)|oratory1990|over-ear/AKG K601 (Dekoni sheepskin earpads
+AKG K601 (K701 earpads)|oratory1990|over-ear/AKG K601 (K701 earpads
+AKG K601|oratory1990|over-ear/AKG K601
+AKG K612 Pro|crinacle|GRAS 43AG-7 over-ear/AKG K612 Pro
+AKG K612|oratory1990|over-ear/AKG K612
+AKG K701|crinacle|GRAS 43AG-7 over-ear/AKG K701
+AKG K701|oratory1990|over-ear/AKG K701
+AKG K702 (Brainwavz XL earpads)|oratory1990|over-ear/AKG K702 (Brainwavz XL earpads
+AKG K702 (Geekria earpads)|oratory1990|over-ear/AKG K702 (Geekria earpads
+AKG K702 65th Anniversary Edition|oratory1990|over-ear/AKG K702 65th Anniversary Edition
+AKG K702|crinacle|GRAS 43AG-7 over-ear/AKG K702
+AKG K702|oratory1990|over-ear/AKG K702
+AKG K712 (Dekoni sheepskin earpads)|oratory1990|over-ear/AKG K712 (Dekoni sheepskin earpads
+AKG K712|crinacle|GRAS 43AG-7 over-ear/AKG K712
+AKG K712|oratory1990|over-ear/AKG K712
+AKG K72|crinacle|GRAS 43AG-7 over-ear/AKG K72
+AKG K72|oratory1990|over-ear/AKG K72
+AKG K7XX|crinacle|GRAS 43AG-7 over-ear/AKG K7XX
+AKG K7XX|oratory1990|over-ear/AKG K7XX
+AKG K812|crinacle|GRAS 43AG-7 over-ear/AKG K812
+AKG K812|oratory1990|over-ear/AKG K812
+AKG K872 Pro|crinacle|GRAS 43AG-7 over-ear/AKG K872 Pro
+AKG K872|oratory1990|over-ear/AKG K872
+AKG K92|crinacle|GRAS 43AG-7 over-ear/AKG K92
+AKG K92|oratory1990|over-ear/AKG K92
+AKG N20|oratory1990|in-ear/AKG N20
+AKG N400|crinacle|711 in-ear/AKG N400
+AKG N400|oratory1990|in-ear/AKG N400
+AKG N5005 (bass boost)|crinacle|711 in-ear/AKG N5005 (bass boost
+AKG N5005 (high)|crinacle|711 in-ear/AKG N5005 (high
+AKG N5005 (mid high)|crinacle|711 in-ear/AKG N5005 (mid high
+AKG N5005 (reference)|crinacle|711 in-ear/AKG N5005 (reference
+AKG N5005|oratory1990|in-ear/AKG N5005
+AKG N60 NC Wireless|oratory1990|over-ear/AKG N60 NC Wireless
+AKG N700NC M2|crinacle|GRAS 43AG-7 over-ear/AKG N700NC M2
+AKG N700NC M2|oratory1990|over-ear/AKG N700NC M2
+AKG Q701|oratory1990|over-ear/AKG Q701
+AKG Y50BT|oratory1990|over-ear/AKG Y50BT
+Akoustyx R-220|oratory1990|in-ear/Akoustyx R-220
+Alclair Electro|crinacle|711 in-ear/Alclair Electro
+Alclair Studio3|crinacle|711 in-ear/Alclair Studio3
+Alclair Studio4|crinacle|711 in-ear/Alclair Studio4
+Alclair Studio4|crinacle|Bruel & Kjaer 4620 in-ear/Alclair Studio4
+Alclair Versa|crinacle|711 in-ear/Alclair Versa
+Allen & Heath XD-53|oratory1990|over-ear/Allen & Heath XD-53
+Alpha & Delta D6|crinacle|Bruel & Kjaer 4620 in-ear/Alpha & Delta D6
+Alpha & Delta KS3|crinacle|711 in-ear/Alpha & Delta KS3
+Alpha & Delta KS3|crinacle|Bruel & Kjaer 4620 in-ear/Alpha & Delta KS3
+Altiat Cal.1H|crinacle|GRAS 43AG-7 over-ear/Altiat Cal.1H
+Amazon Echo Buds|oratory1990|in-ear/Amazon Echo Buds
+Ambient Acoustics AM16|crinacle|711 in-ear/Ambient Acoustics AM16
+Ambient Acoustics AM24|crinacle|711 in-ear/Ambient Acoustics AM24
+Ambient Acoustics AM7 (blue)|crinacle|711 in-ear/Ambient Acoustics AM7 (blue
+Ambient Acoustics AM7 (red)|crinacle|711 in-ear/Ambient Acoustics AM7 (red
+Ambient Acoustics AM7 (yellow)|crinacle|711 in-ear/Ambient Acoustics AM7 (yellow
+Ambient Acoustics AM7|crinacle|711 in-ear/Ambient Acoustics AM7
+Ambient Acoustics MAD16|crinacle|711 in-ear/Ambient Acoustics MAD16
+Ambient Acoustics MAD24|crinacle|711 in-ear/Ambient Acoustics MAD24
+Ambient Dynamics AD-006 Lyndale|crinacle|711 in-ear/Ambient Dynamics AD-006 Lyndale
+Andover Audio PM-50 (medium squared earpads)|oratory1990|over-ear/Andover Audio PM-50 (medium squared earpads
+Andover Audio PM-50 (small rounded earpads)|oratory1990|over-ear/Andover Audio PM-50 (small rounded earpads
+Anker Soundcore Liberty 2 Pro|crinacle|711 in-ear/Anker Soundcore Liberty 2 Pro
+Anker Soundcore Liberty 2 Pro|oratory1990|in-ear/Anker Soundcore Liberty 2 Pro
+Anker Soundcore Liberty Air 2|crinacle|711 in-ear/Anker Soundcore Liberty Air 2
+Anker Soundcore Liberty Air 2|oratory1990|in-ear/Anker Soundcore Liberty Air 2
+Anker Soundcore Life Q30 (ANC off)|oratory1990|over-ear/Anker Soundcore Life Q30 (ANC off
+Anker Soundcore Life Q30 (ANC on)|oratory1990|over-ear/Anker Soundcore Life Q30 (ANC on
+Anker Soundcore Life Q35 (ANC off)|oratory1990|over-ear/Anker Soundcore Life Q35 (ANC off
+Anker Soundcore Life Q35 (ANC on)|oratory1990|over-ear/Anker Soundcore Life Q35 (ANC on
+Anker Soundcore Life Q35 (wired, passive)|oratory1990|over-ear/Anker Soundcore Life Q35 (wired, passive
+Anker Soundcore Space One|oratory1990|over-ear/Anker Soundcore Space One
+Anker Soundcore Space Q45 (ANC on)|oratory1990|over-ear/Anker Soundcore Space Q45 (ANC on
+Anker Soundcore Space Q45 (wired, passive)|oratory1990|over-ear/Anker Soundcore Space Q45 (wired, passive
+Anthem Five E2 (CIEM)|crinacle|711 in-ear/Anthem Five E2 (CIEM
+Anthem Five E4 (CIEM)|crinacle|711 in-ear/Anthem Five E4 (CIEM
+Apple AirPods (1st generation)|oratory1990|earbud/Apple AirPods (1st generation
+Apple AirPods Max (3rd party pleather earpads)|oratory1990|over-ear/Apple AirPods Max (3rd party pleather earpads
+Apple AirPods Max|crinacle|GRAS 43AG-7 over-ear/Apple AirPods Max
+Apple AirPods Max|oratory1990|over-ear/Apple AirPods Max
+Apple AirPods Pro 2 (51dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (51dB + ANC
+Apple AirPods Pro 2 (56dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (56dB + ANC
+Apple AirPods Pro 2 (60dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (60dB + ANC
+Apple AirPods Pro 2 (65dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (65dB + ANC
+Apple AirPods Pro 2 (69dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (69dB + ANC
+Apple AirPods Pro 2 (73dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (73dB + ANC
+Apple AirPods Pro 2 (77dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (77dB + ANC
+Apple AirPods Pro 2 (81dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (81dB + ANC
+Apple AirPods Pro 2 (84dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (84dB + ANC
+Apple AirPods Pro 2 (88dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (88dB + ANC
+Apple AirPods Pro 2 (91dB + ANC)|crinacle|711 in-ear/Apple AirPods Pro 2 (91dB + ANC
+Apple AirPods Pro 2 (ANC mode)|crinacle|711 in-ear/Apple AirPods Pro 2 (ANC mode
+Apple AirPods Pro 2 (passive mode)|crinacle|711 in-ear/Apple AirPods Pro 2 (passive mode
+Apple AirPods Pro 2 (transparency mode)|crinacle|711 in-ear/Apple AirPods Pro 2 (transparency mode
+Apple AirPods Pro|crinacle|711 in-ear/Apple AirPods Pro
+Apple ME186 In-Ear Headphones|oratory1990|in-ear/Apple ME186 In-Ear Headphones
+ARC Mira|crinacle|711 in-ear/ARC Mira
+ARC Oculus|crinacle|711 in-ear/ARC Oculus
+ARC Pollux|crinacle|711 in-ear/ARC Pollux
+Aroma Audio Ace (off-off)|crinacle|711 in-ear/Aroma Audio Ace (off-off
+Aroma Audio Ace (off-on)|crinacle|711 in-ear/Aroma Audio Ace (off-on
+Aroma Audio Ace (on-off)|crinacle|711 in-ear/Aroma Audio Ace (on-off
+Aroma Audio Ace (on-on)|crinacle|711 in-ear/Aroma Audio Ace (on-on
+Aroma Audio Early|crinacle|711 in-ear/Aroma Audio Early
+Aroma Audio Shock|crinacle|711 in-ear/Aroma Audio Shock
+Aroma Audio Star|crinacle|711 in-ear/Aroma Audio Star
+Aroma Audio Twins (bass)|crinacle|711 in-ear/Aroma Audio Twins (bass
+Aroma Audio Twins (treble)|crinacle|711 in-ear/Aroma Audio Twins (treble
+Aroma Audio Witch Girl Pro|crinacle|711 in-ear/Aroma Audio Witch Girl Pro
+Aroma Audio Witch Girl S|crinacle|711 in-ear/Aroma Audio Witch Girl S
+Aroma Audio Witch Girl W12|crinacle|711 in-ear/Aroma Audio Witch Girl W12
+Aroma Audio Yao|crinacle|711 in-ear/Aroma Audio Yao
+Astell & Kern (Astell&Kern) T8iE|crinacle|711 in-ear/Astell & Kern (Astell&Kern
+Astell & Kern Rosie (2 o'clock)|crinacle|711 in-ear/Astell & Kern Rosie (2 o'clock
+Astell & Kern Rosie (max)|crinacle|711 in-ear/Astell & Kern Rosie (max
+Astell & Kern Rosie (min)|crinacle|711 in-ear/Astell & Kern Rosie (min
+Astell & Kern T9iE|crinacle|711 in-ear/Astell & Kern T9iE
+ASTRO Gaming A40 TR|crinacle|GRAS 43AG-7 over-ear/ASTRO Gaming A40 TR
+Astrotec Delphinus 5|crinacle|711 in-ear/Astrotec Delphinus 5
+Astrotec Volans|crinacle|711 in-ear/Astrotec Volans
+Atomic Floyd SuperDarts|crinacle|711 in-ear/Atomic Floyd SuperDarts
+Audeze CRBN|crinacle|GRAS 43AG-7 over-ear/Audeze CRBN
+Audeze CRBN|oratory1990|over-ear/Audeze CRBN
+Audeze Euclid|crinacle|711 in-ear/Audeze Euclid
+Audeze Euclid|crinacle|Bruel & Kjaer 4620 in-ear/Audeze Euclid
+Audeze Euclid|oratory1990|in-ear/Audeze Euclid
+Audeze iSINE 10|crinacle|711 in-ear/Audeze iSINE 10
+Audeze iSINE 10|oratory1990|in-ear/Audeze iSINE 10
+Audeze iSINE 20 (Cipher cable)|crinacle|711 in-ear/Audeze iSINE 20 (Cipher cable
+Audeze iSINE 20|crinacle|711 in-ear/Audeze iSINE 20
+Audeze iSINE 20|oratory1990|in-ear/Audeze iSINE 20
+Audeze LCD-1|crinacle|EARS + 711 over-ear/Audeze LCD-1
+Audeze LCD-1|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-1
+Audeze LCD-1|oratory1990|over-ear/Audeze LCD-1
+Audeze LCD-2 (Dekoni fenestrated sheepskin earpads)|crinacle|EARS + 711 over-ear/Audeze LCD-2 (Dekoni fenestrated sheepskin earpads
+Audeze LCD-2 (Fazor)|oratory1990|over-ear/Audeze LCD-2 (Fazor
+Audeze LCD-2 (pre-2017)|oratory1990|over-ear/Audeze LCD-2 (pre-2017
+Audeze LCD-2 Classic|crinacle|EARS + 711 over-ear/Audeze LCD-2 Classic
+Audeze LCD-2 Classic|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-2 Classic
+Audeze LCD-2 Classic|oratory1990|over-ear/Audeze LCD-2 Classic
+Audeze LCD-2 Closed Back|crinacle|EARS + 711 over-ear/Audeze LCD-2 Closed Back
+Audeze LCD-2 Closed Back|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-2 Closed Back
+Audeze LCD-2 Closed Back|oratory1990|over-ear/Audeze LCD-2 Closed Back
+Audeze LCD-24|crinacle|EARS + 711 over-ear/Audeze LCD-24
+Audeze LCD-24|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-24
+Audeze LCD-24|oratory1990|over-ear/Audeze LCD-24
+Audeze LCD-2|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-2
+Audeze LCD-2|oratory1990|over-ear/Audeze LCD-2
+Audeze LCD-3|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-3
+Audeze LCD-3|oratory1990|over-ear/Audeze LCD-3
+Audeze LCD-4z|oratory1990|over-ear/Audeze LCD-4z
+Audeze LCD-4|crinacle|EARS + 711 over-ear/Audeze LCD-4
+Audeze LCD-4|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-4
+Audeze LCD-4|oratory1990|over-ear/Audeze LCD-4
+Audeze LCD-5|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-5
+Audeze LCD-5|oratory1990|over-ear/Audeze LCD-5
+Audeze LCD-GX|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-GX
+Audeze LCD-GX|oratory1990|over-ear/Audeze LCD-GX
+Audeze LCD-i3 (Cipher bluetooth)|crinacle|711 in-ear/Audeze LCD-i3 (Cipher bluetooth
+Audeze LCD-i3|crinacle|711 in-ear/Audeze LCD-i3
+Audeze LCD-i4|crinacle|711 in-ear/Audeze LCD-i4
+Audeze LCD-MX4|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-MX4
+Audeze LCD-MX4|oratory1990|over-ear/Audeze LCD-MX4
+Audeze LCD-R|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-R
+Audeze LCD-R|oratory1990|over-ear/Audeze LCD-R
+Audeze LCD-X (2021)|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-X (2021
+Audeze LCD-X (2021)|oratory1990|over-ear/Audeze LCD-X (2021
+Audeze LCD-X (Dekoni sheepskin Earpads)|oratory1990|over-ear/Audeze LCD-X (Dekoni sheepskin Earpads
+Audeze LCD-X (pre-2021) (worn earpads)|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-X (pre-2021
+Audeze LCD-X (pre-2021)|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-X (pre-2021
+Audeze LCD-X (pre-2021)|oratory1990|over-ear/Audeze LCD-X (pre-2021
+Audeze LCD-XC (pre-2021)|oratory1990|over-ear/Audeze LCD-XC (pre-2021
+Audeze LCD-XC|crinacle|GRAS 43AG-7 over-ear/Audeze LCD-XC
+Audeze LCD-XC|oratory1990|over-ear/Audeze LCD-XC
+Audeze LCD-X|crinacle|EARS + 711 over-ear/Audeze LCD-X
+Audeze MM-100|oratory1990|over-ear/Audeze MM-100
+Audeze MM-500|crinacle|GRAS 43AG-7 over-ear/Audeze MM-500
+Audeze MM-500|oratory1990|over-ear/Audeze MM-500
+Audeze Mobius (ballistics preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (ballistics preset
+Audeze Mobius (default preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (default preset
+Audeze Mobius (default preset)|oratory1990|over-ear/Audeze Mobius (default preset
+Audeze Mobius (flat preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (flat preset
+Audeze Mobius (footsteps preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (footsteps preset
+Audeze Mobius (music preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (music preset
+Audeze Mobius (racing preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (racing preset
+Audeze Mobius (RPG preset)|crinacle|GRAS 43AG-7 over-ear/Audeze Mobius (RPG preset
+Audeze MX-4|crinacle|EARS + 711 over-ear/Audeze MX-4
+Audeze SINE (Cipher cable)|oratory1990|over-ear/Audeze SINE (Cipher cable
+Audeze SINE (MSR-7 earpads)|oratory1990|over-ear/Audeze SINE (MSR-7 earpads
+Audeze SINE DX|crinacle|GRAS 43AG-7 over-ear/Audeze SINE DX
+Audeze SINE|oratory1990|over-ear/Audeze SINE
+Audio Genetic AG2|crinacle|711 in-ear/Audio Genetic AG2
+Audio Zenith PMx2 (v1)|oratory1990|over-ear/Audio Zenith PMx2 (v1
+Audio Zenith PMx2 (v2)|oratory1990|over-ear/Audio Zenith PMx2 (v2
+Audio-Technica ATH-A1000Z|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-A1000Z
+Audio-Technica ATH-A2000X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-A2000X
+Audio-Technica ATH-A2000Z|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-A2000Z
+Audio-Technica ATH-A2000Z|oratory1990|over-ear/Audio-Technica ATH-A2000Z
+Audio-Technica ATH-A900X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-A900X
+Audio-Technica ATH-A990Z|crinacle|EARS + 711 over-ear/Audio-Technica ATH-A990Z
+Audio-Technica ATH-A990Z|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-A990Z
+Audio-Technica ATH-AD1000X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AD1000X
+Audio-Technica ATH-AD2000|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AD2000
+Audio-Technica ATH-AD500X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AD500X
+Audio-Technica ATH-AD500X|oratory1990|over-ear/Audio-Technica ATH-AD500X
+Audio-Technica ATH-AD700X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AD700X
+Audio-Technica ATH-AD700X|oratory1990|over-ear/Audio-Technica ATH-AD700X
+Audio-Technica ATH-AD900X|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AD900X
+Audio-Technica ATH-ADX5000 (Dekoni elite sheepskin earpads)|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-ADX5000 (Dekoni elite sheepskin earpads
+Audio-Technica ATH-ADX5000 (Dekoni fenestrated sheepskin earpads)|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-ADX5000 (Dekoni fenestrated sheepskin earpads
+Audio-Technica ATH-ADX5000 (Yaxi A2000Z,AD2000X earpads)|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-ADX5000 (Yaxi A2000Z,AD2000X earpads
+Audio-Technica ATH-ADX5000|crinacle|EARS + 711 over-ear/Audio-Technica ATH-ADX5000
+Audio-Technica ATH-ADX5000|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-ADX5000
+Audio-Technica ATH-ADX5000|oratory1990|over-ear/Audio-Technica ATH-ADX5000
+Audio-Technica ATH-ANC300TW|crinacle|711 in-ear/Audio-Technica ATH-ANC300TW
+Audio-Technica ATH-AWAS|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AWAS
+Audio-Technica ATH-AWKT|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-AWKT
+Audio-Technica ATH-AWKT|oratory1990|over-ear/Audio-Technica ATH-AWKT
+Audio-Technica ATH-CK2000Ti|crinacle|711 in-ear/Audio-Technica ATH-CK2000Ti
+Audio-Technica ATH-CK3TW|crinacle|711 in-ear/Audio-Technica ATH-CK3TW
+Audio-Technica ATH-CKN50|oratory1990|in-ear/Audio-Technica ATH-CKN50
+Audio-Technica ATH-CKR7TW|crinacle|711 in-ear/Audio-Technica ATH-CKR7TW
+Audio-Technica ATH-CKS5TW|crinacle|711 in-ear/Audio-Technica ATH-CKS5TW
+Audio-Technica ATH-E70|crinacle|711 in-ear/Audio-Technica ATH-E70
+Audio-Technica ATH-EW9|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-EW9
+Audio-Technica ATH-G1|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-G1
+Audio-Technica ATH-IEX1|crinacle|711 in-ear/Audio-Technica ATH-IEX1
+Audio-Technica ATH-IM01|crinacle|711 in-ear/Audio-Technica ATH-IM01
+Audio-Technica ATH-IM02|crinacle|711 in-ear/Audio-Technica ATH-IM02
+Audio-Technica ATH-IM03|crinacle|711 in-ear/Audio-Technica ATH-IM03
+Audio-Technica ATH-L5000|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-L5000
+Audio-Technica ATH-LS200|crinacle|711 in-ear/Audio-Technica ATH-LS200
+Audio-Technica ATH-LS300|crinacle|711 in-ear/Audio-Technica ATH-LS300
+Audio-Technica ATH-LS400|crinacle|711 in-ear/Audio-Technica ATH-LS400
+Audio-Technica ATH-LS50|crinacle|711 in-ear/Audio-Technica ATH-LS50
+Audio-Technica ATH-M20x|oratory1990|over-ear/Audio-Technica ATH-M20x
+Audio-Technica ATH-M30|crinacle|EARS + 711 over-ear/Audio-Technica ATH-M30
+Audio-Technica ATH-M40x|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-M40x
+Audio-Technica ATH-M40x|oratory1990|over-ear/Audio-Technica ATH-M40x
+Audio-Technica ATH-M40|crinacle|EARS + 711 over-ear/Audio-Technica ATH-M40
+Audio-Technica ATH-M50x (Dekoni sheepskin earpads)|oratory1990|over-ear/Audio-Technica ATH-M50x (Dekoni sheepskin earpads
+Audio-Technica ATH-M50x (Massdrop velours earpads)|oratory1990|over-ear/Audio-Technica ATH-M50x (Massdrop velours earpads
+Audio-Technica ATH-M50xBT|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-M50xBT
+Audio-Technica ATH-M50x|crinacle|EARS + 711 over-ear/Audio-Technica ATH-M50x
+Audio-Technica ATH-M50x|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-M50x
+Audio-Technica ATH-M50x|oratory1990|over-ear/Audio-Technica ATH-M50x
+Audio-Technica ATH-M60x|oratory1990|over-ear/Audio-Technica ATH-M60x
+Audio-Technica ATH-M70x|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-M70x
+Audio-Technica ATH-M70x|oratory1990|over-ear/Audio-Technica ATH-M70x
+Audio-Technica ATH-MSR7b|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-MSR7b
+Audio-Technica ATH-MSR7b|oratory1990|over-ear/Audio-Technica ATH-MSR7b
+Audio-Technica ATH-R50x|oratory1990|over-ear/Audio-Technica ATH-R50x
+Audio-Technica ATH-R70xa|oratory1990|over-ear/Audio-Technica ATH-R70xa
+Audio-Technica ATH-R70x|crinacle|EARS + 711 over-ear/Audio-Technica ATH-R70x
+Audio-Technica ATH-R70x|crinacle|GRAS 43AG-7 over-ear/Audio-Technica ATH-R70x
+Audio-Technica ATH-R70x|oratory1990|over-ear/Audio-Technica ATH-R70x
+Audio-Technica ATH-SPORT7TW|crinacle|711 in-ear/Audio-Technica ATH-SPORT7TW
+AudioQuest NightHawk (Brainwavz HM5 hybrid earpads)|oratory1990|in-ear/AudioQuest NightHawk (Brainwavz HM5 hybrid earpads
+AudioQuest NightHawk (Shure SRH1540 alcantara earpads)|oratory1990|in-ear/AudioQuest NightHawk (Shure SRH1540 alcantara earpads
+AudioQuest NightHawk|crinacle|GRAS 43AG-7 over-ear/AudioQuest NightHawk
+AudioQuest NightHawk|oratory1990|over-ear/AudioQuest NightHawk
+AudioQuest NightOwl|crinacle|GRAS 43AG-7 over-ear/AudioQuest NightOwl
+AudioQuest NightOwl|oratory1990|over-ear/AudioQuest NightOwl
+Audiosense AQ3|crinacle|711 in-ear/Audiosense AQ3
+Audiosense AQ3|crinacle|Bruel & Kjaer 4620 in-ear/Audiosense AQ3
+Audiosense AQ4|crinacle|711 in-ear/Audiosense AQ4
+Audiosense AQ4|crinacle|Bruel & Kjaer 4620 in-ear/Audiosense AQ4
+Audiosense AQ7|crinacle|711 in-ear/Audiosense AQ7
+Audiosense AQ7|crinacle|Bruel & Kjaer 4620 in-ear/Audiosense AQ7
+Audiosense DT100|crinacle|711 in-ear/Audiosense DT100
+Audiosense DT200|crinacle|711 in-ear/Audiosense DT200
+Audiosense DT600 (80 ohm resistor)|crinacle|711 in-ear/Audiosense DT600 (80 ohm resistor
+Audiosense DT600|crinacle|711 in-ear/Audiosense DT600
+Audiosense T800|crinacle|711 in-ear/Audiosense T800
+AUNE AR5000|oratory1990|over-ear/AUNE AR5000
+AUNE Jasper|crinacle|711 in-ear/AUNE Jasper
+AUNE Jasper|crinacle|Bruel & Kjaer 4620 in-ear/AUNE Jasper
+Aure Audio Elixir|crinacle|711 in-ear/Aure Audio Elixir
+Aure Audio Elixir|crinacle|Bruel & Kjaer 4620 in-ear/Aure Audio Elixir
+Aure Audio Flame|crinacle|711 in-ear/Aure Audio Flame
+Aure Audio Storm|crinacle|711 in-ear/Aure Audio Storm
+Aurisonics Kicker|crinacle|711 in-ear/Aurisonics Kicker
+Aurorus Australis|crinacle|GRAS 43AG-7 over-ear/Aurorus Australis
+Aurorus Borealis|crinacle|GRAS 43AG-7 over-ear/Aurorus Borealis
+Aurorus Borealis|oratory1990|over-ear/Aurorus Borealis
+Austrian Audio Hi-X15|oratory1990|over-ear/Austrian Audio Hi-X15
+Austrian Audio Hi-X55|oratory1990|over-ear/Austrian Audio Hi-X55
+Austrian Audio Hi-X60|oratory1990|over-ear/Austrian Audio Hi-X60
+Austrian Audio Hi-X65|oratory1990|over-ear/Austrian Audio Hi-X65
+Austrian Audio The Composer (minimal setting)|oratory1990|over-ear/Austrian Audio The Composer (minimal setting
+Austrian Audio The Composer (standard setting)|oratory1990|over-ear/Austrian Audio The Composer (standard setting
+Avantone Planar|oratory1990|over-ear/Avantone Planar
+AVIOT TE-D01b|crinacle|711 in-ear/AVIOT TE-D01b
+AVIOT TE-D01d|crinacle|711 in-ear/AVIOT TE-D01d
+Aya Siren|crinacle|711 in-ear/Aya Siren
+Aya Siren|crinacle|Bruel & Kjaer 4620 in-ear/Aya Siren
+Aya Trident|crinacle|711 in-ear/Aya Trident
+AZLA 01R Mk2|crinacle|711 in-ear/AZLA 01R Mk2
+AZLA Horizon|crinacle|711 in-ear/AZLA Horizon
+AZLA Orta|crinacle|711 in-ear/AZLA Orta
+Bang & Olufsen Beoplay E8 2.0|crinacle|711 in-ear/Bang & Olufsen Beoplay E8 2.0
+Bang & Olufsen Beoplay E8|crinacle|711 in-ear/Bang & Olufsen Beoplay E8
+Bang & Olufsen BeoPlay H7|crinacle|GRAS 43AG-7 over-ear/Bang & Olufsen BeoPlay H7
+Bang & Olufsen Beoplay H95|oratory1990|over-ear/Bang & Olufsen Beoplay H95
+Bang & Olufsen Beoplay H9i|oratory1990|over-ear/Bang & Olufsen Beoplay H9i
+Bang & Olufsen Beoplay H9|oratory1990|over-ear/Bang & Olufsen Beoplay H9
+Beats Powerbeats Pro|oratory1990|in-ear/Beats Powerbeats Pro
+Beats Pro|oratory1990|over-ear/Beats Pro
+Beats Solo Pro|oratory1990|over-ear/Beats Solo Pro
+Beats Studio Buds|oratory1990|in-ear/Beats Studio Buds
+Beats Studio3 Wireless|oratory1990|over-ear/Beats Studio3 Wireless
+Beyerdynamic Amiron Home|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic Amiron Home
+Beyerdynamic Amiron Home|oratory1990|over-ear/Beyerdynamic Amiron Home
+Beyerdynamic Amiron Wireless (Bluetooth)|oratory1990|over-ear/Beyerdynamic Amiron Wireless (Bluetooth
+Beyerdynamic Amiron Wireless (wired)|oratory1990|over-ear/Beyerdynamic Amiron Wireless (wired
+Beyerdynamic Aventho Wireless|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic Aventho Wireless
+Beyerdynamic Aventho Wireless|oratory1990|over-ear/Beyerdynamic Aventho Wireless
+Beyerdynamic Blue Byrd|oratory1990|in-ear/Beyerdynamic Blue Byrd
+Beyerdynamic Custom One Pro Plus (step 3)|oratory1990|over-ear/Beyerdynamic Custom One Pro Plus (step 3
+Beyerdynamic DT 1350|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 1350
+Beyerdynamic DT 1770 (leatherette earpads)|oratory1990|over-ear/Beyerdynamic DT 1770 (leatherette earpads
+Beyerdynamic DT 1770 (velour earpads)|oratory1990|over-ear/Beyerdynamic DT 1770 (velour earpads
+Beyerdynamic DT 1770 Pro (velour earpads)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 1770 Pro (velour earpads
+Beyerdynamic DT 177X Go (leather earpads)|oratory1990|over-ear/Beyerdynamic DT 177X Go (leather earpads
+Beyerdynamic DT 177X Go (velour earpads)|oratory1990|over-ear/Beyerdynamic DT 177X Go (velour earpads
+Beyerdynamic DT 1990 (analytic earpads)|oratory1990|over-ear/Beyerdynamic DT 1990 (analytic earpads
+Beyerdynamic DT 1990 (balanced earpads)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 1990 (balanced earpads
+Beyerdynamic DT 1990 (balanced earpads)|oratory1990|over-ear/Beyerdynamic DT 1990 (balanced earpads
+Beyerdynamic DT 1990 Pro (analytical earpads)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 1990 Pro (analytical earpads
+Beyerdynamic DT 1990 Pro (Dekoni Elite velour earpads)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 1990 Pro (Dekoni Elite velour earpads
+Beyerdynamic DT 240|oratory1990|over-ear/Beyerdynamic DT 240
+Beyerdynamic DT 250 (250 Ohm)|oratory1990|over-ear/Beyerdynamic DT 250 (250 Ohm
+Beyerdynamic DT 250 (80 Ohm)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 250 (80 Ohm
+Beyerdynamic DT 250 (80 Ohm)|oratory1990|over-ear/Beyerdynamic DT 250 (80 Ohm
+Beyerdynamic DT 700 Pro X|oratory1990|over-ear/Beyerdynamic DT 700 Pro X
+Beyerdynamic DT 770 (Alpha earpads)|oratory1990|over-ear/Beyerdynamic DT 770 (Alpha earpads
+Beyerdynamic DT 770 M|oratory1990|over-ear/Beyerdynamic DT 770 M
+Beyerdynamic DT 770 Pro (250 Ohm)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 770 Pro (250 Ohm
+Beyerdynamic DT 770 Pro (80 Ohm)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 770 Pro (80 Ohm
+Beyerdynamic DT 770 Pro (Dekoni hybrid earpads)|oratory1990|over-ear/Beyerdynamic DT 770 Pro (Dekoni hybrid earpads
+Beyerdynamic DT 770 Pro (worn earpads)|oratory1990|over-ear/Beyerdynamic DT 770 Pro (worn earpads
+Beyerdynamic DT 770 Pro|oratory1990|over-ear/Beyerdynamic DT 770 Pro
+Beyerdynamic DT 860|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 860
+Beyerdynamic DT 880 (32 Ohm)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 880 (32 Ohm
+Beyerdynamic DT 880 (worn earpads)|oratory1990|over-ear/Beyerdynamic DT 880 (worn earpads
+Beyerdynamic DT 880 2003 Edition|oratory1990|over-ear/Beyerdynamic DT 880 2003 Edition
+Beyerdynamic DT 880 Black Edition|oratory1990|over-ear/Beyerdynamic DT 880 Black Edition
+Beyerdynamic DT 880 Edition (600 Ohm)|oratory1990|over-ear/Beyerdynamic DT 880 Edition (600 Ohm
+Beyerdynamic DT 880|oratory1990|over-ear/Beyerdynamic DT 880
+Beyerdynamic DT 900 Pro X|oratory1990|over-ear/Beyerdynamic DT 900 Pro X
+Beyerdynamic DT 990 (fresh earpads)|oratory1990|over-ear/Beyerdynamic DT 990 (fresh earpads
+Beyerdynamic DT 990 (worn earpads)|oratory1990|over-ear/Beyerdynamic DT 990 (worn earpads
+Beyerdynamic DT 990 Pro (250 Ohm)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic DT 990 Pro (250 Ohm
+Beyerdynamic DT 990 Pro|oratory1990|over-ear/Beyerdynamic DT 990 Pro
+Beyerdynamic DT1990 (Dekoni Elite velour earpads)|oratory1990|over-ear/Beyerdynamic DT1990 (Dekoni Elite velour earpads
+Beyerdynamic DT770 Pro X Limited Edition|oratory1990|over-ear/Beyerdynamic DT770 Pro X Limited Edition
+Beyerdynamic DTX 350p|oratory1990|over-ear/Beyerdynamic DTX 350p
+Beyerdynamic ET1000|oratory1990|over-ear/Beyerdynamic ET1000
+Beyerdynamic Lagoon|oratory1990|over-ear/Beyerdynamic Lagoon
+Beyerdynamic MMX 300 (Dekoni Choice leather earpads)|oratory1990|over-ear/Beyerdynamic MMX 300 (Dekoni Choice leather earpads
+Beyerdynamic MMX 300|oratory1990|over-ear/Beyerdynamic MMX 300
+Beyerdynamic MMX100|oratory1990|over-ear/Beyerdynamic MMX100
+Beyerdynamic MMX150|oratory1990|over-ear/Beyerdynamic MMX150
+Beyerdynamic T1 (2nd Gen)|oratory1990|over-ear/Beyerdynamic T1 (2nd Gen
+Beyerdynamic T1 (3rd Gen)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic T1 (3rd Gen
+Beyerdynamic T1 (3rd Gen)|oratory1990|over-ear/Beyerdynamic T1 (3rd Gen
+Beyerdynamic T5 (3rd Gen)|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic T5 (3rd Gen
+Beyerdynamic T5 (3rd Gen)|oratory1990|over-ear/Beyerdynamic T5 (3rd Gen
+Beyerdynamic T5p|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic T5p
+Beyerdynamic T70|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic T70
+Beyerdynamic T70|oratory1990|over-ear/Beyerdynamic T70
+Beyerdynamic TYGR 300 R|crinacle|GRAS 43AG-7 over-ear/Beyerdynamic TYGR 300 R
+Beyerdynamic TYGR 300|oratory1990|over-ear/Beyerdynamic TYGR 300
+Beyerdynamic Xelento|crinacle|711 in-ear/Beyerdynamic Xelento
+Beyerdynamic Xelento|oratory1990|in-ear/Beyerdynamic Xelento
+BGVP DM6|crinacle|711 in-ear/BGVP DM6
+BGVP DM7|crinacle|711 in-ear/BGVP DM7
+BGVP DM7|crinacle|Bruel & Kjaer 4620 in-ear/BGVP DM7
+BGVP DMG (black)|crinacle|711 in-ear/BGVP DMG (black
+BGVP DMG (foam eartips)|oratory1990|in-ear/BGVP DMG (foam eartips
+BGVP DMG (gold)|crinacle|711 in-ear/BGVP DMG (gold
+BGVP DMG (silver)|crinacle|711 in-ear/BGVP DMG (silver
+BGVP DMG|oratory1990|in-ear/BGVP DMG
+BGVP DMS|crinacle|711 in-ear/BGVP DMS
+BGVP DN3|crinacle|711 in-ear/BGVP DN3
+BGVP DN3|crinacle|Bruel & Kjaer 4620 in-ear/BGVP DN3
+BGVP DS1 Pro|crinacle|711 in-ear/BGVP DS1 Pro
+BGVP DS1 Pro|crinacle|Bruel & Kjaer 4620 in-ear/BGVP DS1 Pro
+BGVP ES12 (off-off-off)|crinacle|711 in-ear/BGVP ES12 (off-off-off
+BGVP ES12 (off-off-on)|crinacle|711 in-ear/BGVP ES12 (off-off-on
+BGVP ES12 (off-on-off)|crinacle|711 in-ear/BGVP ES12 (off-on-off
+BGVP ES12 (on-off-off)|crinacle|711 in-ear/BGVP ES12 (on-off-off
+BGVP ES12 (on-on-on)|crinacle|711 in-ear/BGVP ES12 (on-on-on
+BGVP VG4 (off-off-off)|crinacle|711 in-ear/BGVP VG4 (off-off-off
+BGVP VG4 (off-off-on)|crinacle|711 in-ear/BGVP VG4 (off-off-on
+BGVP VG4 (off-on-off)|crinacle|711 in-ear/BGVP VG4 (off-on-off
+BGVP VG4 (on-off-off)|crinacle|711 in-ear/BGVP VG4 (on-off-off
+BGVP ZERO|crinacle|711 in-ear/BGVP ZERO
+Big Bus Earbuds|crinacle|711 in-ear/Big Bus Earbuds
+Binary Acoustics x Gizaudio Chopin|crinacle|711 in-ear/Binary Acoustics x Gizaudio Chopin
+Binary Acoustics x Gizaudio Chopin|crinacle|Bruel & Kjaer 4620 in-ear/Binary Acoustics x Gizaudio Chopin
+BLON Annotation|crinacle|Bruel & Kjaer 4620 in-ear/BLON Annotation
+BLON B20|crinacle|EARS + 711 over-ear/BLON B20
+BLON B20|crinacle|GRAS 43AG-7 over-ear/BLON B20
+BLON B60|crinacle|GRAS 43AG-7 over-ear/BLON B60
+BLON BL-01|crinacle|Bruel & Kjaer 4620 in-ear/BLON BL-01
+BLON BL-01|oratory1990|in-ear/BLON BL-01
+BLON BL-03|crinacle|711 in-ear/BLON BL-03
+BLON BL-03|crinacle|Bruel & Kjaer 4620 in-ear/BLON BL-03
+BLON BL-03|oratory1990|in-ear/BLON BL-03
+BLON BL-05|crinacle|711 in-ear/BLON BL-05
+BLON BL-05|crinacle|Bruel & Kjaer 4620 in-ear/BLON BL-05
+BLON BL-A8 Prometheus|crinacle|711 in-ear/BLON BL-A8 Prometheus
+BLON BL-Max|crinacle|711 in-ear/BLON BL-Max
+BLON BL-Max|crinacle|Bruel & Kjaer 4620 in-ear/BLON BL-Max
+Bose Noise Cancelling Headphones 700|crinacle|GRAS 43AG-7 over-ear/Bose Noise Cancelling Headphones 700
+Bose Noise Cancelling Headphones 700|oratory1990|over-ear/Bose Noise Cancelling Headphones 700
+Bose Q25 (ANC off)|oratory1990|in-ear/Bose Q25 (ANC off
+Bose QuietComfort 20 (passive)|oratory1990|in-ear/Bose QuietComfort 20 (passive
+Bose QuietComfort 20|oratory1990|in-ear/Bose QuietComfort 20
+Bose QuietComfort 25|oratory1990|over-ear/Bose QuietComfort 25
+Bose QuietComfort 35 II (passive)|crinacle|GRAS 43AG-7 over-ear/Bose QuietComfort 35 II (passive
+Bose QuietComfort 35 II|crinacle|GRAS 43AG-7 over-ear/Bose QuietComfort 35 II
+Bose QuietComfort 45|oratory1990|over-ear/Bose QuietComfort 45
+Bose SoundSport Free|crinacle|711 in-ear/Bose SoundSport Free
+Bose SoundSport Free|oratory1990|in-ear/Bose SoundSport Free
+Bose SoundSport Wireless|oratory1990|in-ear/Bose SoundSport Wireless
+Bowers & Wilkins C5 Series 2|oratory1990|in-ear/Bowers & Wilkins C5 Series 2
+Bowers & Wilkins P5|oratory1990|over-ear/Bowers & Wilkins P5
+Bowers & Wilkins Px7 S2e|oratory1990|over-ear/Bowers & Wilkins Px7 S2e
+Bowers & Wilkins Px7 S2|oratory1990|over-ear/Bowers & Wilkins Px7 S2
+Bowers & Wilkins Px8|oratory1990|over-ear/Bowers & Wilkins Px8
+Bowers & Wilkins PX|crinacle|GRAS 43AG-7 over-ear/Bowers & Wilkins PX
+BQEYZ Autumn (bass filter)|crinacle|711 in-ear/BQEYZ Autumn (bass filter
+BQEYZ Autumn (bass filter)|crinacle|Bruel & Kjaer 4620 in-ear/BQEYZ Autumn (bass filter
+BQEYZ Autumn (normal filter)|crinacle|711 in-ear/BQEYZ Autumn (normal filter
+BQEYZ Autumn (normal filter)|crinacle|Bruel & Kjaer 4620 in-ear/BQEYZ Autumn (normal filter
+BQEYZ Autumn (treble filter)|crinacle|711 in-ear/BQEYZ Autumn (treble filter
+BQEYZ Autumn (treble filter)|crinacle|Bruel & Kjaer 4620 in-ear/BQEYZ Autumn (treble filter
+BQEYZ Spring 1 (mesh mod)|crinacle|711 in-ear/BQEYZ Spring 1 (mesh mod
+BQEYZ Spring 1|crinacle|711 in-ear/BQEYZ Spring 1
+BQEYZ Summer|crinacle|711 in-ear/BQEYZ Summer
+BQEYZ Summer|crinacle|Bruel & Kjaer 4620 in-ear/BQEYZ Summer
+Brainwavz B400|crinacle|711 in-ear/Brainwavz B400
+Brainwavz M5|oratory1990|in-ear/Brainwavz M5
+Campfire Audio Andromeda (pre-2020)|crinacle|711 in-ear/Campfire Audio Andromeda (pre-2020
+Campfire Audio Andromeda 2020|crinacle|711 in-ear/Campfire Audio Andromeda 2020
+Campfire Audio Andromeda Gold|crinacle|711 in-ear/Campfire Audio Andromeda Gold
+Campfire Audio Andromeda SS|crinacle|711 in-ear/Campfire Audio Andromeda SS
+Campfire Audio Andromeda|crinacle|711 in-ear/Campfire Audio Andromeda
+Campfire Audio Andromeda|oratory1990|in-ear/Campfire Audio Andromeda
+Campfire Audio Ara|crinacle|711 in-ear/Campfire Audio Ara
+Campfire Audio Atlas|crinacle|711 in-ear/Campfire Audio Atlas
+Campfire Audio Cascade|crinacle|EARS + 711 over-ear/Campfire Audio Cascade
+Campfire Audio Cascade|crinacle|GRAS 43AG-7 over-ear/Campfire Audio Cascade
+Campfire Audio Comet|crinacle|711 in-ear/Campfire Audio Comet
+Campfire Audio Comet|oratory1990|in-ear/Campfire Audio Comet
+Campfire Audio Dorado 2020|crinacle|711 in-ear/Campfire Audio Dorado 2020
+Campfire Audio Dorado 2020|oratory1990|in-ear/Campfire Audio Dorado 2020
+Campfire Audio Dorado|crinacle|711 in-ear/Campfire Audio Dorado
+Campfire Audio Equinox|crinacle|711 in-ear/Campfire Audio Equinox
+Campfire Audio Holocene|crinacle|711 in-ear/Campfire Audio Holocene
+Campfire Audio Holocene|oratory1990|in-ear/Campfire Audio Holocene
+Campfire Audio Honeydew|crinacle|711 in-ear/Campfire Audio Honeydew
+Campfire Audio Honeydew|oratory1990|in-ear/Campfire Audio Honeydew
+Campfire Audio IO|crinacle|711 in-ear/Campfire Audio IO
+Campfire Audio Mammoth|crinacle|711 in-ear/Campfire Audio Mammoth
+Campfire Audio Orion|crinacle|711 in-ear/Campfire Audio Orion
+Campfire Audio Polaris (V1)|crinacle|711 in-ear/Campfire Audio Polaris (V1
+Campfire Audio Polaris V2|crinacle|711 in-ear/Campfire Audio Polaris V2
+Campfire Audio Polaris|oratory1990|in-ear/Campfire Audio Polaris
+Campfire Audio Satsuma|crinacle|711 in-ear/Campfire Audio Satsuma
+Campfire Audio Solaris (pre-2020)|crinacle|711 in-ear/Campfire Audio Solaris (pre-2020
+Campfire Audio Solaris 2020|crinacle|711 in-ear/Campfire Audio Solaris 2020
+Campfire Audio Solaris SE|crinacle|711 in-ear/Campfire Audio Solaris SE
+Campfire Audio Solstice|crinacle|711 in-ear/Campfire Audio Solstice
+Campfire Audio Vega (foam eartips)|oratory1990|in-ear/Campfire Audio Vega (foam eartips
+Campfire Audio Vega (pre-2020)|crinacle|711 in-ear/Campfire Audio Vega (pre-2020
+Campfire Audio Vega 2020|crinacle|711 in-ear/Campfire Audio Vega 2020
+Canal Works CW-U77|crinacle|711 in-ear/Canal Works CW-U77
+Canal Works CW-U91|crinacle|711 in-ear/Canal Works CW-U91
+Cardas A8|crinacle|711 in-ear/Cardas A8
+Cat Ear Audio Mia|crinacle|711 in-ear/Cat Ear Audio Mia
+Cat Ear Audio Mia|crinacle|Bruel & Kjaer 4620 in-ear/Cat Ear Audio Mia
+Cayin Fantasy|crinacle|711 in-ear/Cayin Fantasy
+Cayin YB04|crinacle|711 in-ear/Cayin YB04
+CCA A10|crinacle|711 in-ear/CCA A10
+CCA C10|crinacle|711 in-ear/CCA C10
+CCA C12|crinacle|711 in-ear/CCA C12
+CCA C16|crinacle|711 in-ear/CCA C16
+CCA CRA|crinacle|711 in-ear/CCA CRA
+CCA CSN|crinacle|711 in-ear/CCA CSN
+CCA CST|crinacle|711 in-ear/CCA CST
+CCA NRA|crinacle|711 in-ear/CCA NRA
+CCA PLA13|crinacle|711 in-ear/CCA PLA13
+CHIKYU-SEKAI 16 Cosmos|crinacle|711 in-ear/CHIKYU-SEKAI 16 Cosmos
+Clariar i430|crinacle|711 in-ear/Clariar i430
+Clariar i640|crinacle|711 in-ear/Clariar i640
+Clear Tune CT-200|crinacle|711 in-ear/Clear Tune CT-200
+Clear Tune CT-300P|crinacle|711 in-ear/Clear Tune CT-300P
+Clear Tune CT-6E|crinacle|711 in-ear/Clear Tune CT-6E
+Clear Tune CT500-E|crinacle|711 in-ear/Clear Tune CT500-E
+Cleer Next|oratory1990|over-ear/Cleer Next
+Colorfly Quintet|crinacle|711 in-ear/Colorfly Quintet
+Cooler Master MH752|oratory1990|over-ear/Cooler Master MH752
+Cosmic Ears CE6B|oratory1990|in-ear/Cosmic Ears CE6B
+Cozoy Trio|crinacle|711 in-ear/Cozoy Trio
+Craft Ears Argentum|crinacle|711 in-ear/Craft Ears Argentum
+Craft Ears Aurum|crinacle|711 in-ear/Craft Ears Aurum
+Craft Ears Craft SIX (CIEM)|crinacle|711 in-ear/Craft Ears Craft SIX (CIEM
+Craft Ears Craft SIX|crinacle|711 in-ear/Craft Ears Craft SIX
+Craft Ears Craft TWO|crinacle|711 in-ear/Craft Ears Craft TWO
+Craft Ears Cuprum|crinacle|711 in-ear/Craft Ears Cuprum
+Creative Aurvana Ace|oratory1990|in-ear/Creative Aurvana Ace
+Creative Aurvana Live! 2|oratory1990|over-ear/Creative Aurvana Live! 2
+Creative Aurvana Live!|oratory1990|over-ear/Creative Aurvana Live!
+Creative Aurvana Trio|crinacle|711 in-ear/Creative Aurvana Trio
+Creative Sound Blasterx H6 (analog input)|oratory1990|over-ear/Creative Sound Blasterx H6 (analog input
+Custom Art Ei.3|crinacle|711 in-ear/Custom Art Ei.3
+Custom Art FIBAE 1|crinacle|711 in-ear/Custom Art FIBAE 1
+Custom Art FIBAE 2|crinacle|711 in-ear/Custom Art FIBAE 2
+Custom Art FIBAE 3|crinacle|711 in-ear/Custom Art FIBAE 3
+Custom Art FIBAE 4|crinacle|711 in-ear/Custom Art FIBAE 4
+Custom Art FIBAE 7|crinacle|711 in-ear/Custom Art FIBAE 7
+Custom Art FIBAE Black|crinacle|711 in-ear/Custom Art FIBAE Black
+Custom Art FIBAE ME|crinacle|711 in-ear/Custom Art FIBAE ME
+Custom Art Harmony 8.2|crinacle|711 in-ear/Custom Art Harmony 8.2
+Custom Art Pro330v2|crinacle|711 in-ear/Custom Art Pro330v2
+Daiso $2 earphones|crinacle|711 in-ear/Daiso $2 earphones
+Dali IO-4|oratory1990|over-ear/Dali IO-4
+Dali IO-6|oratory1990|over-ear/Dali IO-6
+Dan Clark Audio Aeon 2 Closed (perforated earpads)|oratory1990|over-ear/Dan Clark Audio Aeon 2 Closed (perforated earpads
+Dan Clark Audio Aeon 2 Closed|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon 2 Closed
+Dan Clark Audio Aeon 2 Closed|oratory1990|over-ear/Dan Clark Audio Aeon 2 Closed
+Dan Clark Audio Aeon 2 Noire|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon 2 Noire
+Dan Clark Audio Aeon 2 Noire|oratory1990|over-ear/Dan Clark Audio Aeon 2 Noire
+Dan Clark Audio Aeon 2 Open|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon 2 Open
+Dan Clark Audio Aeon 2 Open|oratory1990|over-ear/Dan Clark Audio Aeon 2 Open
+Dan Clark Audio Aeon Closed RT|oratory1990|over-ear/Dan Clark Audio Aeon Closed RT
+Dan Clark Audio Aeon Flow Closed (black filter)|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon Flow Closed (black filter
+Dan Clark Audio Aeon Flow Closed (white filter with one notch)|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon Flow Closed (white filter with one notch
+Dan Clark Audio Aeon Flow Closed|oratory1990|over-ear/Dan Clark Audio Aeon Flow Closed
+Dan Clark Audio Aeon Flow Open|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Aeon Flow Open
+Dan Clark Audio Aeon Open|oratory1990|over-ear/Dan Clark Audio Aeon Open
+Dan Clark Audio Aeon X Closed|oratory1990|over-ear/Dan Clark Audio Aeon X Closed
+Dan Clark Audio Aeon X Open|oratory1990|over-ear/Dan Clark Audio Aeon X Open
+Dan Clark Audio E3|oratory1990|over-ear/Dan Clark Audio E3
+Dan Clark Audio Ether 2|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Ether 2
+Dan Clark Audio Ether 2|oratory1990|over-ear/Dan Clark Audio Ether 2
+Dan Clark Audio Ether C Flow 1.1|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Ether C Flow 1.1
+Dan Clark Audio Ether C Flow 1.1|oratory1990|over-ear/Dan Clark Audio Ether C Flow 1.1
+Dan Clark Audio Ether C Flow|oratory1990|over-ear/Dan Clark Audio Ether C Flow
+Dan Clark Audio Ether CX|oratory1990|over-ear/Dan Clark Audio Ether CX
+Dan Clark Audio Ether C|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Ether C
+Dan Clark Audio Ether C|oratory1990|over-ear/Dan Clark Audio Ether C
+Dan Clark Audio Ether Flow 1.1|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Ether Flow 1.1
+Dan Clark Audio Ether Flow 1.1|oratory1990|over-ear/Dan Clark Audio Ether Flow 1.1
+Dan Clark Audio Ether Flow|oratory1990|over-ear/Dan Clark Audio Ether Flow
+Dan Clark Audio EXPANSE|oratory1990|over-ear/Dan Clark Audio EXPANSE
+Dan Clark Audio Noire X|oratory1990|over-ear/Dan Clark Audio Noire X
+Dan Clark Audio Stealth|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Stealth
+Dan Clark Audio Stealth|oratory1990|over-ear/Dan Clark Audio Stealth
+Dan Clark Audio Voce|crinacle|GRAS 43AG-7 over-ear/Dan Clark Audio Voce
+ddHiFi E2020A Janus|crinacle|711 in-ear/ddHiFi E2020A Janus
+Delta Air complimentary earphones|crinacle|711 in-ear/Delta Air complimentary earphones
+Denon AH-D5000|crinacle|GRAS 43AG-7 over-ear/Denon AH-D5000
+Denon AH-D5200|crinacle|GRAS 43AG-7 over-ear/Denon AH-D5200
+Denon AH-D5200|oratory1990|over-ear/Denon AH-D5200
+Denon AH-D7200|crinacle|GRAS 43AG-7 over-ear/Denon AH-D7200
+Denon AH-D7200|oratory1990|over-ear/Denon AH-D7200
+Denon AH-D9200|crinacle|GRAS 43AG-7 over-ear/Denon AH-D9200
+Denon AH-D9200|oratory1990|over-ear/Denon AH-D9200
+Dethonray Tender I|crinacle|711 in-ear/Dethonray Tender I
+Dethonray Tender I|crinacle|Bruel & Kjaer 4620 in-ear/Dethonray Tender I
+Dita Audio Answer|crinacle|711 in-ear/Dita Audio Answer
+Dita Audio Brass|crinacle|711 in-ear/Dita Audio Brass
+Dita Audio Dream XLS|crinacle|711 in-ear/Dita Audio Dream XLS
+Dita Audio Dream|crinacle|711 in-ear/Dita Audio Dream
+Dita Audio Fealty|crinacle|711 in-ear/Dita Audio Fealty
+Dita Audio Fidelity|crinacle|711 in-ear/Dita Audio Fidelity
+Dita Audio Perpetua|crinacle|711 in-ear/Dita Audio Perpetua
+Dita Audio Project 71|crinacle|711 in-ear/Dita Audio Project 71
+Dita Audio Sakura 71|crinacle|711 in-ear/Dita Audio Sakura 71
+Dita Audio Truth|crinacle|711 in-ear/Dita Audio Truth
+DUNU DK2001|crinacle|711 in-ear/DUNU DK2001
+DUNU DK3001 Pro|crinacle|711 in-ear/DUNU DK3001 Pro
+DUNU DK4001|crinacle|711 in-ear/DUNU DK4001
+DUNU DK4001|crinacle|Bruel & Kjaer 4620 in-ear/DUNU DK4001
+DUNU DN1000|crinacle|711 in-ear/DUNU DN1000
+DUNU DN2000|crinacle|711 in-ear/DUNU DN2000
+DUNU DN2002|crinacle|711 in-ear/DUNU DN2002
+DUNU EST 112|crinacle|711 in-ear/DUNU EST 112
+DUNU EST 112|crinacle|Bruel & Kjaer 4620 in-ear/DUNU EST 112
+DUNU Falcon Pro (Atmospheric Immersion filter)|crinacle|711 in-ear/DUNU Falcon Pro (Atmospheric Immersion filter
+DUNU Falcon Pro (Reference filter)|crinacle|711 in-ear/DUNU Falcon Pro (Reference filter
+DUNU Falcon Pro (Transparency filter)|crinacle|711 in-ear/DUNU Falcon Pro (Transparency filter
+DUNU Kima|crinacle|711 in-ear/DUNU Kima
+DUNU Kima|crinacle|Bruel & Kjaer 4620 in-ear/DUNU Kima
+DUNU Luna|crinacle|711 in-ear/DUNU Luna
+DUNU SA6 (atmospheric Immersion mode)|crinacle|711 in-ear/DUNU SA6 (atmospheric Immersion mode
+DUNU SA6 (default mode)|crinacle|711 in-ear/DUNU SA6 (default mode
+DUNU SA6 Ultra (atmospheric immersion mode)|crinacle|711 in-ear/DUNU SA6 Ultra (atmospheric immersion mode
+DUNU SA6 Ultra (default mode)|crinacle|711 in-ear/DUNU SA6 Ultra (default mode
+DUNU Talos (BA off)|crinacle|711 in-ear/DUNU Talos (BA off
+DUNU Talos (BA on)|crinacle|711 in-ear/DUNU Talos (BA on
+DUNU Titan 1|crinacle|711 in-ear/DUNU Titan 1
+DUNU Titan 3|crinacle|711 in-ear/DUNU Titan 3
+DUNU Titan S|crinacle|711 in-ear/DUNU Titan S
+DUNU Vulkan|crinacle|711 in-ear/DUNU Vulkan
+DUNU Zen Pro|crinacle|711 in-ear/DUNU Zen Pro
+DUNU Zen|crinacle|711 in-ear/DUNU Zen
+DUNU Zen|crinacle|Bruel & Kjaer 4620 in-ear/DUNU Zen
+Dynamic Motion DM200H|crinacle|711 in-ear/Dynamic Motion DM200H
+Dyson Zone|crinacle|GRAS 43AG-7 over-ear/Dyson Zone
+Dyson Zone|oratory1990|over-ear/Dyson Zone
+E-Mu Teak|crinacle|GRAS 43AG-7 over-ear/E-Mu Teak
+E-Mu Teak|oratory1990|over-ear/E-Mu Teak
+E-Mu Walnut|crinacle|GRAS 43AG-7 over-ear/E-Mu Walnut
+EarFun Free Pro (Oluv Edition)|crinacle|711 in-ear/EarFun Free Pro (Oluv Edition
+EarFun Free Pro (Oluv Edition)|oratory1990|in-ear/EarFun Free Pro (Oluv Edition
+EarFun Free|crinacle|711 in-ear/EarFun Free
+EarFun Wave|oratory1990|over-ear/EarFun Wave
+EarSonics Blade|crinacle|711 in-ear/EarSonics Blade
+EarSonics EM10|crinacle|711 in-ear/EarSonics EM10
+EarSonics EM32|crinacle|711 in-ear/EarSonics EM32
+EarSonics EM4|crinacle|711 in-ear/EarSonics EM4
+EarSonics EM6|crinacle|711 in-ear/EarSonics EM6
+EarSonics ES2|crinacle|711 in-ear/EarSonics ES2
+EarSonics ES3|crinacle|711 in-ear/EarSonics ES3
+EarSonics ES5|crinacle|711 in-ear/EarSonics ES5
+EarSonics Grace|crinacle|711 in-ear/EarSonics Grace
+EarSonics Purple (standard)|crinacle|711 in-ear/EarSonics Purple (standard
+EarSonics S-EM9|crinacle|711 in-ear/EarSonics S-EM9
+EarSonics Stark|crinacle|711 in-ear/EarSonics Stark
+EarSonics Velvet (standard)|crinacle|711 in-ear/EarSonics Velvet (standard
+EarSonics Velvet (tight)|crinacle|711 in-ear/EarSonics Velvet (tight
+EarSonics Velvet (warm)|crinacle|711 in-ear/EarSonics Velvet (warm
+Eartech Dual|crinacle|711 in-ear/Eartech Dual
+Eartech Quad|crinacle|711 in-ear/Eartech Quad
+Eartech Triple|crinacle|711 in-ear/Eartech Triple
+EarWerkz Legend Omega|crinacle|711 in-ear/EarWerkz Legend Omega
+Edifier TWS1|crinacle|711 in-ear/Edifier TWS1
+Edifier TWS5|crinacle|711 in-ear/Edifier TWS5
+Edifier TWS6|crinacle|711 in-ear/Edifier TWS6
+Effect Audio Axiom|crinacle|711 in-ear/Effect Audio Axiom
+Effect Audio King Arthur|crinacle|711 in-ear/Effect Audio King Arthur
+Effect Audio Symphony|crinacle|711 in-ear/Effect Audio Symphony
+EKSA E900 Pro|crinacle|GRAS 43AG-7 over-ear/EKSA E900 Pro
+Elysian Annihilator (2021)|crinacle|711 in-ear/Elysian Annihilator (2021
+Elysian Annihilator (pre-2021)|crinacle|711 in-ear/Elysian Annihilator (pre-2021
+Elysian Artemis V2|crinacle|711 in-ear/Elysian Artemis V2
+Elysian Artemis|crinacle|711 in-ear/Elysian Artemis
+Elysian Cora V2|crinacle|711 in-ear/Elysian Cora V2
+Elysian Diva (half bass)|crinacle|711 in-ear/Elysian Diva (half bass
+Elysian Diva (max bass)|crinacle|711 in-ear/Elysian Diva (max bass
+Elysian Diva (min bass)|crinacle|711 in-ear/Elysian Diva (min bass
+Elysian Eros|crinacle|711 in-ear/Elysian Eros
+Elysian Hades V2 (music)|crinacle|711 in-ear/Elysian Hades V2 (music
+Elysian Hades V2 (stage)|crinacle|711 in-ear/Elysian Hades V2 (stage
+Elysian Hades V2|crinacle|711 in-ear/Elysian Hades V2
+Elysian Hades|crinacle|711 in-ear/Elysian Hades
+Elysian Minerva|crinacle|711 in-ear/Elysian Minerva
+Elysian Poseidon|crinacle|711 in-ear/Elysian Poseidon
+Elysian Terminator V2|crinacle|711 in-ear/Elysian Terminator V2
+Elysian Terminator|crinacle|711 in-ear/Elysian Terminator
+Elysian X|crinacle|711 in-ear/Elysian X
+Emotiva Airmotiv GR1|oratory1990|over-ear/Emotiva Airmotiv GR1
+Empire Ears Bravado Mk2|crinacle|711 in-ear/Empire Ears Bravado Mk2
+Empire Ears Bravado|crinacle|711 in-ear/Empire Ears Bravado
+Empire Ears ESR Mk2|crinacle|711 in-ear/Empire Ears ESR Mk2
+Empire Ears ESR|crinacle|711 in-ear/Empire Ears ESR
+Empire Ears EVR Mk2|crinacle|711 in-ear/Empire Ears EVR Mk2
+Empire Ears EVR|crinacle|711 in-ear/Empire Ears EVR
+Empire Ears Hero|crinacle|711 in-ear/Empire Ears Hero
+Empire Ears Legend EVO|crinacle|711 in-ear/Empire Ears Legend EVO
+Empire Ears Legend X SE|crinacle|711 in-ear/Empire Ears Legend X SE
+Empire Ears Legend X|crinacle|711 in-ear/Empire Ears Legend X
+Empire Ears Nemesis|crinacle|711 in-ear/Empire Ears Nemesis
+Empire Ears Odin|crinacle|711 in-ear/Empire Ears Odin
+Empire Ears Phantom X|crinacle|711 in-ear/Empire Ears Phantom X
+Empire Ears Phantom|crinacle|711 in-ear/Empire Ears Phantom
+Empire Ears Valkyrie MKII|crinacle|711 in-ear/Empire Ears Valkyrie MKII
+Empire Ears Valkyrie|crinacle|711 in-ear/Empire Ears Valkyrie
+Empire Ears Vantage|crinacle|711 in-ear/Empire Ears Vantage
+Empire Ears Wraith|crinacle|711 in-ear/Empire Ears Wraith
+Empire Ears Zeus-XIV|crinacle|711 in-ear/Empire Ears Zeus-XIV
+Empire Ears Zeus-XR (R mode)|crinacle|711 in-ear/Empire Ears Zeus-XR (R mode
+Empire Ears Zeus-XR (XIV mode)|crinacle|711 in-ear/Empire Ears Zeus-XR (XIV mode
+Empire Ears Zeus|crinacle|711 in-ear/Empire Ears Zeus
+ES Lab ES-1a|crinacle|GRAS 43AG-7 over-ear/ES Lab ES-1a
+ETA Mini Closed|oratory1990|over-ear/ETA Mini Closed
+ETA Mini Semi-Closed (with ring dampeners installed)|oratory1990|over-ear/ETA Mini Semi-Closed (with ring dampeners installed
+ETA Mini Semi-Closed|oratory1990|over-ear/ETA Mini Semi-Closed
+Eternal Melody EM6W|crinacle|711 in-ear/Eternal Melody EM6W
+Etymotic ER2SE|crinacle|711 in-ear/Etymotic ER2SE
+Etymotic ER2SE|oratory1990|in-ear/Etymotic ER2SE
+Etymotic ER2XR|crinacle|711 in-ear/Etymotic ER2XR
+Etymotic ER2XR|oratory1990|in-ear/Etymotic ER2XR
+Etymotic ER3SE 75 ohm|crinacle|711 in-ear/Etymotic ER3SE 75 ohm
+Etymotic ER3SE|crinacle|711 in-ear/Etymotic ER3SE
+Etymotic ER3SE|oratory1990|in-ear/Etymotic ER3SE
+Etymotic ER3XR|crinacle|711 in-ear/Etymotic ER3XR
+Etymotic ER3XR|oratory1990|in-ear/Etymotic ER3XR
+Etymotic ER4B|crinacle|711 in-ear/Etymotic ER4B
+Etymotic ER4P|crinacle|711 in-ear/Etymotic ER4P
+Etymotic ER4S (CIEM)|crinacle|711 in-ear/Etymotic ER4S (CIEM
+Etymotic ER4SR|crinacle|711 in-ear/Etymotic ER4SR
+Etymotic ER4SR|oratory1990|in-ear/Etymotic ER4SR
+Etymotic ER4S|crinacle|711 in-ear/Etymotic ER4S
+Etymotic ER4XR|crinacle|711 in-ear/Etymotic ER4XR
+Etymotic ER4XR|oratory1990|in-ear/Etymotic ER4XR
+Etymotic ERX|crinacle|Bruel & Kjaer 4620 in-ear/Etymotic ERX
+Etymotic EVO|crinacle|711 in-ear/Etymotic EVO
+Etymotic EVO|oratory1990|in-ear/Etymotic EVO
+Etymotic hf5|oratory1990|in-ear/Etymotic hf5
+FAAEAL Hibiscus|crinacle|711 in-ear/FAAEAL Hibiscus
+Fairphone Fairbuds XL|oratory1990|over-ear/Fairphone Fairbuds XL
+Fatfreq 20.6 (bass switch on)|crinacle|711 in-ear/Fatfreq 20.6 (bass switch on
+Fatfreq 20.6|crinacle|711 in-ear/Fatfreq 20.6
+Fatfreq 20.8|crinacle|711 in-ear/Fatfreq 20.8
+Fatfreq Eden|crinacle|711 in-ear/Fatfreq Eden
+Fatfreq Hayabusa (bass)|crinacle|711 in-ear/Fatfreq Hayabusa (bass
+Fatfreq Hayabusa|crinacle|711 in-ear/Fatfreq Hayabusa
+Fatfreq Maestro Mini|crinacle|711 in-ear/Fatfreq Maestro Mini
+Fatfreq Maestro Mini|crinacle|Bruel & Kjaer 4620 in-ear/Fatfreq Maestro Mini
+Fatfreq Maestro SE|crinacle|711 in-ear/Fatfreq Maestro SE
+Fatfreq Maestro|crinacle|711 in-ear/Fatfreq Maestro
+Fatfreq Musician Plus V2|crinacle|711 in-ear/Fatfreq Musician Plus V2
+Fatfreq Musician Plus|crinacle|711 in-ear/Fatfreq Musician Plus
+Fatfreq Musician Pro SE|crinacle|711 in-ear/Fatfreq Musician Pro SE
+Fatfreq Musician Pro|crinacle|711 in-ear/Fatfreq Musician Pro
+Fatfreq Musician|crinacle|711 in-ear/Fatfreq Musician
+Fatfreq Reference Plus V2|crinacle|711 in-ear/Fatfreq Reference Plus V2
+Fatfreq Reference Plus|crinacle|711 in-ear/Fatfreq Reference Plus
+Fatfreq Reference Pro SE|crinacle|711 in-ear/Fatfreq Reference Pro SE
+Fatfreq Reference Pro|crinacle|711 in-ear/Fatfreq Reference Pro
+Fatfreq Reference|crinacle|711 in-ear/Fatfreq Reference
+Fatfreq Sakura (bass switch on)|crinacle|711 in-ear/Fatfreq Sakura (bass switch on
+Fatfreq Sakura|crinacle|711 in-ear/Fatfreq Sakura
+Fatfreq Scarlet Mini|crinacle|711 in-ear/Fatfreq Scarlet Mini
+Fatfreq Scarlet Mini|crinacle|Bruel & Kjaer 4620 in-ear/Fatfreq Scarlet Mini
+Fatfreq Tsuru|crinacle|711 in-ear/Fatfreq Tsuru
+FAudio Chorus|crinacle|711 in-ear/FAudio Chorus
+FAudio Dark Sky|crinacle|711 in-ear/FAudio Dark Sky
+FAudio Mezzo (off-off-off)|crinacle|711 in-ear/FAudio Mezzo (off-off-off
+FAudio Mezzo (off-off-on)|crinacle|711 in-ear/FAudio Mezzo (off-off-on
+FAudio Mezzo (off-on-off)|crinacle|711 in-ear/FAudio Mezzo (off-on-off
+FAudio Mezzo (off-on-on)|crinacle|711 in-ear/FAudio Mezzo (off-on-on
+FAudio Mezzo (on-off-off)|crinacle|711 in-ear/FAudio Mezzo (on-off-off
+FAudio Mezzo (on-on-off)|crinacle|711 in-ear/FAudio Mezzo (on-on-off
+FAudio Mezzo (on-on-on)|crinacle|711 in-ear/FAudio Mezzo (on-on-on
+FAudio Minor|crinacle|711 in-ear/FAudio Minor
+Fearless Audio ACME 8|crinacle|711 in-ear/Fearless Audio ACME 8
+Fearless Audio Barcelona|crinacle|711 in-ear/Fearless Audio Barcelona
+Fearless Audio Crystal Ball|crinacle|711 in-ear/Fearless Audio Crystal Ball
+Fearless Audio Dawn|crinacle|711 in-ear/Fearless Audio Dawn
+Fearless Audio Dawn|crinacle|Bruel & Kjaer 4620 in-ear/Fearless Audio Dawn
+Fearless Audio HyperS 12|crinacle|711 in-ear/Fearless Audio HyperS 12
+Fearless Audio La Hire|crinacle|711 in-ear/Fearless Audio La Hire
+Fearless Audio Lancelot|crinacle|711 in-ear/Fearless Audio Lancelot
+Fearless Audio Provence|crinacle|711 in-ear/Fearless Audio Provence
+Fearless Audio Roland|crinacle|711 in-ear/Fearless Audio Roland
+Fearless Audio S10 Genie|crinacle|711 in-ear/Fearless Audio S10 Genie
+Fearless Audio S4|crinacle|711 in-ear/Fearless Audio S4
+Fearless Audio S5H|crinacle|711 in-ear/Fearless Audio S5H
+Fearless Audio S5T|crinacle|711 in-ear/Fearless Audio S5T
+Fearless Audio S6Pro|crinacle|711 in-ear/Fearless Audio S6Pro
+Fearless Audio S6Rui|crinacle|711 in-ear/Fearless Audio S6Rui
+Fearless Audio S8F|crinacle|711 in-ear/Fearless Audio S8F
+Fearless Audio S8Pro|crinacle|711 in-ear/Fearless Audio S8Pro
+Fearless Audio S8Z|crinacle|711 in-ear/Fearless Audio S8Z
+Fearless Audio Shangri-la|crinacle|711 in-ear/Fearless Audio Shangri-la
+Fearless Audio Start|crinacle|711 in-ear/Fearless Audio Start
+Fearless Audio Tequila|crinacle|711 in-ear/Fearless Audio Tequila
+Fender FXA9|crinacle|711 in-ear/Fender FXA9
+Fender Ten 5|crinacle|711 in-ear/Fender Ten 5
+Fender Thirteen 6|crinacle|711 in-ear/Fender Thirteen 6
+Fengru HE-200|crinacle|711 in-ear/Fengru HE-200
+Fidue A71|crinacle|711 in-ear/Fidue A71
+Fidue A91 Sirius (CIEM)|crinacle|711 in-ear/Fidue A91 Sirius (CIEM
+Fidue A91 Sirius|crinacle|711 in-ear/Fidue A91 Sirius
+FiiO EH3|crinacle|EARS + 711 over-ear/FiiO EH3
+FiiO EH3|crinacle|GRAS 43AG-7 over-ear/FiiO EH3
+FiiO F3|crinacle|711 in-ear/FiiO F3
+FiiO F3|oratory1990|in-ear/FiiO F3
+FiiO F5|crinacle|711 in-ear/FiiO F5
+FiiO F9 Pro|crinacle|711 in-ear/FiiO F9 Pro
+FiiO F9|crinacle|711 in-ear/FiiO F9
+FiiO FA1|crinacle|711 in-ear/FiiO FA1
+FiiO FA7S|crinacle|711 in-ear/FiiO FA7S
+FiiO FA7|crinacle|711 in-ear/FiiO FA7
+FiiO FA7|oratory1990|in-ear/FiiO FA7
+FiiO FA9|crinacle|711 in-ear/FiiO FA9
+FiiO FA9|oratory1990|in-ear/FiiO FA9
+FiiO FD1|crinacle|711 in-ear/FiiO FD1
+FiiO FD5|crinacle|711 in-ear/FiiO FD5
+FiiO FD7|crinacle|711 in-ear/FiiO FD7
+FiiO FH1s|crinacle|711 in-ear/FiiO FH1s
+FiiO FH1|crinacle|711 in-ear/FiiO FH1
+FiiO FH3|crinacle|711 in-ear/FiiO FH3
+FiiO FH3|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH3
+FiiO FH5s (off-off-on)|crinacle|711 in-ear/FiiO FH5s (off-off-on
+FiiO FH5s (off-off-on)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH5s (off-off-on
+FiiO FH5s (off-on-off)|crinacle|711 in-ear/FiiO FH5s (off-on-off
+FiiO FH5s (off-on-off)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH5s (off-on-off
+FiiO FH5s (on-off-off)|crinacle|711 in-ear/FiiO FH5s (on-off-off
+FiiO FH5s (on-off-off)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH5s (on-off-off
+FiiO FH5s (on-on-on)|crinacle|711 in-ear/FiiO FH5s (on-on-on
+FiiO FH5s|crinacle|711 in-ear/FiiO FH5s
+FiiO FH5s|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH5s
+FiiO FH5|crinacle|711 in-ear/FiiO FH5
+FiiO FH5|oratory1990|in-ear/FiiO FH5
+FiiO FH7S|oratory1990|in-ear/FiiO FH7S
+FiiO FH7|crinacle|711 in-ear/FiiO FH7
+FiiO FH9 (black filter)|crinacle|711 in-ear/FiiO FH9 (black filter
+FiiO FH9 (black filter)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH9 (black filter
+FiiO FH9 (green filter)|crinacle|711 in-ear/FiiO FH9 (green filter
+FiiO FH9 (green filter)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH9 (green filter
+FiiO FH9 (red filter)|crinacle|711 in-ear/FiiO FH9 (red filter
+FiiO FH9 (red filter)|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FH9 (red filter
+FiiO FHE Eclipse|crinacle|711 in-ear/FiiO FHE Eclipse
+FiiO FHE Eclipse|crinacle|Bruel & Kjaer 4620 in-ear/FiiO FHE Eclipse
+FiiO FT1 Pro|oratory1990|over-ear/FiiO FT1 Pro
+FiiO FT1|oratory1990|over-ear/FiiO FT1
+FiiO FT3 (pleather earpads)|oratory1990|over-ear/FiiO FT3 (pleather earpads
+FiiO FT3 (suede earpads)|oratory1990|over-ear/FiiO FT3 (suede earpads
+FiiO FT5 (pleather earpads)|oratory1990|over-ear/FiiO FT5 (pleather earpads
+FiiO FT5 (suede earpads)|oratory1990|over-ear/FiiO FT5 (suede earpads
+Final Audio A3000|crinacle|711 in-ear/Final Audio A3000
+Final Audio A4000|crinacle|711 in-ear/Final Audio A4000
+Final Audio A8000|crinacle|711 in-ear/Final Audio A8000
+Final Audio A8000|oratory1990|in-ear/Final Audio A8000
+Final Audio Adagio III|oratory1990|in-ear/Final Audio Adagio III
+Final Audio B1|crinacle|711 in-ear/Final Audio B1
+Final Audio B2|crinacle|711 in-ear/Final Audio B2
+Final Audio B3|crinacle|711 in-ear/Final Audio B3
+Final Audio D8000 Pro Edition|crinacle|GRAS 43AG-7 over-ear/Final Audio D8000 Pro Edition
+Final Audio D8000 Pro Edition|oratory1990|over-ear/Final Audio D8000 Pro Edition
+Final Audio D8000|crinacle|EARS + 711 over-ear/Final Audio D8000
+Final Audio D8000|crinacle|GRAS 43AG-7 over-ear/Final Audio D8000
+Final Audio E1000|crinacle|711 in-ear/Final Audio E1000
+Final Audio E1000|oratory1990|in-ear/Final Audio E1000
+Final Audio E2000|crinacle|711 in-ear/Final Audio E2000
+Final Audio E3000|crinacle|711 in-ear/Final Audio E3000
+Final Audio E3000|oratory1990|in-ear/Final Audio E3000
+Final Audio E4000|crinacle|711 in-ear/Final Audio E4000
+Final Audio E4000|oratory1990|in-ear/Final Audio E4000
+Final Audio E5000|crinacle|711 in-ear/Final Audio E5000
+Final Audio E5000|oratory1990|in-ear/Final Audio E5000
+Final Audio E500|oratory1990|in-ear/Final Audio E500
+Final Audio F3100|oratory1990|in-ear/Final Audio F3100
+Final Audio F4100|crinacle|711 in-ear/Final Audio F4100
+Final Audio F7200|crinacle|711 in-ear/Final Audio F7200
+Final Audio FI-DO6SS ANT20|crinacle|711 in-ear/Final Audio FI-DO6SS ANT20
+Final Audio Heaven 4|crinacle|711 in-ear/Final Audio Heaven 4
+Final Audio Heaven 7|crinacle|711 in-ear/Final Audio Heaven 7
+Final Audio Heaven 8|crinacle|711 in-ear/Final Audio Heaven 8
+Final Audio Heaven III|crinacle|711 in-ear/Final Audio Heaven III
+Final Audio Heaven IV|oratory1990|in-ear/Final Audio Heaven IV
+Final Audio Heaven S|crinacle|711 in-ear/Final Audio Heaven S
+Final Audio Heaven V|oratory1990|in-ear/Final Audio Heaven V
+Final Audio Lab 1 Fit 1|crinacle|711 in-ear/Final Audio Lab 1 Fit 1
+Final Audio Lab 1 Fit 2|crinacle|711 in-ear/Final Audio Lab 1 Fit 2
+Final Audio Lab 1|crinacle|711 in-ear/Final Audio Lab 1
+Final Audio Make 2|crinacle|711 in-ear/Final Audio Make 2
+Final Audio Sonorous IV (A-type earpads)|oratory1990|over-ear/Final Audio Sonorous IV (A-type earpads
+Final Audio Sonorous VIII|crinacle|GRAS 43AG-7 over-ear/Final Audio Sonorous VIII
+Final Audio Sonorous X|crinacle|GRAS 43AG-7 over-ear/Final Audio Sonorous X
+Final Audio UX3000 (Bluetooth, ANC on)|oratory1990|over-ear/Final Audio UX3000 (Bluetooth, ANC on
+fineEars TSH-HR1000K|crinacle|711 in-ear/fineEars TSH-HR1000K
+Fir Audio Krypton 5|crinacle|711 in-ear/Fir Audio Krypton 5
+Fir Audio M2|crinacle|711 in-ear/Fir Audio M2
+Fir Audio M3|crinacle|711 in-ear/Fir Audio M3
+Fir Audio M4|crinacle|711 in-ear/Fir Audio M4
+Fir Audio M5 (CIEM)|crinacle|711 in-ear/Fir Audio M5 (CIEM
+Fir Audio M5 S2|crinacle|711 in-ear/Fir Audio M5 S2
+Fir Audio M5|crinacle|711 in-ear/Fir Audio M5
+Fir Audio Neon 4|crinacle|711 in-ear/Fir Audio Neon 4
+Fir Audio VxV|crinacle|711 in-ear/Fir Audio VxV
+Fir Audio Xenon 6 (CIEM)|crinacle|711 in-ear/Fir Audio Xenon 6 (CIEM
+Fir Audio Xenon 6|crinacle|711 in-ear/Fir Audio Xenon 6
+Fischer Audio Oldskool RPM 33 1-3 (Zeppelin & Co Limited Edition)|crinacle|GRAS 43AG-7 over-ear/Fischer Audio Oldskool RPM 33 1-3 (Zeppelin & Co Limited Edition
+Fischer Audio Omega Spark|crinacle|711 in-ear/Fischer Audio Omega Spark
+FitEar Air 2|crinacle|711 in-ear/FitEar Air 2
+FitEar Aya|crinacle|711 in-ear/FitEar Aya
+FitEar EST|crinacle|711 in-ear/FitEar EST
+FitEar F111|crinacle|711 in-ear/FitEar F111
+FitEar Fitear|crinacle|711 in-ear/FitEar Fitear
+FitEar MH334SR (CIEM)|crinacle|711 in-ear/FitEar MH334SR (CIEM
+FitEar MH334|crinacle|711 in-ear/FitEar MH334
+FitEar MH335DW|crinacle|711 in-ear/FitEar MH335DW
+FitEar Monet 17|crinacle|711 in-ear/FitEar Monet 17
+FitEar Parterre|crinacle|711 in-ear/FitEar Parterre
+FitEar Private 222|crinacle|711 in-ear/FitEar Private 222
+FitEar Private 223|crinacle|711 in-ear/FitEar Private 223
+FitEar Private 333|crinacle|711 in-ear/FitEar Private 333
+FitEar Private C435|crinacle|711 in-ear/FitEar Private C435
+FitEar TG334|crinacle|711 in-ear/FitEar TG334
+FitEar Titan|crinacle|711 in-ear/FitEar Titan
+fix Bespoke Edition (Leneo)|crinacle|711 in-ear/fix Bespoke Edition (Leneo
+fix Event Horizon|crinacle|711 in-ear/fix Event Horizon
+Flicker Ear Norma|crinacle|711 in-ear/Flicker Ear Norma
+FlipEars Aurora|crinacle|711 in-ear/FlipEars Aurora
+Focal Azurys|oratory1990|over-ear/Focal Azurys
+Focal Bathys|oratory1990|over-ear/Focal Bathys
+Focal Celestee|crinacle|GRAS 43AG-7 over-ear/Focal Celestee
+Focal Celestee|oratory1990|over-ear/Focal Celestee
+Focal Clear (Focal Clear Mg earpads)|crinacle|GRAS 43AG-7 over-ear/Focal Clear (Focal Clear Mg earpads
+Focal Clear Mg|crinacle|GRAS 43AG-7 over-ear/Focal Clear Mg
+Focal Clear Mg|oratory1990|over-ear/Focal Clear Mg
+Focal Clear|crinacle|EARS + 711 over-ear/Focal Clear
+Focal Clear|crinacle|GRAS 43AG-7 over-ear/Focal Clear
+Focal Clear|oratory1990|over-ear/Focal Clear
+Focal Elear (Elex earpads)|crinacle|GRAS 43AG-7 over-ear/Focal Elear (Elex earpads
+Focal Elear (Utopia earpads)|crinacle|GRAS 43AG-7 over-ear/Focal Elear (Utopia earpads
+Focal Elear|crinacle|EARS + 711 over-ear/Focal Elear
+Focal Elear|crinacle|GRAS 43AG-7 over-ear/Focal Elear
+Focal Elear|oratory1990|over-ear/Focal Elear
+Focal Elegia|crinacle|EARS + 711 over-ear/Focal Elegia
+Focal Elegia|oratory1990|over-ear/Focal Elegia
+Focal Elex|oratory1990|over-ear/Focal Elex
+Focal Hadenys|oratory1990|over-ear/Focal Hadenys
+Focal Listen Professional|crinacle|GRAS 43AG-7 over-ear/Focal Listen Professional
+Focal Radiance|crinacle|GRAS 43AG-7 over-ear/Focal Radiance
+Focal Radiance|oratory1990|over-ear/Focal Radiance
+Focal Sphear|crinacle|711 in-ear/Focal Sphear
+Focal Spirit Classic|oratory1990|over-ear/Focal Spirit Classic
+Focal Stellia|crinacle|EARS + 711 over-ear/Focal Stellia
+Focal Stellia|crinacle|GRAS 43AG-7 over-ear/Focal Stellia
+Focal Stellia|oratory1990|over-ear/Focal Stellia
+Focal Utopia (Dekoni fenestrated Sheepskin Earpads)|oratory1990|over-ear/Focal Utopia (Dekoni fenestrated Sheepskin Earpads
+Focal Utopia (Dekoni sheepskin Earpads)|oratory1990|over-ear/Focal Utopia (Dekoni sheepskin Earpads
+Focal Utopia 2022|oratory1990|over-ear/Focal Utopia 2022
+Focal Utopia|crinacle|EARS + 711 over-ear/Focal Utopia
+Focal Utopia|crinacle|GRAS 43AG-7 over-ear/Focal Utopia
+Focal Utopia|oratory1990|over-ear/Focal Utopia
+Focusrite HP60 (Scarlett Studio)|oratory1990|over-ear/Focusrite HP60 (Scarlett Studio
+Fostex T-X0|oratory1990|over-ear/Fostex T-X0
+Fostex T40RP Mk3|oratory1990|over-ear/Fostex T40RP Mk3
+Fostex T50RP Mk3|crinacle|GRAS 43AG-7 over-ear/Fostex T50RP Mk3
+Fostex TH-X00 (ebony)|oratory1990|over-ear/Fostex TH-X00 (ebony
+Fostex TH-X00 (mahogany)|oratory1990|over-ear/Fostex TH-X00 (mahogany
+Fostex TH-X00 (purpleheart)|oratory1990|over-ear/Fostex TH-X00 (purpleheart
+Fostex TH500 (worn earpads)|crinacle|GRAS 43AG-7 over-ear/Fostex TH500 (worn earpads
+Fostex TH500RP|oratory1990|over-ear/Fostex TH500RP
+Fostex TH610 (Dekoni fenestrated Sheepskin Earpads)|oratory1990|over-ear/Fostex TH610 (Dekoni fenestrated Sheepskin Earpads
+Fostex TH610|crinacle|GRAS 43AG-7 over-ear/Fostex TH610
+Fostex TH7|crinacle|GRAS 43AG-7 over-ear/Fostex TH7
+Fostex TH900mk2 (anniversary tuning)|oratory1990|over-ear/Fostex TH900mk2 (anniversary tuning
+Fostex TH900mk2|oratory1990|over-ear/Fostex TH900mk2
+Fostex TH900|crinacle|GRAS 43AG-7 over-ear/Fostex TH900
+Fostex TH909|crinacle|GRAS 43AG-7 over-ear/Fostex TH909
+Fostex TH909|oratory1990|over-ear/Fostex TH909
+Fostex TM2|crinacle|711 in-ear/Fostex TM2
+Fostex TR-80|crinacle|GRAS 43AG-7 over-ear/Fostex TR-80
+Future Sonics G10|crinacle|711 in-ear/Future Sonics G10
+Future Sonics MG5HX|crinacle|711 in-ear/Future Sonics MG5HX
+Geek Wold GK10|crinacle|711 in-ear/Geek Wold GK10
+Geek Wold GK10|crinacle|Bruel & Kjaer 4620 in-ear/Geek Wold GK10
+Geek Wold GK3|crinacle|711 in-ear/Geek Wold GK3
+Gold Planar GL12 (filter)|crinacle|711 in-ear/Gold Planar GL12 (filter
+Gold Planar GL12 (no filter)|crinacle|711 in-ear/Gold Planar GL12 (no filter
+Gold Planar GL2000 (double-sided, leather earpads)|crinacle|GRAS 43AG-7 over-ear/Gold Planar GL2000 (double-sided, leather earpads
+Gold Planar GL2000 (double-sided, perforated hybrid earpads)|crinacle|GRAS 43AG-7 over-ear/Gold Planar GL2000 (double-sided, perforated hybrid earpads
+Gold Planar GL2000 (single-sided, leather earpads)|crinacle|GRAS 43AG-7 over-ear/Gold Planar GL2000 (single-sided, leather earpads
+Gold Planar GL2000 (single-sided, perforated hybrid earpads)|crinacle|GRAS 43AG-7 over-ear/Gold Planar GL2000 (single-sided, perforated hybrid earpads
+Gold Planar GL2000|oratory1990|over-ear/Gold Planar GL2000
+Gold Planar GL20|crinacle|711 in-ear/Gold Planar GL20
+Gold Planar GL850|crinacle|GRAS 43AG-7 over-ear/Gold Planar GL850
+Grado GR8|crinacle|711 in-ear/Grado GR8
+Grado GT220|oratory1990|in-ear/Grado GT220
+Grado GW100|crinacle|GRAS 43AG-7 over-ear/Grado GW100
+Grado GW100|oratory1990|over-ear/Grado GW100
+Grado Hemp|oratory1990|over-ear/Grado Hemp
+Grado iGE|crinacle|711 in-ear/Grado iGE
+Grado PS500e|crinacle|GRAS 43AG-7 over-ear/Grado PS500e
+Grado SR125e|crinacle|GRAS 43AG-7 over-ear/Grado SR125e
+Grado SR325e|crinacle|GRAS 43AG-7 over-ear/Grado SR325e
+Grado SR325x|oratory1990|over-ear/Grado SR325x
+Grado SR60e|crinacle|GRAS 43AG-7 over-ear/Grado SR60e
+Grado SR60e|oratory1990|over-ear/Grado SR60e
+Grado SR60x|oratory1990|over-ear/Grado SR60x
+Grado SR80e|crinacle|GRAS 43AG-7 over-ear/Grado SR80e
+Grado The Hemp Headphone|crinacle|GRAS 43AG-7 over-ear/Grado The Hemp Headphone
+Grell Audio TWS 1|crinacle|711 in-ear/Grell Audio TWS 1
+GuideRay GR-I|crinacle|Bruel & Kjaer 4620 in-ear/GuideRay GR-I
+Harman Kardon FLY ANC|crinacle|GRAS 43AG-7 over-ear/Harman Kardon FLY ANC
+HarmonicDyne G200 (lambskin earpads)|crinacle|GRAS 43AG-7 over-ear/HarmonicDyne G200 (lambskin earpads
+HarmonicDyne G200 (velour earpads)|crinacle|GRAS 43AG-7 over-ear/HarmonicDyne G200 (velour earpads
+HarmonicDyne G200 (velour earpads)|oratory1990|over-ear/HarmonicDyne G200 (velour earpads
+HarmonicDyne Helios|crinacle|EARS + 711 over-ear/HarmonicDyne Helios
+HarmonicDyne Helios|crinacle|GRAS 43AG-7 over-ear/HarmonicDyne Helios
+HarmonicDyne P.D.1|crinacle|711 in-ear/HarmonicDyne P.D.1
+HarmonicDyne P.D.1|crinacle|Bruel & Kjaer 4620 in-ear/HarmonicDyne P.D.1
+HarmonicDyne Poseidon|crinacle|GRAS 43AG-7 over-ear/HarmonicDyne Poseidon
+HarmonicDyne Zeus|crinacle|GRAS 43AG-7 over-ear/HarmonicDyne Zeus
+HarmonicDyne Zeus|oratory1990|over-ear/HarmonicDyne Zeus
+HEDD Heddphone 2|oratory1990|over-ear/HEDD Heddphone 2
+HEDD HEDDphone|crinacle|EARS + 711 over-ear/HEDD HEDDphone
+HEDD HEDDphone|crinacle|GRAS 43AG-7 over-ear/HEDD HEDDphone
+HEDD HEDDphone|oratory1990|over-ear/HEDD HEDDphone
+Heir Audio Tzar 350|crinacle|711 in-ear/Heir Audio Tzar 350
+HiBy Crystal 6|crinacle|711 in-ear/HiBy Crystal 6
+HiBy WH3|crinacle|711 in-ear/HiBy WH3
+Hidition NT6 Pro|crinacle|711 in-ear/Hidition NT6 Pro
+Hidition NT6 Uni|crinacle|711 in-ear/Hidition NT6 Uni
+Hidition NT6|crinacle|711 in-ear/Hidition NT6
+Hidition NT8|crinacle|711 in-ear/Hidition NT8
+Hidition Viento (bass)|crinacle|711 in-ear/Hidition Viento (bass
+Hidition Viento (bass)|oratory1990|in-ear/Hidition Viento (bass
+Hidition Viento (bass, mids)|crinacle|711 in-ear/Hidition Viento (bass, mids
+Hidition Viento (mids)|crinacle|711 in-ear/Hidition Viento (mids
+Hidition Viento-A (CIEM)|crinacle|711 in-ear/Hidition Viento-A (CIEM
+Hidition Viento-B (CIEM)|crinacle|711 in-ear/Hidition Viento-B (CIEM
+Hidition Viento-D (CIEM)|crinacle|711 in-ear/Hidition Viento-D (CIEM
+Hidition Viento|crinacle|711 in-ear/Hidition Viento
+Hidition Violet|crinacle|711 in-ear/Hidition Violet
+Hidition Waltz|crinacle|711 in-ear/Hidition Waltz
+Hidizs Mermaid MS4|crinacle|711 in-ear/Hidizs Mermaid MS4
+HiFi Boy OS V3|crinacle|711 in-ear/HiFi Boy OS V3
+HIFIMAN Ananda Nano|oratory1990|over-ear/HIFIMAN Ananda Nano
+HIFIMAN Ananda Stealth|oratory1990|over-ear/HIFIMAN Ananda Stealth
+HIFIMAN Ananda|crinacle|EARS + 711 over-ear/HIFIMAN Ananda
+HIFIMAN Ananda|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Ananda
+HIFIMAN Ananda|oratory1990|over-ear/HIFIMAN Ananda
+HIFIMAN Arya Organic|oratory1990|over-ear/HIFIMAN Arya Organic
+HIFIMAN Arya Stealth Magnet Version|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Arya Stealth Magnet Version
+HIFIMAN Arya Stealth Magnet Version|oratory1990|over-ear/HIFIMAN Arya Stealth Magnet Version
+HIFIMAN Arya|crinacle|EARS + 711 over-ear/HIFIMAN Arya
+HIFIMAN Arya|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Arya
+HIFIMAN Arya|oratory1990|over-ear/HIFIMAN Arya
+HIFIMAN Audivina|oratory1990|over-ear/HIFIMAN Audivina
+HIFIMAN Deva (wired)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Deva (wired
+HIFIMAN Deva (wired)|oratory1990|over-ear/HIFIMAN Deva (wired
+HIFIMAN Deva (wireless)|oratory1990|over-ear/HIFIMAN Deva (wireless
+HIFIMAN Deva Pro|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Deva Pro
+HIFIMAN Deva Pro|oratory1990|over-ear/HIFIMAN Deva Pro
+HIFIMAN Edition S (closed back)|oratory1990|over-ear/HIFIMAN Edition S (closed back
+HIFIMAN Edition S (open back)|oratory1990|over-ear/HIFIMAN Edition S (open back
+HIFIMAN Edition X V2|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Edition X V2
+HIFIMAN Edition X V2|oratory1990|over-ear/HIFIMAN Edition X V2
+HIFIMAN Edition XS|oratory1990|over-ear/HIFIMAN Edition XS
+HIFIMAN Edition XX|oratory1990|over-ear/HIFIMAN Edition XX
+HIFIMAN Edition X|oratory1990|over-ear/HIFIMAN Edition X
+HIFIMAN HE-500 (FocusPad-A)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE-500 (FocusPad-A
+HIFIMAN HE-5|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE-5
+HIFIMAN HE-R9|oratory1990|over-ear/HIFIMAN HE-R9
+HIFIMAN HE-X4|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE-X4
+HIFIMAN HE-X4|oratory1990|over-ear/HIFIMAN HE-X4
+HIFIMAN HE1000 Stealth|oratory1990|over-ear/HIFIMAN HE1000 Stealth
+HIFIMAN HE1000 V1|crinacle|EARS + 711 over-ear/HIFIMAN HE1000 V1
+HIFIMAN HE1000 V1|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE1000 V1
+HIFIMAN HE1000 V2|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE1000 V2
+HIFIMAN HE1000 V2|oratory1990|over-ear/HIFIMAN HE1000 V2
+HIFIMAN HE1000se|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE1000se
+HIFIMAN HE1000se|oratory1990|over-ear/HIFIMAN HE1000se
+HIFIMAN HE1000|crinacle|EARS + 711 over-ear/HIFIMAN HE1000
+HIFIMAN HE350|oratory1990|over-ear/HIFIMAN HE350
+HIFIMAN HE35X|oratory1990|over-ear/HIFIMAN HE35X
+HIFIMAN HE400i (2016)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE400i (2016
+HIFIMAN HE400i (2016)|oratory1990|over-ear/HIFIMAN HE400i (2016
+HIFIMAN HE400i (2020)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE400i (2020
+HIFIMAN HE400i (2020)|oratory1990|over-ear/HIFIMAN HE400i (2020
+HIFIMAN HE400se|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE400se
+HIFIMAN HE400se|oratory1990|over-ear/HIFIMAN HE400se
+HIFIMAN HE4XX|oratory1990|over-ear/HIFIMAN HE4XX
+HIFIMAN HE560 (V1)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE560 (V1
+HIFIMAN HE560|oratory1990|over-ear/HIFIMAN HE560
+HIFIMAN HE5se|crinacle|EARS + 711 over-ear/HIFIMAN HE5se
+HIFIMAN HE5se|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE5se
+HIFIMAN HE5XX|oratory1990|over-ear/HIFIMAN HE5XX
+HIFIMAN HE6 (6-screw, velour earpads)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE6 (6-screw, velour earpads
+HIFIMAN HE6se V2|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE6se V2
+HIFIMAN HE6se V2|oratory1990|over-ear/HIFIMAN HE6se V2
+HIFIMAN HE6se|crinacle|GRAS 43AG-7 over-ear/HIFIMAN HE6se
+HIFIMAN HE6se|oratory1990|over-ear/HIFIMAN HE6se
+HIFIMAN HE6|oratory1990|over-ear/HIFIMAN HE6
+HIFIMAN Jade II|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Jade II
+HIFIMAN Jade II|oratory1990|over-ear/HIFIMAN Jade II
+HIFIMAN RE2000 Pro|crinacle|711 in-ear/HIFIMAN RE2000 Pro
+HIFIMAN RE2000|crinacle|711 in-ear/HIFIMAN RE2000
+HIFIMAN RE400|crinacle|711 in-ear/HIFIMAN RE400
+HIFIMAN RE600S|oratory1990|in-ear/HIFIMAN RE600S
+HIFIMAN RE800|crinacle|711 in-ear/HIFIMAN RE800
+HIFIMAN Shangri-La Jr|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Shangri-La Jr
+HIFIMAN Shangri-La Jr|oratory1990|over-ear/HIFIMAN Shangri-La Jr
+HIFIMAN Shangri-La|oratory1990|over-ear/HIFIMAN Shangri-La
+HIFIMAN Sundara (Dekoni sheepskin Earpads)|oratory1990|over-ear/HIFIMAN Sundara (Dekoni sheepskin Earpads
+HIFIMAN Sundara (post-2020 earpads)|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Sundara (post-2020 earpads
+HIFIMAN Sundara (post-2020 earpads)|oratory1990|over-ear/HIFIMAN Sundara (post-2020 earpads
+HIFIMAN Sundara (pre-2020 earpads)|crinacle|EARS + 711 over-ear/HIFIMAN Sundara (pre-2020 earpads
+HIFIMAN Sundara (pre-2020 earpads)|oratory1990|over-ear/HIFIMAN Sundara (pre-2020 earpads
+HIFIMAN Sundara Closed-Back|oratory1990|over-ear/HIFIMAN Sundara Closed-Back
+HIFIMAN Sundara|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Sundara
+HIFIMAN Susvara|crinacle|GRAS 43AG-7 over-ear/HIFIMAN Susvara
+HIFIMAN TWS600|crinacle|711 in-ear/HIFIMAN TWS600
+Horluchs HL4300|crinacle|711 in-ear/Horluchs HL4300
+House of Marley Positive Vibration 2|oratory1990|over-ear/House of Marley Positive Vibration 2
+Huawei Freebuds 4i|oratory1990|in-ear/Huawei Freebuds 4i
+Huawei Freebuds Pro 2|oratory1990|in-ear/Huawei Freebuds Pro 2
+HUM Dolores|crinacle|711 in-ear/HUM Dolores
+HUM Hong Kong Reference|crinacle|711 in-ear/HUM Hong Kong Reference
+HUM Hong Kong TT|crinacle|711 in-ear/HUM Hong Kong TT
+HUM Pristine Reference|crinacle|711 in-ear/HUM Pristine Reference
+HYLA CE-5|crinacle|711 in-ear/HYLA CE-5
+HYLA Nerva X|crinacle|711 in-ear/HYLA Nerva X
+HYLA Sarda|crinacle|711 in-ear/HYLA Sarda
+HYLA TE-5B|crinacle|711 in-ear/HYLA TE-5B
+HYLA TE-5T|crinacle|711 in-ear/HYLA TE-5T
+HyperX Cloud Alpha|oratory1990|over-ear/HyperX Cloud Alpha
+HyperX Cloud II|oratory1990|over-ear/HyperX Cloud II
+HZSOUND Heart Mirror Pro|crinacle|711 in-ear/HZSOUND Heart Mirror Pro
+HZSOUND Heart Mirror|crinacle|711 in-ear/HZSOUND Heart Mirror
+I-INTO i8|crinacle|711 in-ear/I-INTO i8
+iBasso AM05|crinacle|711 in-ear/iBasso AM05
+iBasso IT00|crinacle|711 in-ear/iBasso IT00
+iBasso IT01S|crinacle|711 in-ear/iBasso IT01S
+iBasso IT01X|crinacle|711 in-ear/iBasso IT01X
+iBasso IT01|crinacle|711 in-ear/iBasso IT01
+iBasso IT03w|crinacle|711 in-ear/iBasso IT03w
+iBasso IT03|crinacle|711 in-ear/iBasso IT03
+iBasso IT04|crinacle|711 in-ear/iBasso IT04
+iBasso IT07|crinacle|711 in-ear/iBasso IT07
+iBasso SR1|crinacle|GRAS 43AG-7 over-ear/iBasso SR1
+iBasso SR2|crinacle|GRAS 43AG-7 over-ear/iBasso SR2
+IKKO OH10|crinacle|711 in-ear/IKKO OH10
+IKKO OH10|oratory1990|in-ear/IKKO OH10
+IKKO OH1S|crinacle|711 in-ear/IKKO OH1S
+IKKO OH1|crinacle|711 in-ear/IKKO OH1
+IKKO OH1|oratory1990|in-ear/IKKO OH1
+IKKO OH2|crinacle|711 in-ear/IKKO OH2
+IKKO OH7|crinacle|711 in-ear/IKKO OH7
+IMR Acoustics Aten (silver nozzle, blue filter)|crinacle|711 in-ear/IMR Acoustics Aten (silver nozzle, blue filter
+IMR Acoustics R1 (black)|crinacle|711 in-ear/IMR Acoustics R1 (black
+IMR Acoustics R1 (blue)|crinacle|711 in-ear/IMR Acoustics R1 (blue
+IMR Acoustics R1 (orange)|crinacle|711 in-ear/IMR Acoustics R1 (orange
+IMR Acoustics R1 (pink)|crinacle|711 in-ear/IMR Acoustics R1 (pink
+IMR Acoustics R1 (yellow)|crinacle|711 in-ear/IMR Acoustics R1 (yellow
+IMR Acoustics R2 Aten (black nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, black filter
+IMR Acoustics R2 Aten (black nozzle, blue filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, blue filter
+IMR Acoustics R2 Aten (black nozzle, gold filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, gold filter
+IMR Acoustics R2 Aten (black nozzle, green filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, green filter
+IMR Acoustics R2 Aten (black nozzle, purple filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, purple filter
+IMR Acoustics R2 Aten (black nozzle, red filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (black nozzle, red filter
+IMR Acoustics R2 Aten (gold nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (gold nozzle, black filter
+IMR Acoustics R2 Aten (gold nozzle, blue filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (gold nozzle, blue filter
+IMR Acoustics R2 Aten (green nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (green nozzle, black filter
+IMR Acoustics R2 Aten (purple nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (purple nozzle, black filter
+IMR Acoustics R2 Aten (purple nozzle, purple filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (purple nozzle, purple filter
+IMR Acoustics R2 Aten (red nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (red nozzle, black filter
+IMR Acoustics R2 Aten (red nozzle, red filter)|crinacle|711 in-ear/IMR Acoustics R2 Aten (red nozzle, red filter
+IMR Acoustics RAH (black nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (black nozzle, black filter
+IMR Acoustics RAH (black nozzle, silver filter)|crinacle|711 in-ear/IMR Acoustics RAH (black nozzle, silver filter
+IMR Acoustics RAH (blue nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (blue nozzle, black filter
+IMR Acoustics RAH (gold nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (gold nozzle, black filter
+IMR Acoustics RAH (green nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (green nozzle, black filter
+IMR Acoustics RAH (purle nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (purle nozzle, black filter
+IMR Acoustics RAH (red nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, black filter
+IMR Acoustics RAH (red nozzle, blue filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, blue filter
+IMR Acoustics RAH (red nozzle, gold filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, gold filter
+IMR Acoustics RAH (red nozzle, green filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, green filter
+IMR Acoustics RAH (red nozzle, no filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, no filter
+IMR Acoustics RAH (red nozzle, purple filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, purple filter
+IMR Acoustics RAH (red nozzle, red filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, red filter
+IMR Acoustics RAH (red nozzle, silver filter)|crinacle|711 in-ear/IMR Acoustics RAH (red nozzle, silver filter
+IMR Acoustics RAH (silver nozzle, black filter)|crinacle|711 in-ear/IMR Acoustics RAH (silver nozzle, black filter
+IMR Acoustics Semper (Pink nozzle with pink filter)|crinacle|711 in-ear/IMR Acoustics Semper (Pink nozzle with pink filter
+IMR Acoustics Zenith (black)|crinacle|711 in-ear/IMR Acoustics Zenith (black
+IMR Acoustics Zenith (blue)|crinacle|711 in-ear/IMR Acoustics Zenith (blue
+IMR Acoustics Zenith (gold)|crinacle|711 in-ear/IMR Acoustics Zenith (gold
+IMR Acoustics Zenith (orange)|crinacle|711 in-ear/IMR Acoustics Zenith (orange
+IMR Acoustics Zenith (pink)|crinacle|711 in-ear/IMR Acoustics Zenith (pink
+INAIR M360|crinacle|711 in-ear/INAIR M360
+InEar ProPhile-8 (bass)|crinacle|711 in-ear/InEar ProPhile-8 (bass
+InEar ProPhile-8 (bass, treble)|crinacle|711 in-ear/InEar ProPhile-8 (bass, treble
+InEar ProPhile-8 (treble)|crinacle|711 in-ear/InEar ProPhile-8 (treble
+InEar ProPhile-8|crinacle|711 in-ear/InEar ProPhile-8
+InEar ProPhile-8|oratory1990|in-ear/InEar ProPhile-8
+InEar StageDiver SD2|crinacle|711 in-ear/InEar StageDiver SD2
+InEar StageDiver SD3|crinacle|711 in-ear/InEar StageDiver SD3
+InEar StageDiver SD4|crinacle|711 in-ear/InEar StageDiver SD4
+InEar StageDiver SD5|crinacle|711 in-ear/InEar StageDiver SD5
+Intime Sora|crinacle|711 in-ear/Intime Sora
+Itsfit Lab Fusion|crinacle|711 in-ear/Itsfit Lab Fusion
+Itsfit Lab Fusion|crinacle|Bruel & Kjaer 4620 in-ear/Itsfit Lab Fusion
+Itsfit Lab R3 (CIEM)|crinacle|711 in-ear/Itsfit Lab R3 (CIEM
+Itsfit Lab R3|crinacle|711 in-ear/Itsfit Lab R3
+Itsfit Lab R3|crinacle|Bruel & Kjaer 4620 in-ear/Itsfit Lab R3
+Jabra Elite 7 Pro|oratory1990|in-ear/Jabra Elite 7 Pro
+Jabra Elite 75t|crinacle|711 in-ear/Jabra Elite 75t
+Jabra Elite 75t|oratory1990|in-ear/Jabra Elite 75t
+Jabra Elite Active 65t|crinacle|711 in-ear/Jabra Elite Active 65t
+Jabra Evolve 40|oratory1990|over-ear/Jabra Evolve 40
+Jabra Evolve 75e|oratory1990|in-ear/Jabra Evolve 75e
+Jade Audio EA3|crinacle|711 in-ear/Jade Audio EA3
+Jaybird Vista|crinacle|711 in-ear/Jaybird Vista
+JBL Duet NC (ANC Off)|oratory1990|over-ear/JBL Duet NC (ANC Off
+JBL Duet NC (ANC On)|oratory1990|over-ear/JBL Duet NC (ANC On
+JBL Free X|oratory1990|in-ear/JBL Free X
+JBL Live 300TWS|crinacle|711 in-ear/JBL Live 300TWS
+JBL T200A|oratory1990|in-ear/JBL T200A
+JBL T450BT|oratory1990|over-ear/JBL T450BT
+JH Audio 13v2 (2 o'clock)|crinacle|711 in-ear/JH Audio 13v2 (2 o'clock
+JH Audio 13v2 (max)|crinacle|711 in-ear/JH Audio 13v2 (max
+JH Audio 13v2 (min)|crinacle|711 in-ear/JH Audio 13v2 (min
+JH Audio 16v2 (2 o'clock)|crinacle|711 in-ear/JH Audio 16v2 (2 o'clock
+JH Audio 16v2 (max)|crinacle|711 in-ear/JH Audio 16v2 (max
+JH Audio 16v2 (min)|crinacle|711 in-ear/JH Audio 16v2 (min
+JH Audio Angie (2 o'clock)|crinacle|711 in-ear/JH Audio Angie (2 o'clock
+JH Audio Angie (max)|crinacle|711 in-ear/JH Audio Angie (max
+JH Audio Angie (min)|crinacle|711 in-ear/JH Audio Angie (min
+JH Audio Billie Jean|crinacle|711 in-ear/JH Audio Billie Jean
+JH Audio Contour XO (half bass)|crinacle|711 in-ear/JH Audio Contour XO (half bass
+JH Audio Contour XO (max bass)|crinacle|711 in-ear/JH Audio Contour XO (max bass
+JH Audio Contour XO (min bass)|crinacle|711 in-ear/JH Audio Contour XO (min bass
+JH Audio Diana|crinacle|711 in-ear/JH Audio Diana
+JH Audio JH13v2 (half bass)|crinacle|711 in-ear/JH Audio JH13v2 (half bass
+JH Audio Jolene (half bass)|crinacle|711 in-ear/JH Audio Jolene (half bass
+JH Audio Jolene (max bass)|crinacle|711 in-ear/JH Audio Jolene (max bass
+JH Audio Jolene (min bass)|crinacle|711 in-ear/JH Audio Jolene (min bass
+JH Audio Layla (2 o'clock)|crinacle|711 in-ear/JH Audio Layla (2 o'clock
+JH Audio Layla (half bass)|crinacle|711 in-ear/JH Audio Layla (half bass
+JH Audio Layla (max)|crinacle|711 in-ear/JH Audio Layla (max
+JH Audio Layla (min)|crinacle|711 in-ear/JH Audio Layla (min
+JH Audio Layla AION (2 o'clock)|crinacle|711 in-ear/JH Audio Layla AION (2 o'clock
+JH Audio Layla AION (half bass)|crinacle|711 in-ear/JH Audio Layla AION (half bass
+JH Audio Layla AION (max bass)|crinacle|711 in-ear/JH Audio Layla AION (max bass
+JH Audio Layla AION (min bass)|crinacle|711 in-ear/JH Audio Layla AION (min bass
+JH Audio Lola (2 o'clock)|crinacle|711 in-ear/JH Audio Lola (2 o'clock
+JH Audio Lola (max)|crinacle|711 in-ear/JH Audio Lola (max
+JH Audio Lola (min)|crinacle|711 in-ear/JH Audio Lola (min
+JH Audio Roxanne (2 o'clock)|crinacle|711 in-ear/JH Audio Roxanne (2 o'clock
+JH Audio Roxanne (max)|crinacle|711 in-ear/JH Audio Roxanne (max
+JH Audio Roxanne (min)|crinacle|711 in-ear/JH Audio Roxanne (min
+Jomo Audio Flamenco (bass on, treble on)|crinacle|711 in-ear/Jomo Audio Flamenco (bass on, treble on
+Jomo Audio Flamenco (bass)|crinacle|711 in-ear/Jomo Audio Flamenco (bass
+Jomo Audio Flamenco (treble)|crinacle|711 in-ear/Jomo Audio Flamenco (treble
+Jomo Audio Flamenco|crinacle|711 in-ear/Jomo Audio Flamenco
+Jomo Audio Haka|crinacle|711 in-ear/Jomo Audio Haka
+Jomo Audio Jazz|crinacle|711 in-ear/Jomo Audio Jazz
+Jomo Audio P3|crinacle|Bruel & Kjaer 4620 in-ear/Jomo Audio P3
+Jomo Audio Quatre (black)|crinacle|711 in-ear/Jomo Audio Quatre (black
+Jomo Audio Quatre (no filter)|crinacle|711 in-ear/Jomo Audio Quatre (no filter
+Jomo Audio Quatre (white)|crinacle|711 in-ear/Jomo Audio Quatre (white
+Jomo Audio Quatre|crinacle|711 in-ear/Jomo Audio Quatre
+Jomo Audio Salsa|crinacle|711 in-ear/Jomo Audio Salsa
+Jomo Audio Samba (CIEM)|crinacle|711 in-ear/Jomo Audio Samba (CIEM
+Jomo Audio Samba|crinacle|711 in-ear/Jomo Audio Samba
+Jomo Audio Tango|crinacle|711 in-ear/Jomo Audio Tango
+Jomo Audio Trinity Brass|crinacle|711 in-ear/Jomo Audio Trinity Brass
+Jomo Audio Trinity|crinacle|711 in-ear/Jomo Audio Trinity
+JQ 4U Pro|crinacle|711 in-ear/JQ 4U Pro
+JQ 4U Pro|crinacle|Bruel & Kjaer 4620 in-ear/JQ 4U Pro
+JQ Hua Jiang|crinacle|711 in-ear/JQ Hua Jiang
+Just Ear Club Sound|crinacle|711 in-ear/Just Ear Club Sound
+JVC FD01 (modded)|crinacle|711 in-ear/JVC FD01 (modded
+JVC HA-FD01|crinacle|711 in-ear/JVC HA-FD01
+JVC HA-FD02|crinacle|711 in-ear/JVC HA-FD02
+JVC HA-FDX1 (blue)|crinacle|711 in-ear/JVC HA-FDX1 (blue
+JVC HA-FDX1 (green)|crinacle|711 in-ear/JVC HA-FDX1 (green
+JVC HA-FDX1|crinacle|711 in-ear/JVC HA-FDX1
+JVC HA-FW01|crinacle|711 in-ear/JVC HA-FW01
+JVC HA-FW01|oratory1990|in-ear/JVC HA-FW01
+JVC HA-FW02|crinacle|711 in-ear/JVC HA-FW02
+JVC HA-FW03|crinacle|711 in-ear/JVC HA-FW03
+JVC HA-FW10000|crinacle|711 in-ear/JVC HA-FW10000
+JVC HA-FW10000|oratory1990|in-ear/JVC HA-FW10000
+JVC HA-FW1500|crinacle|711 in-ear/JVC HA-FW1500
+JVC HA-FW1800|oratory1990|in-ear/JVC HA-FW1800
+JVC HA-FX7|oratory1990|in-ear/JVC HA-FX7
+JVC HA-FX99X-B|crinacle|711 in-ear/JVC HA-FX99X-B
+KBEar F1|crinacle|Bruel & Kjaer 4620 in-ear/KBEar F1
+KBEAR Neon|crinacle|711 in-ear/KBEAR Neon
+KBEAR Neon|crinacle|Bruel & Kjaer 4620 in-ear/KBEAR Neon
+KBEAR Qinglong|crinacle|Bruel & Kjaer 4620 in-ear/KBEAR Qinglong
+Kennerton Jimo|crinacle|711 in-ear/Kennerton Jimo
+Kennerton Magister|oratory1990|over-ear/Kennerton Magister
+Kennerton Odin Bog Oak|crinacle|GRAS 43AG-7 over-ear/Kennerton Odin Bog Oak
+Kennerton Thror Bog Oak|crinacle|GRAS 43AG-7 over-ear/Kennerton Thror Bog Oak
+Kinera Baldr|crinacle|711 in-ear/Kinera Baldr
+Kinera BD005 Pro|crinacle|711 in-ear/Kinera BD005 Pro
+Kinera BD005|crinacle|711 in-ear/Kinera BD005
+Kinera Freya|crinacle|711 in-ear/Kinera Freya
+Kinera H3|crinacle|Bruel & Kjaer 4620 in-ear/Kinera H3
+Kinera Hodur|crinacle|711 in-ear/Kinera Hodur
+Kinera IDUN Deluxe|crinacle|711 in-ear/Kinera IDUN Deluxe
+Kinera IDUN|crinacle|711 in-ear/Kinera IDUN
+Kinera Nanna 2.0|crinacle|711 in-ear/Kinera Nanna 2.0
+Kinera Nanna|crinacle|711 in-ear/Kinera Nanna
+Kinera Norn|crinacle|711 in-ear/Kinera Norn
+Kinera Odin|crinacle|711 in-ear/Kinera Odin
+Kinera SEED|crinacle|711 in-ear/Kinera SEED
+Kinera SIF|crinacle|711 in-ear/Kinera SIF
+Kinera Skuld|crinacle|711 in-ear/Kinera Skuld
+Kingsound KS-H04|oratory1990|over-ear/Kingsound KS-H04
+Kiwi Ears Orchestra Lite|oratory1990|in-ear/Kiwi Ears Orchestra Lite
+Kiwi Ears Orchestra|crinacle|711 in-ear/Kiwi Ears Orchestra
+Kiwi Ears Orchestra|crinacle|Bruel & Kjaer 4620 in-ear/Kiwi Ears Orchestra
+KLH Ultimate One|oratory1990|over-ear/KLH Ultimate One
+Klipsch Heritage HP-3|crinacle|EARS + 711 over-ear/Klipsch Heritage HP-3
+Klipsch Heritage HP-3|crinacle|GRAS 43AG-7 over-ear/Klipsch Heritage HP-3
+Klipsch T5 True Wireless|crinacle|711 in-ear/Klipsch T5 True Wireless
+Kojo Technology KJB-01 Keyagu|crinacle|711 in-ear/Kojo Technology KJB-01 Keyagu
+Koss ESP95X|crinacle|GRAS 43AG-7 over-ear/Koss ESP95X
+Koss ESP95X|oratory1990|over-ear/Koss ESP95X
+Koss KPH30i (Grado GS1000 earpads)|oratory1990|over-ear/Koss KPH30i (Grado GS1000 earpads
+Koss KPH30i|crinacle|GRAS 43AG-7 over-ear/Koss KPH30i
+Koss KPH30i|oratory1990|over-ear/Koss KPH30i
+Koss KPH40|crinacle|GRAS 43AG-7 over-ear/Koss KPH40
+Koss KPH40|oratory1990|over-ear/Koss KPH40
+Koss KSC75X (Yaxi earpads)|oratory1990|over-ear/Koss KSC75X (Yaxi earpads
+Koss KSC75|crinacle|GRAS 43AG-7 over-ear/Koss KSC75
+Koss KSC75|oratory1990|over-ear/Koss KSC75
+Koss Porta Pro (Yaxi earpads)|oratory1990|over-ear/Koss Porta Pro (Yaxi earpads
+Koss Porta Pro|crinacle|GRAS 43AG-7 over-ear/Koss Porta Pro
+Koss Porta Pro|oratory1990|over-ear/Koss Porta Pro
+Koss PRO DJ100|crinacle|GRAS 43AG-7 over-ear/Koss PRO DJ100
+Koss SP540|crinacle|GRAS 43AG-7 over-ear/Koss SP540
+Kumitate Lab KL-Corona|crinacle|711 in-ear/Kumitate Lab KL-Corona
+Kumitate Lab KL-Focus (max bass)|crinacle|711 in-ear/Kumitate Lab KL-Focus (max bass
+Kumitate Lab KL-Focus (min bass)|crinacle|711 in-ear/Kumitate Lab KL-Focus (min bass
+Kumitate Lab KL-Focus (setting 2)|crinacle|711 in-ear/Kumitate Lab KL-Focus (setting 2
+Kumitate Lab KL-Focus (setting 3)|crinacle|711 in-ear/Kumitate Lab KL-Focus (setting 3
+Kumitate Lab KL-Kanon 6-Minus|crinacle|711 in-ear/Kumitate Lab KL-Kanon 6-Minus
+Kumitate Lab KL-Kanon 6-Plus|crinacle|711 in-ear/Kumitate Lab KL-Kanon 6-Plus
+Kumitate Lab KL-Meteo|crinacle|711 in-ear/Kumitate Lab KL-Meteo
+Kumitate Lab KL-REF Type-S (half bass)|crinacle|711 in-ear/Kumitate Lab KL-REF Type-S (half bass
+Kumitate Lab KL-REF Type-S (max bass)|crinacle|711 in-ear/Kumitate Lab KL-REF Type-S (max bass
+Kumitate Lab KL-REF Type-S|crinacle|711 in-ear/Kumitate Lab KL-REF Type-S
+Kumitate Lab KL-Sanka B|crinacle|711 in-ear/Kumitate Lab KL-Sanka B
+Kumitate Lab KL-Sanka K|crinacle|711 in-ear/Kumitate Lab KL-Sanka K
+Kumitate Lab KL-Sanka|crinacle|711 in-ear/Kumitate Lab KL-Sanka
+Kumitate Lab KL-Sirius (CIEM)|crinacle|711 in-ear/Kumitate Lab KL-Sirius (CIEM
+Kumitate Lab KL-Sirius|crinacle|711 in-ear/Kumitate Lab KL-Sirius
+Kumitate Lab Trio (half)|crinacle|711 in-ear/Kumitate Lab Trio (half
+Kumitate Lab Trio (max)|crinacle|711 in-ear/Kumitate Lab Trio (max
+Kumitate Lab Trio (min)|crinacle|711 in-ear/Kumitate Lab Trio (min
+KZ AS10|crinacle|711 in-ear/KZ AS10
+KZ AS10|crinacle|Bruel & Kjaer 4620 in-ear/KZ AS10
+KZ AS16|crinacle|711 in-ear/KZ AS16
+KZ ASF|crinacle|711 in-ear/KZ ASF
+KZ ASF|crinacle|Bruel & Kjaer 4620 in-ear/KZ ASF
+KZ ASX|crinacle|711 in-ear/KZ ASX
+KZ ASX|crinacle|Bruel & Kjaer 4620 in-ear/KZ ASX
+KZ ATE|oratory1990|in-ear/KZ ATE
+KZ BA10|crinacle|711 in-ear/KZ BA10
+KZ DQ6S|crinacle|711 in-ear/KZ DQ6S
+KZ DQ6|crinacle|711 in-ear/KZ DQ6
+KZ E10|crinacle|711 in-ear/KZ E10
+KZ ED Special Edition|crinacle|711 in-ear/KZ ED Special Edition
+KZ ED16|crinacle|711 in-ear/KZ ED16
+KZ EDSE|oratory1990|in-ear/KZ EDSE
+KZ EDX Pro|crinacle|711 in-ear/KZ EDX Pro
+KZ ES4|crinacle|711 in-ear/KZ ES4
+KZ ES4|oratory1990|in-ear/KZ ES4
+KZ PR1|crinacle|711 in-ear/KZ PR1
+KZ S2|crinacle|711 in-ear/KZ S2
+KZ S4|crinacle|711 in-ear/KZ S4
+KZ x Crinacle CRN|crinacle|711 in-ear/KZ x Crinacle CRN
+KZ ZAS|crinacle|711 in-ear/KZ ZAS
+KZ ZAX|crinacle|711 in-ear/KZ ZAX
+KZ ZAX|crinacle|Bruel & Kjaer 4620 in-ear/KZ ZAX
+KZ ZEX|crinacle|711 in-ear/KZ ZEX
+KZ ZS10 Pro|crinacle|711 in-ear/KZ ZS10 Pro
+KZ ZS10 Pro|crinacle|Bruel & Kjaer 4620 in-ear/KZ ZS10 Pro
+KZ ZS10|oratory1990|in-ear/KZ ZS10
+KZ ZS3|crinacle|711 in-ear/KZ ZS3
+KZ ZS5v1|crinacle|711 in-ear/KZ ZS5v1
+KZ ZS5v2|crinacle|711 in-ear/KZ ZS5v2
+KZ ZS6|crinacle|711 in-ear/KZ ZS6
+KZ ZSN Pro X|crinacle|711 in-ear/KZ ZSN Pro X
+KZ ZSN Pro X|oratory1990|in-ear/KZ ZSN Pro X
+KZ ZSN Pro|crinacle|711 in-ear/KZ ZSN Pro
+KZ ZSR|crinacle|711 in-ear/KZ ZSR
+KZ ZST|crinacle|711 in-ear/KZ ZST
+KZ ZST|oratory1990|in-ear/KZ ZST
+KZ ZSX|crinacle|711 in-ear/KZ ZSX
+Lark Studio LSX|crinacle|711 in-ear/Lark Studio LSX
+Lear LCM BD4.2|crinacle|711 in-ear/Lear LCM BD4.2
+Lear NS-U1 (all Off)|crinacle|711 in-ear/Lear NS-U1 (all Off
+Lear NS-U1 (NS on)|crinacle|711 in-ear/Lear NS-U1 (NS on
+LG Tone Free|crinacle|711 in-ear/LG Tone Free
+LH Labs Verb|crinacle|711 in-ear/LH Labs Verb
+Libratone Track Air Plus|crinacle|711 in-ear/Libratone Track Air Plus
+Light Harmonic Mera|oratory1990|in-ear/Light Harmonic Mera
+Light Harmonic Stella|crinacle|711 in-ear/Light Harmonic Stella
+Lime Ears Aether (bass)|crinacle|711 in-ear/Lime Ears Aether (bass
+Lime Ears Aether R (bass)|crinacle|711 in-ear/Lime Ears Aether R (bass
+Lime Ears Aether R|crinacle|711 in-ear/Lime Ears Aether R
+Lime Ears Aether|crinacle|711 in-ear/Lime Ears Aether
+Lime Ears LE2|crinacle|711 in-ear/Lime Ears LE2
+Lime Ears Model X (switch off)|crinacle|711 in-ear/Lime Ears Model X (switch off
+Lime Ears Model X (switch on)|crinacle|711 in-ear/Lime Ears Model X (switch on
+Lindy HF-100|oratory1990|over-ear/Lindy HF-100
+Linsoul Lokahi|crinacle|711 in-ear/Linsoul Lokahi
+Lioncast X55|oratory1990|over-ear/Lioncast X55
+Little Dot GYFU|crinacle|GRAS 43AG-7 over-ear/Little Dot GYFU
+Logitech G Pro X|crinacle|GRAS 43AG-7 over-ear/Logitech G Pro X
+Logitech G431|crinacle|GRAS 43AG-7 over-ear/Logitech G431
+Logitech G433|oratory1990|over-ear/Logitech G433
+Logitech G930|oratory1990|over-ear/Logitech G930
+Logitech G933s|crinacle|GRAS 43AG-7 over-ear/Logitech G933s
+Lypertek Bevi|crinacle|711 in-ear/Lypertek Bevi
+Lypertek PurePlay Z3 2.0|crinacle|711 in-ear/Lypertek PurePlay Z3 2.0
+Lypertek PurePlay Z7|crinacle|711 in-ear/Lypertek PurePlay Z7
+Lypertek Tevi|crinacle|711 in-ear/Lypertek Tevi
+LZ Hi-Fi Audio A2 Pro|crinacle|711 in-ear/LZ Hi-Fi Audio A2 Pro
+LZ Hi-Fi Audio A4 Pro (black nozzle, black vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (black nozzle, black vent
+LZ Hi-Fi Audio A4 Pro (black nozzle, blue vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (black nozzle, blue vent
+LZ Hi-Fi Audio A4 Pro (black nozzle, red vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (black nozzle, red vent
+LZ Hi-Fi Audio A4 Pro (blue nozzle, black vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (blue nozzle, black vent
+LZ Hi-Fi Audio A4 Pro (red nozzle, black vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (red nozzle, black vent
+LZ Hi-Fi Audio A4 Pro (silver nozzle, black vent)|crinacle|711 in-ear/LZ Hi-Fi Audio A4 Pro (silver nozzle, black vent
+LZ Hi-Fi Audio Z05A|oratory1990|in-ear/LZ Hi-Fi Audio Z05A
+Mackie MC-250|oratory1990|over-ear/Mackie MC-250
+Mackie MP-360|oratory1990|in-ear/Mackie MP-360
+Madoo Type 711|crinacle|711 in-ear/Madoo Type 711
+Magaosi K5|crinacle|711 in-ear/Magaosi K5
+Mangird MT4|crinacle|711 in-ear/Mangird MT4
+Mangird MT4|crinacle|Bruel & Kjaer 4620 in-ear/Mangird MT4
+Mangird Tea|crinacle|711 in-ear/Mangird Tea
+Mark Levinson No 5909|oratory1990|over-ear/Mark Levinson No 5909
+Massdrop Panda (active)|crinacle|EARS + 711 over-ear/Massdrop Panda (active
+Massdrop Panda (active)|crinacle|GRAS 43AG-7 over-ear/Massdrop Panda (active
+Massdrop Panda (passive)|crinacle|EARS + 711 over-ear/Massdrop Panda (passive
+Massdrop Panda|oratory1990|over-ear/Massdrop Panda
+Massdrop Plus Universal IEM|crinacle|711 in-ear/Massdrop Plus Universal IEM
+Massdrop Plus Universal IEM|oratory1990|in-ear/Massdrop Plus Universal IEM
+Master & Dynamic MH40|crinacle|GRAS 43AG-7 over-ear/Master & Dynamic MH40
+Master & Dynamic MH40|oratory1990|over-ear/Master & Dynamic MH40
+Master & Dynamic MW07 Go|crinacle|711 in-ear/Master & Dynamic MW07 Go
+Master & Dynamic MW07 Plus|crinacle|711 in-ear/Master & Dynamic MW07 Plus
+Master & Dynamic MW07|crinacle|711 in-ear/Master & Dynamic MW07
+Meccaudio ME04|crinacle|711 in-ear/Meccaudio ME04
+Meccaudio ME20|crinacle|711 in-ear/Meccaudio ME20
+MEE Audio M6 Pro|crinacle|711 in-ear/MEE Audio M6 Pro
+MEE Audio Planamic|crinacle|711 in-ear/MEE Audio Planamic
+MEE Audio Planamic|crinacle|Bruel & Kjaer 4620 in-ear/MEE Audio Planamic
+Metal Magic Research Homunculus|crinacle|711 in-ear/Metal Magic Research Homunculus
+Metal Magic Research Thummim|crinacle|711 in-ear/Metal Magic Research Thummim
+Meze 105 Aer|oratory1990|over-ear/Meze 105 Aer
+Meze 109 Pro|oratory1990|over-ear/Meze 109 Pro
+Meze 12 Classics V2|crinacle|711 in-ear/Meze 12 Classics V2
+Meze 12 Classics|crinacle|711 in-ear/Meze 12 Classics
+Meze 99 Classics (Brainwavz memory foam hybrid earpads)|oratory1990|over-ear/Meze 99 Classics (Brainwavz memory foam hybrid earpads
+Meze 99 Classics|crinacle|GRAS 43AG-7 over-ear/Meze 99 Classics
+Meze 99 Classics|oratory1990|over-ear/Meze 99 Classics
+Meze 99 Neo|crinacle|GRAS 43AG-7 over-ear/Meze 99 Neo
+Meze 99 Neo|oratory1990|over-ear/Meze 99 Neo
+Meze 99 Noir|oratory1990|over-ear/Meze 99 Noir
+Meze Elite (alcantara earpads)|crinacle|GRAS 43AG-7 over-ear/Meze Elite (alcantara earpads
+Meze Elite (alcantara earpads)|oratory1990|over-ear/Meze Elite (alcantara earpads
+Meze Elite (hybrid earpads)|crinacle|GRAS 43AG-7 over-ear/Meze Elite (hybrid earpads
+Meze Elite (hybrid earpads)|oratory1990|over-ear/Meze Elite (hybrid earpads
+Meze Empyrean (alcantara earpads)|oratory1990|over-ear/Meze Empyrean (alcantara earpads
+Meze Empyrean (leather earpads)|oratory1990|over-ear/Meze Empyrean (leather earpads
+Meze Empyrean 2 (Duo earpads)|oratory1990|over-ear/Meze Empyrean 2 (Duo earpads
+Meze Empyrean|crinacle|EARS + 711 over-ear/Meze Empyrean
+Meze Empyrean|crinacle|GRAS 43AG-7 over-ear/Meze Empyrean
+Meze Liric 2|oratory1990|over-ear/Meze Liric 2
+Meze Liric|crinacle|GRAS 43AG-7 over-ear/Meze Liric
+Meze Liric|oratory1990|over-ear/Meze Liric
+Meze Rai Penta|crinacle|711 in-ear/Meze Rai Penta
+Meze Rai Penta|oratory1990|in-ear/Meze Rai Penta
+Meze Rai Solo|crinacle|711 in-ear/Meze Rai Solo
+Meze Rai Solo|oratory1990|in-ear/Meze Rai Solo
+Microsoft Surface Headphones|oratory1990|over-ear/Microsoft Surface Headphones
+MiM Audio Dark Magician|crinacle|711 in-ear/MiM Audio Dark Magician
+Modhouse Audio Tungsten (hybrid earpads)|oratory1990|over-ear/Modhouse Audio Tungsten (hybrid earpads
+Modhouse Audio Tungsten (perforated earpads)|oratory1990|over-ear/Modhouse Audio Tungsten (perforated earpads
+Mofasest M14 (off-off)|crinacle|711 in-ear/Mofasest M14 (off-off
+Mofasest M14 (off-on)|crinacle|711 in-ear/Mofasest M14 (off-on
+Mofasest M14 (on-off)|crinacle|711 in-ear/Mofasest M14 (on-off
+Mofasest M14 (on-on)|crinacle|711 in-ear/Mofasest M14 (on-on
+Monoprice M1060|oratory1990|over-ear/Monoprice M1060
+Monoprice M1570 (leather earpads)|oratory1990|over-ear/Monoprice M1570 (leather earpads
+Monoprice M1570 (velour earpads)|oratory1990|over-ear/Monoprice M1570 (velour earpads
+Monoprice M1570C (leather earpads)|oratory1990|over-ear/Monoprice M1570C (leather earpads
+Monoprice M1570C (velours earpads)|oratory1990|over-ear/Monoprice M1570C (velours earpads
+Monoprice M350|oratory1990|in-ear/Monoprice M350
+Monoprice M650|oratory1990|over-ear/Monoprice M650
+Monoprice Modern Retro (Dekoni elite hybrid earpads)|oratory1990|over-ear/Monoprice Modern Retro (Dekoni elite hybrid earpads
+Monoprice Modern Retro|oratory1990|over-ear/Monoprice Modern Retro
+Monoprice Monolith M-TWE|crinacle|711 in-ear/Monoprice Monolith M-TWE
+Montblanc MB 01 (wired, ANC off)|crinacle|GRAS 43AG-7 over-ear/Montblanc MB 01 (wired, ANC off
+Montblanc MB 01 (wireless, ANC)|crinacle|GRAS 43AG-7 over-ear/Montblanc MB 01 (wireless, ANC
+Moondrop A8|crinacle|711 in-ear/Moondrop A8
+Moondrop Aria (2021)|crinacle|711 in-ear/Moondrop Aria (2021
+Moondrop Aria Snow Edition|crinacle|711 in-ear/Moondrop Aria Snow Edition
+Moondrop Aria Snow Edition|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Aria Snow Edition
+Moondrop Aria|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Aria
+Moondrop Aria|oratory1990|in-ear/Moondrop Aria
+Moondrop Blessing 2|crinacle|711 in-ear/Moondrop Blessing 2
+Moondrop Blessing 2|oratory1990|in-ear/Moondrop Blessing 2
+Moondrop Blessing 3|crinacle|711 in-ear/Moondrop Blessing 3
+Moondrop Blessing 3|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Blessing 3
+Moondrop Blessing|crinacle|711 in-ear/Moondrop Blessing
+Moondrop Blessing|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Blessing
+Moondrop Blessing|oratory1990|in-ear/Moondrop Blessing
+Moondrop Chu 2|crinacle|711 in-ear/Moondrop Chu 2
+Moondrop Chu 2|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Chu 2
+Moondrop Chu|crinacle|711 in-ear/Moondrop Chu
+Moondrop Chu|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Chu
+Moondrop Chu|oratory1990|in-ear/Moondrop Chu
+Moondrop Crescent|crinacle|711 in-ear/Moondrop Crescent
+Moondrop Crescent|oratory1990|in-ear/Moondrop Crescent
+Moondrop Kanas Pro|crinacle|711 in-ear/Moondrop Kanas Pro
+Moondrop Kato (brass nozzle)|crinacle|711 in-ear/Moondrop Kato (brass nozzle
+Moondrop Kato (steel nozzle)|crinacle|711 in-ear/Moondrop Kato (steel nozzle
+Moondrop KXXS|crinacle|711 in-ear/Moondrop KXXS
+Moondrop LAN|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop LAN
+Moondrop Nekocake|crinacle|711 in-ear/Moondrop Nekocake
+Moondrop Para|crinacle|GRAS 43AG-7 over-ear/Moondrop Para
+Moondrop Para|oratory1990|over-ear/Moondrop Para
+Moondrop Quarks DSP|oratory1990|in-ear/Moondrop Quarks DSP
+Moondrop Quarks|crinacle|711 in-ear/Moondrop Quarks
+Moondrop Quarks|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Quarks
+Moondrop Quarks|oratory1990|in-ear/Moondrop Quarks
+Moondrop S8|crinacle|711 in-ear/Moondrop S8
+Moondrop Spaceship|crinacle|711 in-ear/Moondrop Spaceship
+Moondrop Sparks|crinacle|711 in-ear/Moondrop Sparks
+Moondrop SSP|crinacle|711 in-ear/Moondrop SSP
+Moondrop SSP|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop SSP
+Moondrop SSR|crinacle|711 in-ear/Moondrop SSR
+Moondrop Starfield|crinacle|711 in-ear/Moondrop Starfield
+Moondrop Starfield|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Starfield
+Moondrop Starfield|oratory1990|in-ear/Moondrop Starfield
+Moondrop Stellaris|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Stellaris
+Moondrop Variations|crinacle|711 in-ear/Moondrop Variations
+Moondrop Variations|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop Variations
+Moondrop Variations|oratory1990|in-ear/Moondrop Variations
+Moondrop Venus|crinacle|GRAS 43AG-7 over-ear/Moondrop Venus
+Moondrop Venus|oratory1990|over-ear/Moondrop Venus
+Moondrop Void|crinacle|GRAS 43AG-7 over-ear/Moondrop Void
+Moondrop x Crinacle Blessing2 Dusk|crinacle|711 in-ear/Moondrop x Crinacle Blessing2 Dusk
+Moondrop x Crinacle Blessing2 Dusk|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle Blessing2 Dusk
+Moondrop x Crinacle Blessing2 Dusk|oratory1990|in-ear/Moondrop x Crinacle Blessing2 Dusk
+Moondrop x Crinacle DUSK (analog)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (analog
+Moondrop x Crinacle DUSK (Bass+ DSP)|crinacle|711 in-ear/Moondrop x Crinacle DUSK (Bass+ DSP
+Moondrop x Crinacle DUSK (Bass+ DSP)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (Bass+ DSP
+Moondrop x Crinacle DUSK (Default DSP)|crinacle|711 in-ear/Moondrop x Crinacle DUSK (Default DSP
+Moondrop x Crinacle DUSK (Default DSP)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (Default DSP
+Moondrop x Crinacle DUSK (Diffuse-tilted DSP)|crinacle|711 in-ear/Moondrop x Crinacle DUSK (Diffuse-tilted DSP
+Moondrop x Crinacle DUSK (Diffuse-tilted DSP)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (Diffuse-tilted DSP
+Moondrop x Crinacle DUSK (Harman DSP)|crinacle|711 in-ear/Moondrop x Crinacle DUSK (Harman DSP
+Moondrop x Crinacle DUSK (Harman DSP)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (Harman DSP
+Moondrop x Crinacle DUSK (V DSP)|crinacle|711 in-ear/Moondrop x Crinacle DUSK (V DSP
+Moondrop x Crinacle DUSK (V DSP)|crinacle|Bruel & Kjaer 4620 in-ear/Moondrop x Crinacle DUSK (V DSP
+MUNITIO Billets|crinacle|711 in-ear/MUNITIO Billets
+MUNITIO Bullet In-Ear|crinacle|711 in-ear/MUNITIO Bullet In-Ear
+Muse HiFi Power|crinacle|711 in-ear/Muse HiFi Power
+MySphere 3.2|crinacle|GRAS 43AG-7 over-ear/MySphere 3.2
+NAD VISO HP50|oratory1990|over-ear/NAD VISO HP50
+Nan-6 Nan-6|crinacle|GRAS 43AG-7 over-ear/Nan-6 Nan-6
+NCM Bella|crinacle|711 in-ear/NCM Bella
+Nectar Hive|crinacle|GRAS 43AG-7 over-ear/Nectar Hive
+Nectar Hive|oratory1990|over-ear/Nectar Hive
+Neumann NDH20|crinacle|EARS + 711 over-ear/Neumann NDH20
+Neumann NDH20|crinacle|GRAS 43AG-7 over-ear/Neumann NDH20
+Neumann NDH20|oratory1990|over-ear/Neumann NDH20
+Neumann NDH30|oratory1990|over-ear/Neumann NDH30
+Neusonik direm E3|crinacle|711 in-ear/Neusonik direm E3
+Neusonik direm PRO|crinacle|711 in-ear/Neusonik direm PRO
+NF Audio NM2+|crinacle|Bruel & Kjaer 4620 in-ear/NF Audio NM2+
+NiceHCK NX7 Mk3 (black)|crinacle|711 in-ear/NiceHCK NX7 Mk3 (black
+NiceHCK NX7 Mk3 (blue)|crinacle|711 in-ear/NiceHCK NX7 Mk3 (blue
+NiceHCK NX7 Mk3 (red)|crinacle|711 in-ear/NiceHCK NX7 Mk3 (red
+NiceHCK NX7 Pro (blue)|crinacle|711 in-ear/NiceHCK NX7 Pro (blue
+NiceHCK NX7 Pro (red)|crinacle|711 in-ear/NiceHCK NX7 Pro (red
+NiceHCK NX7 Pro (stock)|crinacle|711 in-ear/NiceHCK NX7 Pro (stock
+Noble Audio Django|crinacle|711 in-ear/Noble Audio Django
+Noble Audio Dulce Bass|crinacle|711 in-ear/Noble Audio Dulce Bass
+Noble Audio Falcon|crinacle|711 in-ear/Noble Audio Falcon
+Noble Audio K10 CIEM|oratory1990|in-ear/Noble Audio K10 CIEM
+Noble Audio K10 Encore|crinacle|711 in-ear/Noble Audio K10 Encore
+Noble Audio K10|crinacle|711 in-ear/Noble Audio K10
+Noble Audio Kadence|crinacle|711 in-ear/Noble Audio Kadence
+Noble Audio Katana|crinacle|711 in-ear/Noble Audio Katana
+Noble Audio Khan|crinacle|711 in-ear/Noble Audio Khan
+Noble Audio Kublai Khan|crinacle|711 in-ear/Noble Audio Kublai Khan
+Noble Audio M3|crinacle|711 in-ear/Noble Audio M3
+Noble Audio Sage|crinacle|711 in-ear/Noble Audio Sage
+Noble Audio Savanna|crinacle|711 in-ear/Noble Audio Savanna
+Noble Audio Savant 2|crinacle|711 in-ear/Noble Audio Savant 2
+Noble Audio Sultan|crinacle|711 in-ear/Noble Audio Sultan
+Noble Audio Trident|crinacle|711 in-ear/Noble Audio Trident
+Noble Audio Trident|crinacle|Bruel & Kjaer 4620 in-ear/Noble Audio Trident
+Noble Audio Tux 5|crinacle|711 in-ear/Noble Audio Tux 5
+Noble Audio XM-1|oratory1990|in-ear/Noble Audio XM-1
+NocturnaL Audio Atlantis|crinacle|711 in-ear/NocturnaL Audio Atlantis
+NocturnaL Audio Avalon|crinacle|711 in-ear/NocturnaL Audio Avalon
+NocturnaL Audio Eden|crinacle|711 in-ear/NocturnaL Audio Eden
+NocturnaL Audio Gorham|crinacle|711 in-ear/NocturnaL Audio Gorham
+Nostalgia Audio Benbulbin|crinacle|711 in-ear/Nostalgia Audio Benbulbin
+NS Audio NS3|oratory1990|in-ear/NS Audio NS3
+Nuarl NT01|crinacle|711 in-ear/Nuarl NT01
+Nuarl NT100|crinacle|711 in-ear/Nuarl NT100
+Nuarl NT110|crinacle|711 in-ear/Nuarl NT110
+NuForce EDC3|crinacle|711 in-ear/NuForce EDC3
+NuForce EDC3|oratory1990|in-ear/NuForce EDC3
+NuForce HEM1|crinacle|711 in-ear/NuForce HEM1
+NuForce Primo 8|crinacle|711 in-ear/NuForce Primo 8
+NuForce Stride|oratory1990|in-ear/NuForce Stride
+NXEars Basso|crinacle|711 in-ear/NXEars Basso
+NXEars Opera|crinacle|711 in-ear/NXEars Opera
+NXEars Sonata|crinacle|711 in-ear/NXEars Sonata
+oBravo Cupid|crinacle|711 in-ear/oBravo Cupid
+oBravo Cupid|crinacle|Bruel & Kjaer 4620 in-ear/oBravo Cupid
+oBravo Ra 21 C|crinacle|711 in-ear/oBravo Ra 21 C
+oBravo Ra C-Cu|crinacle|711 in-ear/oBravo Ra C-Cu
+Ocharaku Co-Donguri Shizuku|crinacle|711 in-ear/Ocharaku Co-Donguri Shizuku
+Ocharaku Donguri Keyaki|crinacle|711 in-ear/Ocharaku Donguri Keyaki
+Ocharaku Donguri Ti Plus|crinacle|711 in-ear/Ocharaku Donguri Ti Plus
+Ocharaku Flat-4 Akakeyaki|crinacle|711 in-ear/Ocharaku Flat-4 Akakeyaki
+Ocharaku Flat-4 Akazakura|crinacle|711 in-ear/Ocharaku Flat-4 Akazakura
+Ocharaku Flat-4 Kaede Type 1|crinacle|711 in-ear/Ocharaku Flat-4 Kaede Type 1
+Ocharaku Flat-4 Kaede Type 2|crinacle|711 in-ear/Ocharaku Flat-4 Kaede Type 2
+Ocharaku Flat-4 Ti Plus|crinacle|711 in-ear/Ocharaku Flat-4 Ti Plus
+OLLO S4R 1.1|oratory1990|over-ear/OLLO S4R 1.1
+OLLO S4R|oratory1990|over-ear/OLLO S4R
+Onkyo A800|oratory1990|over-ear/Onkyo A800
+Onkyo E900|crinacle|711 in-ear/Onkyo E900
+OpenAudio Mercury|crinacle|711 in-ear/OpenAudio Mercury
+OpenAudio Mercury|crinacle|Bruel & Kjaer 4620 in-ear/OpenAudio Mercury
+Oppo Enco X2|oratory1990|in-ear/Oppo Enco X2
+Oppo Enco X|oratory1990|in-ear/Oppo Enco X
+Oppo PM2|oratory1990|over-ear/Oppo PM2
+Oppo PM3 (Aliexpress earpads)|oratory1990|over-ear/Oppo PM3 (Aliexpress earpads
+Oppo PM3 (Aliexpress leather earpads)|oratory1990|over-ear/Oppo PM3 (Aliexpress leather earpads
+Oppo PM3|crinacle|GRAS 43AG-7 over-ear/Oppo PM3
+Oppo PM3|oratory1990|over-ear/Oppo PM3
+ORA GrapheneQ|oratory1990|over-ear/ORA GrapheneQ
+ORB CF-IEM Stella|crinacle|711 in-ear/ORB CF-IEM Stella
+Origami Audio Silver|crinacle|711 in-ear/Origami Audio Silver
+Oriolus Finschi Hifi|crinacle|711 in-ear/Oriolus Finschi Hifi
+Oriolus Finschi|crinacle|711 in-ear/Oriolus Finschi
+Oriolus Forsteni|crinacle|711 in-ear/Oriolus Forsteni
+Oriolus Isabellae|crinacle|711 in-ear/Oriolus Isabellae
+Oriolus Mellianus|crinacle|711 in-ear/Oriolus Mellianus
+Oriolus Mk2|crinacle|711 in-ear/Oriolus Mk2
+Oriolus Percivali|crinacle|711 in-ear/Oriolus Percivali
+Oriolus Traillii|crinacle|711 in-ear/Oriolus Traillii
+Oriveti Basic|crinacle|711 in-ear/Oriveti Basic
+Oriveti New Primacy|crinacle|711 in-ear/Oriveti New Primacy
+Oriveti OH300|crinacle|711 in-ear/Oriveti OH300
+Oriveti OH500|crinacle|711 in-ear/Oriveti OH500
+Ovidius RX-100|crinacle|711 in-ear/Ovidius RX-100
+Ovidius RX-100|crinacle|Bruel & Kjaer 4620 in-ear/Ovidius RX-100
+Ovidius TX-901|crinacle|GRAS 43AG-7 over-ear/Ovidius TX-901
+Pai Audio DM2A|crinacle|711 in-ear/Pai Audio DM2A
+Panasonic RP-HJE120|oratory1990|in-ear/Panasonic RP-HJE120
+PEARS SH2|crinacle|711 in-ear/PEARS SH2
+PEARS SH3 (CIEM)|crinacle|711 in-ear/PEARS SH3 (CIEM
+PEARS SH3|crinacle|711 in-ear/PEARS SH3
+Peerless MB PMB 85 Double Action|oratory1990|over-ear/Peerless MB PMB 85 Double Action
+Periodic Audio Be|crinacle|711 in-ear/Periodic Audio Be
+Periodic Audio Be|oratory1990|in-ear/Periodic Audio Be
+Periodic Audio Carbon|oratory1990|in-ear/Periodic Audio Carbon
+Periodic Audio Mg|crinacle|711 in-ear/Periodic Audio Mg
+Periodic Audio Ti|crinacle|711 in-ear/Periodic Audio Ti
+Philips Fidelio L2|oratory1990|over-ear/Philips Fidelio L2
+Philips Fidelio M1|oratory1990|over-ear/Philips Fidelio M1
+Philips Fidelio M2L|oratory1990|over-ear/Philips Fidelio M2L
+Philips Fidelio NC1|oratory1990|over-ear/Philips Fidelio NC1
+Philips Fidelio X2HR|oratory1990|over-ear/Philips Fidelio X2HR
+Philips Fidelio X3|oratory1990|over-ear/Philips Fidelio X3
+Philips SHE3855|oratory1990|in-ear/Philips SHE3855
+Philips SHP9500|crinacle|GRAS 43AG-7 over-ear/Philips SHP9500
+Philips SHP9500|oratory1990|over-ear/Philips SHP9500
+Philips SHS8000|oratory1990|in-ear/Philips SHS8000
+Phonak PFE 232|crinacle|711 in-ear/Phonak PFE 232
+Pioneer Monitor 10|crinacle|GRAS 43AG-7 over-ear/Pioneer Monitor 10
+Pioneer SE-2P|crinacle|GRAS 43AG-7 over-ear/Pioneer SE-2P
+Pioneer SE-CX9|crinacle|711 in-ear/Pioneer SE-CX9
+Pioneer SE-Master1|crinacle|GRAS 43AG-7 over-ear/Pioneer SE-Master1
+Plantronics 325T|oratory1990|over-ear/Plantronics 325T
+Ploopy Ploopy Headphones|oratory1990|over-ear/Ploopy Ploopy Headphones
+Precide ERGO 2|crinacle|GRAS 43AG-7 over-ear/Precide ERGO 2
+Prisma Audio Azul|crinacle|711 in-ear/Prisma Audio Azul
+Prisma Audio Azul|crinacle|Bruel & Kjaer 4620 in-ear/Prisma Audio Azul
+PSB M4U 8|oratory1990|over-ear/PSB M4U 8
+QCY T5|crinacle|711 in-ear/QCY T5
+QCY T5|crinacle|Bruel & Kjaer 4620 in-ear/QCY T5
+qdc 3SH|crinacle|711 in-ear/qdc 3SH
+qdc 4SS|crinacle|711 in-ear/qdc 4SS
+qdc 5SH|crinacle|711 in-ear/qdc 5SH
+qdc 8CL (CIEM)|crinacle|711 in-ear/qdc 8CL (CIEM
+qdc 8SH|crinacle|711 in-ear/qdc 8SH
+qdc 8SL|crinacle|711 in-ear/qdc 8SL
+qdc 8SS|crinacle|711 in-ear/qdc 8SS
+qdc Anole V14 (off-off-off-off)|crinacle|711 in-ear/qdc Anole V14 (off-off-off-off
+qdc Anole V14 (off-off-off-on)|crinacle|711 in-ear/qdc Anole V14 (off-off-off-on
+qdc Anole V14 (off-off-on-off)|crinacle|711 in-ear/qdc Anole V14 (off-off-on-off
+qdc Anole V14 (off-on-off-off)|crinacle|711 in-ear/qdc Anole V14 (off-on-off-off
+qdc Anole V14 (on-off-off-off)|crinacle|711 in-ear/qdc Anole V14 (on-off-off-off
+qdc Anole V14 (on-on-on-on)|crinacle|711 in-ear/qdc Anole V14 (on-on-on-on
+qdc Anole V3 (bass)|crinacle|711 in-ear/qdc Anole V3 (bass
+qdc Anole V3 (bass, treble)|crinacle|711 in-ear/qdc Anole V3 (bass, treble
+qdc Anole V3 (treble)|crinacle|711 in-ear/qdc Anole V3 (treble
+qdc Anole V3|crinacle|711 in-ear/qdc Anole V3
+qdc Anole V6 (bass)|crinacle|711 in-ear/qdc Anole V6 (bass
+qdc Anole V6 (bass, mids)|crinacle|711 in-ear/qdc Anole V6 (bass, mids
+qdc Anole V6 (mids)|crinacle|711 in-ear/qdc Anole V6 (mids
+qdc Anole V6|crinacle|711 in-ear/qdc Anole V6
+qdc Anole VX (all)|crinacle|711 in-ear/qdc Anole VX (all
+qdc Anole VX (bass)|crinacle|711 in-ear/qdc Anole VX (bass
+qdc Anole VX (mids)|crinacle|711 in-ear/qdc Anole VX (mids
+qdc Anole VX (treble)|crinacle|711 in-ear/qdc Anole VX (treble
+qdc Anole VX|crinacle|711 in-ear/qdc Anole VX
+qdc Dmagic|crinacle|711 in-ear/qdc Dmagic
+qdc Gemini (bass)|crinacle|711 in-ear/qdc Gemini (bass
+qdc Gemini|crinacle|711 in-ear/qdc Gemini
+qdc Neptune|crinacle|711 in-ear/qdc Neptune
+qdc Tiger|crinacle|711 in-ear/qdc Tiger
+qdc Uranus|crinacle|711 in-ear/qdc Uranus
+QKZ AK6|crinacle|711 in-ear/QKZ AK6
+QKZ VK4 (pre-revision)|crinacle|711 in-ear/QKZ VK4 (pre-revision
+QKZ VK4 (revised)|crinacle|711 in-ear/QKZ VK4 (revised
+QKZ VK4|oratory1990|in-ear/QKZ VK4
+QKZ x HBB|crinacle|711 in-ear/QKZ x HBB
+QKZ ZXD|crinacle|711 in-ear/QKZ ZXD
+QKZ ZXD|crinacle|Bruel & Kjaer 4620 in-ear/QKZ ZXD
+QKZ ZXN|crinacle|711 in-ear/QKZ ZXN
+QKZ ZXN|crinacle|Bruel & Kjaer 4620 in-ear/QKZ ZXN
+QUAD Era-1|crinacle|GRAS 43AG-7 over-ear/QUAD Era-1
+QUAD Era-1|oratory1990|over-ear/QUAD Era-1
+Qudelix Qx-over|crinacle|711 in-ear/Qudelix Qx-over
+Qudelix Qx-over|oratory1990|in-ear/Qudelix Qx-over
+Queen of Audio Adonis|crinacle|711 in-ear/Queen of Audio Adonis
+Queen of Audio Mojito|crinacle|711 in-ear/Queen of Audio Mojito
+Queen of Audio Pink Lady|crinacle|711 in-ear/Queen of Audio Pink Lady
+Queen of Audio QM50|crinacle|711 in-ear/Queen of Audio QM50
+Queen of Audio Vesper|crinacle|711 in-ear/Queen of Audio Vesper
+RAAL CA1a (open earpads)|oratory1990|over-ear/RAAL CA1a (open earpads
+RAAL SR1a (no ear contact)|crinacle|GRAS 43AG-7 over-ear/RAAL SR1a (no ear contact
+RAAL SR1a|crinacle|GRAS 43AG-7 over-ear/RAAL SR1a
+RAAL SR1a|oratory1990|over-ear/RAAL SR1a
+Radius HP-TWF41|crinacle|711 in-ear/Radius HP-TWF41
+Raptgo Hook-X|crinacle|711 in-ear/Raptgo Hook-X
+Raptgo Hook-X|oratory1990|in-ear/Raptgo Hook-X
+Raptgo Leaf D01|crinacle|711 in-ear/Raptgo Leaf D01
+Raycon E25|crinacle|711 in-ear/Raycon E25
+Razer Barracuda X|crinacle|GRAS 43AG-7 over-ear/Razer Barracuda X
+Razer BlackShark V2 Pro|crinacle|GRAS 43AG-7 over-ear/Razer BlackShark V2 Pro
+Razer BlackShark V2 X|crinacle|GRAS 43AG-7 over-ear/Razer BlackShark V2 X
+Razer Kraken V3 Pro|crinacle|GRAS 43AG-7 over-ear/Razer Kraken V3 Pro
+Razer Moray|crinacle|Bruel & Kjaer 4620 in-ear/Razer Moray
+RHA CL1|crinacle|711 in-ear/RHA CL1
+RHA CL2|crinacle|711 in-ear/RHA CL2
+RHA CL750|crinacle|711 in-ear/RHA CL750
+RHA MA750|crinacle|711 in-ear/RHA MA750
+RHA T20i|crinacle|711 in-ear/RHA T20i
+RHA TrueConnect|crinacle|711 in-ear/RHA TrueConnect
+Rhapsodio Clipper|crinacle|711 in-ear/Rhapsodio Clipper
+Rhapsodio Infinity Mk1|crinacle|711 in-ear/Rhapsodio Infinity Mk1
+Rhapsodio Infinity Mk2|crinacle|711 in-ear/Rhapsodio Infinity Mk2
+Ritmix RH-508|oratory1990|over-ear/Ritmix RH-508
+Rock Zircon|oratory1990|in-ear/Rock Zircon
+Rose BR5 Mk2|crinacle|711 in-ear/Rose BR5 Mk2
+Rose Mini2|crinacle|711 in-ear/Rose Mini2
+Rosson Audio Design RAD-0|crinacle|GRAS 43AG-7 over-ear/Rosson Audio Design RAD-0
+Rosson Audio Design RAD-0|oratory1990|over-ear/Rosson Audio Design RAD-0
+RØDE NTH-100|oratory1990|over-ear/RØDE NTH-100
+Samsung AKG EO-IG955|crinacle|711 in-ear/Samsung AKG EO-IG955
+Samsung AKG EO-IG955|oratory1990|in-ear/Samsung AKG EO-IG955
+Samsung EO-IC500 ANC Type-C|oratory1990|in-ear/Samsung EO-IC500 ANC Type-C
+Samsung Galaxy Buds Plus|crinacle|711 in-ear/Samsung Galaxy Buds Plus
+Samsung Galaxy Buds Pro|crinacle|711 in-ear/Samsung Galaxy Buds Pro
+Samsung Galaxy Buds Pro|oratory1990|in-ear/Samsung Galaxy Buds Pro
+Samsung Galaxy Buds2 Pro (Ambient mode)|crinacle|711 in-ear/Samsung Galaxy Buds2 Pro (Ambient mode
+Samsung Galaxy Buds2 Pro (ANC mode)|crinacle|711 in-ear/Samsung Galaxy Buds2 Pro (ANC mode
+Samsung Galaxy Buds2 Pro (passive mode)|crinacle|711 in-ear/Samsung Galaxy Buds2 Pro (passive mode
+Samsung Galaxy Buds2 Pro|crinacle|711 in-ear/Samsung Galaxy Buds2 Pro
+Samsung Galaxy Buds2 Pro|oratory1990|in-ear/Samsung Galaxy Buds2 Pro
+Samsung Galaxy Buds2|crinacle|711 in-ear/Samsung Galaxy Buds2
+Samsung Galaxy Buds2|oratory1990|in-ear/Samsung Galaxy Buds2
+Samsung Galaxy Buds|crinacle|711 in-ear/Samsung Galaxy Buds
+Samsung Galaxy Buds|oratory1990|in-ear/Samsung Galaxy Buds
+Sansui SS10|crinacle|GRAS 43AG-7 over-ear/Sansui SS10
+Sash Tres 45 (closed back, leather earpads)|oratory1990|over-ear/Sash Tres 45 (closed back, leather earpads
+Sash Tres 45 (open back, leather earpads)|oratory1990|over-ear/Sash Tres 45 (open back, leather earpads
+Sash Tres 45 (perforated leather earpads)|oratory1990|over-ear/Sash Tres 45 (perforated leather earpads
+Sash Tres 45 (velour earpads)|oratory1990|over-ear/Sash Tres 45 (velour earpads
+SATOLEX Tubomi DH298-A1Bk|crinacle|711 in-ear/SATOLEX Tubomi DH298-A1Bk
+SATOLEX Tubomi DH302-A1Bs|crinacle|711 in-ear/SATOLEX Tubomi DH302-A1Bs
+SATOLEX Tubomi DH310-A1SS|crinacle|711 in-ear/SATOLEX Tubomi DH310-A1SS
+SATOLEX Tumuri DH303-A1|crinacle|711 in-ear/SATOLEX Tumuri DH303-A1
+Seahf AWK-009|crinacle|711 in-ear/Seahf AWK-009
+SeeAudio Bravery|crinacle|711 in-ear/SeeAudio Bravery
+SeeAudio Bravery|crinacle|Bruel & Kjaer 4620 in-ear/SeeAudio Bravery
+SeeAudio Kaguya|crinacle|711 in-ear/SeeAudio Kaguya
+SeeAudio MIU|crinacle|711 in-ear/SeeAudio MIU
+SeeAudio Neo|crinacle|711 in-ear/SeeAudio Neo
+SeeAudio x Crinacle Yume Midnight|crinacle|711 in-ear/SeeAudio x Crinacle Yume Midnight
+SeeAudio x Crinacle Yume Midnight|crinacle|Bruel & Kjaer 4620 in-ear/SeeAudio x Crinacle Yume Midnight
+SeeAudio Yume|crinacle|711 in-ear/SeeAudio Yume
+Seek Real Audio Airship|crinacle|711 in-ear/Seek Real Audio Airship
+Seek Real Audio Airship|crinacle|Bruel & Kjaer 4620 in-ear/Seek Real Audio Airship
+Sendy Aiva|crinacle|EARS + 711 over-ear/Sendy Aiva
+Sendy Aiva|crinacle|GRAS 43AG-7 over-ear/Sendy Aiva
+Sendy Aiva|oratory1990|over-ear/Sendy Aiva
+Sendy Aiya|crinacle|711 in-ear/Sendy Aiya
+Sendy Peacock|crinacle|GRAS 43AG-7 over-ear/Sendy Peacock
+Sendy Peacock|oratory1990|over-ear/Sendy Peacock
+Senfer DT6|crinacle|711 in-ear/Senfer DT6
+Senfer DT6|crinacle|Bruel & Kjaer 4620 in-ear/Senfer DT6
+Sennheiser ACCENTUM Plus|oratory1990|over-ear/Sennheiser ACCENTUM Plus
+Sennheiser ACCENTUM|oratory1990|over-ear/Sennheiser ACCENTUM
+Sennheiser Amperior|crinacle|GRAS 43AG-7 over-ear/Sennheiser Amperior
+Sennheiser CX 2.00|oratory1990|in-ear/Sennheiser CX 2.00
+Sennheiser CX 3.00|oratory1990|in-ear/Sennheiser CX 3.00
+Sennheiser CX 400BT|oratory1990|in-ear/Sennheiser CX 400BT
+Sennheiser GAME ONE|oratory1990|over-ear/Sennheiser GAME ONE
+Sennheiser HD 25 Aluminium|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 25 Aluminium
+Sennheiser HD 25 Plus|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 25 Plus
+Sennheiser HD 250BT|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 250BT
+Sennheiser HD 280 Pro|oratory1990|over-ear/Sennheiser HD 280 Pro
+Sennheiser HD 4.50 BTNC|oratory1990|over-ear/Sennheiser HD 4.50 BTNC
+Sennheiser HD 400 S|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 400 S
+Sennheiser HD 450BT|oratory1990|over-ear/Sennheiser HD 450BT
+Sennheiser HD 505|oratory1990|over-ear/Sennheiser HD 505
+Sennheiser HD 515|oratory1990|over-ear/Sennheiser HD 515
+Sennheiser HD 518|oratory1990|over-ear/Sennheiser HD 518
+Sennheiser HD 540 reference-II|oratory1990|over-ear/Sennheiser HD 540 reference-II
+Sennheiser HD 550|oratory1990|over-ear/Sennheiser HD 550
+Sennheiser HD 555|oratory1990|over-ear/Sennheiser HD 555
+Sennheiser HD 559|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 559
+Sennheiser HD 559|oratory1990|over-ear/Sennheiser HD 559
+Sennheiser HD 560S|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 560S
+Sennheiser HD 560S|oratory1990|over-ear/Sennheiser HD 560S
+Sennheiser HD 569|oratory1990|over-ear/Sennheiser HD 569
+Sennheiser HD 579|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 579
+Sennheiser HD 580 (black paper)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 580 (black paper
+Sennheiser HD 580 (black silk)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 580 (black silk
+Sennheiser HD 580 (silver screen)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 580 (silver screen
+Sennheiser HD 580 (white paper)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 580 (white paper
+Sennheiser HD 580 precision|oratory1990|over-ear/Sennheiser HD 580 precision
+Sennheiser HD 58X (Brainwavz microsuede oval earpads)|oratory1990|over-ear/Sennheiser HD 58X (Brainwavz microsuede oval earpads
+Sennheiser HD 58X|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 58X
+Sennheiser HD 58X|oratory1990|over-ear/Sennheiser HD 58X
+Sennheiser HD 598 CS|oratory1990|over-ear/Sennheiser HD 598 CS
+Sennheiser HD 598|oratory1990|over-ear/Sennheiser HD 598
+Sennheiser HD 599|crinacle|EARS + 711 over-ear/Sennheiser HD 599
+Sennheiser HD 599|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 599
+Sennheiser HD 599|oratory1990|over-ear/Sennheiser HD 599
+Sennheiser HD 600 (2020)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 600 (2020
+Sennheiser HD 600 (2020, worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 600 (2020, worn earpads
+Sennheiser HD 600 (pre-2020, semi-worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 600 (pre-2020, semi-worn earpads
+Sennheiser HD 600 (pre-2020, worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 600 (pre-2020, worn earpads
+Sennheiser HD 600|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 600
+Sennheiser HD 600|oratory1990|over-ear/Sennheiser HD 600
+Sennheiser HD 620S|oratory1990|over-ear/Sennheiser HD 620S
+Sennheiser HD 630VB|oratory1990|over-ear/Sennheiser HD 630VB
+Sennheiser HD 650 (2020)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 650 (2020
+Sennheiser HD 650 (2020, worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 650 (2020, worn earpads
+Sennheiser HD 650 (pre-2020, semi-worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 650 (pre-2020, semi-worn earpads
+Sennheiser HD 650 (pre-2020, worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 650 (pre-2020, worn earpads
+Sennheiser HD 650|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 650
+Sennheiser HD 650|oratory1990|over-ear/Sennheiser HD 650
+Sennheiser HD 660 S|crinacle|EARS + 711 over-ear/Sennheiser HD 660 S
+Sennheiser HD 660 S|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 660 S
+Sennheiser HD 660 S|oratory1990|over-ear/Sennheiser HD 660 S
+Sennheiser HD 660S (Dekoni Fenestrated Sheepskin Earpads)|oratory1990|over-ear/Sennheiser HD 660S (Dekoni Fenestrated Sheepskin Earpads
+Sennheiser HD 660S2|oratory1990|over-ear/Sennheiser HD 660S2
+Sennheiser HD 6XX|oratory1990|over-ear/Sennheiser HD 6XX
+Sennheiser HD 700 (Dekoni elite velours earpads)|oratory1990|over-ear/Sennheiser HD 700 (Dekoni elite velours earpads
+Sennheiser HD 700|oratory1990|over-ear/Sennheiser HD 700
+Sennheiser HD 800 (SDR mod)|crinacle|EARS + 711 over-ear/Sennheiser HD 800 (SDR mod
+Sennheiser HD 800 (SDR mod)|oratory1990|over-ear/Sennheiser HD 800 (SDR mod
+Sennheiser HD 800 (SDR mod, Dekoni fenestrated sheepskin earpads)|oratory1990|over-ear/Sennheiser HD 800 (SDR mod, Dekoni fenestrated sheepskin earpads
+Sennheiser HD 800 S (Dekoni fenestrated sheepskin earpads)|oratory1990|over-ear/Sennheiser HD 800 S (Dekoni fenestrated sheepskin earpads
+Sennheiser HD 800 S (ZMF sheepskin earpads)|oratory1990|over-ear/Sennheiser HD 800 S (ZMF sheepskin earpads
+Sennheiser HD 800 S|crinacle|EARS + 711 over-ear/Sennheiser HD 800 S
+Sennheiser HD 800 S|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 800 S
+Sennheiser HD 800 S|oratory1990|over-ear/Sennheiser HD 800 S
+Sennheiser HD 800|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 800
+Sennheiser HD 800|oratory1990|over-ear/Sennheiser HD 800
+Sennheiser HD 820|crinacle|EARS + 711 over-ear/Sennheiser HD 820
+Sennheiser HD 820|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 820
+Sennheiser HD 820|oratory1990|over-ear/Sennheiser HD 820
+Sennheiser HD 8XX|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD 8XX
+Sennheiser HD 8XX|oratory1990|over-ear/Sennheiser HD 8XX
+Sennheiser HD25-1 II (bad seal)|oratory1990|over-ear/Sennheiser HD25-1 II (bad seal
+Sennheiser HD25-1 II|oratory1990|over-ear/Sennheiser HD25-1 II
+Sennheiser HD490 Pro (mixing earpads)|oratory1990|over-ear/Sennheiser HD490 Pro (mixing earpads
+Sennheiser HD490 Pro (producing earpads)|oratory1990|over-ear/Sennheiser HD490 Pro (producing earpads
+Sennheiser HD600 (2020)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD600 (2020
+Sennheiser HD800 (SDR mod)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD800 (SDR mod
+Sennheiser HD800|crinacle|GRAS 43AG-7 over-ear/Sennheiser HD800
+Sennheiser HE 1 Orpheus 2 (semi-worn earpads)|crinacle|GRAS 43AG-7 over-ear/Sennheiser HE 1 Orpheus 2 (semi-worn earpads
+Sennheiser HE 1 Orpheus 2|crinacle|GRAS 43AG-7 over-ear/Sennheiser HE 1 Orpheus 2
+Sennheiser HE 1 Orpheus 2|oratory1990|over-ear/Sennheiser HE 1 Orpheus 2
+Sennheiser HE 90 Orpheus|oratory1990|over-ear/Sennheiser HE 90 Orpheus
+Sennheiser IE 200 (long nozzle)|crinacle|711 in-ear/Sennheiser IE 200 (long nozzle
+Sennheiser IE 200 (long nozzle)|crinacle|Bruel & Kjaer 4620 in-ear/Sennheiser IE 200 (long nozzle
+Sennheiser IE 200 (short nozzle)|crinacle|711 in-ear/Sennheiser IE 200 (short nozzle
+Sennheiser IE 200|crinacle|Bruel & Kjaer 4620 in-ear/Sennheiser IE 200
+Sennheiser IE 200|oratory1990|in-ear/Sennheiser IE 200
+Sennheiser IE 300|crinacle|711 in-ear/Sennheiser IE 300
+Sennheiser IE 300|crinacle|Bruel & Kjaer 4620 in-ear/Sennheiser IE 300
+Sennheiser IE 40 Pro|crinacle|711 in-ear/Sennheiser IE 40 Pro
+Sennheiser IE 40 Pro|oratory1990|in-ear/Sennheiser IE 40 Pro
+Sennheiser IE 400 Pro|crinacle|711 in-ear/Sennheiser IE 400 Pro
+Sennheiser IE 400 Pro|oratory1990|in-ear/Sennheiser IE 400 Pro
+Sennheiser IE 4|oratory1990|in-ear/Sennheiser IE 4
+Sennheiser IE 500 Pro|crinacle|711 in-ear/Sennheiser IE 500 Pro
+Sennheiser IE 600|crinacle|711 in-ear/Sennheiser IE 600
+Sennheiser IE 600|oratory1990|in-ear/Sennheiser IE 600
+Sennheiser IE 80 (half)|crinacle|711 in-ear/Sennheiser IE 80 (half
+Sennheiser IE 80 (max)|crinacle|711 in-ear/Sennheiser IE 80 (max
+Sennheiser IE 80 (min)|crinacle|711 in-ear/Sennheiser IE 80 (min
+Sennheiser IE 80 S (half)|crinacle|711 in-ear/Sennheiser IE 80 S (half
+Sennheiser IE 80 S (max)|crinacle|711 in-ear/Sennheiser IE 80 S (max
+Sennheiser IE 80 S (min)|crinacle|711 in-ear/Sennheiser IE 80 S (min
+Sennheiser IE 80 S|oratory1990|in-ear/Sennheiser IE 80 S
+Sennheiser IE 800 S|crinacle|711 in-ear/Sennheiser IE 800 S
+Sennheiser IE 800 S|oratory1990|in-ear/Sennheiser IE 800 S
+Sennheiser IE 800|crinacle|711 in-ear/Sennheiser IE 800
+Sennheiser IE 800|oratory1990|in-ear/Sennheiser IE 800
+Sennheiser IE 900|crinacle|711 in-ear/Sennheiser IE 900
+Sennheiser IE 900|oratory1990|in-ear/Sennheiser IE 900
+Sennheiser Momentum 2.0 (wireless)|oratory1990|over-ear/Sennheiser Momentum 2.0 (wireless
+Sennheiser Momentum 2.0 Wireless|crinacle|GRAS 43AG-7 over-ear/Sennheiser Momentum 2.0 Wireless
+Sennheiser Momentum 3 Wireless|crinacle|GRAS 43AG-7 over-ear/Sennheiser Momentum 3 Wireless
+Sennheiser Momentum 3 Wireless|oratory1990|over-ear/Sennheiser Momentum 3 Wireless
+Sennheiser Momentum 4 Wireless (passive)|crinacle|GRAS 43AG-7 over-ear/Sennheiser Momentum 4 Wireless (passive
+Sennheiser Momentum 4 Wireless|crinacle|GRAS 43AG-7 over-ear/Sennheiser Momentum 4 Wireless
+Sennheiser Momentum 4 Wireless|oratory1990|over-ear/Sennheiser Momentum 4 Wireless
+Sennheiser Momentum In-Ear|crinacle|711 in-ear/Sennheiser Momentum In-Ear
+Sennheiser Momentum In-Ear|oratory1990|in-ear/Sennheiser Momentum In-Ear
+Sennheiser Momentum True Wireless 2|crinacle|711 in-ear/Sennheiser Momentum True Wireless 2
+Sennheiser Momentum True Wireless 2|oratory1990|in-ear/Sennheiser Momentum True Wireless 2
+Sennheiser Momentum True Wireless 3|crinacle|711 in-ear/Sennheiser Momentum True Wireless 3
+Sennheiser Momentum True Wireless 3|oratory1990|in-ear/Sennheiser Momentum True Wireless 3
+Sennheiser MOMENTUM True Wireless 4|oratory1990|in-ear/Sennheiser MOMENTUM True Wireless 4
+Sennheiser Momentum True Wireless|crinacle|711 in-ear/Sennheiser Momentum True Wireless
+Sennheiser Momentum True Wireless|oratory1990|in-ear/Sennheiser Momentum True Wireless
+Sennheiser OCX 685|oratory1990|in-ear/Sennheiser OCX 685
+Sennheiser PC 373D|oratory1990|over-ear/Sennheiser PC 373D
+Sennheiser PC37X|oratory1990|over-ear/Sennheiser PC37X
+Sennheiser PC38X (velour earpads)|oratory1990|over-ear/Sennheiser PC38X (velour earpads
+Sennheiser PC38X|crinacle|GRAS 43AG-7 over-ear/Sennheiser PC38X
+Sennheiser PC38X|oratory1990|over-ear/Sennheiser PC38X
+Sennheiser PX 100 II|oratory1990|over-ear/Sennheiser PX 100 II
+Sennheiser PXC 550-II Wireless|oratory1990|over-ear/Sennheiser PXC 550-II Wireless
+Shanling ME100|crinacle|711 in-ear/Shanling ME100
+Shanling ME100|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME100
+Shanling ME200|crinacle|711 in-ear/Shanling ME200
+Shanling ME500|crinacle|711 in-ear/Shanling ME500
+Shanling ME700 Lite|crinacle|711 in-ear/Shanling ME700 Lite
+Shanling ME700 Lite|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME700 Lite
+Shanling ME700|crinacle|711 in-ear/Shanling ME700
+Shanling ME800 (off-off)|crinacle|711 in-ear/Shanling ME800 (off-off
+Shanling ME800 (off-off)|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME800 (off-off
+Shanling ME800 (off-on)|crinacle|711 in-ear/Shanling ME800 (off-on
+Shanling ME800 (off-on)|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME800 (off-on
+Shanling ME800 (on-off)|crinacle|711 in-ear/Shanling ME800 (on-off
+Shanling ME800 (on-off)|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME800 (on-off
+Shanling ME800 (on-on)|crinacle|711 in-ear/Shanling ME800 (on-on
+Shanling ME800 (on-on)|crinacle|Bruel & Kjaer 4620 in-ear/Shanling ME800 (on-on
+Shanling MG600|crinacle|711 in-ear/Shanling MG600
+Shanling MG600|crinacle|Bruel & Kjaer 4620 in-ear/Shanling MG600
+Shanling MTW200|crinacle|711 in-ear/Shanling MTW200
+Shozy & Neo BG|crinacle|Bruel & Kjaer 4620 in-ear/Shozy & Neo BG
+Shozy & Neo CP|crinacle|711 in-ear/Shozy & Neo CP
+Shozy B2|crinacle|711 in-ear/Shozy B2
+Shozy BG Blue Limited Edition|crinacle|711 in-ear/Shozy BG Blue Limited Edition
+Shozy BG|crinacle|711 in-ear/Shozy BG
+Shozy Black Hole Mini|crinacle|711 in-ear/Shozy Black Hole Mini
+Shozy Black Hole Mini|crinacle|Bruel & Kjaer 4620 in-ear/Shozy Black Hole Mini
+Shozy Black Hole|crinacle|711 in-ear/Shozy Black Hole
+Shozy Ceres|crinacle|711 in-ear/Shozy Ceres
+Shozy Elsa|crinacle|711 in-ear/Shozy Elsa
+Shozy Form 1.1|crinacle|711 in-ear/Shozy Form 1.1
+Shozy Rouge|crinacle|711 in-ear/Shozy Rouge
+Shozy V33|crinacle|711 in-ear/Shozy V33
+Shozy x AAW Hibiki SE|crinacle|711 in-ear/Shozy x AAW Hibiki SE
+Shozy x AAW Hibiki|crinacle|711 in-ear/Shozy x AAW Hibiki
+Shozy x AAW Pola|crinacle|711 in-ear/Shozy x AAW Pola
+Shuoer D13 (gold nozzle)|crinacle|711 in-ear/Shuoer D13 (gold nozzle
+Shuoer D13 (silver nozzle)|crinacle|711 in-ear/Shuoer D13 (silver nozzle
+Shuoer EJ07M Kinda Lava Edition|crinacle|711 in-ear/Shuoer EJ07M Kinda Lava Edition
+Shuoer EJ07M|crinacle|711 in-ear/Shuoer EJ07M
+Shuoer EJ07M|crinacle|Bruel & Kjaer 4620 in-ear/Shuoer EJ07M
+Shuoer EJ07|crinacle|711 in-ear/Shuoer EJ07
+Shuoer Galileo|crinacle|Bruel & Kjaer 4620 in-ear/Shuoer Galileo
+Shuoer H27|crinacle|Bruel & Kjaer 4620 in-ear/Shuoer H27
+Shuoer S12 Pro|crinacle|Bruel & Kjaer 4620 in-ear/Shuoer S12 Pro
+Shuoer S12 Pro|oratory1990|in-ear/Shuoer S12 Pro
+Shuoer S12|crinacle|711 in-ear/Shuoer S12
+Shuoer S12|oratory1990|in-ear/Shuoer S12
+Shuoer Tape Pro|crinacle|711 in-ear/Shuoer Tape Pro
+Shuoer Tape Pro|crinacle|Bruel & Kjaer 4620 in-ear/Shuoer Tape Pro
+Shuoer Tape|crinacle|711 in-ear/Shuoer Tape
+Shuoer Tape|oratory1990|in-ear/Shuoer Tape
+Shure Aonic 3|crinacle|711 in-ear/Shure Aonic 3
+Shure Aonic 4|crinacle|711 in-ear/Shure Aonic 4
+Shure Aonic 5 (bright filter)|crinacle|711 in-ear/Shure Aonic 5 (bright filter
+Shure Aonic 5 (default filter)|crinacle|711 in-ear/Shure Aonic 5 (default filter
+Shure Aonic 5 (warm filter)|crinacle|711 in-ear/Shure Aonic 5 (warm filter
+Shure AONIC 50|crinacle|GRAS 43AG-7 over-ear/Shure AONIC 50
+Shure AONIC 50|oratory1990|over-ear/Shure AONIC 50
+Shure KSE1200|crinacle|711 in-ear/Shure KSE1200
+Shure KSE1200|oratory1990|in-ear/Shure KSE1200
+Shure KSE1500|oratory1990|in-ear/Shure KSE1500
+Shure SE112|oratory1990|in-ear/Shure SE112
+Shure SE215 Ltd|crinacle|711 in-ear/Shure SE215 Ltd
+Shure SE215|crinacle|711 in-ear/Shure SE215
+Shure SE215|oratory1990|in-ear/Shure SE215
+Shure SE315|crinacle|711 in-ear/Shure SE315
+Shure SE425|crinacle|711 in-ear/Shure SE425
+Shure SE535|crinacle|711 in-ear/Shure SE535
+Shure SE535|oratory1990|in-ear/Shure SE535
+Shure SE846 (black)|crinacle|711 in-ear/Shure SE846 (black
+Shure SE846 (blue)|crinacle|711 in-ear/Shure SE846 (blue
+Shure SE846 (white)|crinacle|711 in-ear/Shure SE846 (white
+Shure SE846 (white)|oratory1990|in-ear/Shure SE846 (white
+Shure SE846|oratory1990|in-ear/Shure SE846
+Shure SRH1540|crinacle|GRAS 43AG-7 over-ear/Shure SRH1540
+Shure SRH1540|oratory1990|over-ear/Shure SRH1540
+Shure SRH1840|oratory1990|over-ear/Shure SRH1840
+Shure SRH240A|crinacle|GRAS 43AG-7 over-ear/Shure SRH240A
+Shure SRH440A|oratory1990|over-ear/Shure SRH440A
+Shure SRH440|crinacle|GRAS 43AG-7 over-ear/Shure SRH440
+Shure SRH440|oratory1990|over-ear/Shure SRH440
+Shure SRH840A|oratory1990|over-ear/Shure SRH840A
+Shure SRH840|crinacle|GRAS 43AG-7 over-ear/Shure SRH840
+Shure SRH840|oratory1990|over-ear/Shure SRH840
+Simgot Audio EA1000 (black nozzle)|crinacle|711 in-ear/Simgot Audio EA1000 (black nozzle
+Simgot Audio EA1000 (red nozzle)|crinacle|711 in-ear/Simgot Audio EA1000 (red nozzle
+Simgot Audio EA1000 (white nozzle)|crinacle|711 in-ear/Simgot Audio EA1000 (white nozzle
+Simgot Audio EA500 (black nozzle)|crinacle|711 in-ear/Simgot Audio EA500 (black nozzle
+Simgot Audio EA500 (red nozzle)|crinacle|711 in-ear/Simgot Audio EA500 (red nozzle
+Simgot Audio EA500LM (black nozzle)|crinacle|711 in-ear/Simgot Audio EA500LM (black nozzle
+Simgot Audio EA500LM (red nozzle)|crinacle|711 in-ear/Simgot Audio EA500LM (red nozzle
+Simgot Audio EK3 (off-off)|crinacle|711 in-ear/Simgot Audio EK3 (off-off
+Simgot Audio EK3 (off-on)|crinacle|711 in-ear/Simgot Audio EK3 (off-on
+Simgot Audio EK3 (on-off)|crinacle|711 in-ear/Simgot Audio EK3 (on-off
+Simgot Audio EK3 (on-on)|crinacle|711 in-ear/Simgot Audio EK3 (on-on
+Simgot Audio EM2|crinacle|711 in-ear/Simgot Audio EM2
+Simgot Audio EM5H|crinacle|711 in-ear/Simgot Audio EM5H
+Simgot Audio EM5|crinacle|711 in-ear/Simgot Audio EM5
+Simgot Audio EM6L|crinacle|711 in-ear/Simgot Audio EM6L
+Simgot Audio EN700 Pro|crinacle|711 in-ear/Simgot Audio EN700 Pro
+Simgot Audio EN700|crinacle|711 in-ear/Simgot Audio EN700
+Simgot Audio EW100P|crinacle|711 in-ear/Simgot Audio EW100P
+Simgot Audio EW100P|oratory1990|in-ear/Simgot Audio EW100P
+Simgot Audio EW200|crinacle|711 in-ear/Simgot Audio EW200
+Simphonio RX10|crinacle|711 in-ear/Simphonio RX10
+Simphonio RX10|crinacle|Bruel & Kjaer 4620 in-ear/Simphonio RX10
+Simphonio VR1|crinacle|711 in-ear/Simphonio VR1
+Singapore Airlines complimentary earphones|crinacle|711 in-ear/Singapore Airlines complimentary earphones
+Sivga Audio Phoenix|crinacle|GRAS 43AG-7 over-ear/Sivga Audio Phoenix
+Sivga Audio Phoenix|oratory1990|over-ear/Sivga Audio Phoenix
+Sivga Audio Robin|crinacle|GRAS 43AG-7 over-ear/Sivga Audio Robin
+Sivga Audio Robin|oratory1990|over-ear/Sivga Audio Robin
+Sivga Luan|oratory1990|over-ear/Sivga Luan
+Sivga Oriole|oratory1990|over-ear/Sivga Oriole
+Skullcandy Grind Wireless|oratory1990|over-ear/Skullcandy Grind Wireless
+SoftEars Cerberus|crinacle|711 in-ear/SoftEars Cerberus
+SoftEars RS10|crinacle|711 in-ear/SoftEars RS10
+SoftEars RS10|crinacle|Bruel & Kjaer 4620 in-ear/SoftEars RS10
+SoftEars RSV|crinacle|711 in-ear/SoftEars RSV
+SoftEars Turii|crinacle|711 in-ear/SoftEars Turii
+SoftEars Turii|crinacle|Bruel & Kjaer 4620 in-ear/SoftEars Turii
+SoftEars Twilight|crinacle|711 in-ear/SoftEars Twilight
+SoftEars Volume|crinacle|711 in-ear/SoftEars Volume
+SoftEars Volume|crinacle|Bruel & Kjaer 4620 in-ear/SoftEars Volume
+Sonic Sonic|crinacle|711 in-ear/Sonic Sonic
+Sony IER-M7 Q|crinacle|711 in-ear/Sony IER-M7 Q
+Sony IER-M7|crinacle|711 in-ear/Sony IER-M7
+Sony IER-M7|oratory1990|in-ear/Sony IER-M7
+Sony IER-M9 (no filter)|crinacle|711 in-ear/Sony IER-M9 (no filter
+Sony IER-M9|crinacle|711 in-ear/Sony IER-M9
+Sony IER-M9|oratory1990|in-ear/Sony IER-M9
+Sony IER-Z1R (no filter)|crinacle|711 in-ear/Sony IER-Z1R (no filter
+Sony IER-Z1R|crinacle|711 in-ear/Sony IER-Z1R
+Sony IER-Z1R|crinacle|Bruel & Kjaer 4620 in-ear/Sony IER-Z1R
+Sony IER-Z1R|oratory1990|in-ear/Sony IER-Z1R
+Sony MDR-1000X|oratory1990|over-ear/Sony MDR-1000X
+Sony MDR-1AM2|crinacle|GRAS 43AG-7 over-ear/Sony MDR-1AM2
+Sony MDR-3|crinacle|EARS + 711 over-ear/Sony MDR-3
+Sony MDR-7506|oratory1990|over-ear/Sony MDR-7506
+Sony MDR-7510|crinacle|GRAS 43AG-7 over-ear/Sony MDR-7510
+Sony MDR-7550|crinacle|711 in-ear/Sony MDR-7550
+Sony MDR-7550|oratory1990|in-ear/Sony MDR-7550
+Sony MDR-AS800|crinacle|711 in-ear/Sony MDR-AS800
+Sony MDR-CD2000|crinacle|EARS + 711 over-ear/Sony MDR-CD2000
+Sony MDR-CD380|crinacle|GRAS 43AG-7 over-ear/Sony MDR-CD380
+Sony MDR-CD900ST (Yaxi stPad microfiber earpads)|crinacle|GRAS 43AG-7 over-ear/Sony MDR-CD900ST (Yaxi stPad microfiber earpads
+Sony MDR-CD900ST (Yaxi stPad2 earpads)|crinacle|GRAS 43AG-7 over-ear/Sony MDR-CD900ST (Yaxi stPad2 earpads
+Sony MDR-CD900ST|crinacle|EARS + 711 over-ear/Sony MDR-CD900ST
+Sony MDR-CD900ST|crinacle|GRAS 43AG-7 over-ear/Sony MDR-CD900ST
+Sony MDR-CD900ST|oratory1990|over-ear/Sony MDR-CD900ST
+Sony MDR-EX1000 (front tube filters removed)|crinacle|711 in-ear/Sony MDR-EX1000 (front tube filters removed
+Sony MDR-EX1000|crinacle|711 in-ear/Sony MDR-EX1000
+Sony MDR-EX10|oratory1990|in-ear/Sony MDR-EX10
+Sony MDR-EX15LP|oratory1990|in-ear/Sony MDR-EX15LP
+Sony MDR-EX510 (no filter)|crinacle|711 in-ear/Sony MDR-EX510 (no filter
+Sony MDR-EX800ST|crinacle|711 in-ear/Sony MDR-EX800ST
+Sony MDR-F1|oratory1990|over-ear/Sony MDR-F1
+Sony MDR-M1ST|crinacle|GRAS 43AG-7 over-ear/Sony MDR-M1ST
+Sony MDR-MA900|crinacle|GRAS 43AG-7 over-ear/Sony MDR-MA900
+Sony MDR-MA900|oratory1990|over-ear/Sony MDR-MA900
+Sony MDR-MV1|oratory1990|over-ear/Sony MDR-MV1
+Sony MDR-R10|oratory1990|over-ear/Sony MDR-R10
+Sony MDR-V6|crinacle|GRAS 43AG-7 over-ear/Sony MDR-V6
+Sony MDR-XB50|oratory1990|in-ear/Sony MDR-XB50
+Sony MDR-XB80BS|oratory1990|in-ear/Sony MDR-XB80BS
+Sony MDR-Z1R|crinacle|EARS + 711 over-ear/Sony MDR-Z1R
+Sony MDR-Z1R|crinacle|GRAS 43AG-7 over-ear/Sony MDR-Z1R
+Sony MDR-Z1R|oratory1990|over-ear/Sony MDR-Z1R
+Sony MDR-Z7M2|crinacle|GRAS 43AG-7 over-ear/Sony MDR-Z7M2
+Sony MDR-Z7M2|oratory1990|over-ear/Sony MDR-Z7M2
+Sony MDR-Z7|oratory1990|over-ear/Sony MDR-Z7
+Sony MDR-ZX310|oratory1990|over-ear/Sony MDR-ZX310
+Sony MH1|oratory1990|in-ear/Sony MH1
+Sony MH750|crinacle|711 in-ear/Sony MH750
+Sony MH750|oratory1990|in-ear/Sony MH750
+Sony MH755|crinacle|711 in-ear/Sony MH755
+Sony MH755|crinacle|Bruel & Kjaer 4620 in-ear/Sony MH755
+Sony MH755|oratory1990|in-ear/Sony MH755
+Sony PULSE 3D|oratory1990|over-ear/Sony PULSE 3D
+Sony Pulse Elite|oratory1990|over-ear/Sony Pulse Elite
+Sony PULSE Explore|oratory1990|in-ear/Sony PULSE Explore
+Sony WF-1000XM3 (ANC on)|crinacle|711 in-ear/Sony WF-1000XM3 (ANC on
+Sony WF-1000XM3|crinacle|711 in-ear/Sony WF-1000XM3
+Sony WF-1000XM3|oratory1990|in-ear/Sony WF-1000XM3
+Sony WF-1000XM4 (Bass Boost preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Bass Boost preset
+Sony WF-1000XM4 (Bright preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Bright preset
+Sony WF-1000XM4 (Excited preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Excited preset
+Sony WF-1000XM4 (Mellow preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Mellow preset
+Sony WF-1000XM4 (Relaxed preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Relaxed preset
+Sony WF-1000XM4 (Speech preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Speech preset
+Sony WF-1000XM4 (Treble Boost preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Treble Boost preset
+Sony WF-1000XM4 (Vocal preset)|crinacle|711 in-ear/Sony WF-1000XM4 (Vocal preset
+Sony WF-1000XM4|crinacle|711 in-ear/Sony WF-1000XM4
+Sony WF-1000XM4|oratory1990|in-ear/Sony WF-1000XM4
+Sony WF-1000XM5|oratory1990|in-ear/Sony WF-1000XM5
+Sony WF-1000X|oratory1990|in-ear/Sony WF-1000X
+Sony WF-C500|oratory1990|in-ear/Sony WF-C500
+Sony WF-SP800N|crinacle|711 in-ear/Sony WF-SP800N
+Sony WF-XB700|crinacle|711 in-ear/Sony WF-XB700
+Sony WF-XB700|oratory1990|in-ear/Sony WF-XB700
+Sony WH-1000XM2|oratory1990|over-ear/Sony WH-1000XM2
+Sony WH-1000XM3|oratory1990|over-ear/Sony WH-1000XM3
+Sony WH-1000XM4|crinacle|GRAS 43AG-7 over-ear/Sony WH-1000XM4
+Sony WH-1000XM4|oratory1990|over-ear/Sony WH-1000XM4
+Sony WH-1000XM5|oratory1990|over-ear/Sony WH-1000XM5
+Sony WH-CH510|oratory1990|over-ear/Sony WH-CH510
+Sony WH-H900N|oratory1990|over-ear/Sony WH-H900N
+Sony WI-1000X|oratory1990|in-ear/Sony WI-1000X
+Sony XBA-300|crinacle|711 in-ear/Sony XBA-300
+Sony XBA-40|crinacle|711 in-ear/Sony XBA-40
+Sony XBA-A3 (modded)|crinacle|711 in-ear/Sony XBA-A3 (modded
+Sony XBA-A3|crinacle|711 in-ear/Sony XBA-A3
+Sony XBA-H3|crinacle|711 in-ear/Sony XBA-H3
+Sony XBA-H3|oratory1990|in-ear/Sony XBA-H3
+Sony XBA-N1|oratory1990|in-ear/Sony XBA-N1
+Sony XBA-N3AP|crinacle|711 in-ear/Sony XBA-N3AP
+Sony XBA-N3|oratory1990|in-ear/Sony XBA-N3
+Sony XBA-Z5|crinacle|711 in-ear/Sony XBA-Z5
+Sony XEA20 Xperia Ear Duo|oratory1990|earbud/Sony XEA20 Xperia Ear Duo
+Soranik Bastille-R|crinacle|711 in-ear/Soranik Bastille-R
+Soranik Bastille-V|crinacle|711 in-ear/Soranik Bastille-V
+Soranik ION-4 (Vietnamese domestic market edition)|crinacle|711 in-ear/Soranik ION-4 (Vietnamese domestic market edition
+Soranik SK3|crinacle|711 in-ear/Soranik SK3
+Soranik SP3 SE|crinacle|711 in-ear/Soranik SP3 SE
+Soranik SP3|crinacle|711 in-ear/Soranik SP3
+Sound Linear Fitz 10 Flat|crinacle|711 in-ear/Sound Linear Fitz 10 Flat
+SoundMAGIC E11|crinacle|711 in-ear/SoundMAGIC E11
+SoundMAGIC E50C|oratory1990|in-ear/SoundMAGIC E50C
+Spiral Ear SE 5-Way Ultimate|crinacle|711 in-ear/Spiral Ear SE 5-Way Ultimate
+Spiral Ear SE 5-Way Ultimate|oratory1990|in-ear/Spiral Ear SE 5-Way Ultimate
+Spirit Torino Radiante|crinacle|GRAS 43AG-7 over-ear/Spirit Torino Radiante
+Status Audio BT One (wired)|oratory1990|over-ear/Status Audio BT One (wired
+Status Audio BT One (wireless)|oratory1990|over-ear/Status Audio BT One (wireless
+Stax Lambda Nova Basic|oratory1990|over-ear/Stax Lambda Nova Basic
+Stax SR Lambda Pro Classic (bad seal)|oratory1990|over-ear/Stax SR Lambda Pro Classic (bad seal
+Stax SR-001 Mk1 CES (CES-A1)|crinacle|711 in-ear/Stax SR-001 Mk1 CES (CES-A1
+Stax SR-001 Mk1|crinacle|711 in-ear/Stax SR-001 Mk1
+Stax SR-001 Mk2|crinacle|711 in-ear/Stax SR-001 Mk2
+Stax SR-002|crinacle|711 in-ear/Stax SR-002
+Stax SR-003MK2 (CES-A1)|oratory1990|in-ear/Stax SR-003MK2 (CES-A1
+Stax SR-003MK2|oratory1990|in-ear/Stax SR-003MK2
+Stax SR-007 Mk2.5|crinacle|GRAS 43AG-7 over-ear/Stax SR-007 Mk2.5
+Stax SR-007A v2.9 (blu-tac mod)|oratory1990|over-ear/Stax SR-007A v2.9 (blu-tac mod
+Stax SR-007A v2.9|oratory1990|over-ear/Stax SR-007A v2.9
+Stax SR-007|crinacle|EARS + 711 over-ear/Stax SR-007
+Stax SR-007|oratory1990|over-ear/Stax SR-007
+Stax SR-009S|crinacle|EARS + 711 over-ear/Stax SR-009S
+Stax SR-009S|crinacle|GRAS 43AG-7 over-ear/Stax SR-009S
+Stax SR-009S|oratory1990|over-ear/Stax SR-009S
+Stax SR-009|crinacle|EARS + 711 over-ear/Stax SR-009
+Stax SR-009|crinacle|GRAS 43AG-7 over-ear/Stax SR-009
+Stax SR-009|oratory1990|over-ear/Stax SR-009
+Stax SR-3|crinacle|GRAS 43AG-7 over-ear/Stax SR-3
+Stax SR-404 (with perfect seal)|oratory1990|over-ear/Stax SR-404 (with perfect seal
+Stax SR-404 Limited|crinacle|GRAS 43AG-7 over-ear/Stax SR-404 Limited
+Stax SR-404LE (with perfect seal)|oratory1990|over-ear/Stax SR-404LE (with perfect seal
+Stax SR-404LE|oratory1990|over-ear/Stax SR-404LE
+Stax SR-404|crinacle|GRAS 43AG-7 over-ear/Stax SR-404
+Stax SR-404|oratory1990|over-ear/Stax SR-404
+Stax SR-4070|crinacle|GRAS 43AG-7 over-ear/Stax SR-4070
+Stax SR-40|crinacle|GRAS 43AG-7 over-ear/Stax SR-40
+Stax SR-5 Gold|oratory1990|over-ear/Stax SR-5 Gold
+Stax SR-507|crinacle|GRAS 43AG-7 over-ear/Stax SR-507
+Stax SR-84|crinacle|GRAS 43AG-7 over-ear/Stax SR-84
+Stax SR-L300 Limited|crinacle|GRAS 43AG-7 over-ear/Stax SR-L300 Limited
+Stax SR-L300 LTD (L700 earpads)|oratory1990|over-ear/Stax SR-L300 LTD (L700 earpads
+Stax SR-L300 LTD|oratory1990|over-ear/Stax SR-L300 LTD
+Stax SR-L300|crinacle|EARS + 711 over-ear/Stax SR-L300
+Stax SR-L300|crinacle|GRAS 43AG-7 over-ear/Stax SR-L300
+Stax SR-L500 (blu-tac mod)|oratory1990|over-ear/Stax SR-L500 (blu-tac mod
+Stax SR-L500 (Vesper earpads)|oratory1990|over-ear/Stax SR-L500 (Vesper earpads
+Stax SR-L500|crinacle|EARS + 711 over-ear/Stax SR-L500
+Stax SR-L500|crinacle|GRAS 43AG-7 over-ear/Stax SR-L500
+Stax SR-L500|oratory1990|over-ear/Stax SR-L500
+Stax SR-L700 (blu-tac mod)|oratory1990|over-ear/Stax SR-L700 (blu-tac mod
+Stax SR-L700|crinacle|EARS + 711 over-ear/Stax SR-L700
+Stax SR-L700|crinacle|GRAS 43AG-7 over-ear/Stax SR-L700
+Stax SR-L700|oratory1990|over-ear/Stax SR-L700
+Stax SR-Lambda Pro Classic|oratory1990|over-ear/Stax SR-Lambda Pro Classic
+Stax SR-Lambda Pro|crinacle|GRAS 43AG-7 over-ear/Stax SR-Lambda Pro
+Stax SR-Lambda Pro|oratory1990|over-ear/Stax SR-Lambda Pro
+Stax SR-X Mk2|crinacle|GRAS 43AG-7 over-ear/Stax SR-X Mk2
+Stax SR-X1|oratory1990|over-ear/Stax SR-X1
+Stax SR-X9000|oratory1990|over-ear/Stax SR-X9000
+Stealthsonics U2|crinacle|711 in-ear/Stealthsonics U2
+Stealthsonics U4|crinacle|711 in-ear/Stealthsonics U4
+Stealthsonics U9 JDM|crinacle|711 in-ear/Stealthsonics U9 JDM
+Stealthsonics U9|crinacle|711 in-ear/Stealthsonics U9
+SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC off)|oratory1990|over-ear/SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC off
+SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC on)|oratory1990|over-ear/SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC on
+SteelSeries Arctis Nova Pro Wireless (wired)|oratory1990|over-ear/SteelSeries Arctis Nova Pro Wireless (wired
+StereoPravda SB7|crinacle|711 in-ear/StereoPravda SB7
+Steven Slate Audio VSX (passive plugin inactive))|oratory1990|over-ear/Steven Slate Audio VSX (passive plugin inactive
+Superlux HD 651|oratory1990|over-ear/Superlux HD 651
+Superlux HD 660 Pro 150 Ohm|oratory1990|over-ear/Superlux HD 660 Pro 150 Ohm
+Superlux HD 660|oratory1990|over-ear/Superlux HD 660
+Superlux HD 662F (Brainwavz round XL pleather earpads)|oratory1990|over-ear/Superlux HD 662F (Brainwavz round XL pleather earpads
+Superlux HD 662F|oratory1990|over-ear/Superlux HD 662F
+Superlux HD 668B (velour earpads)|oratory1990|over-ear/Superlux HD 668B (velour earpads
+Superlux HD 668B|oratory1990|over-ear/Superlux HD 668B
+Superlux HD 681 (velour earpads)|oratory1990|over-ear/Superlux HD 681 (velour earpads
+Superlux Hd 681B (Brainwavz round hybrid earpads)|oratory1990|over-ear/Superlux Hd 681B (Brainwavz round hybrid earpads
+Superlux HD 681B (pleather earpads)|oratory1990|over-ear/Superlux HD 681B (pleather earpads
+Superlux HD 681B (velour earpads)|oratory1990|over-ear/Superlux HD 681B (velour earpads
+Superlux HD 681|oratory1990|over-ear/Superlux HD 681
+Symphonium Audio Aurora|crinacle|711 in-ear/Symphonium Audio Aurora
+Symphonium Audio Helios|crinacle|711 in-ear/Symphonium Audio Helios
+Symphonium Audio Mirage|crinacle|711 in-ear/Symphonium Audio Mirage
+Symphonium Audio Triton|crinacle|711 in-ear/Symphonium Audio Triton
+T+A Solitaire PSE|oratory1990|over-ear/T+A Solitaire PSE
+T+A Solitaire P|oratory1990|over-ear/T+A Solitaire P
+TAGO STUDIO T3-02|crinacle|711 in-ear/TAGO STUDIO T3-02
+Takstar Pro 82|oratory1990|over-ear/Takstar Pro 82
+Tanchjim Cora|crinacle|711 in-ear/Tanchjim Cora
+Tanchjim Darling|crinacle|711 in-ear/Tanchjim Darling
+Tanchjim Darling|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Darling
+Tanchjim Echo|crinacle|711 in-ear/Tanchjim Echo
+Tanchjim Hana 2021|crinacle|711 in-ear/Tanchjim Hana 2021
+Tanchjim HANA 2021|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim HANA 2021
+Tanchjim Hana|crinacle|711 in-ear/Tanchjim Hana
+Tanchjim Ola|crinacle|711 in-ear/Tanchjim Ola
+Tanchjim Ola|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Ola
+Tanchjim Oxygen|crinacle|711 in-ear/Tanchjim Oxygen
+Tanchjim Oxygen|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Oxygen
+Tanchjim Prism|crinacle|711 in-ear/Tanchjim Prism
+Tanchjim Prism|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Prism
+Tanchjim Tanya|crinacle|711 in-ear/Tanchjim Tanya
+Tanchjim Tanya|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Tanya
+Tanchjim Zero|crinacle|711 in-ear/Tanchjim Zero
+Tanchjim Zero|crinacle|Bruel & Kjaer 4620 in-ear/Tanchjim Zero
+TANGZU Wan'er S.G|crinacle|711 in-ear/TANGZU Wan'er S.G
+TANGZU Wan'er S.G|crinacle|Bruel & Kjaer 4620 in-ear/TANGZU Wan'er S.G
+TANGZU Zetian Wu|crinacle|711 in-ear/TANGZU Zetian Wu
+Tansio Mirai Land (off-off-off)|crinacle|711 in-ear/Tansio Mirai Land (off-off-off
+Tansio Mirai Land (off-off-on)|crinacle|711 in-ear/Tansio Mirai Land (off-off-on
+Tansio Mirai Land (off-on-off)|crinacle|711 in-ear/Tansio Mirai Land (off-on-off
+Tansio Mirai Land (on-off-off)|crinacle|711 in-ear/Tansio Mirai Land (on-off-off
+Tansio Mirai Land (on-on-on)|crinacle|711 in-ear/Tansio Mirai Land (on-on-on
+Tansio Mirai TSMR-12 (off-off-on)|crinacle|711 in-ear/Tansio Mirai TSMR-12 (off-off-on
+Tansio Mirai TSMR-12 (off-off-on)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (off-off-on
+Tansio Mirai TSMR-12 (off-on-off)|crinacle|711 in-ear/Tansio Mirai TSMR-12 (off-on-off
+Tansio Mirai TSMR-12 (off-on-off)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (off-on-off
+Tansio Mirai TSMR-12 (on-off-off)|crinacle|711 in-ear/Tansio Mirai TSMR-12 (on-off-off
+Tansio Mirai TSMR-12 (on-off-off)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (on-off-off
+Tansio Mirai TSMR-12 (on-off-on)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (on-off-on
+Tansio Mirai TSMR-12 (on-on-off)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (on-on-off
+Tansio Mirai TSMR-12 (on-on-on)|crinacle|711 in-ear/Tansio Mirai TSMR-12 (on-on-on
+Tansio Mirai TSMR-12 (on-on-on)|crinacle|Bruel & Kjaer 4620 in-ear/Tansio Mirai TSMR-12 (on-on-on
+Tansio Mirai TSMR-3 Pro (off-off-off)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (off-off-off
+Tansio Mirai TSMR-3 Pro (off-off-on)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (off-off-on
+Tansio Mirai TSMR-3 Pro (off-on-off)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (off-on-off
+Tansio Mirai TSMR-3 Pro (off-on-on)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (off-on-on
+Tansio Mirai TSMR-3 Pro (on-off-off)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (on-off-off
+Tansio Mirai TSMR-3 Pro (on-off-on)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (on-off-on
+Tansio Mirai TSMR-3 Pro (on-on-off)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (on-on-off
+Tansio Mirai TSMR-3 Pro (on-on-on)|crinacle|711 in-ear/Tansio Mirai TSMR-3 Pro (on-on-on
+Tansio Mirai TSMR-5 (off-off-on)|crinacle|711 in-ear/Tansio Mirai TSMR-5 (off-off-on
+Tansio Mirai TSMR-5 (off-on-off)|crinacle|711 in-ear/Tansio Mirai TSMR-5 (off-on-off
+Tansio Mirai TSMR-5 (on-off-off)|crinacle|711 in-ear/Tansio Mirai TSMR-5 (on-off-off
+Tansio Mirai TSMR-5 (on-on-on)|crinacle|711 in-ear/Tansio Mirai TSMR-5 (on-on-on
+Taobao 3 driver|crinacle|711 in-ear/Taobao 3 driver
+Taobao 6 driver|crinacle|711 in-ear/Taobao 6 driver
+Technics EAH-AZ70W|crinacle|711 in-ear/Technics EAH-AZ70W
+Teufel Real Z|oratory1990|over-ear/Teufel Real Z
+TForce Yuan Li Dark Soul|crinacle|711 in-ear/TForce Yuan Li Dark Soul
+TFZ 1S|crinacle|711 in-ear/TFZ 1S
+TFZ 2S|crinacle|711 in-ear/TFZ 2S
+TFZ 4S|crinacle|711 in-ear/TFZ 4S
+TFZ 5S|crinacle|711 in-ear/TFZ 5S
+TFZ Balance 2M|crinacle|711 in-ear/TFZ Balance 2M
+TFZ Exclusive 1|crinacle|711 in-ear/TFZ Exclusive 1
+TFZ Exclusive 3|crinacle|711 in-ear/TFZ Exclusive 3
+TFZ Exclusive 5|crinacle|711 in-ear/TFZ Exclusive 5
+TFZ King Pro|crinacle|711 in-ear/TFZ King Pro
+TFZ Mylove 2|crinacle|711 in-ear/TFZ Mylove 2
+TFZ No.3|crinacle|711 in-ear/TFZ No.3
+TFZ S2 Pro|crinacle|711 in-ear/TFZ S2 Pro
+TFZ Secret Garden|crinacle|711 in-ear/TFZ Secret Garden
+TFZ T2 Galaxy|oratory1990|in-ear/TFZ T2 Galaxy
+TFZ Tequila 1|crinacle|711 in-ear/TFZ Tequila 1
+TFZ Ti Galaxy|crinacle|711 in-ear/TFZ Ti Galaxy
+TFZ Warrior|crinacle|Bruel & Kjaer 4620 in-ear/TFZ Warrior
+ThieAudio Clairvoyance (100 ohm resistor)|crinacle|711 in-ear/ThieAudio Clairvoyance (100 ohm resistor
+ThieAudio Clairvoyance|crinacle|711 in-ear/ThieAudio Clairvoyance
+ThieAudio Elixir|crinacle|711 in-ear/ThieAudio Elixir
+ThieAudio Excalibur|crinacle|711 in-ear/ThieAudio Excalibur
+ThieAudio ghost|oratory1990|over-ear/ThieAudio ghost
+ThieAudio Legacy 2|crinacle|711 in-ear/ThieAudio Legacy 2
+ThieAudio Legacy 2|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 2
+ThieAudio Legacy 3 (CIEM, off-off)|crinacle|711 in-ear/ThieAudio Legacy 3 (CIEM, off-off
+ThieAudio Legacy 3 (CIEM, off-on)|crinacle|711 in-ear/ThieAudio Legacy 3 (CIEM, off-on
+ThieAudio Legacy 3 (CIEM, on-off)|crinacle|711 in-ear/ThieAudio Legacy 3 (CIEM, on-off
+ThieAudio Legacy 3 (CIEM, on-on)|crinacle|711 in-ear/ThieAudio Legacy 3 (CIEM, on-on
+ThieAudio Legacy 3 (off-off)|crinacle|711 in-ear/ThieAudio Legacy 3 (off-off
+ThieAudio Legacy 3 (off-off)|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 3 (off-off
+ThieAudio Legacy 3 (off-on)|crinacle|711 in-ear/ThieAudio Legacy 3 (off-on
+ThieAudio Legacy 3 (off-on)|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 3 (off-on
+ThieAudio Legacy 3 (on-off)|crinacle|711 in-ear/ThieAudio Legacy 3 (on-off
+ThieAudio Legacy 3 (on-off)|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 3 (on-off
+ThieAudio Legacy 3 (on-on)|crinacle|711 in-ear/ThieAudio Legacy 3 (on-on
+ThieAudio Legacy 3 (on-on)|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 3 (on-on
+ThieAudio Legacy 4 (off-off)|crinacle|711 in-ear/ThieAudio Legacy 4 (off-off
+ThieAudio Legacy 4 (off-on)|crinacle|711 in-ear/ThieAudio Legacy 4 (off-on
+ThieAudio Legacy 4 (on-off)|crinacle|711 in-ear/ThieAudio Legacy 4 (on-off
+ThieAudio Legacy 4 (on-on)|crinacle|711 in-ear/ThieAudio Legacy 4 (on-on
+ThieAudio Legacy 5|crinacle|711 in-ear/ThieAudio Legacy 5
+ThieAudio Legacy 5|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Legacy 5
+ThieAudio Legacy 9|crinacle|711 in-ear/ThieAudio Legacy 9
+ThieAudio Monarch (100 Ohm resistor)|crinacle|711 in-ear/ThieAudio Monarch (100 Ohm resistor
+ThieAudio Monarch (20 Ohm resistor)|crinacle|711 in-ear/ThieAudio Monarch (20 Ohm resistor
+ThieAudio Monarch MKII|crinacle|711 in-ear/ThieAudio Monarch MKII
+ThieAudio Monarch MKII|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Monarch MKII
+ThieAudio Monarch|crinacle|711 in-ear/ThieAudio Monarch
+ThieAudio Monarch|oratory1990|in-ear/ThieAudio Monarch
+ThieAudio Oracle|crinacle|711 in-ear/ThieAudio Oracle
+ThieAudio Prestige|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio Prestige
+ThieAudio V16 Divinity|crinacle|711 in-ear/ThieAudio V16 Divinity
+ThieAudio V16 Divinity|crinacle|Bruel & Kjaer 4620 in-ear/ThieAudio V16 Divinity
+ThieAudio Voyager 14 (off-off)|crinacle|711 in-ear/ThieAudio Voyager 14 (off-off
+ThieAudio Voyager 14 (off-on)|crinacle|711 in-ear/ThieAudio Voyager 14 (off-on
+ThieAudio Voyager 14 (on-off)|crinacle|711 in-ear/ThieAudio Voyager 14 (on-off
+ThieAudio Voyager 14 (on-on)|crinacle|711 in-ear/ThieAudio Voyager 14 (on-on
+ThieAudio Wraith|crinacle|GRAS 43AG-7 over-ear/ThieAudio Wraith
+Thinksound ov21|oratory1990|over-ear/Thinksound ov21
+Tiandirenhe TD1|crinacle|711 in-ear/Tiandirenhe TD1
+Timsok TS-1024|crinacle|GRAS 43AG-7 over-ear/Timsok TS-1024
+Tin HiFi P1 (front vent sealed)|crinacle|711 in-ear/Tin HiFi P1 (front vent sealed
+Tin HiFi P1 Max|crinacle|711 in-ear/Tin HiFi P1 Max
+Tin HiFi P1 Plus|crinacle|711 in-ear/Tin HiFi P1 Plus
+Tin HiFi P1|crinacle|711 in-ear/Tin HiFi P1
+Tin HiFi P1|oratory1990|in-ear/Tin HiFi P1
+Tin HiFi P2 Plus Commemorative Edition|crinacle|711 in-ear/Tin HiFi P2 Plus Commemorative Edition
+Tin HiFi P2|crinacle|711 in-ear/Tin HiFi P2
+Tin HiFi P2|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi P2
+Tin HiFi T1|crinacle|711 in-ear/Tin HiFi T1
+Tin HiFi T1|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi T1
+Tin HiFi T2 (foam eartips)|oratory1990|in-ear/Tin HiFi T2 (foam eartips
+Tin HiFi T2 (front vent mod)|oratory1990|in-ear/Tin HiFi T2 (front vent mod
+Tin HiFi T2 (galaxy mod)|crinacle|711 in-ear/Tin HiFi T2 (galaxy mod
+Tin HiFi T2 DLC|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi T2 DLC
+Tin HiFi T2 Evo|crinacle|711 in-ear/Tin HiFi T2 Evo
+Tin HiFi T2 Plus|crinacle|711 in-ear/Tin HiFi T2 Plus
+Tin HiFi T2 Plus|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi T2 Plus
+Tin HiFi T2 Plus|oratory1990|in-ear/Tin HiFi T2 Plus
+Tin HiFi T2 Pro|crinacle|711 in-ear/Tin HiFi T2 Pro
+Tin HiFi T2|crinacle|711 in-ear/Tin HiFi T2
+Tin HiFi T2|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi T2
+Tin HiFi T2|oratory1990|in-ear/Tin HiFi T2
+Tin HiFi T3 Plus|crinacle|711 in-ear/Tin HiFi T3 Plus
+Tin HiFi T3|crinacle|711 in-ear/Tin HiFi T3
+Tin HiFi T3|crinacle|Bruel & Kjaer 4620 in-ear/Tin HiFi T3
+Tin HiFi T3|oratory1990|in-ear/Tin HiFi T3
+Tin HiFi T4|crinacle|711 in-ear/Tin HiFi T4
+Tin HiFi T5|crinacle|711 in-ear/Tin HiFi T5
+Tin HiFi TWS2000|crinacle|711 in-ear/Tin HiFi TWS2000
+Tipsy Dunmer Pro|crinacle|711 in-ear/Tipsy Dunmer Pro
+Tipsy TTROMSO|crinacle|711 in-ear/Tipsy TTROMSO
+Tipsy TTROMSO|crinacle|Bruel & Kjaer 4620 in-ear/Tipsy TTROMSO
+Tralucent Audio 1+X plus|crinacle|711 in-ear/Tralucent Audio 1+X plus
+Tralucent Audio 1Plus1.2|crinacle|711 in-ear/Tralucent Audio 1Plus1.2
+Tralucent Audio 1Plus2.3|crinacle|711 in-ear/Tralucent Audio 1Plus2.3
+Tralucent Audio 1Plus5.2|crinacle|711 in-ear/Tralucent Audio 1Plus5.2
+Tralucent Audio Audio 1Plus 2.2|crinacle|711 in-ear/Tralucent Audio Audio 1Plus 2.2
+TRI i3|crinacle|711 in-ear/TRI i3
+TRI i4|crinacle|Bruel & Kjaer 4620 in-ear/TRI i4
+TRI Kai|crinacle|711 in-ear/TRI Kai
+TRI Starlight|crinacle|711 in-ear/TRI Starlight
+TRI Starlight|crinacle|Bruel & Kjaer 4620 in-ear/TRI Starlight
+TRI Starsea (off-off)|crinacle|711 in-ear/TRI Starsea (off-off
+TRI Starsea (off-on)|crinacle|711 in-ear/TRI Starsea (off-on
+TRI Starsea (on-off)|crinacle|711 in-ear/TRI Starsea (on-off
+TRI Starsea (on-on)|crinacle|711 in-ear/TRI Starsea (on-on
+TRI Starshine|crinacle|711 in-ear/TRI Starshine
+TRI Starshine|crinacle|Bruel & Kjaer 4620 in-ear/TRI Starshine
+Tripowin Cencibel|crinacle|Bruel & Kjaer 4620 in-ear/Tripowin Cencibel
+Tripowin H1|crinacle|GRAS 43AG-7 over-ear/Tripowin H1
+Tripowin Leá|crinacle|711 in-ear/Tripowin Leá
+Tripowin Olina SE|crinacle|711 in-ear/Tripowin Olina SE
+Tripowin Olina|crinacle|711 in-ear/Tripowin Olina
+Tripowin Olina|oratory1990|in-ear/Tripowin Olina
+Tripowin Rhombus|crinacle|Bruel & Kjaer 4620 in-ear/Tripowin Rhombus
+Tripowin TC-01|crinacle|711 in-ear/Tripowin TC-01
+Tripowin TP10|crinacle|711 in-ear/Tripowin TP10
+Tripowin x HBB Mele|crinacle|711 in-ear/Tripowin x HBB Mele
+TRN BA5|crinacle|711 in-ear/TRN BA5
+TRN BAX|crinacle|711 in-ear/TRN BAX
+TRN BAX|crinacle|Bruel & Kjaer 4620 in-ear/TRN BAX
+TRN MT1|crinacle|711 in-ear/TRN MT1
+TRN TA2|crinacle|711 in-ear/TRN TA2
+TRN TA2|crinacle|Bruel & Kjaer 4620 in-ear/TRN TA2
+TRN X7|crinacle|711 in-ear/TRN X7
+TRN X7|crinacle|Bruel & Kjaer 4620 in-ear/TRN X7
+Truthear Gate|oratory1990|in-ear/Truthear Gate
+Truthear Hexa|crinacle|711 in-ear/Truthear Hexa
+Truthear Hexa|crinacle|Bruel & Kjaer 4620 in-ear/Truthear Hexa
+Truthear Hexa|oratory1990|in-ear/Truthear Hexa
+Truthear Hola|crinacle|711 in-ear/Truthear Hola
+Truthear Hola|crinacle|Bruel & Kjaer 4620 in-ear/Truthear Hola
+Truthear Nova|crinacle|Bruel & Kjaer 4620 in-ear/Truthear Nova
+Truthear Nova|oratory1990|in-ear/Truthear Nova
+Truthear x Crinacle Zero RED (Bass+)|crinacle|711 in-ear/Truthear x Crinacle Zero RED (Bass+
+Truthear x Crinacle Zero RED (Bass+)|crinacle|Bruel & Kjaer 4620 in-ear/Truthear x Crinacle Zero RED (Bass+
+Truthear x Crinacle Zero RED|crinacle|711 in-ear/Truthear x Crinacle Zero RED
+Truthear x Crinacle Zero RED|crinacle|Bruel & Kjaer 4620 in-ear/Truthear x Crinacle Zero RED
+Truthear x Crinacle Zero RED|oratory1990|in-ear/Truthear x Crinacle Zero RED
+Truthear x Crinacle Zero|crinacle|711 in-ear/Truthear x Crinacle Zero
+Truthear x Crinacle Zero|crinacle|Bruel & Kjaer 4620 in-ear/Truthear x Crinacle Zero
+Truthear x Crinacle Zero|oratory1990|in-ear/Truthear x Crinacle Zero
+UFOEar UFO-111|crinacle|Bruel & Kjaer 4620 in-ear/UFOEar UFO-111
+Ultimate Ears Live|crinacle|711 in-ear/Ultimate Ears Live
+Ultimate Ears Reference Monitors|crinacle|711 in-ear/Ultimate Ears Reference Monitors
+Ultimate Ears Reference Monitor|oratory1990|in-ear/Ultimate Ears Reference Monitor
+Ultimate Ears Reference Remastered|crinacle|711 in-ear/Ultimate Ears Reference Remastered
+Ultimate Ears Super.fi 5 Extra Bass|crinacle|711 in-ear/Ultimate Ears Super.fi 5 Extra Bass
+Ultimate Ears TripleFi 10|crinacle|711 in-ear/Ultimate Ears TripleFi 10
+Ultimate Ears UE11|crinacle|711 in-ear/Ultimate Ears UE11
+Ultimate Ears UE18+ (2nd Gen)|crinacle|711 in-ear/Ultimate Ears UE18+ (2nd Gen
+Ultimate Ears UE18+ (3rd Gen)|crinacle|711 in-ear/Ultimate Ears UE18+ (3rd Gen
+Ultimate Ears UE18+ (CIEM)|crinacle|711 in-ear/Ultimate Ears UE18+ (CIEM
+Ultimate Ears UE4 Pro|crinacle|711 in-ear/Ultimate Ears UE4 Pro
+Ultimate Ears UE5|crinacle|711 in-ear/Ultimate Ears UE5
+Ultimate Ears UE6|crinacle|711 in-ear/Ultimate Ears UE6
+Ultimate Ears UE7|crinacle|711 in-ear/Ultimate Ears UE7
+Ultimate Ears UE900S|crinacle|711 in-ear/Ultimate Ears UE900S
+Ultrasone Tribute 7|oratory1990|over-ear/Ultrasone Tribute 7
+Unique Melody 2HT Terminator|crinacle|711 in-ear/Unique Melody 2HT Terminator
+Unique Melody 3D Terminator|crinacle|711 in-ear/Unique Melody 3D Terminator
+Unique Melody 3DD-Ti Open|crinacle|711 in-ear/Unique Melody 3DD-Ti Open
+Unique Melody 3DD-Ti|crinacle|711 in-ear/Unique Melody 3DD-Ti
+Unique Melody 3X|crinacle|711 in-ear/Unique Melody 3X
+Unique Melody Legacy|crinacle|711 in-ear/Unique Melody Legacy
+Unique Melody Macbeth Ti|crinacle|711 in-ear/Unique Melody Macbeth Ti
+Unique Melody Maestro V2|crinacle|711 in-ear/Unique Melody Maestro V2
+Unique Melody Martian|crinacle|711 in-ear/Unique Melody Martian
+Unique Melody Mason V3 Ported|crinacle|711 in-ear/Unique Melody Mason V3 Ported
+Unique Melody Mason V3+|crinacle|711 in-ear/Unique Melody Mason V3+
+Unique Melody Mason V3|crinacle|711 in-ear/Unique Melody Mason V3
+Unique Melody Maven|crinacle|711 in-ear/Unique Melody Maven
+Unique Melody Maverick II|crinacle|711 in-ear/Unique Melody Maverick II
+Unique Melody Mavis 2|crinacle|711 in-ear/Unique Melody Mavis 2
+Unique Melody ME1|crinacle|711 in-ear/Unique Melody ME1
+Unique Melody Merlin V2|crinacle|711 in-ear/Unique Melody Merlin V2
+Unique Melody MEST (CIEM)|crinacle|711 in-ear/Unique Melody MEST (CIEM
+Unique Melody MEST Mk2|crinacle|711 in-ear/Unique Melody MEST Mk2
+Unique Melody MEST|crinacle|711 in-ear/Unique Melody MEST
+Unique Melody MEXT|crinacle|711 in-ear/Unique Melody MEXT
+Unique Melody Mini MEST|crinacle|711 in-ear/Unique Melody Mini MEST
+Unique Melody Miracle V2|crinacle|711 in-ear/Unique Melody Miracle V2
+Unique Melody Mirage|crinacle|711 in-ear/Unique Melody Mirage
+Unknown Custom Juno (min bass)|crinacle|711 in-ear/Unknown Custom Juno (min bass
+Unknown Custom Juno|crinacle|711 in-ear/Unknown Custom Juno
+Unknown Custom Quad 2.0|crinacle|711 in-ear/Unknown Custom Quad 2.0
+Unknown Custom UCD-2|crinacle|711 in-ear/Unknown Custom UCD-2
+Unknown Custom UCD-3|crinacle|711 in-ear/Unknown Custom UCD-3
+Urbanfun YBF-ISS014|crinacle|Bruel & Kjaer 4620 in-ear/Urbanfun YBF-ISS014
+V-MODA Crossfade 2 Wireless|crinacle|GRAS 43AG-7 over-ear/V-MODA Crossfade 2 Wireless
+V-MODA Crossfade LP2|crinacle|GRAS 43AG-7 over-ear/V-MODA Crossfade LP2
+V-MODA Crossfade LP2|oratory1990|over-ear/V-MODA Crossfade LP2
+V-MODA M-200|oratory1990|over-ear/V-MODA M-200
+V-MODA Zn|oratory1990|in-ear/V-MODA Zn
+Valco VMK20|oratory1990|over-ear/Valco VMK20
+Veedix Diamond String|crinacle|711 in-ear/Veedix Diamond String
+Veedix Diamond String|crinacle|Bruel & Kjaer 4620 in-ear/Veedix Diamond String
+Venture Electronics Bonus In-Ears (BIE)|crinacle|711 in-ear/Venture Electronics Bonus In-Ears (BIE
+Venture Electronics Duke (CIEM)|crinacle|711 in-ear/Venture Electronics Duke (CIEM
+Venture Electronics Monk IE Biggie|crinacle|711 in-ear/Venture Electronics Monk IE Biggie
+Venture Electronics Monk IE Smalls|crinacle|711 in-ear/Venture Electronics Monk IE Smalls
+Verum One (leather earpads)|oratory1990|over-ear/Verum One (leather earpads
+Verum One (ZMF Ori earpads)|oratory1990|over-ear/Verum One (ZMF Ori earpads
+Verum One|crinacle|EARS + 711 over-ear/Verum One
+Verum One|oratory1990|over-ear/Verum One
+violator73 DIY 16 BA|crinacle|711 in-ear/violator73 DIY 16 BA
+Vision Ears Elysium|crinacle|711 in-ear/Vision Ears Elysium
+Vision Ears Elysium|oratory1990|in-ear/Vision Ears Elysium
+Vision Ears Erlkönig 1|crinacle|711 in-ear/Vision Ears Erlkönig 1
+Vision Ears Erlkönig 2|crinacle|711 in-ear/Vision Ears Erlkönig 2
+Vision Ears Erlkönig 3|crinacle|711 in-ear/Vision Ears Erlkönig 3
+Vision Ears Erlkönig 4|crinacle|711 in-ear/Vision Ears Erlkönig 4
+Vision Ears Erlkönig|oratory1990|in-ear/Vision Ears Erlkönig
+Vision Ears EVE 20|crinacle|711 in-ear/Vision Ears EVE 20
+Vision Ears EXT|crinacle|711 in-ear/Vision Ears EXT
+Vision Ears VE2|crinacle|711 in-ear/Vision Ears VE2
+Vision Ears VE3.2|crinacle|711 in-ear/Vision Ears VE3.2
+Vision Ears VE4.2|crinacle|711 in-ear/Vision Ears VE4.2
+Vision Ears VE5|crinacle|711 in-ear/Vision Ears VE5
+Vision Ears VE6X1|crinacle|711 in-ear/Vision Ears VE6X1
+Vision Ears VE6X2|crinacle|711 in-ear/Vision Ears VE6X2
+Vision Ears VE7|crinacle|711 in-ear/Vision Ears VE7
+Vision Ears VE8 (CIEM)|crinacle|711 in-ear/Vision Ears VE8 (CIEM
+Vision Ears VE8|crinacle|711 in-ear/Vision Ears VE8
+Vivo XE800|oratory1990|in-ear/Vivo XE800
+VSonic Ares|crinacle|711 in-ear/VSonic Ares
+VSonic GR01|crinacle|711 in-ear/VSonic GR01
+VSonic GR07 Bass Edition|crinacle|711 in-ear/VSonic GR07 Bass Edition
+VSonic GR07 Classic|crinacle|711 in-ear/VSonic GR07 Classic
+VSonic GR07 Mk2|crinacle|711 in-ear/VSonic GR07 Mk2
+VSonic VCO2|crinacle|711 in-ear/VSonic VCO2
+VSonic VS7|crinacle|711 in-ear/VSonic VS7
+VSonic VS7|crinacle|Bruel & Kjaer 4620 in-ear/VSonic VS7
+VSonic VS7|oratory1990|in-ear/VSonic VS7
+VSonic VSD1S|crinacle|711 in-ear/VSonic VSD1S
+VSonic VSD2S|crinacle|711 in-ear/VSonic VSD2S
+VSonic VSD3S|crinacle|711 in-ear/VSonic VSD3S
+W+G T2|crinacle|711 in-ear/W+G T2
+W+G T2|crinacle|Bruel & Kjaer 4620 in-ear/W+G T2
+Warbler Prelude (CIEM)|crinacle|711 in-ear/Warbler Prelude (CIEM
+Warbler Prelude|crinacle|711 in-ear/Warbler Prelude
+Warwick Acoustics Aperio|oratory1990|over-ear/Warwick Acoustics Aperio
+Warwick Acoustics Bravura|oratory1990|over-ear/Warwick Acoustics Bravura
+Warwick Acoustics Sonoma Model One|crinacle|GRAS 43AG-7 over-ear/Warwick Acoustics Sonoma Model One
+Warwick Acoustics Sonoma Model One|oratory1990|over-ear/Warwick Acoustics Sonoma Model One
+Westone 4R|crinacle|711 in-ear/Westone 4R
+Westone ES60 (CIEM)|crinacle|711 in-ear/Westone ES60 (CIEM
+Westone MACH 80|crinacle|711 in-ear/Westone MACH 80
+Westone Pro X50|crinacle|711 in-ear/Westone Pro X50
+Westone UM Pro 10|crinacle|711 in-ear/Westone UM Pro 10
+Westone UM Pro 20|crinacle|711 in-ear/Westone UM Pro 20
+Westone UM Pro 30|crinacle|711 in-ear/Westone UM Pro 30
+Westone UM Pro 50|crinacle|711 in-ear/Westone UM Pro 50
+Westone UM3X|oratory1990|in-ear/Westone UM3X
+Westone W10|crinacle|711 in-ear/Westone W10
+Westone W10|oratory1990|in-ear/Westone W10
+Westone W20|crinacle|711 in-ear/Westone W20
+Westone W30|crinacle|711 in-ear/Westone W30
+Westone W40|crinacle|711 in-ear/Westone W40
+Westone W50|crinacle|711 in-ear/Westone W50
+Westone W60|crinacle|711 in-ear/Westone W60
+Westone W80|crinacle|711 in-ear/Westone W80
+Whizzer A-HE03 Kylin|crinacle|711 in-ear/Whizzer A-HE03 Kylin
+Whizzer A-HE03 Kylin|crinacle|Bruel & Kjaer 4620 in-ear/Whizzer A-HE03 Kylin
+Whizzer A15 Pro|crinacle|711 in-ear/Whizzer A15 Pro
+Whizzer A15|crinacle|711 in-ear/Whizzer A15
+Whizzer HE01|crinacle|711 in-ear/Whizzer HE01
+Whizzer HE01|crinacle|Bruel & Kjaer 4620 in-ear/Whizzer HE01
+Xenns Mangird Tea2|crinacle|711 in-ear/Xenns Mangird Tea2
+Xenns Mangird Tea2|crinacle|Bruel & Kjaer 4620 in-ear/Xenns Mangird Tea2
+Xenns UP|crinacle|711 in-ear/Xenns UP
+Xenns UP|crinacle|Bruel & Kjaer 4620 in-ear/Xenns UP
+Xiaomi Mi ANC|oratory1990|in-ear/Xiaomi Mi ANC
+Yamaha EPH-100|crinacle|711 in-ear/Yamaha EPH-100
+Yamaha HP-300|crinacle|GRAS 43AG-7 over-ear/Yamaha HP-300
+Yamaha HP-50S|crinacle|GRAS 43AG-7 over-ear/Yamaha HP-50S
+Yamaha HPH-200|oratory1990|over-ear/Yamaha HPH-200
+Yamaha RH5Ma|oratory1990|over-ear/Yamaha RH5Ma
+Yamaha YH-5000SE|oratory1990|over-ear/Yamaha YH-5000SE
+Yamaha YH-E700A (ANC on)|oratory1990|over-ear/Yamaha YH-E700A (ANC on
+Yanyin Aladdin|crinacle|711 in-ear/Yanyin Aladdin
+Yanyin Aladdin|crinacle|Bruel & Kjaer 4620 in-ear/Yanyin Aladdin
+Yanyin Canon (off-off-off)|crinacle|711 in-ear/Yanyin Canon (off-off-off
+Yanyin Canon (off-off-on)|crinacle|711 in-ear/Yanyin Canon (off-off-on
+Yanyin Canon (off-on-off)|crinacle|711 in-ear/Yanyin Canon (off-on-off
+Yanyin Canon (on-off-off)|crinacle|711 in-ear/Yanyin Canon (on-off-off
+Yanyin Canon (on-on-on)|crinacle|711 in-ear/Yanyin Canon (on-on-on
+Yanyin Canon|crinacle|Bruel & Kjaer 4620 in-ear/Yanyin Canon
+Yanyin Mahina|crinacle|711 in-ear/Yanyin Mahina
+Yanyin Moonlight|crinacle|711 in-ear/Yanyin Moonlight
+Yinyoo Ash|crinacle|711 in-ear/Yinyoo Ash
+Yinyoo Topaz (no filter)|crinacle|711 in-ear/Yinyoo Topaz (no filter
+Zero Audio Carbo Basso ZH-DX210-CB|crinacle|711 in-ear/Zero Audio Carbo Basso ZH-DX210-CB
+Zero Audio Carbo Doppio ZH-BX700|crinacle|711 in-ear/Zero Audio Carbo Doppio ZH-BX700
+Zero Audio Carbo Singolo ZH-BS150-CS|crinacle|711 in-ear/Zero Audio Carbo Singolo ZH-BS150-CS
+Zero Audio Carbo Tenore|crinacle|711 in-ear/Zero Audio Carbo Tenore
+Zero Audio Duoza ZH-DWX10|crinacle|711 in-ear/Zero Audio Duoza ZH-DWX10
+ZMF Aeolus (universal perforated earpads)|crinacle|EARS + 711 over-ear/ZMF Aeolus (universal perforated earpads
+ZMF Aeolus (universal perforated suede earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Aeolus (universal perforated suede earpads
+ZMF Aeolus|crinacle|EARS + 711 over-ear/ZMF Aeolus
+ZMF Atrium (perforated lambskin BE2 earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Atrium (perforated lambskin BE2 earpads
+ZMF Atticus (Eikon suede earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Atticus (Eikon suede earpads
+ZMF Atticus|crinacle|EARS + 711 over-ear/ZMF Atticus
+ZMF Atticus|oratory1990|over-ear/ZMF Atticus
+ZMF Auteur (perforated lambskin Auteur earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Auteur (perforated lambskin Auteur earpads
+ZMF Auteur Blackwood (universal perforated earpads)|crinacle|EARS + 711 over-ear/ZMF Auteur Blackwood (universal perforated earpads
+ZMF Auteur Blackwood|crinacle|EARS + 711 over-ear/ZMF Auteur Blackwood
+ZMF Auteur Cocobolo|crinacle|EARS + 711 over-ear/ZMF Auteur Cocobolo
+ZMF Auteur Teak|crinacle|EARS + 711 over-ear/ZMF Auteur Teak
+ZMF Eikon (Eikon lambskin earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Eikon (Eikon lambskin earpads
+ZMF Eikon (Protein earpads)|oratory1990|over-ear/ZMF Eikon (Protein earpads
+ZMF Eikon|crinacle|EARS + 711 over-ear/ZMF Eikon
+ZMF Verite (perforated hybid BE2 earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Verite (perforated hybid BE2 earpads
+ZMF Verite (perforated Verite lambskin earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Verite (perforated Verite lambskin earpads
+ZMF Verite Closed (Auteur lambskin earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Verite Closed (Auteur lambskin earpads
+ZMF Verite Closed (hybrid Universe earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Verite Closed (hybrid Universe earpads
+ZMF Verite Closed|crinacle|EARS + 711 over-ear/ZMF Verite Closed
+ZMF Verite|crinacle|EARS + 711 over-ear/ZMF Verite
+ZMF Verite|oratory1990|over-ear/ZMF Verite

@@ -130,6 +130,35 @@ class Settings(private val context: Context) {
         val fontChoice: FontChoice = FontChoice.DEFAULT,
         /** App version whose What's New cards were already shown. */
         val whatsNewSeenVersion: String = "",
+        // ---- Sound lab (Batch 2) ----
+        /** Master preset: one tap disables every effect. */
+        val masterBypass: Boolean = false,
+        /** Lossless untouched path: processors bypassed. */
+        val losslessMode: Boolean = false,
+        val carAutoEq: Boolean = true,
+        val carManual: Boolean = false,
+        /** Car curve, 5 dB values (60/250/1k/4k/12k Hz). */
+        val carEqCurve: String = "2,0,2,3,2",
+        val carEqPresetName: String = "Road",
+        val autoEqEnabled: Boolean = false,
+        val autoEqName: String = "",
+        val autoEqSource: String = "",
+        /** Serialized AutoEq profile: preamp|TYPE:fc:gain:Q;... */
+        val autoEqProfile: String = "",
+        val peqEnabled: Boolean = false,
+        /** Serialized PEQ bands: TYPE,fc,gain,q;... */
+        val peqBands: String = "",
+        /** Saved PEQ presets, one "name<TAB>bands" per line. */
+        val peqPresets: String = "",
+        val bassControl: Int = 0, // -100..100
+        val clarityControl: Int = 0, // -100..100
+        val stereoWidth: Int = 100, // 0..200 %
+        val roomAmount: Int = 0, // 0..100
+        /** NONE / SLOWED / SPED / EIGHT_D / SING_ALONG */
+        val soundMode: String = "NONE",
+        val nightEnabled: Boolean = false,
+        val nightVolumePct: Int = 20, // 1..100, 1% steps
+        val usbExactOutput: Boolean = false,
     )
 
     private object Keys {
@@ -195,6 +224,27 @@ class Settings(private val context: Context) {
         val coverColorTheme = booleanPreferencesKey("cover_color_theme")
         val fontChoice = stringPreferencesKey("font_choice")
         val whatsNewSeenVersion = stringPreferencesKey("whats_new_seen_version")
+        val masterBypass = booleanPreferencesKey("master_bypass")
+        val losslessMode = booleanPreferencesKey("lossless_mode")
+        val carAutoEq = booleanPreferencesKey("car_auto_eq")
+        val carManual = booleanPreferencesKey("car_manual")
+        val carEqCurve = stringPreferencesKey("car_eq_curve")
+        val carEqPresetName = stringPreferencesKey("car_eq_preset_name")
+        val autoEqEnabled = booleanPreferencesKey("autoeq_enabled")
+        val autoEqName = stringPreferencesKey("autoeq_name")
+        val autoEqSource = stringPreferencesKey("autoeq_source")
+        val autoEqProfile = stringPreferencesKey("autoeq_profile")
+        val peqEnabled = booleanPreferencesKey("peq_enabled")
+        val peqBands = stringPreferencesKey("peq_bands")
+        val peqPresets = stringPreferencesKey("peq_presets")
+        val bassControl = intPreferencesKey("bass_control")
+        val clarityControl = intPreferencesKey("clarity_control")
+        val stereoWidth = intPreferencesKey("stereo_width")
+        val roomAmount = intPreferencesKey("room_amount")
+        val soundMode = stringPreferencesKey("sound_mode")
+        val nightEnabled = booleanPreferencesKey("night_enabled")
+        val nightVolumePct = intPreferencesKey("night_volume_pct")
+        val usbExactOutput = booleanPreferencesKey("usb_exact_output")
     }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
@@ -273,6 +323,27 @@ class Settings(private val context: Context) {
                 FontChoice.valueOf(p[Keys.fontChoice] ?: "DEFAULT")
             }.getOrDefault(FontChoice.DEFAULT),
             whatsNewSeenVersion = p[Keys.whatsNewSeenVersion] ?: "",
+            masterBypass = p[Keys.masterBypass] ?: false,
+            losslessMode = p[Keys.losslessMode] ?: false,
+            carAutoEq = p[Keys.carAutoEq] ?: true,
+            carManual = p[Keys.carManual] ?: false,
+            carEqCurve = p[Keys.carEqCurve] ?: "2,0,2,3,2",
+            carEqPresetName = p[Keys.carEqPresetName] ?: "Road",
+            autoEqEnabled = p[Keys.autoEqEnabled] ?: false,
+            autoEqName = p[Keys.autoEqName] ?: "",
+            autoEqSource = p[Keys.autoEqSource] ?: "",
+            autoEqProfile = p[Keys.autoEqProfile] ?: "",
+            peqEnabled = p[Keys.peqEnabled] ?: false,
+            peqBands = p[Keys.peqBands] ?: "",
+            peqPresets = p[Keys.peqPresets] ?: "",
+            bassControl = (p[Keys.bassControl] ?: 0).coerceIn(-100, 100),
+            clarityControl = (p[Keys.clarityControl] ?: 0).coerceIn(-100, 100),
+            stereoWidth = (p[Keys.stereoWidth] ?: 100).coerceIn(0, 200),
+            roomAmount = (p[Keys.roomAmount] ?: 0).coerceIn(0, 100),
+            soundMode = p[Keys.soundMode] ?: "NONE",
+            nightEnabled = p[Keys.nightEnabled] ?: false,
+            nightVolumePct = (p[Keys.nightVolumePct] ?: 20).coerceIn(1, 100),
+            usbExactOutput = p[Keys.usbExactOutput] ?: false,
         )
     }.catch { error ->
         // Any storage failure (corruption, IO) falls back to defaults
@@ -381,6 +452,42 @@ class Settings(private val context: Context) {
         edit { it[Keys.fontChoice] = v.name }
     suspend fun setWhatsNewSeenVersion(v: String) =
         edit { it[Keys.whatsNewSeenVersion] = v }
+    suspend fun setMasterBypass(v: Boolean) =
+        edit { it[Keys.masterBypass] = v }
+    suspend fun setLosslessMode(v: Boolean) =
+        edit { it[Keys.losslessMode] = v }
+    suspend fun setCarAutoEq(v: Boolean) = edit { it[Keys.carAutoEq] = v }
+    suspend fun setCarManual(v: Boolean) = edit { it[Keys.carManual] = v }
+    suspend fun setCarEqCurve(v: String, name: String) = edit {
+        it[Keys.carEqCurve] = v
+        it[Keys.carEqPresetName] = name
+    }
+    suspend fun setAutoEq(enabled: Boolean, name: String, source: String, profile: String) = edit {
+        it[Keys.autoEqEnabled] = enabled
+        it[Keys.autoEqName] = name
+        it[Keys.autoEqSource] = source
+        it[Keys.autoEqProfile] = profile
+    }
+    suspend fun setAutoEqEnabled(v: Boolean) =
+        edit { it[Keys.autoEqEnabled] = v }
+    suspend fun setPeqEnabled(v: Boolean) = edit { it[Keys.peqEnabled] = v }
+    suspend fun setPeqBands(v: String) = edit { it[Keys.peqBands] = v }
+    suspend fun setPeqPresets(v: String) = edit { it[Keys.peqPresets] = v }
+    suspend fun setBassControl(v: Int) =
+        edit { it[Keys.bassControl] = v.coerceIn(-100, 100) }
+    suspend fun setClarityControl(v: Int) =
+        edit { it[Keys.clarityControl] = v.coerceIn(-100, 100) }
+    suspend fun setStereoWidth(v: Int) =
+        edit { it[Keys.stereoWidth] = v.coerceIn(0, 200) }
+    suspend fun setRoomAmount(v: Int) =
+        edit { it[Keys.roomAmount] = v.coerceIn(0, 100) }
+    suspend fun setSoundMode(v: String) = edit { it[Keys.soundMode] = v }
+    suspend fun setNightEnabled(v: Boolean) =
+        edit { it[Keys.nightEnabled] = v }
+    suspend fun setNightVolumePct(v: Int) =
+        edit { it[Keys.nightVolumePct] = v.coerceIn(1, 100) }
+    suspend fun setUsbExactOutput(v: Boolean) =
+        edit { it[Keys.usbExactOutput] = v }
     suspend fun signOut() = edit {
         it[Keys.cookie] = ""
         it[Keys.accountName] = ""

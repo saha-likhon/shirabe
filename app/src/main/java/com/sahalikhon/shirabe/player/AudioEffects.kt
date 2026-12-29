@@ -41,6 +41,10 @@ object AudioEffects {
      *  by PlaybackService, which recomputes it per track; it is
      *  independent of the EQ master switch. */
     private var normalizationDb: Float = 0f
+    /** Master/lossless bypass: every effect off, best quality. */
+    private var bypass: Boolean = false
+    /** Car EQ curve active (auto-detected or manual toggle). */
+    private var carActive: Boolean = false
 
     private var cachedPresetNames: List<String> = emptyList()
     private var cachedBandCount: Int = 0
@@ -216,6 +220,36 @@ object AudioEffects {
         applyEnabledLocked()
     }
 
+    /**
+     * Master/lossless bypass: disables EQ, bass, virtualizer,
+     * loudness, preamp and normalization gain in one tap. Turning
+     * it off restores the previous settings exactly (they were
+     * never overwritten, only gated).
+     */
+    @Synchronized
+    fun setBypass(value: Boolean) {
+        if (bypass == value) return
+        bypass = value
+        applyGainLocked()
+        applyEnabledLocked()
+    }
+
+    fun isBypass(): Boolean = bypass
+
+    /**
+     * Car mode on/off. While on, the separate car EQ curve replaces
+     * the normal bands; turning it off re-applies the saved normal
+     * tuning (restore on disconnect).
+     */
+    @Synchronized
+    fun setCarActive(context: Context, active: Boolean) {
+        if (carActive == active) return
+        carActive = active
+        applySavedPrefs(context)
+    }
+
+    fun isCarActive(): Boolean = carActive
+
     /** Release all effects. Playback continues without them. */
     @Synchronized
     fun release() {
@@ -233,6 +267,9 @@ object AudioEffects {
             val prefs = runCatching { Settings(appContext).current() }.getOrNull()
                 ?: return@launch
             synchronized(this@AudioEffects) {
+                bypass = prefs.masterBypass || prefs.losslessMode
+                carActive = prefs.carManual ||
+                    (prefs.carAutoEq && CarUsb.status.value.carDetected)
                 masterEnabled = prefs.eqEnabled
                 bassStrength = prefs.bassBoost.coerceIn(0, 1000)
                 virtualizerStrength = prefs.virtualizer.coerceIn(0, 1000)
@@ -244,7 +281,28 @@ object AudioEffects {
 
                 runCatching {
                     val eq = equalizer
-                    if (eq != null) {
+                    if (eq != null && carActive) {
+                        // Separate car preset: 5-point dB curve
+                        // (60/250/1k/4k/12k Hz) mapped onto the
+                        // device bands by log-frequency position.
+                        val curve = prefs.carEqCurve.split(',')
+                            .mapNotNull { it.trim().toFloatOrNull() }
+                            .ifEmpty { listOf(2f, 0f, 2f, 3f, 2f) }
+                        val count = eq.numberOfBands.toInt()
+                        for (band in 0 until count) {
+                            val fraction = if (count == 1) {
+                                0.5f
+                            } else {
+                                band.toFloat() / (count - 1)
+                            }
+                            val pos = fraction * (curve.size - 1)
+                            val low = pos.toInt().coerceIn(0, curve.lastIndex)
+                            val high = (low + 1).coerceAtMost(curve.lastIndex)
+                            val db = curve[low] +
+                                (curve[high] - curve[low]) * (pos - low)
+                            setBand(band, (db * 100).toInt())
+                        }
+                    } else if (eq != null) {
                         val bands = prefs.eqBands
                             .split(',')
                             .mapNotNull { it.trim().toIntOrNull() }
@@ -281,6 +339,7 @@ object AudioEffects {
      * follows its own toggle), capped +20 dB.
      */
     private fun enhancerGainMb(): Int {
+        if (bypass) return 0
         val eqGainMb = if (masterEnabled) combinedGainMb() else 0
         val normalizationMb = (normalizationDb.coerceAtLeast(0f) * 100).toInt()
         return (eqGainMb + normalizationMb).coerceIn(0, 2000)
@@ -292,6 +351,10 @@ object AudioEffects {
      * here; they go through the enhancer above.
      */
     private fun applyPcmGainLocked() {
+        if (bypass) {
+            PreampGain.setDb(0f, false)
+            return
+        }
         val negativeDb = (if (masterEnabled) preampDb.coerceAtMost(0f) else 0f) +
             normalizationDb.coerceAtMost(0f)
         // EQ off = unity preamp, whatever the slider says;
@@ -305,9 +368,12 @@ object AudioEffects {
     }
 
     private fun applyEnabledLocked() {
-        runCatching { equalizer?.enabled = masterEnabled }
-        runCatching { bassBoost?.enabled = masterEnabled && bassStrength > 0 }
-        runCatching { virtualizer?.enabled = masterEnabled && virtualizerStrength > 0 }
+        val on = masterEnabled && !bypass
+        // Car preset drives the equalizer even if the normal EQ
+        // switch is off; bass/virtualizer stay with the switch.
+        runCatching { equalizer?.enabled = on || (carActive && !bypass) }
+        runCatching { bassBoost?.enabled = on && bassStrength > 0 }
+        runCatching { virtualizer?.enabled = on && virtualizerStrength > 0 }
         runCatching {
             loudnessEnhancer?.enabled = enhancerGainMb() > 0
         }

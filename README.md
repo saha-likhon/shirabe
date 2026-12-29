@@ -105,6 +105,13 @@ Modified for Shirabe, December 2026.
 - InnerTubeX (GPL-3.0): InnerTube
   request/response shapes, adapted.
   github.com/MetrolistGroup/InnerTubeX
+- AutoEq (MIT) by Jaakko Pasanen: headphone correction data
+  (oratory1990 and crinacle measurements). A model index and
+  22 popular profiles are bundled in `assets/autoeq_*.txt`;
+  other profiles are fetched once from the AutoEq repository
+  and cached on device. License text in
+  `assets/licenses/AutoEq-MIT.txt`.
+  github.com/jaakkopasanen/AutoEq
 - yt-dlp (Unlicense): download/stream
   approach informed by yt-dlp; EJS
   solver bundled as noted above.

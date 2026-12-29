@@ -15,6 +15,8 @@ data class Song(
     val durationSec: Int = 0,
     val artworkUrl: String? = null,
     val localUri: String? = null,
+    /** Container/codec label for local files ("FLAC", "MP3", ...). */
+    val format: String? = null,
 ) {
     val isLocal: Boolean get() = localUri != null || id.startsWith(LOCAL_ID_PREFIX)
 

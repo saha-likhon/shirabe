@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -499,6 +500,44 @@ fun ToolsScreen(vm: AppViewModel) {
                         }
                     }
                 }
+            Card(
+                onClick = {
+                    toolFromSection = false
+                    page = "tool:Sound"
+                },
+                shape = RoundedCornerShape(
+                    topStart = 20.dp, topEnd = 8.dp,
+                    bottomEnd = 20.dp, bottomStart = 8.dp,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Sound Lab",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Car EQ · AutoEq correction · parametric EQ · " +
+                                "8D, slowed, sing-along · night volume · USB DAC",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             ToolsSectionTitle("Theme packs")
             val atelierPrefs by vm.prefs.collectAsState()
             Row(
@@ -1022,6 +1061,11 @@ fun ToolsScreen(vm: AppViewModel) {
                     vm.loadLyrics(forceRefresh = true)
                 },
             )
+            }
+            if (page == "tool:Sound") {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SoundLabSection(vm)
+            }
             }
             if (page == "tool:Rewind") {
             ToolsSectionTitle("Rewind recap")

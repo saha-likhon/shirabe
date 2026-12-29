@@ -152,6 +152,7 @@ import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.DeviceMusic
+import com.sahalikhon.shirabe.data.LocalAudioInfo
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Shelf
@@ -482,6 +483,22 @@ private fun WhatsNewDialog(onDismiss: () -> Unit) {
         "A little heart" to
             "Liking a song now answers with a small heart burst, " +
             "in lists and in Now Playing.",
+        "Sound Lab" to
+            "Equalizer and Atelier > Sound now hold car EQ " +
+            "(Android Auto / car Bluetooth, auto on and off), " +
+            "AutoEq headphone correction for ~2,800 models, a " +
+            "draggable parametric EQ, and bass, clarity, stereo " +
+            "width and room controls.",
+        "Listening modes" to
+            "Slowed + reverb, sped up, 8D and sing-along chips " +
+            "in Now Playing and Sound Lab, plus night volume " +
+            "down to 1% in 1% steps.",
+        "Master, lossless & USB DAC" to
+            "One tap Master preset disables every effect and " +
+            "restores your sound after. Lossless untouched path, " +
+            "a Library Lossless/FLAC filter with bit depth and " +
+            "sample rate, and USB DAC exact output (bit-perfect " +
+            "on supported Android 14+ phones).",
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -775,8 +792,12 @@ fun SongRow(
     val showPlaying by remember(isCurrent, isPlayingState) {
         derivedStateOf { isCurrent && isPlayingState.value }
     }
-    val supportingText = remember(song.artist, song.durationSec) {
-        listOf(song.artist, formatDuration(song.durationSec))
+    val supportingText = remember(song.artist, song.durationSec, song.format) {
+        listOf(
+            song.artist,
+            formatDuration(song.durationSec),
+            song.format?.takeIf { song.isLocal } ?: "",
+        )
             .filter { it.isNotBlank() }
             .joinToString(" • ")
     }
@@ -1798,7 +1819,7 @@ fun LibraryScreen(vm: AppViewModel) {
     // migrates the old "source" value (1 = Device) on first run.
     var tab by rememberSaveable {
         mutableIntStateOf(
-            if (libPrefs.contains("tab")) libPrefs.getInt("tab", 0).coerceIn(0, 4)
+            if (libPrefs.contains("tab")) libPrefs.getInt("tab", 0).coerceIn(0, 5)
             else if (libPrefs.getInt("source", 2) == 1) 3 else 0,
         )
     }
@@ -1864,6 +1885,8 @@ fun LibraryScreen(vm: AppViewModel) {
         2 -> history.map { it.toSong() }.distinctBy { it.id }
         3 -> deviceSongs
         4 -> downloaded.map { it.toSong() }
+        // Lossless: FLAC/WAV/ALAC/AIFF device files.
+        5 -> deviceSongs.filter { LocalAudioInfo.isLosslessFormat(it.format) }
         else -> allSongs
     }
     val songs = if (query.isBlank()) {
@@ -2081,6 +2104,20 @@ fun LibraryScreen(vm: AppViewModel) {
                             selected = tab == 4,
                             onClick = { tab = 4 },
                             label = { Text(stringResource(R.string.downloads)) },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = tab == 5,
+                            onClick = {
+                                tab = 5
+                                if (permissionGranted || folderMode) {
+                                    vm.scanDeviceSongs()
+                                } else {
+                                    permissionLauncher.launch(DeviceMusic.permission)
+                                }
+                            },
+                            label = { Text("Lossless / FLAC") },
                         )
                     }
                     if (tab == 3 && (permissionGranted || folderMode)) {

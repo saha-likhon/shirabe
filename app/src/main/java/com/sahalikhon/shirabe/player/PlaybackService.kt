@@ -237,6 +237,7 @@ class PlaybackService : MediaLibraryService() {
         CrashLog.install(this)
 
         val fftProcessor = FftAudioProcessor()
+        val soundProcessor = SoundAudioProcessor()
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -245,7 +246,7 @@ class PlaybackService : MediaLibraryService() {
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(fftProcessor))
+                .setAudioProcessors(arrayOf(soundProcessor, fftProcessor))
                 .build()
         }
         player = ExoPlayer.Builder(this, renderersFactory)
@@ -297,6 +298,29 @@ class PlaybackService : MediaLibraryService() {
             onUnplug = { onHeadphoneUnplug() },
             onPlug = { onHeadphonePlug() },
         ).also { it.register() }
+        CarUsb.register(this) {
+            // Car/USB routing changed: re-apply car EQ + USB exact.
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                            runCatching {
+                                AudioEffects.attach(
+                                    this@PlaybackService,
+                                    player.audioSessionId,
+                                )
+                            }
+                        }
+                        applyUsbExact()
+                    }
+                }
+            }
+        }
+        SoundEngine.applyPrefs(cachedPrefs)
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            runCatching { AudioEffects.attach(this, player.audioSessionId) }
+        }
+        applyUsbExact()
         restoreQueueIfNeeded()
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
@@ -444,10 +468,20 @@ class PlaybackService : MediaLibraryService() {
         applyVolume()
     }
 
-    /** player.volume = crossfade factor x sleep-timer factor. Main thread. */
+    /**
+     * player.volume = crossfade x sleep-timer x night-listening
+     * factors. Night volume is a fine 1%-step control (down to 1%,
+     * well below the system volume steps). Main thread.
+     */
     private fun applyVolume() {
         if (!::player.isInitialized) return
-        val volume = (crossfadeFactor * sleepFactor).coerceIn(0f, 1f)
+        val nightFactor = if (cachedPrefs.nightEnabled) {
+            cachedPrefs.nightVolumePct / 100f
+        } else {
+            1f
+        }
+        val volume = (crossfadeFactor * sleepFactor * nightFactor)
+            .coerceIn(0f, 1f)
         if (player.volume != volume) player.volume = volume
     }
 
@@ -484,6 +518,8 @@ class PlaybackService : MediaLibraryService() {
             resetVolume()
         }
         updateNormalization(mediaItem)
+        // Bit-perfect profile preference follows the track rate.
+        if (cachedPrefs.usbExactOutput) applyUsbExact()
         maybeExtendQueueWithAutoplay()
         // SponsorBlock only knows YouTube ids; device songs are local:*.
         if (mediaId.isNullOrBlank() || mediaId.startsWith("local:") ||
@@ -511,6 +547,45 @@ class PlaybackService : MediaLibraryService() {
         previous: Settings.Prefs,
         prefs: Settings.Prefs,
     ) {
+        // Sound lab: processor state, master bypass, car EQ,
+        // night volume and USB exact output follow prefs live.
+        SoundEngine.applyPrefs(prefs)
+        runCatching {
+            AudioEffects.setBypass(prefs.masterBypass || prefs.losslessMode)
+        }
+        if (previous.carAutoEq != prefs.carAutoEq ||
+            previous.carManual != prefs.carManual ||
+            previous.carEqCurve != prefs.carEqCurve ||
+            previous.masterBypass != prefs.masterBypass ||
+            previous.losslessMode != prefs.losslessMode
+        ) {
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized &&
+                        player.audioSessionId != C.AUDIO_SESSION_ID_UNSET
+                    ) {
+                        runCatching {
+                            AudioEffects.attach(
+                                this@PlaybackService,
+                                player.audioSessionId,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (previous.nightEnabled != prefs.nightEnabled ||
+            previous.nightVolumePct != prefs.nightVolumePct
+        ) {
+            scope.launch {
+                withContext(Dispatchers.Main) { applyVolume() }
+            }
+        }
+        if (previous.usbExactOutput != prefs.usbExactOutput) {
+            scope.launch {
+                withContext(Dispatchers.Main) { applyUsbExact() }
+            }
+        }
         if (previous.pauseOnHeadphoneUnplug != prefs.pauseOnHeadphoneUnplug) {
             scope.launch {
                 withContext(Dispatchers.Main) {
@@ -659,6 +734,21 @@ class PlaybackService : MediaLibraryService() {
                 applyVolume()
                 persistQueue()
             }
+        }
+    }
+
+    /** USB exact output for the current track. Main thread. */
+    private fun applyUsbExact() {
+        if (!::player.isInitialized) return
+        val sampleRate = runCatching { player.audioFormat?.sampleRate }
+            .getOrNull() ?: 0
+        runCatching {
+            CarUsb.applyUsbExact(
+                this,
+                player,
+                cachedPrefs.usbExactOutput,
+                sampleRate,
+            )
         }
     }
 
@@ -1197,7 +1287,30 @@ class PlaybackService : MediaLibraryService() {
                     // Process was dead: restore persisted queue, then play.
                     pendingPlay = true
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    CarUsb.register(this) {
+            // Car/USB routing changed: re-apply car EQ + USB exact.
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                            runCatching {
+                                AudioEffects.attach(
+                                    this@PlaybackService,
+                                    player.audioSessionId,
+                                )
+                            }
+                        }
+                        applyUsbExact()
+                    }
+                }
+            }
+        }
+        SoundEngine.applyPrefs(cachedPrefs)
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            runCatching { AudioEffects.attach(this, player.audioSessionId) }
+        }
+        applyUsbExact()
+        restoreQueueIfNeeded()
                     scope.launch {
                         delay(15_000)
                         val idle = withContext(Dispatchers.Main) {
@@ -1218,7 +1331,30 @@ class PlaybackService : MediaLibraryService() {
                     pendingPlay = true
                     pendingIndexOffset = 1
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    CarUsb.register(this) {
+            // Car/USB routing changed: re-apply car EQ + USB exact.
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                            runCatching {
+                                AudioEffects.attach(
+                                    this@PlaybackService,
+                                    player.audioSessionId,
+                                )
+                            }
+                        }
+                        applyUsbExact()
+                    }
+                }
+            }
+        }
+        SoundEngine.applyPrefs(cachedPrefs)
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            runCatching { AudioEffects.attach(this, player.audioSessionId) }
+        }
+        applyUsbExact()
+        restoreQueueIfNeeded()
                     scope.launch {
                         delay(20_000)
                         val idle = withContext(Dispatchers.Main) {
@@ -1236,7 +1372,30 @@ class PlaybackService : MediaLibraryService() {
                     pendingPlay = true
                     pendingIndexOffset = -1
                     restoredOnce = false
-                    restoreQueueIfNeeded()
+                    CarUsb.register(this) {
+            // Car/USB routing changed: re-apply car EQ + USB exact.
+            scope.launch {
+                withContext(Dispatchers.Main) {
+                    if (::player.isInitialized) {
+                        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                            runCatching {
+                                AudioEffects.attach(
+                                    this@PlaybackService,
+                                    player.audioSessionId,
+                                )
+                            }
+                        }
+                        applyUsbExact()
+                    }
+                }
+            }
+        }
+        SoundEngine.applyPrefs(cachedPrefs)
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            runCatching { AudioEffects.attach(this, player.audioSessionId) }
+        }
+        applyUsbExact()
+        restoreQueueIfNeeded()
                     scope.launch {
                         delay(20_000)
                         val idle = withContext(Dispatchers.Main) {
