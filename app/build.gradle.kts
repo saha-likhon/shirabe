@@ -63,15 +63,6 @@ android {
         }
     }
 
-    sourceSets {
-        getByName("tv") {
-            // Lyrics-card wallpapers (12 MB) are phone-only; TV stays small.
-            assets {
-                exclude("wallpapers/**")
-            }
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -122,3 +113,20 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
+
+// Lyrics-card wallpapers (12 MB) are phone-only; TV stays small.
+// AGP 9 removed exclude/excludes from AndroidSourceDirectorySet, so
+// strip them from the TV variant's merged assets instead. Deleting
+// inside mergeTvAssets keeps downstream packaging/signing consistent.
+tasks.matching { it.name == "mergeTvAssets" }.configureEach {
+    doLast {
+        outputs.files.forEach { root ->
+            if (root.isDirectory) {
+                root.walkTopDown()
+                    .filter { it.isDirectory && it.name == "wallpapers" }
+                    .toList()
+                    .forEach { it.deleteRecursively() }
+            }
+        }
+    }
+}
