@@ -19,6 +19,19 @@ class OverlayVisibilityTest {
         assertFalse(OverlayVisibility.shouldShow(true, false, false, true))
         assertFalse(OverlayVisibility.shouldShow(true, false, true, false))
     }
+    @Test fun hiddenWhileLockScreenPlayerShows() {
+        // Lock screen has its own visualizer strip: no duplicate.
+        assertFalse(
+            OverlayVisibility.shouldShow(
+                true, false, true, true, lockScreenVisible = true,
+            ),
+        )
+        assertTrue(
+            OverlayVisibility.shouldShow(
+                true, false, true, true, lockScreenVisible = false,
+            ),
+        )
+    }
     @Test fun foregroundFlowTracksFlag() {
         AppForeground.isForeground = true
         assertEquals(true, AppForeground.flow.value)

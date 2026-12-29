@@ -412,7 +412,11 @@ class InnerTube(
      * empty retry via the "next" playlist endpoint with the VL
      * prefix stripped.
      */
-    suspend fun album(browseId: String, params: String? = null): AlbumPage {
+    suspend fun album(
+        browseId: String,
+        params: String? = null,
+        fallbackTitle: String = "",
+    ): AlbumPage {
         val root = post(
             "browse",
             buildJsonObject {
@@ -459,7 +463,18 @@ class InnerTube(
             ?: findFirst(root, "musicResponsiveHeaderRenderer")
             ?: findFirst(root, "musicPlaylistHeaderRenderer")
             ?: findFirst(root, "musicImmersiveHeaderRenderer")
-        val title = header?.let { runsText(it["title"]) } ?: "Album"
+        // Blank/generic header title: fall back to the tapped
+        // card's playlist/chart name, else "Untitled" — never a
+        // bare generic "Album" for a named chart/playlist.
+        val headerTitle = header?.let { runsText(it["title"]) }
+            ?.trim().orEmpty()
+        val title = when {
+            headerTitle.isNotBlank() && headerTitle != "Album" ->
+                headerTitle
+            fallbackTitle.isNotBlank() -> fallbackTitle.trim()
+            headerTitle.isNotBlank() -> headerTitle
+            else -> "Untitled"
+        }
         val subtitle = header?.let { runsText(it["subtitle"]) } ?: ""
         val parts = subtitle.split("•").map { it.trim() }.filter { it.isNotEmpty() }
         val artist = parts.firstOrNull { !it.matches(Regex("\\d{4}")) && it != "Album" } ?: ""

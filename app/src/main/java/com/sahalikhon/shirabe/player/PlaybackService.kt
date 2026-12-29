@@ -64,6 +64,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -136,6 +137,7 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var screenReceiverRegistered = false
     @Volatile private var lastLockLaunchMs = 0L
     @Volatile private var floatingRunning = false
+    @Volatile private var floatingStopJob: Job? = null
 
     /**
      * Latest settings snapshot, collected from DataStore in onCreate.
@@ -1831,9 +1833,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Floating visualizer overlay: runs only while playing, the master
-     * visualizer switch and the floating toggle are on, and the user has
-     * granted draw-over-apps. Checked on play/pause and every 5s.
+     * Floating visualizer overlay: runs while playing, the master
+     * visualizer switch and the floating toggle are on, and the user
+     * has granted draw-over-apps. Checked on play/pause and every 5s.
+     * On pause the service is NOT stopped at once: it stays up just
+     * long enough for its ~320 ms bar fade-out to run (stopping it
+     * immediately made the fade unreachable and the bars vanished
+     * abruptly), then stops if still paused.
      */
     private fun syncFloatingVisualizer() {
         scope.launch {
@@ -1842,19 +1848,44 @@ class PlaybackService : MediaLibraryService() {
             val playing = withContext(Dispatchers.Main) {
                 ::player.isInitialized && player.isPlaying
             }
-            val want = prefs != null && prefs.visualizerEnabled &&
-                prefs.floatingVisualizer && playing &&
+            val enabled = prefs != null && prefs.visualizerEnabled &&
+                prefs.floatingVisualizer &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
-            if (want == floatingRunning) return@launch
-            floatingRunning = want
-            runCatching {
-                if (want) {
-                    startService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
-                } else {
+            if (enabled && playing) {
+                floatingStopJob?.cancel()
+                floatingStopJob = null
+                if (!floatingRunning) {
+                    floatingRunning = true
+                    runCatching {
+                        startService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
+                    }.onFailure { floatingRunning = false }
+                }
+            } else if (enabled && floatingRunning) {
+                // Paused but still enabled: let the fade finish,
+                // then stop. A resume cancels this job above.
+                if (floatingStopJob?.isActive != true) {
+                    floatingStopJob = scope.launch {
+                        delay(600)
+                        val stillPlaying = withContext(Dispatchers.Main) {
+                            ::player.isInitialized && player.isPlaying
+                        }
+                        if (!stillPlaying && floatingRunning) {
+                            floatingRunning = false
+                            runCatching {
+                                stopService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
+                            }
+                        }
+                    }
+                }
+            } else if (!enabled && floatingRunning) {
+                floatingStopJob?.cancel()
+                floatingStopJob = null
+                floatingRunning = false
+                runCatching {
                     stopService(Intent(this@PlaybackService, FloatingVisualizerService::class.java))
                 }
-            }.onFailure { floatingRunning = false }
+            }
         }
     }
 

@@ -2705,7 +2705,14 @@ fun AlbumDetailScreen(
         // error line here — the single spinner is centred below
         // (two spinners showed before).
         ScreenTopBar(
-            page?.album?.title ?: albumTitle.ifBlank { "Album" },
+            // Card's playlist/chart name wins over a blank or
+            // generic page title; last resort is "Untitled".
+            page?.album?.title?.takeIf {
+                it.isNotBlank() && it != "Album"
+            } ?: albumTitle.ifBlank {
+                page?.album?.title?.takeIf { it.isNotBlank() }
+                    ?: "Untitled"
+            },
             vm,
         )
         LoadingOrError(loading = false, error = albumError)
@@ -2747,7 +2754,9 @@ fun AlbumDetailScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        current.album.title,
+                        current.album.title.takeIf {
+                            it.isNotBlank() && it != "Album"
+                        } ?: albumTitle.ifBlank { "Untitled" },
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )

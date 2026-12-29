@@ -199,19 +199,29 @@ fun VisualizerCanvas(
     val exponent = remember(speedPct) {
         1.4f - (speedPct.coerceIn(50, 200) - 50) / 150f * 0.8f
     }
-    val transition = rememberInfiniteTransition(label = "vizRgb")
-    val hueShift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = (12000 * 100 / speedPct.coerceIn(50, 200)).coerceAtLeast(2000),
-                easing = LinearEasing,
+    // Hue animation only exists in Auto RGB mode: in static mode
+    // an infinite transition would keep invalidating frames (and
+    // burning battery) for a value nothing reads.
+    val hueShift: Float = if (
+        colorMode == VisualizerColorMode.AUTO_RGB
+    ) {
+        val transition = rememberInfiniteTransition(label = "vizRgb")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = (12000 * 100 / speedPct.coerceIn(50, 200)).coerceAtLeast(2000),
+                    easing = LinearEasing,
+                ),
+                repeatMode = RepeatMode.Restart,
             ),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "vizHue",
-    )
+            label = "vizHue",
+        )
+        animated
+    } else {
+        0f
+    }
     // Per-frame interpolation toward the latest FFT levels so bars
     // glide instead of snapping between publishes.
     val displayed = remember { FloatArray(VisualizerBus.BAR_COUNT) }

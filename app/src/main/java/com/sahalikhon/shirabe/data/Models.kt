@@ -59,7 +59,8 @@ data class AlbumItem(
     val artworkUrl: String? = null,
     /** InnerTube browse params token from the card's endpoint.
      *  Chart/playlist cards (e.g. Daily Top Music Videos) return
-     *  no tracks without it. In-memory only, never persisted. */
+     *  no tracks without it. Persisted only in the home-shelves
+     *  cache so cached chart cards still load their tracks. */
     val params: String? = null,
 )
 

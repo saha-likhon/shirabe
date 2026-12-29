@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.sahalikhon.shirabe.R
+import com.sahalikhon.shirabe.data.AppForeground
 import com.sahalikhon.shirabe.data.Settings
 import com.sahalikhon.shirabe.ui.screens.BottomVisualizer
 import com.sahalikhon.shirabe.ui.theme.ShirabeTheme
@@ -115,7 +116,20 @@ class LockScreenActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Own visualizer strip shows here; hide the floating
+        // overlay so the lock screen never shows both.
+        AppForeground.lockScreenVisible = true
+    }
+
+    override fun onStop() {
+        AppForeground.lockScreenVisible = false
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        AppForeground.lockScreenVisible = false
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenOffReceiver) }
             receiverRegistered = false
