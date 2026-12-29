@@ -34,12 +34,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -315,7 +318,43 @@ fun LyricsSharePicker(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(
+                if (cardStyle == ShareCardStyle.VermilionSerif) {
+                    // Mirror the rendered card: round thumbnail
+                    // centred ABOVE the title, never under it.
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (!song.artworkUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = song.artworkUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Text(
+                            song.title,
+                            color = Color(palette.footerText),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style
+                                .TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            song.artist,
+                            color = Color(palette.footerDim),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style
+                                .TextOverflow.Ellipsis,
+                        )
+                    }
+                } else Row(
                     Modifier.fillMaxWidth()
                         .then(
                             if (palette.footerBand != null) {
@@ -444,6 +483,17 @@ fun LyricsSharePicker(
         ) {
             Button(
                 enabled = selectedLines.isNotEmpty() && !sharing,
+                // Explicit colours in every theme pack/design:
+                // onPrimary text on primary, and a readable
+                // disabled state instead of M3's 38%-alpha text.
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor =
+                        MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor =
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
                 onClick = {
                     sharing = true
                     scope.launch {
@@ -487,6 +537,19 @@ fun LyricsSharePicker(
             }
             OutlinedButton(
                 enabled = selectedLines.isNotEmpty(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    disabledContentColor =
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    if (selectedLines.isNotEmpty()) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    },
+                ),
                 onClick = {
                     if (sharePlainText(
                             context,
@@ -573,7 +636,16 @@ fun renderLyricsShareCard(
 
     val lineGap = widthPx * 0.022f
     val headerHeight = widthPx * 0.16f
-    val footerHeight = widthPx * 0.20f
+    // Vermilion stacks its round thumbnail above the title, so
+    // its footer is taller; the other styles sit text beside
+    // the thumbnail and keep the compact footer.
+    val footerHeight = if (style == ShareCardStyle.VermilionSerif &&
+        artwork != null
+    ) {
+        widthPx * 0.36f
+    } else {
+        widthPx * 0.20f
+    }
     // Long lines wrap: shrink the lyric font until the card fits a
     // sane height, and let the height grow to fit what remains.
     // (Previously height was capped at 1.5x width, so long lines
@@ -643,8 +715,9 @@ fun renderLyricsShareCard(
         letterSpacing = 0.28f
     }
     if (style == ShareCardStyle.MarigoldTicket) {
-        brandPaint.color = 0xFFFFC02E.toInt()
-        canvas.drawText("SHIRABE  •  LYRICS", padding, heightPx - widthPx * 0.045f, brandPaint)
+        // Top-left on the yellow panel: the bottom-left corner
+        // is the thumbnail, and the brand used to sit on it.
+        canvas.drawText("SHIRABE  •  LYRICS", padding, padding + brandPaint.textSize, brandPaint)
     } else if (style == ShareCardStyle.VermilionSerif) {
         brandPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         val brand = "SHIRABE  •  LYRICS"
@@ -667,19 +740,36 @@ fun renderLyricsShareCard(
         color = palette.rule
         strokeWidth = widthPx * 0.006f
     }
-    canvas.drawLine(
-        padding,
-        footerTop,
-        padding + widthPx * 0.14f,
-        footerTop,
-        rulePaint,
-    )
+    if (style == ShareCardStyle.VermilionSerif && artwork != null) {
+        // Centred rule in the clear gap between the round
+        // thumbnail (ends height-0.175W) and the title.
+        val ruleY = heightPx - widthPx * 0.15f
+        canvas.drawLine(
+            (widthPx - widthPx * 0.14f) / 2f, ruleY,
+            (widthPx + widthPx * 0.14f) / 2f, ruleY,
+            rulePaint,
+        )
+    } else {
+        canvas.drawLine(
+            padding,
+            footerTop,
+            padding + widthPx * 0.14f,
+            footerTop,
+            rulePaint,
+        )
+    }
     // Album-art thumbnail, bottom-right, rounded. Footer text
     // gets only the width left of it, so a long title ellipsizes
     // instead of running underneath the thumbnail.
     val thumbSize = if (artwork != null) widthPx * 0.16f else 0f
-    val footerTextWidth = contentWidth.toFloat() -
-        if (thumbSize > 0f) thumbSize + widthPx * 0.04f else 0f
+    val footerTextWidth = if (style == ShareCardStyle.VermilionSerif) {
+        // Stacked layout: title gets the full width below the
+        // thumbnail instead of the width left beside it.
+        contentWidth.toFloat()
+    } else {
+        contentWidth.toFloat() -
+            if (thumbSize > 0f) thumbSize + widthPx * 0.04f else 0f
+    }
     if (artwork != null) {
         val thumb = thumbSize
         val left = when (style) {
@@ -687,7 +777,11 @@ fun renderLyricsShareCard(
             ShareCardStyle.VermilionSerif -> (widthPx - thumb) / 2f
             else -> widthPx - padding - thumb
         }
-        val top = heightPx - footerHeight + widthPx * 0.02f
+        val top = if (style == ShareCardStyle.VermilionSerif) {
+            heightPx - footerHeight + widthPx * 0.025f
+        } else {
+            heightPx - footerHeight + widthPx * 0.02f
+        }
         canvas.save()
         val clip = Path().apply {
             if (style == ShareCardStyle.VermilionSerif) addCircle(left + thumb / 2f, top + thumb / 2f, thumb / 2f, Path.Direction.CW) else addRoundRect(RectF(left, top, left + thumb, top + thumb), widthPx * 0.03f, widthPx * 0.03f, Path.Direction.CW)
@@ -717,7 +811,14 @@ fun renderLyricsShareCard(
         canvas,
         song.title,
         if (style == ShareCardStyle.VermilionSerif) widthPx / 2f else footerTextX,
-        footerTop + widthPx * 0.075f,
+        if (style == ShareCardStyle.VermilionSerif && artwork != null) {
+            // Below the round thumbnail (bottom height-0.175W)
+            // with a clear gap; previously this baseline sat
+            // inside the thumbnail and the title overlapped it.
+            heightPx - widthPx * 0.095f
+        } else {
+            footerTop + widthPx * 0.075f
+        },
         footerTextWidth,
         titlePaint,
     )
@@ -740,7 +841,11 @@ fun renderLyricsShareCard(
             canvas,
             song.artist,
             if (style == ShareCardStyle.VermilionSerif) widthPx / 2f else footerTextX,
-            footerTop + widthPx * 0.128f,
+            if (style == ShareCardStyle.VermilionSerif && artwork != null) {
+                heightPx - widthPx * 0.045f
+            } else {
+                footerTop + widthPx * 0.128f
+            },
             footerTextWidth,
             artistPaint,
         )
