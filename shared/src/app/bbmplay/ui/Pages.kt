@@ -245,7 +245,7 @@ private fun ContinueCard() {
     val large = LocalWide.current || LocalForm.current == Form.Tv
     val cover = RoundedCornerShape(if (large) 18.dp else 14.dp)
     val title = remember(song) { playerCredits(song).first }
-    Row(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth()
+    Column(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth()
         .shadow(if (p.dark) 4.dp else 9.dp, shape, clip = false)
         .clip(shape)
         .background(if (p.dark) Color(0xFF202126) else Color(0xFFF8F9FC))
@@ -256,7 +256,9 @@ private fun ContinueCard() {
         .border(1.dp, Brush.verticalGradient(listOf(
             if (p.dark) Color.White.copy(alpha = .32f) else Color.White,
             p.text.copy(alpha = .09f), p.text.copy(alpha = .17f))), shape)
-        .padding(if (large) 16.dp else 12.dp),
+        .padding(horizontal = if (large) 16.dp else 12.dp)
+        .padding(top = 12.dp, bottom = if (current == null || song.live) 12.dp else 3.dp)) {
+        Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).tap(cover, label = "Open player, $title") {
             if (current == null) app.continueListening()
@@ -275,8 +277,44 @@ private fun ContinueCard() {
             if (playing) app.player.pause() else app.continueListening()
         }
     }
-
+        if (current != null && !song.live) key(song.id, q.index) {
+            HomeTimeline(song.id)
+        } else if (song.live) {
+            T("LIVE", Type.tag, Modifier.padding(top = 6.dp), p.soft)
+        } else if (song.seconds > 0) {
+            T(time(song.seconds * 1000L), Type.tag, Modifier.padding(top = 6.dp), p.soft)
+        }
+    }
 }
+
+@Composable
+private fun HomeTimeline(trackId: String) {
+    val player = LocalApp.current.player
+    val position by rememberPosition(500)
+    val duration = player.durationMs
+    var preview by remember(duration) { mutableStateOf<Float?>(null) }
+    val at = (preview?.toLong() ?: position).coerceIn(0L, duration.coerceAtLeast(0L))
+    val p = paint
+    val stamp = Type.small.copy(fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
+    if (duration <= 0L) {
+        T(time(position.coerceAtLeast(0L)), stamp, Modifier.padding(vertical = 7.dp), p.soft)
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(time(at), stamp, color = if (preview != null) p.text else p.soft)
+        Slide(at.toFloat(), 0f..duration.toFloat(), "Seek within song",
+            Modifier.weight(1f).height(40.dp), step = 10000f, thick = 4.dp,
+            onDone = {
+                val target = preview
+                preview = null
+                if (target != null && player.queue.value.current?.id == trackId)
+                    player.seek(target.toLong().coerceIn(0L, duration))
+            }, onCancel = { preview = null }) { preview = it }
+        T(time(duration), stamp, color = p.soft)
+    }
+}
+
 /** What a longer press on a list of songs offers. */
 fun listMenu(app: Bbm, name: String, l: List<Track>, own: Playlist? = null, menu: (Menu?) -> Unit = {}) = Menu.Quick(name, if (l.size == 1) "1 song" else "${l.size} songs", l.firstOrNull()?.art, listOfNotNull(
     if (l.isEmpty()) null else QuickAct(Icons.Rounded.PlayArrow, "Play") { app.player.play(l, 0, name) }, if (l.size < 2) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle") { app.player.play(l, 0, name, shuffle = true) }, if (l.isEmpty()) null else QuickAct(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { app.player.playNext(l); app.say("Plays next") },
