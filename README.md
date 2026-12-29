@@ -53,13 +53,13 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 
 ## What's new in 2.0.5
 
-A simpler Home and your own queue. Install the matching 2.0.5 file for your device above.
+Play just the songs you choose. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
-- **A simpler Home.** Just your recently played music and your playlists, with quicker loading and smoother scrolling.
-- **Your own queue.** Queue a song and it goes to the front, keeping its place when you change albums or playlists. Playing a new album starts that album and then returns to your queue.
-- **Play next and add to queue, wherever you are.** Long-press a song anywhere, including search and Discover, to queue it. Tap the queue icon on the player to see your queue.
-- **Settings, tidied.** A cleaner Settings screen, plus a new About screen showing your version, the developer and a link to the source.
-- **In-app updates that stay out of the way.** 1-wave checks for updates in the background and lets you download and install the new version without leaving the app.
+- **Queued songs.** Open a song or album menu and choose **Add to Queued songs**. On Home, open **Queued songs**, arrange the order and choose **Play in order**; playback stops after the last song, and changes made during playback apply next time you start the queue.
+- **A simpler Home.** A compact player with one play button, shortcuts to Liked songs, Queued songs and Downloads, pull-to-refresh on phones, and regional charts that follow your country where available.
+- **Player and Settings.** On phones, Like sits beside the song title and artists and movies are separate links; Settings uses clean monochrome icons on phones, TV and desktop.
+- **Desktop reactions.** Animated kiss and tears reactions on Windows and Linux, including the small player; turn off **Keep motion effects** for still artwork.
+- **Update reminders.** A dismissible panel shortly after launch when a newer version is available and update checks are enabled.
 
 ## Music from everywhere
 
