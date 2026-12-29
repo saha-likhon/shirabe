@@ -145,10 +145,7 @@ class StatsSender(context: Context) {
                     event.copy(eventUuid = uuid)
                 }
             }
-            if (events.isEmpty()) {
-                settings.setStatsLastSentMs(now)
-                return
-            }
+            if (events.isEmpty()) return // do not start throttle on empty queue
 
             var installId = prefs.statsInstallId
             if (installId.isBlank()) {
@@ -232,6 +229,6 @@ class StatsSender(context: Context) {
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
         const val BATCH_LIMIT = 200
         const val MAX_ATTEMPTS = 5
-        const val THROTTLE_MS = 60L * 60_000L // 1 hour
+        const val THROTTLE_MS = 2L * 60_000L // 2 minutes
     }
 }
