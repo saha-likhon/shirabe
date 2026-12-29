@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.widget
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -25,6 +26,8 @@ import kotlin.concurrent.thread
  * pending intents; the service mirrors state into [PlayerState] and calls
  * [updateAll] on every change, so the widget needs no periodic updates.
  */
+// App-internal Media3 unstable API use; opt-in declared below, lint detector does not accept it.
+@SuppressLint("UnsafeOptInUsageError")
 @OptIn(androidx.media3.common.util.UnstableApi::class)
 class ShirabeWidgetProvider : AppWidgetProvider() {
 
