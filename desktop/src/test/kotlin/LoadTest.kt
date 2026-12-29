@@ -8,6 +8,8 @@ import app.bbmplay.data.*
 import app.bbmplay.ui.*
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -59,6 +61,20 @@ class LoadTest {
         assertTrue(p.stored.isEmpty())
         assertEquals(1, asked.count { it == "denied" })
     })() }
+
+    @Test fun desktopReactionsFollowActionsEvenDuringRapidChanges() = runBlocking(Dispatchers.Main) {
+        app({ a, _ ->
+            val song = Track("one", "One")
+            coroutineScope {
+                val seen = async(start = CoroutineStart.UNDISPATCHED) { a.library.reactions.take(3).toList() }
+                a.like(song)
+                a.like(song)
+                a.library.hide(song.id)
+                assertEquals(listOf(SongReaction.Like, SongReaction.Unlike, SongReaction.Hide),
+                    withTimeout(3000) { seen.await() })
+            }
+        })()
+    }
 
     @Test fun exportedListsKeepOrder() = runBlocking {
         val songs = Import.read("Name\tArtist\tTime\nA\tOne\t180\nB\tTwo\t2:04").wanted
