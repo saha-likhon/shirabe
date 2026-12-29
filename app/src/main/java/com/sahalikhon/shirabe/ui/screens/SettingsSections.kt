@@ -354,7 +354,6 @@ fun SettingsHome(vm: AppViewModel) {
                                 highlight = null
                                 highlightTarget = null
                             },
-                            modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
                                 Icons.Filled.Close,
