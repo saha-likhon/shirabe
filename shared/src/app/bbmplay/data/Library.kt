@@ -93,8 +93,12 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     } }
     private inline fun change(f: (LibraryData) -> LibraryData) { _data.update(f); dirty.trySend(Unit) }
 
-    /** What was found out about one of the user's own files; nothing found is remembered as well. */
-    fun detail(t: Track) = change { it.copy(details = (if (it.details.size > 4000) it.details.entries.drop(500).associate { e -> e.toPair() } else it.details) + (t.id to t)) }
+    fun rememberDetails(found: List<Track>) = change { state ->
+        val merged = LinkedHashMap(state.details)
+        for (t in found) { merged.remove(t.id); merged[t.id] = t }
+        while (merged.size > 12000) merged.remove(merged.keys.first())
+        state.copy(details = merged)
+    }
     fun settings(f: (Settings) -> Settings) {
         change { it.copy(settings = f(it.settings)) }
         Net.configureDns(_data.value.settings)
@@ -184,5 +188,23 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
         return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before
+    }
+}
+
+internal fun songCount(size: Int) = if (size == 1) "1 song" else "$size songs"
+
+// Presentation only. Old queues keep their identifiers, contents and editable names.
+internal fun playlistTitles(lists: List<Playlist>): Map<String, String> {
+    val used = hashSetOf<String>()
+    val sequence = hashMapOf<String, Int>()
+    return lists.associate { list ->
+        val base = if (list.name.trim().equals("Search", true))
+            list.tracks.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.plus(" mix") ?: "Saved mix"
+        else list.name
+        var n = sequence[base] ?: 1
+        var name = base
+        while (!used.add(name.lowercase())) { n++; name = "($n) $base" }
+        sequence[base] = n
+        list.id to name
     }
 }
