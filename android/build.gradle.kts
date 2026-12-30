@@ -28,13 +28,16 @@ android {
         versionCode = providers.gradleProperty("app.code").get().toInt()
         versionName = version
     }
-    // One APK per phone kind, no universal APK: 64-bit and 32-bit separate.
+    // Phone: one APK per kind, 64-bit and 32-bit separate, no universal.
+    // TV: a single universal APK that runs on both (see onVariants below,
+    // which disables the universal output for phone build types and the
+    // per-ABI outputs for TV).
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
     sourceSets["main"].kotlin.directories.add("../shared/src")
@@ -83,6 +86,15 @@ base { archivesName.set("shirabe") }
 // TV stays light: no yt-dlp Python runtime in the TV APK (the TV build never
 // calls it; see the BuildConfig.TV guards in Droid.kt). Phone APKs keep it.
 androidComponents {
+    // TV ships one universal APK; phone build types ship only the split
+    // 64-bit/32-bit APKs, never a universal one.
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            val isUniversal = output.outputType ==
+                com.android.build.api.variant.VariantOutputConfiguration.OutputType.UNIVERSAL
+            output.enabled.set(if (variant.buildType == "tv") isUniversal else !isUniversal)
+        }
+    }
     onVariants(selector().withBuildType("tv")) { variant ->
         // TV keeps its own version line; versionCode stays above the last TV build.
         variant.outputs.forEach { it.versionName.set("1.1") }
