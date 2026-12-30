@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -68,7 +69,23 @@ open class MainActivity : ComponentActivity() {
                 enabled = themePrefs.coverColorTheme,
             )
             ShirabeTheme(prefs = themePrefs, coverColor = coverColor) {
-                ShirabeRoot(vm)
+                var showCrash by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(
+                        CrashLog.hasPendingCrash(this@MainActivity),
+                    )
+                }
+                if (showCrash) {
+                    CrashScreen(
+                        log = CrashLog.lastEntry(this@MainActivity)
+                            ?: "No crash log found.",
+                        onContinue = {
+                            CrashLog.clearPending(this@MainActivity)
+                            showCrash = false
+                        },
+                    )
+                } else {
+                    ShirabeRoot(vm)
+                }
             }
         }
         // Only on a fresh start: on rotation/process recreation the
@@ -118,4 +135,68 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+}
+
+
+@androidx.compose.runtime.Composable
+private fun CrashScreen(log: String, onContinue: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.Column(
+        modifier = androidx.compose.ui.Modifier
+            .androidx.compose.foundation.layout.fillMaxSize()
+            .androidx.compose.foundation.layout.padding(20.dp),
+    ) {
+        androidx.compose.material3.Text(
+            "Shirabe crashed last time",
+            style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+        )
+        androidx.compose.foundation.layout.Spacer(
+            androidx.compose.ui.Modifier
+                .androidx.compose.foundation.layout.height(8.dp),
+        )
+        androidx.compose.material3.Text(
+            "Log saved to Downloads/Shirabe-crash.txt",
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        )
+        androidx.compose.foundation.layout.Spacer(
+            androidx.compose.ui.Modifier
+                .androidx.compose.foundation.layout.height(12.dp),
+        )
+        androidx.compose.material3.Text(
+            log,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            modifier = androidx.compose.ui.Modifier
+                .weight(1f)
+                .androidx.compose.foundation.verticalScroll(
+                    androidx.compose.foundation.rememberScrollState(),
+                ),
+        )
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement =
+                androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.Button(onClick = {
+                val clipboard = context.getSystemService(
+                    android.content.ClipboardManager::class.java,
+                )
+                clipboard?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("Shirabe crash", log),
+                )
+            }) { androidx.compose.material3.Text("Copy log") }
+            androidx.compose.material3.Button(onClick = {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, log)
+                }
+                runCatching {
+                    context.startActivity(
+                        Intent.createChooser(intent, "Share crash log"),
+                    )
+                }
+            }) { androidx.compose.material3.Text("Share log") }
+            androidx.compose.material3.Button(onClick = onContinue) {
+                androidx.compose.material3.Text("Continue")
+            }
+        }
+    }
 }
