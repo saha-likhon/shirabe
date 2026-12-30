@@ -596,6 +596,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 listOf(
+                    Triple(AccentChoice.MONOCHROME, "Monochrome", Color(0xFFE4E5E7)),
                     Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
                     Triple(AccentChoice.SAPPHIRE, "Sapphire Night", Color(0xFF8EBBFF)),
                     Triple(AccentChoice.AMETHYST, "Amethyst Smoke", Color(0xFFCDB4FF)),

@@ -30,7 +30,7 @@ enum class VisualizerColorMode { STATIC, AUTO_RGB }
 enum class LibrarySource { ALL, INTERNAL, SD_CARD, FOLDERS }
 
 /** Accent colour choice; LIME is the olive-lime identity default. */
-enum class AccentChoice { LIME, SAPPHIRE, AMETHYST, SOLAR, INDIGO, MORNYE_GREEN, GRAPHITE, MIDNIGHT_ICE, TEAL_LAGOON, POOKIE, DOCTOR_DOOM }
+enum class AccentChoice { MONOCHROME, LIME, SAPPHIRE, AMETHYST, SOLAR, INDIGO, MORNYE_GREEN, GRAPHITE, MIDNIGHT_ICE, TEAL_LAGOON, POOKIE, DOCTOR_DOOM }
 
 /** App-wide font choice; DEFAULT is Jakarta headlines + Inter body. */
 enum class FontChoice { DEFAULT, INTER, JAKARTA, HIND_SILIGURI, SYSTEM, SERIF, MONO }
@@ -116,7 +116,7 @@ class Settings(private val context: Context) {
         /** Resume position for songs longer than 10 minutes. */
         val resumeLongSongs: Boolean = true,
         // ---- Player extras pack ----
-        val accentChoice: AccentChoice = AccentChoice.LIME,
+        val accentChoice: AccentChoice = AccentChoice.MONOCHROME,
         val playerDesign: PlayerDesign = PlayerDesign.CLASSIC,
         /** Floating mini-player overlay over other apps. */
         val floatingMiniPlayer: Boolean = false,
@@ -340,8 +340,8 @@ class Settings(private val context: Context) {
                 .coerceIn(0, 100),
             resumeLongSongs = p[Keys.resumeLongSongs] ?: true,
             accentChoice = runCatching {
-                AccentChoice.valueOf(p[Keys.accentChoice] ?: "LIME")
-            }.getOrDefault(AccentChoice.LIME),
+                AccentChoice.valueOf(p[Keys.accentChoice] ?: "MONOCHROME")
+            }.getOrDefault(AccentChoice.MONOCHROME),
             playerDesign = runCatching {
                 PlayerDesign.valueOf(p[Keys.playerDesign] ?: "CLASSIC")
             }.getOrDefault(PlayerDesign.CLASSIC),

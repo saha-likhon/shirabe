@@ -57,6 +57,12 @@ private data class AccentPalette(
 )
 
 private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
+    // Monochrome (default): neutral chrome, colour comes from artwork.
+    AccentChoice.MONOCHROME -> AccentPalette(
+        Color(0xFFF4F4F5), Color(0xFF111214), Color(0xFF2C2D31),
+        Color(0xFFF4F4F5), Color(0xFF111214), Color(0xFFE1E3E6),
+        Color(0xFF111214),
+    )
     AccentChoice.LIME -> AccentPalette(
         Accent, OnAccent, AccentContainerDark, OnAccentContainerDark,
         AccentOnLight, AccentFillLight, OnAccentLight,
@@ -137,7 +143,7 @@ private fun accentPalette(choice: AccentChoice): AccentPalette = when (choice) {
 
 private fun figmaScheme(
     dark: Boolean,
-    accentChoice: AccentChoice = AccentChoice.LIME,
+    accentChoice: AccentChoice = AccentChoice.MONOCHROME,
 ): ColorScheme {
     val palette = accentPalette(accentChoice)
     val accent = if (dark) palette.darkPrimary else palette.lightPrimary
@@ -227,7 +233,7 @@ private fun figmaScheme(
 }
 
 private fun ColorScheme.asAmoled(
-    palette: AccentPalette = accentPalette(AccentChoice.LIME),
+    palette: AccentPalette = accentPalette(AccentChoice.MONOCHROME),
 ): ColorScheme = copy(
     background = Color.Black,
     // Cards/mini-player/nav keep a whisper of the ACCENT's dark
