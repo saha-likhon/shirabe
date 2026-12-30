@@ -8,6 +8,13 @@ import org.junit.Test
 import kotlin.math.*
 
 class SoundTest {
+    @Test fun seekGestureRespectsTrackBoundaries() {
+        assertEquals(0L, app.bbmplay.ui.jumpTarget(2500L, 60000L, false))
+        assertEquals(60000L, app.bbmplay.ui.jumpTarget(55000L, 60000L, true))
+        assertEquals(40000L, app.bbmplay.ui.jumpTarget(30000L, 60000L, true))
+        assertEquals(20000L, app.bbmplay.ui.jumpTarget(30000L, 60000L, false))
+        assertNull(app.bbmplay.ui.jumpTarget(1000L, 0L, false))
+    }
     @Test fun localGroupingAndPlaylistNames() {
         val a = Track("a", "Echo", listOf(Ref("One"), Ref("Two")), Ref("Day"), quality = "FLAC 24-bit")
         val b = Track("b", "Bird", listOf(Ref("Two")), Ref("Night"), quality = "MP3")
