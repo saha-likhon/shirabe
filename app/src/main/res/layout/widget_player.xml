@@ -10,7 +10,7 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,8 +21,8 @@
 
         <ImageView
             android:id="@+id/widget_art"
-            android:layout_width="60dp"
-            android:layout_height="match_parent"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_art_background"
             android:contentDescription="Album artwork"
             android:scaleType="centerCrop"
@@ -31,18 +31,9 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/widget_brand"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="SHIRABE"
-                android:textColor="#D7FA77"
-                android:textSize="11sp"
-                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_title"
@@ -52,7 +43,7 @@
                 android:maxLines="1"
                 android:text="Shirabe"
                 android:textColor="#F4F5EF"
-                android:textSize="18sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -62,13 +53,13 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="#C9CFC0"
-                android:textSize="14sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/widget_prev"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@android:color/transparent"
             android:contentDescription="Previous"
             android:padding="8dp"
@@ -76,17 +67,17 @@
 
         <ImageButton
             android:id="@+id/widget_play"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_play_background"
             android:contentDescription="Play or pause"
-            android:padding="10dp"
+            android:padding="8dp"
             android:src="@android:drawable/ic_media_play" />
 
         <ImageButton
             android:id="@+id/widget_next"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@android:color/transparent"
             android:contentDescription="Next"
             android:padding="8dp"
@@ -96,8 +87,8 @@
     <ProgressBar
         android:id="@+id/widget_progress"
         android:layout_width="match_parent"
-        android:layout_height="5dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="3dp"
+        android:layout_marginTop="4dp"
         android:indeterminate="false"
         android:max="1000"
         android:progress="0"

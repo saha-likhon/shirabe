@@ -1054,7 +1054,7 @@ private fun WidgetsSection() {
         widgetManager.isRequestPinAppWidgetSupported
     ) {
         OutlinedButton(onClick = {
-            runCatching {
+            val requested = runCatching {
                 widgetManager.requestPinAppWidget(
                     android.content.ComponentName(
                         context,
@@ -1064,6 +1064,13 @@ private fun WidgetsSection() {
                     null,
                     null,
                 )
+            }.getOrDefault(false)
+            if (!requested) {
+                android.widget.Toast.makeText(
+                    context,
+                    "Long-press home screen > Widgets > Shirabe",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
             }
         }) {
             Text("Add widget to home screen")
