@@ -125,6 +125,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Settings hub + sections. [SettingsHome] owns its own top bar (hub title,
@@ -1044,14 +1045,21 @@ private fun LockScreenSection(vm: AppViewModel, prefs: Settings.Prefs) {
 @Composable
 private fun WidgetsSection() {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showHelp by remember { mutableStateOf(false) }
+    var pinStatus by remember { mutableStateOf<String?>(null) }
     Spacer(Modifier.height(8.dp))
     SettingsBodyText(stringResource(R.string.widget_desc))
     Spacer(Modifier.height(12.dp))
-    // Some launchers (FuntouchOS/iQOO) accept the pin request and
-    // silently do nothing, so always show manual steps too.
+    // Some launchers (FuntouchOS/iQOO, MIUI/Xiaomi) accept the pin
+    // request and silently do nothing, so always show manual steps
+    // too, and verify afterwards instead of closing silently.
     OutlinedButton(onClick = { showHelp = true }) {
         Text("Add widget to home screen")
+    }
+    pinStatus?.let { status ->
+        Spacer(Modifier.height(8.dp))
+        SettingsBodyText(status)
     }
     if (showHelp) {
         AlertDialog(
@@ -1070,6 +1078,14 @@ private fun WidgetsSection() {
                     showHelp = false
                     val widgetManager =
                         android.appwidget.AppWidgetManager.getInstance(context)
+                    val provider = android.content.ComponentName(
+                        context,
+                        com.sahalikhon.shirabe.widget
+                            .ShirabeWidgetProvider::class.java,
+                    )
+                    val before = runCatching {
+                        widgetManager.getAppWidgetIds(provider).size
+                    }.getOrDefault(0)
                     val requested = if (
                         android.os.Build.VERSION.SDK_INT >=
                         android.os.Build.VERSION_CODES.O &&
@@ -1077,11 +1093,7 @@ private fun WidgetsSection() {
                     ) {
                         runCatching {
                             widgetManager.requestPinAppWidget(
-                                android.content.ComponentName(
-                                    context,
-                                    com.sahalikhon.shirabe.widget
-                                        .ShirabeWidgetProvider::class.java,
-                                ),
+                                provider,
                                 null,
                                 null,
                             )
@@ -1090,11 +1102,37 @@ private fun WidgetsSection() {
                         false
                     }
                     if (!requested) {
+                        pinStatus = "This phone did not accept the " +
+                            "add request. Long-press home screen > " +
+                            "Widgets > Shirabe."
                         android.widget.Toast.makeText(
                             context,
                             "Long-press home screen > Widgets > Shirabe",
                             android.widget.Toast.LENGTH_LONG,
                         ).show()
+                    } else {
+                        pinStatus = "Confirm on your home screen " +
+                            "if your phone asks…"
+                        // MIUI/Xiaomi silently drops the pin when
+                        // "Home screen shortcuts" permission is off,
+                        // even though the request returns true.
+                        // Verify a widget actually appeared.
+                        scope.launch {
+                            delay(5_000)
+                            val after = runCatching {
+                                widgetManager.getAppWidgetIds(provider).size
+                            }.getOrDefault(before)
+                            pinStatus = if (after > before) {
+                                "Widget added to your home screen."
+                            } else {
+                                "No widget was added. On Xiaomi, " +
+                                    "allow Settings > Apps > Shirabe > " +
+                                    "Permissions > Home screen " +
+                                    "shortcuts, then try again — or " +
+                                    "long-press home screen > " +
+                                    "Widgets > Shirabe."
+                            }
+                        }
                     }
                 }) { Text("Add") }
             },
