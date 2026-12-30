@@ -2,18 +2,18 @@
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>
 Android phones and tablets · Android TV · Windows 10 and 11 · Linux<br>
-Version 2.0.16 · Developed by Aakash Sharma</p>
+Version 2.0.17 · Developed by Aakash Sharma</p>
 
-## Download 1-wave 2.0.16
+## Download 1-wave 2.0.17
 
 | Device | File |
 | --- | --- |
-| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.16-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Android.apk) |
-| Android TV, Google TV, Fire TV | [1-wave-2.0.16-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Android-TV.apk) |
-| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.16-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Windows-x64-Setup.exe) |
-| Windows 11 on Snapdragon | [1-wave-2.0.16-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Windows-ARM64-Setup.exe) |
-| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.16-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Linux-x86_64.deb) |
-| Any other Linux | [1-wave-2.0.16-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.16/1-wave-2.0.16-Linux-x86_64.AppImage) |
+| Android phone or tablet (Android 8 or newer) | [1-wave-2.0.17-Android.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Android.apk) |
+| Android TV, Google TV, Fire TV | [1-wave-2.0.17-Android-TV.apk](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Android-TV.apk) |
+| Windows 10 and 11 (Intel, AMD) | [1-wave-2.0.17-Windows-x64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Windows-x64-Setup.exe) |
+| Windows 11 on Snapdragon | [1-wave-2.0.17-Windows-ARM64-Setup.exe](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Windows-ARM64-Setup.exe) |
+| Ubuntu, Debian, Mint, Zorin | [1-wave-2.0.17-Linux-x86_64.deb](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Linux-x86_64.deb) |
+| Any other Linux | [1-wave-2.0.17-Linux-x86_64.AppImage](https://github.com/xskysharma/1-wave/releases/download/v2.0.17/1-wave-2.0.17-Linux-x86_64.AppImage) |
 
 All releases: https://github.com/xskysharma/1-wave/releases
 
@@ -21,24 +21,24 @@ All releases: https://github.com/xskysharma/1-wave/releases
 
 Frosted glass, soft colour that follows your music, and one calm design on every screen.
 
-### 1-wave 2.0.16 on Android
+### 1-wave 2.0.17 on Android
 
 <table>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Home Good evening Top artists</strong><br><br><img src="docs/images/android-home-2015.jpg" width="100%" alt="1-wave 2.0.15 Android Home Good evening Top artists"></td>
-<td width="50%" valign="top" align="center"><strong>Player</strong><br><br><img src="docs/images/android-player-2015.jpg" width="100%" alt="1-wave 2.0.15 Android player"></td>
+<td width="50%" valign="top" align="center"><strong>Home Good afternoon Top artists</strong><br><br><img src="docs/images/11780_0_owp4.jpg" width="100%" alt="1-wave 2.0.17 Android Home Good afternoon Top artists"></td>
+<td width="50%" valign="top" align="center"><strong>Player Tera Mera Viah</strong><br><br><img src="docs/images/11781_2_8erz.jpg" width="100%" alt="1-wave 2.0.17 Android player Tera Mera Viah"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>Search</strong><br><br><img src="docs/images/android-search-2015.jpg" width="100%" alt="1-wave 2.0.15 Android Search"></td>
+<td width="50%" valign="top" align="center"><strong>Search Play it again</strong><br><br><img src="docs/images/11782_1_2k96.jpg" width="100%" alt="1-wave 2.0.17 Android Search Play it again"></td>
 <td width="50%" valign="top" align="center"><strong>Controls Night 5%</strong><br><br><img src="docs/images/android-controls-2011.jpg" width="100%" alt="1-wave 2.0.11 Android Controls Night 5%"></td>
 </tr>
 <tr>
-<td width="50%" valign="top" align="center"><strong>About Version 2.0.11</strong><br><br><img src="docs/images/android-about-2011.jpg" width="100%" alt="1-wave 2.0.11 Android About Version 2.0.11"></td>
+<td width="50%" valign="top" align="center"><strong>About Version 2.0.17</strong><br><br><img src="docs/images/11783_3_zn68.jpg" width="100%" alt="1-wave 2.0.17 Android About Version 2.0.17"></td>
 <td width="50%" valign="top" align="center"></td>
 </tr>
 </table>
 
-### 1-wave 2.0.16 on Windows and Linux
+### 1-wave 2.0.17 on Windows and Linux
 
 <table>
 <tr>
