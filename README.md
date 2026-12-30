@@ -1,3 +1,14 @@
+# Shirabe
+
+A music player for Android by Rakesh Saha Likhon, based on [1-wave](https://github.com/xskysharma/1-wave) by Aakash Sharma (@xskysharma), licensed GPL-3.0.
+
+Changes (2026-12-30): new name, logo, About page, application id and build setup. Android only for now.
+The LICENSE file and `licences/` are kept from 1-wave.
+
+---
+
+The original 1-wave README follows.
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="packaging/logo/1-wave-premium-dark.svg"><img src="packaging/logo/1-wave-premium.svg" width="260" alt="1-wave Premium"></picture></p>
 
 <p align="center"><strong>All your music in one app, without ads and without an account.</strong><br>

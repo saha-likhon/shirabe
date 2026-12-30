@@ -220,7 +220,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                     Choice("Sound in the car", names, if (s.carSound.isEmpty()) 0 else names.indexOf(s.carSound).coerceAtLeast(0), "Switches with the car, and back when you leave") { i -> set { it.copy(carSound = if (i == 0) "" else names[i]) } }
                     Toggle("Resume playback in the car", "Starts the last song when the car connects", s.carPlay) { set { it.copy(carPlay = !it.carPlay) } } } }
                 item { Group("Android Auto") {
-                    T("While parked, open Android Auto settings on your phone. Choose Customise launcher and select 1-wave. If your car only supports audio, use Bluetooth or manual car mode.",
+                    T("While parked, open Android Auto settings on your phone. Choose Customise launcher and select Shirabe. If your car only supports audio, use Bluetooth or manual car mode.",
                         Type.body, Modifier.padding(18.dp), color = p.soft, lines = 8)
                 } }
             }
@@ -242,7 +242,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                 }
             }
             if (part == "Backup") {
-                item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("1-wave backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a 1-wave backup") } } } }  } }
+                item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("Shirabe backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a Shirabe backup") } } } }  } }
             }
             if (part == "App") {
                 item { val u = app.updates; Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth()) { if (u.found != null) UpdateRow(Modifier.padding(horizontal = side(), vertical = 8.dp))
@@ -299,16 +299,14 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
     @Composable fun Brand(modifier: Modifier) {
         val shape = RoundedCornerShape(26.dp)
         Column(
-            modifier.fillMaxWidth().tap(shape, label = "About 1-wave") { app.nav.go(Page.About) }
+            modifier.fillMaxWidth().tap(shape, label = "About Shirabe") { app.nav.go(Page.About) }
                 .raisedCard(shape).padding(if (both) 14.dp else 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Logo(if (both) 44.dp else 58.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    T("1-wave", Type.head)
-                    Spacer(Modifier.height(3.dp))
-                    Premium(size = 11f)
+                    T("Shirabe", Type.head)
                 }
                 Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.soft)
             }

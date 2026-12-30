@@ -22,15 +22,15 @@ import dev.chrisbanes.haze.*
 import kotlinx.coroutines.*
 import kotlin.math.*
 
-const val MAKER = "Aakash Sharma"
-const val HANDLE = "xskysharma"
-const val GITHUB = "xskysharma"
+const val MAKER = "Rakesh Saha Likhon"
+const val HANDLE = "saha-likhon"
+const val GITHUB = "saha-likhon"
 
 /** The first row of the settings: what this is and who made it. */
 @Composable fun AboutRow(modifier: Modifier = Modifier, slim: Boolean = false) { val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
-    Row(modifier.fillMaxWidth().tap(sh, sink = 0.985f, grow = 1.01f, label = "About 1-wave") { app.nav.go(Page.About) }.clip(sh).background(Brush.linearGradient(listOf(Color(0xFFB03AFB).copy(if (p.dark) 0.26f else 0.20f), p.panel.part(if (p.dark) 0.72f else 0.92f)), Offset.Zero, Offset(900f, 260f))).border(1.dp, p.line, sh).padding(if (slim) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().tap(sh, sink = 0.985f, grow = 1.01f, label = "About Shirabe") { app.nav.go(Page.About) }.clip(sh).background(Brush.linearGradient(listOf(Color(0xFFB03AFB).copy(if (p.dark) 0.26f else 0.20f), p.panel.part(if (p.dark) 0.72f else 0.92f)), Offset.Zero, Offset(900f, 260f))).border(1.dp, p.line, sh).padding(if (slim) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(if (slim) 48.dp else 58.dp); Spacer(Modifier.width(if (slim) 13.dp else 16.dp))
-        Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { T("1-wave", Type.head); if (!slim) { Spacer(Modifier.width(9.dp)); Premium(size = 11f) } }; Spacer(Modifier.height(3.dp)); T(if (slim) MAKER else "Made by $MAKER", Type.small, color = p.soft) }
+        Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { T("Shirabe", Type.head) }; Spacer(Modifier.height(3.dp)); T(if (slim) MAKER else "Made by $MAKER", Type.small, color = p.soft) }
         Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.faint) } }
 
 /** Soft lights in the logo's colours that wander behind the glass. */
@@ -61,11 +61,11 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     @Composable fun mark(s: Dp) = Box(contentAlignment = Alignment.Center) { Canvas(Modifier.size(s)) { val r = size.width * 0.86f; drawCircle(Brush.radialGradient(0.35f to Color(0xFFB03AFB).copy(0.42f), 1f to Color.Transparent, radius = r), r) }; Logo(s) }
                     val words = "Version ${app.platform.version}\nNo ads and no account.\nWhat you hear is counted on this device only."
                     // Lying down where there is little height, as on a television.
-                    if (low) Row(m.padding(22.dp), verticalAlignment = Alignment.CenterVertically) { mark(96.dp); Spacer(Modifier.width(24.dp)); Column(Modifier.weight(1f)) { T("1-wave", Type.title); Spacer(Modifier.height(4.dp)); Premium(size = 12f); Spacer(Modifier.height(8.dp)); T(words, Type.small, color = p.soft, lines = 5) } }
-                    else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("1-wave", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(8.dp)); Premium(size = 14f); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 5, align = TextAlign.Center) } }
+                    if (low) Row(m.padding(22.dp), verticalAlignment = Alignment.CenterVertically) { mark(96.dp); Spacer(Modifier.width(24.dp)); Column(Modifier.weight(1f)) { T("Shirabe", Type.title); Spacer(Modifier.height(8.dp)); T(words, Type.small, color = p.soft, lines = 5) } }
+                    else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 5, align = TextAlign.Center) } }
             @Composable fun maker(outer: Modifier) { Column(outer.rises(1).glass(RoundedCornerShape(34.dp)).padding(18.dp)) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("AS", Type.head, color = Color.White) }
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("RS", Type.head, color = Color.White) }
                         Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("Designed and developed by", Type.small, color = p.soft); T(MAKER, Type.title.copy(fontSize = 23.sp, lineHeight = 29.sp)) } }
                     Spacer(Modifier.height(16.dp)); val sh = RoundedCornerShape(22.dp); val ink = if (p.dark) Color(0xFF101014) else Color.White
                     @Composable fun card(m: Modifier, name: String, site: String, handle: String, back: Brush, ink: Color, mark: @Composable () -> Unit) = Column(m.tap(sh, out = true, sink = 0.95f, grow = 1.03f, label = "Open $MAKER on $name, $site/$handle") { app.platform.open("https://$site/$handle") }.clip(sh).background(back).border(1.dp, Color.White.copy(if (p.dark) 0.16f else 0.10f), sh).padding(16.dp)) {
@@ -73,7 +73,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                         Spacer(Modifier.height(if (tv) 12.dp else 22.dp)); T(name, Type.item.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), color = ink); T("@$handle", Type.small, color = ink.copy(0.76f)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         card(Modifier.weight(1f).focusRequester(first), "GitHub", "github.com", GITHUB, Brush.linearGradient(listOf(Color(0xFF7A3BF0), Color(0xFF3A2A78), Color(0xFF1C1B2E))), Color.White) { GitMark(30.dp, Color.White) }
-                        card(Modifier.weight(1f), "X", "x.com", HANDLE, SolidColor(if (p.dark) Color(0xFFF7F5FA) else Color(0xFF101014)), ink) { Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { XMark(25.dp, ink) } } } } }
+                    } } }
             @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {
                     @Composable fun row(name: String, sub: String, i: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) = Row(Modifier.padding(horizontal = 7.dp).fillMaxWidth().tap(RoundedCornerShape(21.dp), sink = 0.985f, onClick = f).padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(i, 23.dp, p.accent); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); T(sub, Type.small, color = p.soft, lines = 2) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
                     row("Look for a new version", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt) { sc.launch { u.look(false) } }
@@ -84,5 +84,5 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                 // On a television everything stands on one screen, side by side.
                 if (tv) item { Row(Modifier.padding(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { sign(Modifier.weight(1f)); Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(14.dp)) { maker(Modifier.fillMaxWidth()); links(Modifier.fillMaxWidth()) } } }
                 else { item { sign(wide) }; item { maker(wide) }; item { links(wide) } }
-                if (!tv) item { T("© 2026 $MAKER", Type.small, Modifier.rises(3).padding(8.dp), p.soft) }
+                item { T("Credits: 1-wave © 2026 Sky (GPL-3.0)", Type.small, Modifier.rises(3).padding(horizontal = side(), vertical = 8.dp).padding(4.dp), p.soft, lines = 3, align = TextAlign.Center) }
             } } } }

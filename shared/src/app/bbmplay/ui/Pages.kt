@@ -730,11 +730,11 @@ private fun exportMenu(app: Bbm, name: String, songs: List<Track>): Menu.Quick {
                 }
             }
             val safe = name.filter { it.isLetterOrDigit() || it in " -_" }.take(70).trim()
-            app.platform.saveText("1-wave " + safe + "." + ext, content) { app.say(if (it) "Playlist saved" else "Not saved") }
+            app.platform.saveText("Shirabe " + safe + "." + ext, content) { app.say(if (it) "Playlist saved" else "Not saved") }
         }
     }
     return Menu.Quick("Export playlist", "Song details only", acts = listOf(
-        QuickAct(Icons.Rounded.FileDownload, "1-wave playlist", "JSON with YouTube Music IDs") { save("json") },
+        QuickAct(Icons.Rounded.FileDownload, "Shirabe playlist", "JSON with YouTube Music IDs") { save("json") },
         QuickAct(Icons.Rounded.IosShare, "CSV", "For spreadsheets and transfer tools") { save("csv") },
         QuickAct(Icons.AutoMirrored.Rounded.QueueMusic, "Text", "One artist and song per line") { save("txt") }
     ))
@@ -856,7 +856,7 @@ fun ImportView(link: String) {
         item {
             PageTop("Import playlist")
             Column(Modifier.padding(horizontal = side()).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                T("Import up to 10,000 songs from Spotify playlist JSON, 1-wave JSON, CSV or text. Public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana and JioSaavn links may show only a preview.", Type.body, color = p.soft, lines = 8)
+                T("Import up to 10,000 songs from Spotify playlist JSON, Shirabe JSON, CSV or text. Public Spotify, Apple Music, Deezer, Tidal, YouTube Music, Gaana and JioSaavn links may show only a preview.", Type.body, color = p.soft, lines = 8)
                 if (job == null) {
                     Toggle("FLAC only", "Match files on this device by title and artist. Skip songs without a FLAC header.", onlyFlac) { onlyFlac = !onlyFlac; tracks = emptyList(); missed = emptyList() }
                     Field(text, "Playlist link or song list", Modifier.fillMaxWidth(), Icons.Rounded.Link, lines = 4) { reset(); text = it }
@@ -1042,7 +1042,7 @@ private fun ArtistPicker(saved: List<Card>, options: List<Card>, region: String,
         .filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }.take(24)
     Column(Modifier.padding(horizontal = side()).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        T(if (saved.isEmpty()) "Welcome to 1-wave" else "Your artists", Type.head)
+        T(if (saved.isEmpty()) "Welcome to Shirabe" else "Your artists", Type.head)
         T("Choose up to 10 artists to shape your Home feed.", Type.small, color = paint.soft, lines = 2)
         Field(query, "Find an artist", Modifier.fillMaxWidth(), end = {
             if (query.isNotEmpty()) RoundB(Icons.Rounded.Close, "Clear search", 40.dp, 18.dp) { query = "" }

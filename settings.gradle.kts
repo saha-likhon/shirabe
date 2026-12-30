@@ -3,7 +3,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral(); maven("https://jitpack.io") }
 }
-rootProject.name = "1-wave"
-// The desktop app alone needs no Android SDK: -Pdesktop
-include(":desktop")
-if (providers.gradleProperty("desktop").orNull == null) include(":android")
+rootProject.name = "Shirabe"
+// Shirabe builds Android only. The module is ":app" and writes to app/build, where build.yml looks.
+include(":app")
+project(":app").projectDir = file("android")
