@@ -322,9 +322,12 @@ fun SettingsHome(vm: AppViewModel) {
                     }
                     .verticalScroll(sectionScroll)
                     .padding(
-                        start = 16.dp, end = 16.dp,
+                        start = 16.dp, end = 16.dp, top = 8.dp,
                         bottom = LocalBottomChromeInset.current,
-                    ),
+                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 14.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
                 val found = highlight
@@ -543,6 +546,25 @@ private fun SettingsHubList(
             ),
         )
         val grouped = groups.flatMap { it.second }
+        item(key = "app-card") {
+            androidx.compose.material3.Surface(
+                onClick = { onOpen(SettingsSection.ABOUT, null, null) },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.shirabe_icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text("Shirabe", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+        }
         // Anything not named above lands in the last group.
         val cards = groups.map { (name, sections) ->
             name to sections.mapNotNull { wanted -> items.find { it.section == wanted } }

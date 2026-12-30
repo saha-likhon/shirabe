@@ -1,5 +1,7 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
@@ -345,6 +347,8 @@ fun ShirabeRoot(vm: AppViewModel) {
     Box(Modifier.fillMaxSize().auroraBackground()) {
     Scaffold(
         containerColor = Color.Transparent,
+        // Transparent has no matching content colour (black by default).
+        contentColor = MaterialTheme.colorScheme.onBackground,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
                     Snackbar(
@@ -731,6 +735,8 @@ private fun HomeNowPlayingSection(vm: AppViewModel) {
         onTogglePlay = { vm.togglePlay() },
         onSeek = { vm.seekTo(it) },
         onOpen = { vm.go(Screen.NowPlaying) },
+        onPrev = { vm.prev() },
+        onNext = { vm.next() },
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
     )
 }
@@ -742,6 +748,7 @@ private fun MiniPlayer(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     val positionMs by vm.positionMs.collectAsState()
     val durationMs by vm.durationMs.collectAsState()
+    val likedIds by vm.likedIds.collectAsState()
     val current = song ?: return
     Surface(
         // Liquid Glass mini-player: animated sheen + rim (see
@@ -792,6 +799,12 @@ private fun MiniPlayer(vm: AppViewModel) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                IconButton(onClick = { vm.toggleLike(current) }) {
+                    Icon(
+                        if (current.id in likedIds) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Like",
+                    )
+                }
                 FilledIconButton(
                     onClick = { vm.togglePlay() },
                     shape = CircleShape,
@@ -838,6 +851,8 @@ fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
     val canGoBack by vm.canGoBack.collectAsState()
     val effectiveShowBack = showBack ?: canGoBack
     TopAppBar(
+        // The app Scaffold already clears the status bar.
+        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
         ),
