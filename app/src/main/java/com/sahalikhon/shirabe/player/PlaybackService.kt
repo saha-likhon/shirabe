@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.player
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -1975,6 +1976,10 @@ class PlaybackService : MediaLibraryService() {
 
     // -- Android Auto / media browser tree ---------------------------------
 
+    // Player.Commands.Builder is Media3 @UnstableApi; used only to
+    // grant seek commands to the system notification/lock screen.
+    @SuppressLint("UnsafeOptInUsageError")
+    @OptIn(UnstableApi::class)
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 
         /**
