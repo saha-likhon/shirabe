@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import com.sahalikhon.shirabe.data.db.ShirabeDb
 import com.sahalikhon.shirabe.data.db.SongEntity
 import com.sahalikhon.shirabe.data.innertube.InnerTube
+import com.sahalikhon.shirabe.data.innertube.StreamResult
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -280,7 +281,7 @@ object DownloadManager {
                     if (directUrl != null) {
                         null
                     } else {
-                        innerTube.stream(song.id, video = false)
+                        resolveDownloadStream(innerTube, song.id)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -405,6 +406,41 @@ object DownloadManager {
             }
             if (noneLeft) DownloadService.stop(context)
         }
+    }
+
+
+    /**
+     * Downloadable (progressive, non-HLS) stream. Playback accepts
+     * an HLS manifest, downloads cannot — and the first client in
+     * the chain often returns HLS only, which used to end the
+     * download as "no downloadable stream" while the song played
+     * fine (Saha, 2026-12-30). Exclude each HLS-only client and
+     * ask the next one until a direct file URL appears.
+     */
+    private suspend fun resolveDownloadStream(
+        innerTube: InnerTube,
+        videoId: String,
+    ): StreamInfo? {
+        val excluded = mutableSetOf<String>()
+        repeat(8) {
+            val result = innerTube.streamResult(
+                videoId,
+                video = false,
+                excludeClients = excluded,
+                forceFresh = excluded.isNotEmpty(),
+            )
+            val info = (result as? StreamResult.Success)?.info
+                ?: return null
+            val hls = info.url.contains(".m3u8") ||
+                info.mimeType?.contains("mpegURL") == true
+            if (!hls) return info
+            if (info.clientName.isBlank() ||
+                !excluded.add(info.clientName)
+            ) {
+                return null
+            }
+        }
+        return null
     }
 
     /**
