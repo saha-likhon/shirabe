@@ -59,7 +59,8 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     // ---- own files
     override fun orderKeys(keys: List<String>): IntArray? = LocalOrder.sort(keys)
     private val files = OwnFiles(cache) { a, f -> ProcessBuilder(listOf(ffmpeg) + a).apply { f?.let { redirectInput(it) } }.start() }
-    override suspend fun ownMusic(folders: List<String>): List<Track> { val l = withContext(Dispatchers.IO) { beside.clear(); (listOf(music()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in Formats.all }.take(50_000).toList() }.distinctBy { it.path }.map(::found) }; return files.read(l, "own.json") }
+    override suspend fun ownMusic(folders: List<String>): List<Track> = scanMusic(folders, true)
+    override suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> { val l = withContext(Dispatchers.IO) { beside.clear(); ((if (includeDefault) listOf(music()) else emptyList()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in Formats.all }.take(50_000).toList() }.distinctBy { it.path }.map(::found) }; return files.read(l, "own.json") }
     private val beside = java.util.concurrent.ConcurrentHashMap<String, String>()
     private fun found(f: File) = OwnFiles.Found(f.path, f.name, f.lastModified(), { f.path }, beside.getOrPut(f.parent) { f.parentFile.listFiles { x -> x.extension.lowercase() in listOf("jpg", "jpeg", "png") }?.minByOrNull { if (Regex("cover|folder|front", RegexOption.IGNORE_CASE).containsMatchIn(it.name)) 0 else 1 }?.toURI()?.toString().orEmpty() }.ifEmpty { null })
     internal fun read(f: File): Track = files.one(found(f))
