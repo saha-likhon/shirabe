@@ -112,7 +112,7 @@ class Settings(private val context: Context) {
         /** Beat-synced vibration while playing. */
         val musicHaptics: Boolean = false,
         /** Music haptics strength 0..100. */
-        val musicHapticsIntensity: Int = 50,
+        val musicHapticsIntensity: Int = 25,
         /** Resume position for songs longer than 10 minutes. */
         val resumeLongSongs: Boolean = true,
         // ---- Player extras pack ----
@@ -228,6 +228,11 @@ class Settings(private val context: Context) {
         val resumeOnHeadphonePlug = booleanPreferencesKey("resume_on_headphone_plug")
         val personalizedAutoplay = booleanPreferencesKey("personalized_autoplay")
         val musicHaptics = booleanPreferencesKey("music_haptics")
+        // One-time v1.2.1 reset: beat pulses felt like thud-thud
+        // vibration; stored ON from earlier testing must not keep
+        // vibrating until the user explicitly turns it on again.
+        val musicHapticsResetV121 =
+            booleanPreferencesKey("music_haptics_reset_v121")
         val musicHapticsIntensity = intPreferencesKey("music_haptics_intensity")
         val resumeLongSongs = booleanPreferencesKey("resume_long_songs")
         val accentChoice = stringPreferencesKey("accent_choice")
@@ -329,8 +334,9 @@ class Settings(private val context: Context) {
             pauseOnHeadphoneUnplug = p[Keys.pauseOnHeadphoneUnplug] ?: true,
             resumeOnHeadphonePlug = p[Keys.resumeOnHeadphonePlug] ?: false,
             personalizedAutoplay = p[Keys.personalizedAutoplay] ?: false,
-            musicHaptics = p[Keys.musicHaptics] ?: false,
-            musicHapticsIntensity = (p[Keys.musicHapticsIntensity] ?: 50)
+            musicHaptics = (p[Keys.musicHapticsResetV121] == true) &&
+                (p[Keys.musicHaptics] ?: false),
+            musicHapticsIntensity = (p[Keys.musicHapticsIntensity] ?: 25)
                 .coerceIn(0, 100),
             resumeLongSongs = p[Keys.resumeLongSongs] ?: true,
             accentChoice = runCatching {
@@ -459,7 +465,10 @@ class Settings(private val context: Context) {
         edit { it[Keys.resumeOnHeadphonePlug] = v }
     suspend fun setPersonalizedAutoplay(v: Boolean) =
         edit { it[Keys.personalizedAutoplay] = v }
-    suspend fun setMusicHaptics(v: Boolean) = edit { it[Keys.musicHaptics] = v }
+    suspend fun setMusicHaptics(v: Boolean) = edit {
+        it[Keys.musicHaptics] = v
+        it[Keys.musicHapticsResetV121] = true
+    }
     suspend fun setMusicHapticsIntensity(v: Int) =
         edit { it[Keys.musicHapticsIntensity] = v.coerceIn(0, 100) }
     suspend fun setResumeLongSongs(v: Boolean) =

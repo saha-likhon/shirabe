@@ -516,10 +516,11 @@ class MusicHapticsEngine(private val context: Context) {
     private fun pulse(bass: Float) {
         val device = vibrator ?: return
         if (!hasPermission()) return
+        // Gentle tick, not a thud: half amplitude cap, short pulse.
         val strength = (intensity.coerceIn(0, 100) / 100f) *
-            (0.4f + 0.6f * bass.coerceIn(0f, 1f))
-        val amplitude = (strength * 255f).toInt().coerceIn(1, 255)
-        val durationMs = 30L + intensity.coerceIn(0, 100) / 5L
+            (0.3f + 0.7f * bass.coerceIn(0f, 1f)) * 0.5f
+        val amplitude = (strength * 255f).toInt().coerceIn(1, 128)
+        val durationMs = 15L + intensity.coerceIn(0, 100) / 10L
         runCatching {
             // VibrationEffect + hasAmplitudeControl are API 26;
             // minSdk is 24, so API 24-25 use the deprecated
@@ -536,13 +537,13 @@ class MusicHapticsEngine(private val context: Context) {
                 }
                 device.vibrate(effect)
             } else {
-                device.vibrate((15L + strength * 35L).toLong())
+                device.vibrate((10L + strength * 20L).toLong())
             }
         }
     }
 
     private companion object {
-        /** ~220ms floor: at most ~4.5 pulses/sec, no buzzing blur. */
-        const val MIN_BEAT_INTERVAL_MS = 220L
+        /** 300ms floor: at most ~3 pulses/sec, no thud-thud blur. */
+        const val MIN_BEAT_INTERVAL_MS = 300L
     }
 }
