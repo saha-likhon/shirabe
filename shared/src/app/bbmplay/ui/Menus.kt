@@ -150,7 +150,7 @@ fun Modifier.engraved(shape: Shape): Modifier = composed { val p = paint; backgr
             if (app.platform.floats) add { m -> Tile(Icons.Rounded.PictureInPictureAlt, "Small player", "Above other apps", false, m) { close(); app.platform.float() } }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val count = if (maxWidth < 340.dp) 1 else if (maxWidth >= 640.dp) 3 else 2
+            val count = if (maxWidth < 276.dp || LocalDensity.current.fontScale > 1.3f && maxWidth < 380.dp) 1 else if (maxWidth >= 640.dp) 3 else 2
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 l.chunked(count).forEach { group ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { group.forEach { it(Modifier.weight(1f)) } }

@@ -359,8 +359,12 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
                 var gone by remember { mutableStateOf<List<Track>>(emptyList()) }; LaunchedEffect(gone) { if (gone.isNotEmpty()) { delay(9000); gone = emptyList() } }
                 if (gone.isNotEmpty()) RoundB(Icons.AutoMirrored.Rounded.Undo, "Bring the songs back", 40.dp) { app.player.bring(gone); gone = emptyList() } else if (q.upNext.isNotEmpty()) RoundB(Icons.Rounded.DeleteSweep, "Clear up next", 40.dp) { gone = app.player.clearUpNext(); app.say("Up next is empty. The arrow brings it back") }
                 RoundB(Icons.AutoMirrored.Rounded.PlaylistAdd, "Save as playlist", 40.dp) { val name = if (q.from.isBlank() || q.from.equals("Search", true)) (q.current?.title ?: "Saved") + " mix" else q.from
-                    app.library.create(name, q.tracks)
-                    app.say("Saved " + name) } } }
+                    val existing = app.library.data.value.playlists.firstOrNull { list ->
+                        (list.name == name || list.name.equals("Search", true)) &&
+                            list.tracks.size == q.tracks.size && list.tracks.indices.all { list.tracks[it].id == q.tracks[it].id }
+                    }
+                    if (existing == null) { app.library.create(name, q.tracks); app.say("Saved " + name) }
+                    else app.say("This queue is already saved") } } }
         Rows(Modifier.fillMaxSize().focusGroup(), st, PaddingValues(top = if (LocalForm.current == Form.Tv) 8.dp else 0.dp, bottom = 40.dp)) { items(q.tracks.size, key = { "$it-${q.tracks[it].id}" }) { i -> val t = q.tracks[i]; val lift = held == i
             val gap by animateFloatAsState(when {
                 held < 0 || LocalStill.current -> 0f
@@ -585,10 +589,10 @@ private fun Bbm.seekByTap(id: String, forward: Boolean) {
     say((if (forward) "Forward  " else "Back  ") + time(target))
 }
 
-@Composable internal fun Modifier.seekSurface(t: Track, label: String, single: () -> Unit): Modifier {
+@Composable internal fun Modifier.seekSurface(t: Track, label: String, hold: (() -> Unit)? = null, single: () -> Unit): Modifier {
     val app = LocalApp.current
     val open by rememberUpdatedState(single)
-    if (t.live || LocalForm.current == Form.Tv) return tap(label = label, onClick = single)
+    if (t.live || LocalForm.current == Form.Tv) return tap(label = label, hold = hold, onClick = single)
     return semantics {
         contentDescription = label
         role = Role.Button
@@ -602,6 +606,7 @@ private fun Bbm.seekByTap(id: String, forward: Boolean) {
         else { if (event.type == KeyEventType.KeyUp) open(); true }
     }.focusable().pointerInput(t.id) {
         detectTapGestures(
+            onLongPress = hold?.let { action -> { _: Offset -> action() } },
             onDoubleTap = { app.seekByTap(t.id, it.x >= size.width / 2f) },
             onTap = { if (app.player.queue.value.current?.id == t.id) open() }
         )
