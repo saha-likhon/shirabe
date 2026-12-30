@@ -149,6 +149,7 @@ class FftAudioProcessor : BaseAudioProcessor() {
         .newSingleThreadExecutor { runnable ->
             Thread(runnable, "shirabe-fft").apply { isDaemon = true }
         }
+    private val delayExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "shirabe-fft-delay").apply { isDaemon = true } }
     private val analysisBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val snapshot = FloatArray(MAX_FRAMES)
     @Volatile private var snapshotFrames = 0
@@ -315,22 +316,24 @@ class FftAudioProcessor : BaseAudioProcessor() {
                 s1 = s0
             }
             val power = s1 * s1 + s2 * s2 - coeff * s1 * s2
-            var magnitude = sqrt(max(0.0, power)) / frames
-            magnitude *= min(6.0, Math.pow(freq / 120.0, 0.45))
-            // Soft-knee linear mapping, NO saturating log/AGC:
-            // quiet passages stay low, beats jump — dynamics of
-            // the real PCM are preserved so bars follow rhythm.
-            val level = 1.0 - Math.exp(-magnitude * 38.0)
+            // Hann-window Goertzel: sine amplitude A gives
+            // sqrt(power) ~= A*frames/4, so amp ~= 4*sqrt/frames.
+            // Old exp(-38*m) saturated near 1 for normal music:
+            // every bar pinned full, rhythm invisible. dB mapping
+            // (-55..-5 dB) preserves beat dynamics.
+            val amp = 4.0 * sqrt(max(0.0, power)) / frames
+            val tiltDb = (6.0 * Math.log(freq / 120.0) / Math.log(2.0))
+                .coerceIn(-6.0, 18.0)
+            val db = 20.0 * Math.log10(amp + 1e-6) + tiltDb
+            val level = (db + 55.0) / 50.0
             rawLevels[band] = level.coerceIn(0.0, 1.0)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
         }
         // No synthetic beat boost, no AGC: bars are real PCM
         // magnitudes scaled by actual audible output. Volume
         // zero/muted => scale 0 => bars flatten and stop.
-        val scale = VisualizerBus.outputScale.coerceIn(0f, 1f)
         for (band in 0 until bars) {
-            val level = (rawLevels[band] * scale)
-                .coerceIn(0f, 1f)
+            val level = rawLevels[band].coerceIn(0f, 1f)
             // Instant attack (catch the beat exactly), decay
             // only; canvas adds frame interpolation.
             if (level >= smoothed[band]) {
@@ -338,15 +341,24 @@ class FftAudioProcessor : BaseAudioProcessor() {
             } else {
                 smoothed[band] += (level - smoothed[band]) * 0.55f
             }
-            if (scale == 0f && smoothed[band] < 0.01f) {
-                smoothed[band] = 0f
-            }
         }
         // Publish in symmetric display order (vocal centre, bass
         // edges); every surface — in-app overlay, floating wave,
         // lock screen — gets the same eye-like mapping.
-        VisualizerBandMap.mapLevels(smoothed, result)
-        VisualizerBus.publish(result)
+        // PCM tap sits ahead of the AudioTrack buffer, so bars
+        // led the audible beat. Delay publish ~160 ms to line
+        // up with what is heard; scale by CURRENT output volume
+        // at publish time so volume-zero still flattens.
+        val snapshotLevels = smoothed.copyOf()
+        delayExecutor.schedule({
+            val scale = VisualizerBus.outputScale.coerceIn(0f, 1f)
+            val scaled = FloatArray(bars) {
+                (snapshotLevels[it] * scale).coerceIn(0f, 1f)
+            }
+            val out = FloatArray(bars)
+            VisualizerBandMap.mapLevels(scaled, out)
+            VisualizerBus.publish(out)
+        }, 160, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 
     private companion object {

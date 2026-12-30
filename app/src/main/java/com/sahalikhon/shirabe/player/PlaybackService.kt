@@ -205,14 +205,16 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var statsEventToken: Long = 0L
 
     /**
-     * Lock-screen player: when the screen turns off while music plays and
+     * Lock-screen player: when the screen turns on over the keyguard while music plays and
      * the user enabled it, show [LockScreenActivity] over the keyguard.
      * Direct startActivity from a foreground service; some OEMs block
      * background launches, hence runCatching (basic, device-untested).
      */
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            if (intent.action != Intent.ACTION_SCREEN_ON) return
+            val km = context.getSystemService(android.app.KeyguardManager::class.java)
+            if (km?.isKeyguardLocked != true) return
             if (!::player.isInitialized || !player.playWhenReady) return
             scope.launch {
                 val prefs = runCatching { Settings(context).current() }.getOrNull()
@@ -224,7 +226,7 @@ class PlaybackService : MediaLibraryService() {
                 // Gate is the lock-screen toggle ONLY: the visualizer
                 // switch must not silently disable the lock player.
                 if (prefs.lockScreenPlayer &&
-                    now - lastLockLaunchMs > 30_000
+                    now - lastLockLaunchMs > 3_000
                 ) {
                     lastLockLaunchMs = now
                     runCatching {
@@ -1701,7 +1703,7 @@ class PlaybackService : MediaLibraryService() {
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
                 screenOffReceiver,
-                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                IntentFilter(Intent.ACTION_SCREEN_ON),
                 androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             screenReceiverRegistered = true
