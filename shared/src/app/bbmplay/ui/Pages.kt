@@ -85,12 +85,19 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
     LaunchedEffect(near, key) { if (near) more() }
 }
 
+/** Podcast shelves and cards are not shown in the UI; saved podcast data itself is left untouched. */
+private fun Shelf.withoutPodcasts(): Shelf? {
+    if (title.contains("podcast", true)) return null
+    val shown = entries.filterNot { it is Tile && it.card.kind == Kind.Podcast }
+    return if (shown.isEmpty()) null else copy(entries = shown)
+}
+
 // ---- home
 @Composable
 fun HomePage() {
     val app = LocalApp.current
     val data by app.library.data.collectAsState()
-    val country = data.settings.region ?: app.platform.country
+    val country = (data.settings.region ?: app.platform.country).let { if (it == "IN") "BD" else it }
     val language = data.settings.language ?: app.platform.language
     key(country, language) { HomeFeed("$country:$language") }
 }
@@ -105,10 +112,10 @@ private fun HomeFeed(regionKey: String) {
     LaunchedEffect(app.nav.rise) { if (seenRise != app.nav.rise) { seenRise = app.nav.rise; st.scrollToItem(0); reloadHome() } }
 
     var mood by remember(app.nav.rise) { mutableStateOf<Mood?>(null) }
-    val selected = mood; val podcasts = false
+    val selected = mood
     val home = load("home:$market:${selected?.params}") { YtMusic.home(selected?.params) }; val chips = remember(market) { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember(home.state) { mutableStateOf(false) }
-    (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
+    (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c.filterNot { it.title.contains("podcast", true) } } }
     val lately = look(45, hist.size); val repeat = remember(lately) { lately.songs.filter { it.plays > 1 && it.id?.length == 11 }.take(12).map { x -> Track(x.id!!, x.name, listOf(Ref(x.sub)), art = x.art) } }
     val seed = remember(hist.size / 5) { hist.takeLast(40).filter { it.i.length == 11 }.groupBy { it.a }.maxByOrNull { it.value.size }?.value?.last() }
     // A page of songs one has not heard yet, near to all that one loves; made anew each morning, afternoon and evening.
@@ -229,21 +236,12 @@ private fun HomeFeed(regionKey: String) {
 
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
             if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
+            item("bangladeshi:$market") { val r = load("bangladeshi:$market", 180) { YtMusic.search("Bangladeshi Bangla songs", SearchKind.Songs).entries.filterIsInstance<Song>().take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Bangladeshi music", r.v, strap = "BANGLA SONGS")) }
             if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
-        }
-        if (podcasts) item {
-            val world = load("podcast-world:$market", 180) { YtMusic.worldPodcasts(selected?.params) }
-            when (val result = world.state.value) {
-                Load.Busy -> Busy()
-                is Load.Failed -> Sorry("Couldn’t load international podcasts") { world.again() }
-                is Load.Done -> Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    result.v.forEach { ShelfView(it) }
-                }
-            }
         }
         when (val s = home.state.value) {
             Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { home.again() } }
-            is Load.Done -> { val l = s.v.shelves + later; items(l.size) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
+            is Load.Done -> { val l = (s.v.shelves + later).mapNotNull { it.withoutPodcasts() }; items(l.size) { ShelfView(l[it]) }; if (next != null) item { Busy() } }
         }
     }
     }
@@ -418,7 +416,7 @@ private fun QuickGrid(d: LibraryData) {
 fun ExplorePage() {
     val app = LocalApp.current
     val data by app.library.data.collectAsState()
-    val country = data.settings.region ?: app.platform.country
+    val country = (data.settings.region ?: app.platform.country).let { if (it == "IN") "BD" else it }
     val language = data.settings.language ?: app.platform.language
     key(country, language) { ExploreFeed("$country:$language") }
 }
@@ -431,9 +429,9 @@ private fun ExploreFeed(market: String) {
         item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases_albums")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } } } } } } }
-        (ch.state.value as? Load.Done)?.v?.shelves?.forEach { s -> item { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }
-        when (val s = ex.state.value) { Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { ex.again() } }; is Load.Done -> items(s.v.shelves.size) { ShelfView(s.v.shelves[it]) } }
-        (moods.state.value as? Load.Done)?.v?.moods?.forEach { (name, l) -> item { Heading(name); Spacer(Modifier.height(6.dp)); MoodGrid(l) } }
+        (ch.state.value as? Load.Done)?.v?.shelves?.mapNotNull { it.withoutPodcasts() }?.forEach { s -> item { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }
+        when (val s = ex.state.value) { Load.Busy -> item { Ghosts() }; is Load.Failed -> item { Sorry(s.why) { ex.again() } }; is Load.Done -> { val l = s.v.shelves.mapNotNull { it.withoutPodcasts() }; items(l.size) { ShelfView(l[it]) } } }
+        (moods.state.value as? Load.Done)?.v?.moods?.forEach { (name, l) -> val shown = l.filterNot { it.title.contains("podcast", true) }; if (shown.isNotEmpty() && !name.contains("podcast", true)) item { Heading(name); Spacer(Modifier.height(6.dp)); MoodGrid(shown) } }
     }
 }
 /** A picture sign on its own colour, the same size everywhere. */
@@ -448,7 +446,7 @@ private fun MoodGrid(l: List<Mood>) { val app = LocalApp.current
 fun ListingPage(title: String, more: More) {
     val l = load("list:${more.browse}:${more.params}") { YtMusic.page(more) }
     when (val s = l.state.value) {
-        is Load.Done -> { val one = s.v.shelves.singleOrNull(); if (one != null && one.entries.size > 8 && one.entries.all { it is Tile }) CardGrid(title, one.entries.map { (it as Tile).card }) else Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) { item { PageTop(title) }; items(s.v.shelves.size) { ShelfView(s.v.shelves[it]) }; if (s.v.shelves.isEmpty()) item { Sorry("Nothing here right now", Icons.Rounded.MusicOff, null) } } }
+        is Load.Done -> { val shelves = s.v.shelves.mapNotNull { it.withoutPodcasts() }; val one = shelves.singleOrNull(); if (one != null && one.entries.size > 8 && one.entries.all { it is Tile }) CardGrid(title, one.entries.map { (it as Tile).card }) else Rows(contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) { item { PageTop(title) }; items(shelves.size) { ShelfView(shelves[it]) }; if (shelves.isEmpty()) item { Sorry("Nothing here right now", Icons.Rounded.MusicOff, null) } } }
         else -> Column(Modifier.padding(pads())) { PageTop(title); if (s is Load.Failed) Sorry(s.why) { l.again() } else Ghosts() }
     }
 }
@@ -514,7 +512,7 @@ fun OwnListPage(id: String) { val app = LocalApp.current; val d by app.library.d
 
 // ---- radio and concerts
 private val Genres = listOf("bangladeshi", "bangla", "pop", "rock", "jazz", "classical", "electronic", "chillout", "lofi", "hiphop", "news", "metal", "ambient", "country", "blues", "reggae", "oldies")
-private val radioLanguages = listOf("Any language", "Hindi", "English", "Punjabi", "Urdu", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada", "Malayalam", "Nepali", "Arabic", "French", "Spanish", "German", "Italian", "Portuguese", "Russian", "Japanese", "Korean", "Chinese", "Turkish", "Dutch", "Indonesian")
+private val radioLanguages = listOf("Any language", "Bengali", "English", "Hindi", "Punjabi", "Urdu", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada", "Malayalam", "Nepali", "Arabic", "French", "Spanish", "German", "Italian", "Portuguese", "Russian", "Japanese", "Korean", "Chinese", "Turkish", "Dutch", "Indonesian")
 private val radioSorts = listOf("Clicks", "Trend", "Votes", "Name")
 private val radioCountries by lazy {
     listOf("" to "All countries") + java.util.Locale.getISOCountries().map {
@@ -631,7 +629,7 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
                 modifier = Modifier.padding(horizontal = side(), vertical = 6.dp)) { showCopies = !showCopies }
         }
         items(lists.size, { lists[it].id }) { i -> val pl = lists[i]; Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).raisedCard(RoundedCornerShape(22.dp)).tap(RoundedCornerShape(22.dp), sink = 0.985f, hold = { menu(listMenu(app, pl.name, pl.tracks, pl, menu)) }) { app.nav.go(Page.OwnList(pl.id)) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Cover(pl, 58.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(labels.getValue(pl.id), Type.item); T(songCount(pl.tracks.size), Type.small, color = p.soft) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) } } }
-        val s = d.saved.filter { when (f) { 0 -> it.kind == Kind.Playlist || it.kind == Kind.Podcast; 1 -> it.kind == Kind.Album || it.kind == Kind.Concert; else -> it.kind == Kind.Artist } }; items(s.size) { CardRow(s[it]) }
+        val s = d.saved.filter { when (f) { 0 -> it.kind == Kind.Playlist; 1 -> it.kind == Kind.Album || it.kind == Kind.Concert; else -> it.kind == Kind.Artist } }; items(s.size) { CardRow(s[it]) }
         if (f == 1 && app.server() != null) item { val a = load("server:new", 10) { app.server()!!.albums("newest") }.state.value; if (a is Load.Done) Box(Modifier.padding(top = 16.dp)) { ShelfView(Shelf("On your server", a.v, strap = "YOUR OWN MUSIC")) } }
         if (s.isEmpty() && (f != 0 || d.playlists.isEmpty())) item { Sorry(when (f) { 0 -> "Make your first playlist, or bring yours from another service"; 1 -> "Albums you keep appear here"; else -> "Artists you follow appear here" }, icon(when (f) { 0 -> Kind.Playlist; 1 -> Kind.Album; else -> Kind.Artist }), if (f == 0 && form != Form.Tv) "Bring my playlists" else null) { app.nav.go(Page.ImportPage()) } }
     } }
@@ -901,6 +899,29 @@ val Accents = listOf(null, 0xFFFF7A45, 0xFFFF4D6D, 0xFFE0368C, 0xFFA855F7, 0xFF5
 internal val Regions = listOf("BD" to "Bangladesh", "US" to "United States", "GB" to "United Kingdom", "CA" to "Canada", "AU" to "Australia", "AE" to "United Arab Emirates", "PK" to "Pakistan", "NP" to "Nepal", "DE" to "Germany", "FR" to "France", "ES" to "Spain", "IT" to "Italy", "NL" to "Netherlands", "SE" to "Sweden", "BR" to "Brazil", "MX" to "Mexico", "JP" to "Japan", "KR" to "South Korea", "ID" to "Indonesia", "TR" to "Turkey", "ZA" to "South Africa", "NG" to "Nigeria", "EG" to "Egypt", "SA" to "Saudi Arabia", "SG" to "Singapore", "PH" to "Philippines", "PL" to "Poland", "PT" to "Portugal")
 internal val Looks = listOf("System", "Dark", "Black", "Light")
 internal fun round20(v: Float) = (v * 20).roundToInt() / 20f
+
+internal data class FolderContents(val children: List<Pair<String, List<Track>>>, val direct: List<Track>, val all: List<Track>)
+
+internal fun folderContents(library: List<Track>, path: String, search: String): FolderContents {
+    val prefix = if (path.isEmpty()) "" else "$path/"
+    val groups = LinkedHashMap<String, MutableList<Track>>()
+    val direct = ArrayList<Track>()
+    for (t in library) {
+        val folder = t.localFolder ?: if (t.id.startsWith("/") || t.id.getOrNull(1) == ':' || t.id.startsWith("\\\\")) {
+            val parent = t.id.replace('\\', '/').substringBeforeLast('/', "").ifEmpty { "/" }
+            when { parent.startsWith("//") -> "Network/" + parent.trimStart('/'); parent.startsWith("/") -> "Filesystem$parent"; else -> parent }
+        } else "Other files"
+        val location = folder.trimEnd('/')
+        if (location != path && !location.startsWith(prefix)) continue
+        if (search.isNotBlank() && !location.contains(search, true) && !t.title.contains(search, true) && !t.artist.contains(search, true)) continue
+        if (location == path) direct.add(t)
+        else groups.getOrPut(location.substring(prefix.length).substringBefore('/')) { ArrayList() }.add(t)
+    }
+    val children = groups.toList().sortedBy { it.first.lowercase() }
+    val here = direct.sortedBy { it.title.lowercase() }
+    return FolderContents(children, here, here + children.flatMap { it.second })
+}
+
 @Composable
 private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
     val app = LocalApp.current
