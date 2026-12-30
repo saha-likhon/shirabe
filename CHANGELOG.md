@@ -4,14 +4,12 @@ All notable changes to Shirabe are documented here.
 Download builds from [GitHub Releases](https://github.com/saha-likhon/shirabe/releases)
 or the [website](https://getshirabe.asf.run).
 
-## v1.2.0 — Unreleased
+## v1.2.0 — 2026-12-30
 
-- Home recommendations: "Year end bangers" kept, then shelves
-  based on your recent/liked artists, then Bangladeshi Band,
-  Hindi Hits, Bengali Songs, Bollywood and English Trending —
-  popular songs + albums/playlists, deduped, lyric-video/status
-  junk filtered, rotated fresh each day. Region now follows the
-  device country (Bangladesh trending, not US).
+- Home cleaned up: Featured Mix, Year end bangers, one
+  Bangladeshi Music album and normal suggestions; Trending,
+  Because you listen to, More like and Video charts removed,
+  non-music junk filtered.
 - Symmetric visualizer: vocal/pitch beams in the centre, higher
   tones moving outward, bass pulsing at both far edges — an
   eye-like wave instead of random bars, in-app and floating.
@@ -91,6 +89,12 @@ or the [website](https://getshirabe.asf.run).
   bit depth / sample rate for local files, and USB DAC exact
   output with Android 14+ bit-perfect mixer attributes where
   the phone exposes them.
+
+- Library sorting (artist, song, filename, time added, play
+  count, sound quality), notification/lock-screen seek,
+  AutoEq Bangladeshi-popular earbuds first incl. Hoco EQ34 Plus,
+  visualizer opacity slider and real-audio rhythm sync.
+- Online favorites stay in Online, offline favorites in Library.
 
 ## v1.1.0 — 2026-12-29
 

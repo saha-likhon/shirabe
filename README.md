@@ -1,6 +1,6 @@
 [![Shirabe. Your melody, your way.](docs/readme/hero.png)](https://getshirabe.asf.run)
 
-<a href="https://github.com/saha-likhon/shirabe/releases/download/v1.1.0/shirabe-v1.1.0.apk"><img src="docs/readme/btn-download.svg" height="36" alt="Download the latest release" /></a> <a href="https://getshirabe.asf.run"><img src="docs/readme/btn-website.svg" height="36" alt="Website" /></a> <a href="https://t.me/saha807"><img src="docs/readme/btn-telegram.svg" height="36" alt="Telegram" /></a> <a href="https://github.com/saha-likhon/shirabe/releases"><img src="docs/readme/btn-releases.svg" height="36" alt="Releases" /></a> <a href="https://github.com/saha-likhon/shirabe/issues/new/choose"><img src="docs/readme/btn-issues.svg" height="36" alt="Report a bug" /></a> <a href="CHANGELOG.md"><img src="docs/readme/btn-changelog.svg" height="36" alt="Changelog" /></a>
+<a href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.0/shirabe-v1.2.0.apk"><img src="docs/readme/btn-download.svg" height="36" alt="Download the latest release" /></a> <a href="https://getshirabe.asf.run"><img src="docs/readme/btn-website.svg" height="36" alt="Website" /></a> <a href="https://t.me/saha807"><img src="docs/readme/btn-telegram.svg" height="36" alt="Telegram" /></a> <a href="https://github.com/saha-likhon/shirabe/releases"><img src="docs/readme/btn-releases.svg" height="36" alt="Releases" /></a> <a href="https://github.com/saha-likhon/shirabe/issues/new/choose"><img src="docs/readme/btn-issues.svg" height="36" alt="Report a bug" /></a> <a href="CHANGELOG.md"><img src="docs/readme/btn-changelog.svg" height="36" alt="Changelog" /></a>
 
 ![Online and offline in one player. Stream, or play the songs already on your phone, with queue, autoplay, waveform seek and a floating mini player.](docs/readme/strip-listen.png)
 
@@ -75,8 +75,8 @@ com.sahalikhon.shirabe
 On a computer, with the Android SDK Build Tools:
 
 ```bash
-aapt2 dump packagename shirabe-v1.1.0.apk
-apksigner verify --print-certs shirabe-v1.1.0.apk
+aapt2 dump packagename shirabe-v1.2.0.apk
+apksigner verify --print-certs shirabe-v1.2.0.apk
 ```
 
 Compare the package name and certificate SHA-256 digest with the lines above. If either differs, do not install the APK.
