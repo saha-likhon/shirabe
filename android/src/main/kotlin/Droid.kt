@@ -267,8 +267,9 @@ class Droid(private val c: Context) : Platform, CarOptions {
 
     // ---- yt-dlp and a small FFmpeg of our own (packaging/sound.sh) travel with the app
     private val once = Mutex(); private var ready = false
-    private suspend fun ready() = once.withLock { if (!ready) { withContext(Dispatchers.IO) { YoutubeDL.init(c) }; ready = true } }
-    override suspend fun second(id: String): List<Stream> { ready(); val p = c.getSharedPreferences("reader", 0)
+    // The TV APK ships without the yt-dlp Python runtime, so it never starts it.
+    private suspend fun ready() { if (BuildConfig.TV) return; once.withLock { if (!ready) { withContext(Dispatchers.IO) { YoutubeDL.init(c) }; ready = true } } }
+    override suspend fun second(id: String): List<Stream> { if (BuildConfig.TV) return emptyList(); ready(); val p = c.getSharedPreferences("reader", 0)
         if (System.currentTimeMillis() - p.getLong("at", 0) > 3 * 86_400_000L) withTimeoutOrNull(40_000) { withContext(Dispatchers.IO) { runCatching { YoutubeDL.updateYoutubeDL(c, YoutubeDL.UpdateChannel.STABLE) }.onSuccess { p.edit().putLong("at", System.currentTimeMillis()).apply() } } }
         val run = java.util.UUID.randomUUID().toString()
         return try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings"), run, null).out) } } finally { YoutubeDL.destroyProcessById(run) } }

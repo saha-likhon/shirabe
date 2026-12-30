@@ -22,11 +22,20 @@ android {
     defaultConfig {
         applicationId = "com.sahalikhon.shirabe"
         buildConfigField("boolean", "TV", "false")
-        minSdk = 26
+        // Android 7 (API 24) and up, so the 32-bit APK fits older phones too.
+        minSdk = 24
         targetSdk = 36
         versionCode = providers.gradleProperty("app.code").get().toInt()
         versionName = version
-        ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a,armeabi-v7a").split(',') }
+    }
+    // One APK per phone kind, no universal APK: 64-bit and 32-bit separate.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
     }
     sourceSets["main"].kotlin.directories.add("../shared/src")
     sourceSets["main"].res.directories.add("../shared/res")
@@ -54,6 +63,8 @@ android {
             matchingFallbacks += "release"
             signingConfig = getByName("release").signingConfig
             buildConfigField("boolean", "TV", "true")
+            // TV keeps its own version line; versionCode stays above the last TV build.
+            versionName = "1.1"
         }
     }
     compileOptions {
@@ -67,6 +78,17 @@ android {
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module") }
     }
     lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+base { archivesName.set("shirabe") }
+
+// TV stays light: no yt-dlp Python runtime in the TV APK (the TV build never
+// calls it; see the BuildConfig.TV guards in Droid.kt). Phone APKs keep it.
+androidComponents {
+    onVariants(selector().withBuildType("tv")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(listOf("**/libpython.zip.so", "**/libpython.so", "**/libqjs.so"))
+        variant.packaging.resources.excludes.addAll(listOf("res/raw/ytdlp*", "raw/ytdlp*"))
+    }
 }
 
 // 1-wave's Robolectric tests need Java 21; build.yml uses 17. Off for this first step.
