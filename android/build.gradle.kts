@@ -63,8 +63,6 @@ android {
             matchingFallbacks += "release"
             signingConfig = getByName("release").signingConfig
             buildConfigField("boolean", "TV", "true")
-            // TV keeps its own version line; versionCode stays above the last TV build.
-            versionName = "1.1"
         }
     }
     compileOptions {
@@ -86,6 +84,8 @@ base { archivesName.set("shirabe") }
 // calls it; see the BuildConfig.TV guards in Droid.kt). Phone APKs keep it.
 androidComponents {
     onVariants(selector().withBuildType("tv")) { variant ->
+        // TV keeps its own version line; versionCode stays above the last TV build.
+        variant.outputs.forEach { it.versionName.set("1.1") }
         variant.packaging.jniLibs.excludes.addAll(listOf("**/libpython.zip.so", "**/libpython.so", "**/libqjs.so"))
         variant.packaging.resources.excludes.addAll(listOf("res/raw/ytdlp*", "raw/ytdlp*"))
     }
