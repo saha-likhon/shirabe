@@ -34,7 +34,12 @@ data class SongEntity(
     val downloadPath: String? = null,
     val downloadedAt: Long = 0,
 ) {
-    fun toSong() = Song(id, title, artist, artistId, album, albumId, durationSec, artworkUrl)
+    fun toSong() = Song(
+        id, title, artist, artistId, album, albumId, durationSec,
+        artworkUrl,
+        fileName = downloadPath?.substringAfterLast('/'),
+        dateAddedSec = maxOf(downloadedAt, likedAt, lastPlayedAt) / 1000,
+    )
 
     companion object {
         fun from(song: Song) = SongEntity(

@@ -1997,7 +1997,17 @@ class PlaybackService : MediaLibraryService() {
                 pkg == "com.google.android.gms" ||
                 pkg.startsWith("com.google.android.apps.auto")
             return if (allowed) {
-                super.onConnect(session, controller)
+                // Explicitly grant seek so the system media
+                // notification / lock screen shows a draggable
+                // seek bar (position + duration come from the
+                // player; metadata duration is set per item).
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailablePlayerCommands(
+                        Player.Commands.Builder()
+                            .addAllCommands()
+                            .build(),
+                    )
+                    .build()
             } else {
                 MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(

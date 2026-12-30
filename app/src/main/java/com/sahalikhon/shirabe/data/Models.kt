@@ -26,6 +26,14 @@ data class Song(
      * (see DirectStreams). Null for normal songs.
      */
     val streamUrl: String? = null,
+    /** Original file name for local/downloaded songs (sorting). */
+    val fileName: String? = null,
+    /** Epoch seconds the song was added (device/download/like). */
+    val dateAddedSec: Long = 0,
+    /** File size in bytes when known (quality estimate). */
+    val sizeBytes: Long = 0,
+    /** Bitrate in kbps when known (quality sorting). */
+    val bitrateKbps: Int = 0,
 ) {
     val isLocal: Boolean get() = localUri != null || id.startsWith(LOCAL_ID_PREFIX)
 
