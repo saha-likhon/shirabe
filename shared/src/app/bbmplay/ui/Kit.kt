@@ -253,8 +253,30 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, (size.width - k).coerceAtLeast(k)), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
-
+@Composable fun Switch(on: Boolean) {
+    val p = paint
+    val x by animateFloatAsState(if (on) 1f else 0f, if (LocalStill.current) snap() else tween(170), label = "switch")
+    Canvas(Modifier.size(50.dp, 30.dp)) {
+        val track = lerp(if (p.dark) Color(0xFF41444B) else Color(0xFFC5C8CF), p.accent.copy(alpha = 1f), x)
+        // Pick whichever thumb has higher contrast against the actual, animated track.
+        val light = track.luminance() > .179f
+        val thumb = if (light) Color.Black else Color.White
+        val ink = if (light) Color.White else Color.Black
+        val half = size.height / 2
+        val center = Offset(half + (size.width - size.height) * x, half)
+        val radius = half - 3.dp.toPx()
+        drawRoundRect(track, cornerRadius = CornerRadius(half))
+        drawRoundRect(p.text.copy(.38f), cornerRadius = CornerRadius(half), style = Stroke(1.dp.toPx()))
+        drawCircle(Color.Black.copy(.23f), radius, center + Offset(0f, 1.dp.toPx()))
+        drawCircle(thumb, radius, center)
+        val pen = 2.dp.toPx()
+        if (on) {
+            val mid = center + Offset(-.12f, .28f) * radius
+            drawLine(ink, center + Offset(-.42f, -.02f) * radius, mid, pen, StrokeCap.Round)
+            drawLine(ink, mid, center + Offset(.43f, -.30f) * radius, pen, StrokeCap.Round)
+        } else drawCircle(ink, radius * .32f, center, style = Stroke(pen))
+    }
+}
 @Composable fun Busy(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { val p = paint; val still = LocalStill.current; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "busy").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "busy")
     Canvas(Modifier.size(46.dp, 30.dp).semantics { contentDescription = "Loading" }) { val w = size.width / 9; for (i in 0..4) { val h = size.height * (0.28f + 0.72f * ((sin(t.value + i * 0.8f) + 1) / 2)); drawRoundRect(p.warm, Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) } } }
 /** Grey shapes where the shelves will be. */
