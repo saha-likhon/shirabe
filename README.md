@@ -14,6 +14,16 @@ Free and open source, with no ads and no subscription. Works on Android 7.0 to 1
 
 **What's new in v1.2.0** — Library sorting (artist, song, filename, time added, play count, sound quality), notification/lock-screen seek, a cleaned-up Home (Featured Mix, Year end bangers, one Bangladeshi Music album, normal suggestions), AutoEq with Bangladeshi-popular earbuds first including Hoco EQ34 Plus, a real-audio visualizer with opacity slider, separate online/offline favorites, and a home-screen widget. Full notes in the [v1.2.0 release](https://github.com/saha-likhon/shirabe/releases/tag/v1.2.0) and [CHANGELOG.md](CHANGELOG.md). Screenshots above predate v1.2.0 and may differ slightly.
 
+**Known issues in v1.2.0** — fixes are in progress for v1.2.1 (not released yet; it will only ship after phone testing):
+
+1. Visualizer bars can run under the phone navigation buttons, and the visualizer is on by default (it should be off by default, enabled from Settings).
+2. Lock-screen visualizer does not work properly on some phones.
+3. Seeking (dragging the progress bar) from the lock screen / notification may not work reliably.
+4. Short audio under 1 minute (voice recordings, meme clips) can appear in the library as songs.
+5. Some downloads fail with “no downloadable stream” or “stream link expired (403)” and queued downloads can stay at 0%.
+6. Home-screen widget is oversized and may fail to add on some phones (reported on iQOO Z9 Turbo).
+7. Background services may keep running and use battery when the app has not been used for a while.
+
 ![Questions](docs/readme/banner-questions.svg)
 
 **Downloads and library**
