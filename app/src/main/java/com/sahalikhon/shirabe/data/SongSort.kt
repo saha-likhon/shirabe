@@ -36,17 +36,13 @@ fun sortSongs(
     playCounts: Map<String, Int> = emptyMap(),
 ): List<Song> = when (sort) {
     SongSort.ARTIST -> songs.sortedWith(
-        compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+        compareBy<Song> { it.artist.lowercase() }
+            .thenBy { it.title.lowercase() },
     )
-    SongSort.SONG_NAME -> songs.sortedWith(
-        compareBy(String.CASE_INSENSITIVE_ORDER) { it.title },
-    )
-    SongSort.FILENAME -> songs.sortedWith(
-        compareBy(String.CASE_INSENSITIVE_ORDER) {
-            it.fileName ?: it.title
-        },
-    )
+    SongSort.SONG_NAME -> songs.sortedBy { it.title.lowercase() }
+    SongSort.FILENAME -> songs.sortedBy {
+        (it.fileName ?: it.title).lowercase()
+    }
     SongSort.TIME_NEWEST -> songs.sortedByDescending { it.dateAddedSec }
     SongSort.TIME_OLDEST -> songs.sortedBy { it.dateAddedSec }
     SongSort.PLAY_COUNT -> songs.sortedByDescending {
