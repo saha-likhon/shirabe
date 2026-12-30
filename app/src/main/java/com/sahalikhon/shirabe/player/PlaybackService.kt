@@ -399,6 +399,7 @@ class PlaybackService : MediaLibraryService() {
                     cachedPrefs = prefs
                     DohDns.provider = prefs.dohProvider
                     onPrefsChanged(previous, prefs)
+                    syncAndroidVisualizer()
                 }
             }
         }
@@ -1750,6 +1751,7 @@ class PlaybackService : MediaLibraryService() {
         // cancelled with it and the last play is lost.
         flushStatsOnDestroy()
         scope.cancel()
+        runCatching { AndroidVisualizerEngine.release() }
         runCatching { AudioEffects.release() }
         mediaSession?.run {
             runCatching { player.release() }
@@ -1784,6 +1786,7 @@ class PlaybackService : MediaLibraryService() {
             )
             refreshWidget()
             syncFloatingVisualizer()
+            syncAndroidVisualizer()
             syncFloatingMiniPlayer()
             syncMusicHaptics()
             if (!isPlaying) persistQueue()
@@ -1799,6 +1802,7 @@ class PlaybackService : MediaLibraryService() {
             )
             refreshWidget()
             syncFloatingVisualizer()
+            syncAndroidVisualizer()
             syncFloatingMiniPlayer()
         }
 
@@ -1869,6 +1873,7 @@ class PlaybackService : MediaLibraryService() {
             if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                 runCatching { AudioEffects.attach(this@PlaybackService, audioSessionId) }
             }
+            syncAndroidVisualizer()
         }
     }
 
@@ -1960,6 +1965,28 @@ class PlaybackService : MediaLibraryService() {
      * immediately made the fade unreachable and the bars vanished
      * abruptly), then stops if still paused.
      */
+    /**
+     * Shared visualizer engine: Android Visualizer on the exact
+     * ExoPlayer audio session when RECORD_AUDIO is granted, PCM
+     * tap fallback otherwise. Capture stops on pause / master
+     * off / no visible surface (engine enforces all gates).
+     */
+    private fun syncAndroidVisualizer() {
+        val session = if (::player.isInitialized &&
+            player.audioSessionId != C.AUDIO_SESSION_ID_UNSET
+        ) {
+            player.audioSessionId
+        } else {
+            0
+        }
+        val playingNow = ::player.isInitialized && player.isPlaying
+        runCatching {
+            AndroidVisualizerEngine.update(
+                this, session, playingNow, cachedPrefs.visualizerEnabled,
+            )
+        }
+    }
+
     private fun syncFloatingVisualizer() {
         scope.launch {
             val prefs = runCatching { Settings(this@PlaybackService).current() }.getOrNull()

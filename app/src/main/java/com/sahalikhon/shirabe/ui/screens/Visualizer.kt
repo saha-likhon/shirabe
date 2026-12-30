@@ -87,7 +87,7 @@ fun FullScreenVisualizerOverlay(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (!prefs.visualizerEnabled) return
+    if (!prefs.visualizerEnabled || !prefs.visualizerInApp) return
     val appForeground by AppForeground.flow.collectAsState()
     if (!appForeground) return
     val maxBarHeightDp =
@@ -144,7 +144,7 @@ fun BottomVisualizer(
 ) {
     // Master switch gates every surface, lock screen included:
     // Visualizer off means off everywhere.
-    if (!prefs.visualizerEnabled) return
+    if (!prefs.visualizerEnabled || !prefs.visualizerLock) return
     val stripHeightDp =
         (LOCK_STRIP_BASE_DP * prefs.visualizerSizePct / 100)
             .coerceIn(24, LOCK_STRIP_MAX_DP)

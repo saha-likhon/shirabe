@@ -114,6 +114,15 @@
     <string name="floating_visualizer">Show visualizer anywhere</string>
     <string name="floating_visualizer_desc">Floating wave locked to the bottom over other apps while playing. Touches pass through it.</string>
     <string name="overlay_permission_needed">Allow Shirabe to draw over other apps first.</string>
+    <string name="visualizer_in_app">In-app visualizer</string>
+    <string name="visualizer_in_app_desc">Wave over the app screens, behind the controls. Touches pass through.</string>
+    <string name="visualizer_lock">Lock screen visualizer</string>
+    <string name="visualizer_lock_desc">Wave on the Shirabe lock screen player and, with the live wallpaper set, on the system lock screen.</string>
+    <string name="visualizer_wallpaper">Live wallpaper visualizer</string>
+    <string name="visualizer_wallpaper_desc">Real-audio wave as your home and lock screen wallpaper, behind the icons.</string>
+    <string name="visualizer_permission_desc">Android needs microphone permission to read the exact playing audio session for the visualizer. Shirabe never records the microphone. If you deny it, the visualizer still works from the player audio directly and playback is unaffected.</string>
+    <string name="visualizer_permission_granted">Audio permission granted: using the exact playback session.</string>
+    <string name="visualizer_permission_denied">Audio permission not granted: using the player audio directly instead.</string>
     <string name="library_folders">Library folders</string>
     <string name="library_folders_desc">Choose which folders Shirabe shows songs from. Turn on selected folders only to hide every song outside the folders you pick below.</string>
     <string name="all">All</string>

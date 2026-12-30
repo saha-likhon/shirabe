@@ -25,6 +25,14 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Floating visualizer / mini-player overlays (user-granted) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Android Visualizer FFT on the playback audio session.
+         Requested only when the user turns the visualizer on;
+         denial keeps the PCM-tap fallback, playback unaffected.
+         The microphone itself is never recorded. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.software.live_wallpaper"
+        android:required="false" />
 
     <application
         android:name=".ShirabeApp"
@@ -97,6 +105,20 @@
             android:exported="false" />
 
         <!-- Floating mini player overlay (user-granted, off by default) -->
+        <!-- Live wallpaper visualizer (home + lock screen) -->
+        <service
+            android:name=".player.VisualizerWallpaperService"
+            android:exported="true"
+            android:label="@string/visualizer_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/visualizer_wallpaper" />
+        </service>
+
         <service
             android:name=".player.FloatingMiniPlayerService"
             android:exported="false" />

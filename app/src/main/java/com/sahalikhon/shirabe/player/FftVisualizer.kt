@@ -110,13 +110,20 @@ object VisualizerBus {
      *  volume zero. 0 = muted: bars must flatten/stop. */
     @Volatile var outputScale: Float = 1f
 
+    /** True while Android Visualizer (audio-session FFT) is the
+     *  active source; the PCM processor then skips analysis so
+     *  the two real sources never fight or double-publish. */
+    @Volatile var androidVisualizerActive: Boolean = false
+
     fun acquireSurface() {
         surfaceCount.incrementAndGet()
+        AndroidVisualizerEngine.onSurfaceChanged()
     }
 
     fun releaseSurface() {
         surfaceCount.updateAndGet { (it - 1).coerceAtLeast(0) }
         if (surfaceCount.get() == 0) clear()
+        AndroidVisualizerEngine.onSurfaceChanged()
     }
 
     fun hasSurface(): Boolean = surfaceCount.get() > 0
@@ -188,7 +195,8 @@ class FftAudioProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
-        if (VisualizerBus.hasSurface()) {
+        if (VisualizerBus.hasSurface() &&
+            !VisualizerBus.androidVisualizerActive) {
             // Visualizer analysis must never break the audio path.
             runCatching {
                 extractSnapshot(

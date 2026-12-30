@@ -962,11 +962,94 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
     )
 
     Spacer(Modifier.height(8.dp))
+    var audioPermissionGranted by remember {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.RECORD_AUDIO,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> audioPermissionGranted = granted }
     SettingsSwitchRow(
         title = stringResource(R.string.visualizer_on),
         description = stringResource(R.string.visualizer_on_desc),
         checked = prefs.visualizerEnabled,
-        onCheckedChange = { v -> vm.updateSettings { it.setVisualizer(v) } },
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setVisualizer(v) }
+            // Request only when the user turns the visualizer on.
+            if (v && !audioPermissionGranted) {
+                audioPermissionLauncher.launch(
+                    android.Manifest.permission.RECORD_AUDIO,
+                )
+            }
+        },
+    )
+    SettingsBodyText(stringResource(R.string.visualizer_permission_desc))
+    SettingsBodyText(
+        stringResource(
+            if (audioPermissionGranted) {
+                R.string.visualizer_permission_granted
+            } else {
+                R.string.visualizer_permission_denied
+            },
+        ),
+    )
+    SettingsSwitchRow(
+        title = stringResource(R.string.visualizer_in_app),
+        description = stringResource(R.string.visualizer_in_app_desc),
+        checked = prefs.visualizerInApp,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setVisualizerInApp(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = stringResource(R.string.visualizer_lock),
+        description = stringResource(R.string.visualizer_lock_desc),
+        checked = prefs.visualizerLock,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setVisualizerLock(v) }
+        },
+    )
+    SettingsSwitchRow(
+        title = stringResource(R.string.visualizer_wallpaper),
+        description = stringResource(R.string.visualizer_wallpaper_desc),
+        checked = prefs.visualizerWallpaper,
+        onCheckedChange = { v ->
+            vm.updateSettings { it.setVisualizerWallpaper(v) }
+            if (v) {
+                // Wallpaper must be chosen by the user in the
+                // system picker; Android allows no silent set.
+                val component = android.content.ComponentName(
+                    context,
+                    com.sahalikhon.shirabe.player
+                        .VisualizerWallpaperService::class.java,
+                )
+                val opened = runCatching {
+                    context.startActivity(
+                        Intent(
+                            android.app.WallpaperManager
+                                .ACTION_CHANGE_LIVE_WALLPAPER,
+                        ).putExtra(
+                            android.app.WallpaperManager
+                                .EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            component,
+                        ),
+                    )
+                }.isSuccess
+                if (!opened) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                android.app.WallpaperManager
+                                    .ACTION_LIVE_WALLPAPER_CHOOSER,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
     )
 
     SettingsLabel(stringResource(R.string.size_label, sizePct.toInt(), previewDp))

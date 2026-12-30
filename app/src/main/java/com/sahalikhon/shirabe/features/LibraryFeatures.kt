@@ -380,6 +380,9 @@ object ShirabeBackup {
         put("visualizerSpeedPct", p.visualizerSpeedPct)
         put("visualizerOpacityPct", p.visualizerOpacityPct)
         put("floatingVisualizer", p.floatingVisualizer)
+        put("visualizerInApp", p.visualizerInApp)
+        put("visualizerWallpaper", p.visualizerWallpaper)
+        put("visualizerLock", p.visualizerLock)
         put("lockScreenPlayer", p.lockScreenPlayer)
         put("liquidGlass", p.liquidGlass)
         put("frostedGlass", p.frostedGlass)
@@ -649,6 +652,9 @@ object ShirabeBackup {
         int("visualizerSpeedPct")?.let { settings.setVisualizerSpeedPct(it) }
         int("visualizerOpacityPct")?.let { settings.setVisualizerOpacityPct(it) }
         bool("floatingVisualizer")?.let { settings.setFloatingVisualizer(it) }
+        bool("visualizerInApp")?.let { settings.setVisualizerInApp(it) }
+        bool("visualizerWallpaper")?.let { settings.setVisualizerWallpaper(it) }
+        bool("visualizerLock")?.let { settings.setVisualizerLock(it) }
         bool("lockScreenPlayer")?.let { settings.setLockScreenPlayer(it) }
         bool("liquidGlass")?.let { settings.setLiquidGlass(it) }
         bool("frostedGlass")?.let { settings.setFrostedGlass(it) }

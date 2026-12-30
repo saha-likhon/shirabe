@@ -219,7 +219,7 @@ private fun LockScreenPlayer(
                     top = 32.dp,
                     // Reserve the strip area so controls never push
                     // the bars off the bottom of the screen.
-                    bottom = if (prefs.visualizerEnabled) 180.dp else 32.dp,
+                    bottom = if (prefs.visualizerEnabled && prefs.visualizerLock) 180.dp else 32.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

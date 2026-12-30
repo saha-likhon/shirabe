@@ -55,6 +55,10 @@ class Settings(private val context: Context) {
         val visualizerSpeedPct: Int = 100, // 50..200
         val visualizerOpacityPct: Int = 25, // 5..100, default very light
         val floatingVisualizer: Boolean = false,
+        /** Per-surface visualizer toggles (master switch still gates all). */
+        val visualizerInApp: Boolean = true,
+        val visualizerWallpaper: Boolean = false,
+        val visualizerLock: Boolean = true,
         val lockScreenPlayer: Boolean = false,
         val liquidGlass: Boolean = false,
         val autoUpdateCheck: Boolean = true,
@@ -187,6 +191,9 @@ class Settings(private val context: Context) {
         val visualizerSpeedPct = intPreferencesKey("visualizer_speed_pct")
         val visualizerOpacityPct = intPreferencesKey("visualizer_opacity_pct")
         val floatingVisualizer = booleanPreferencesKey("floating_visualizer")
+        val visualizerInApp = booleanPreferencesKey("visualizer_in_app")
+        val visualizerWallpaper = booleanPreferencesKey("visualizer_wallpaper")
+        val visualizerLock = booleanPreferencesKey("visualizer_lock")
         val lockScreenPlayer = booleanPreferencesKey("lock_screen_player")
         val liquidGlass = booleanPreferencesKey("liquid_glass")
         val autoUpdateCheck = booleanPreferencesKey("auto_update_check")
@@ -287,6 +294,9 @@ class Settings(private val context: Context) {
             visualizerSpeedPct = (p[Keys.visualizerSpeedPct] ?: 100).coerceIn(50, 200),
             visualizerOpacityPct = (p[Keys.visualizerOpacityPct] ?: 25).coerceIn(5, 100),
             floatingVisualizer = p[Keys.floatingVisualizer] ?: false,
+            visualizerInApp = p[Keys.visualizerInApp] ?: true,
+            visualizerWallpaper = p[Keys.visualizerWallpaper] ?: false,
+            visualizerLock = p[Keys.visualizerLock] ?: true,
             lockScreenPlayer = p[Keys.lockScreenPlayer] ?: false,
             liquidGlass = p[Keys.liquidGlass] ?: false,
             autoUpdateCheck = p[Keys.autoUpdateCheck] ?: true,
@@ -412,6 +422,9 @@ class Settings(private val context: Context) {
     suspend fun setVisualizerSpeedPct(v: Int) = edit { it[Keys.visualizerSpeedPct] = v.coerceIn(50, 200) }
     suspend fun setVisualizerOpacityPct(v: Int) = edit { it[Keys.visualizerOpacityPct] = v.coerceIn(5, 100) }
     suspend fun setFloatingVisualizer(v: Boolean) = edit { it[Keys.floatingVisualizer] = v }
+    suspend fun setVisualizerInApp(v: Boolean) = edit { it[Keys.visualizerInApp] = v }
+    suspend fun setVisualizerWallpaper(v: Boolean) = edit { it[Keys.visualizerWallpaper] = v }
+    suspend fun setVisualizerLock(v: Boolean) = edit { it[Keys.visualizerLock] = v }
     suspend fun setLockScreenPlayer(v: Boolean) = edit { it[Keys.lockScreenPlayer] = v }
     suspend fun setLiquidGlass(v: Boolean) = edit { it[Keys.liquidGlass] = v }
     suspend fun setAutoUpdateCheck(v: Boolean) = edit { it[Keys.autoUpdateCheck] = v }
