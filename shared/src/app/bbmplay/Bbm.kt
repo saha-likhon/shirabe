@@ -92,7 +92,7 @@ interface Platform {
 /** The app's parts, once per process. */
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
-    init { Net.cacheDir = platform.cache }
+    init { Net.cacheDir = platform.cache; Stats.appVersion = platform.version }
     /** Only what lies behind is painted more simply: from the start on a weak device, later on when pictures are seen to come too late. */ var light by mutableStateOf(platform.weak)
     val library = Library(platform.dir, scope)
     private var serverFor: Triple<String, String, String>? = null; private var serverNow: Server? = null
@@ -102,7 +102,6 @@ class Bbm(val platform: Platform) {
         return serverNow
     }
     val songs = SongCache(File(platform.cache, "songs"), scope) { library.data.value.settings.cacheMb.toLong() shl 20 }
-    Stats.appVersion = platform.version
     val streams = Streams(library, songs, platform::metered, platform::second, ::server)
     val engine = platform.engine(songs, streams::key)
     val player = Player(engine, scope, library, streams::of)
