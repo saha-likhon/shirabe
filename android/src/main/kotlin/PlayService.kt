@@ -126,7 +126,7 @@ class PlayService : MediaLibraryService() {
             "sound" -> { val now = app.soundNow(); app.sounds().map { n -> act("sound\n$n", if (n == now) "✓ $n" else n, R.drawable.car_sound, if (n == now) "Playing now" else null, if (d.sounds.any { it.name == n }) "My sounds" else "Studio") } }
             else -> songs(id).take(300).let { l -> (if (l.size > 3 && id != "radio") listOf(act("mix\n$id", "Shuffle all", R.drawable.car_shuffle, "${l.size} songs")) else emptyList()) + l.map { song(it, id) } } } }
         private fun <T> later(f: suspend () -> T): ListenableFuture<T> { val s = SettableFuture.create<T>(); app.scope.launch { try { s.set(f()) } catch (e: Exception) { s.setException(e) } }; return s }
-        private suspend fun songs(id: String): List<Track> { val d = app.library.data.value; return when { id == "liked" -> d.liked; id == "recent" -> d.recent; id == "downloads" -> d.downloads.values.sortedByDescending { it.at }.map { it.track }; id == "own" -> app.own ?: runCatching { app.platform.ownMusic(d.settings.musicFolders) }.getOrDefault(emptyList()); id == "radio" -> d.stations.ifEmpty { Radio.near(app.platform.country) }; id.startsWith("pl:") -> d.playlists.firstOrNull { it.id == id.drop(3) }?.tracks.orEmpty(); id.startsWith("card:") -> d.saved.firstOrNull { it.id == id.drop(5) }?.let { if (it.kind == Kind.Artist) YtMusic.artist(it.id).top else openCard(app, it).tracks }.orEmpty(); id.startsWith("find:") -> YtMusic.search(id.drop(5), SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track }; else -> emptyList() } }
+        private suspend fun songs(id: String): List<Track> { val d = app.library.data.value; return when { id == "liked" -> d.liked; id == "recent" -> d.recent; id == "downloads" -> d.downloads.values.sortedByDescending { it.at }.map { it.track }; id == "own" -> app.own ?: runCatching { app.platform.ownMusic(d.settings) }.getOrDefault(emptyList()); id == "radio" -> d.stations.ifEmpty { Radio.near(app.platform.country) }; id.startsWith("pl:") -> d.playlists.firstOrNull { it.id == id.drop(3) }?.tracks.orEmpty(); id.startsWith("card:") -> d.saved.firstOrNull { it.id == id.drop(5) }?.let { if (it.kind == Kind.Artist) YtMusic.artist(it.id).top else openCard(app, it).tracks }.orEmpty(); id.startsWith("find:") -> YtMusic.search(id.drop(5), SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track }; else -> emptyList() } }
         override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo) = MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(LIKE).add(STATION).add(MIX).add(AGAIN).add(SOUND).build()).build()
         override fun onCustomCommand(s: MediaSession, c: MediaSession.ControllerInfo, cmd: SessionCommand, a: Bundle): ListenableFuture<SessionResult> { when (cmd.customAction) { LIKE.customAction -> app.player.queue.value.current?.let { app.library.like(it) }; STATION.customAction -> app.player.queue.value.current?.let { app.player.playRadio(it, "Station: ${it.title}") }; MIX.customAction -> app.player.toggleShuffle(); AGAIN.customAction -> app.player.cycleRepeat()
             SOUND.customAction -> { val l = app.sounds(); val n = l[(l.indexOf(app.soundNow()) + 1) % l.size]; app.library.sound { app.sound(n, it) }; (s as? MediaLibrarySession)?.notifyChildrenChanged("sound", l.size, null) } }; return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS)) }
@@ -150,13 +150,92 @@ class PlayService : MediaLibraryService() {
 
 /** The song on the home screen. */
 class Widget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { val app = (c.applicationContext as BbmApplication).bbm; app.scope.launch { draw(c.applicationContext, app) } }
-    override fun onReceive(c: Context, i: Intent) { val app = (c.applicationContext as BbmApplication).bbm; when (i.action) { "play" -> app.player.toggle(); "next" -> app.player.next(); "prev" -> app.player.previous(); "like" -> app.player.queue.value.current?.takeIf { !it.live }?.let { app.like(it) }; else -> super.onReceive(c, i) } }
-    companion object { private var last: Pair<String?, Bitmap?>? = null
-        suspend fun draw(c: Context, app: Bbm) { val m = AppWidgetManager.getInstance(c) ?: return; val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java)); if (ids.isEmpty()) return; val t = app.player.queue.value.current; val v = RemoteViews(c.packageName, R.layout.widget)
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
+        val app = (c.applicationContext as BbmApplication).bbm
+        app.scope.launch { draw(c.applicationContext, app) }
+    }
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, options: Bundle) {
+        onUpdate(c, m, intArrayOf(id))
+    }
+    override fun onReceive(c: Context, i: Intent) {
+        val app = (c.applicationContext as BbmApplication).bbm
+        val player = app.player
+        when (i.action) {
+            "play" -> if (player.queue.value.current == null) app.continueListening() else player.toggle()
+            "next" -> player.next()
+            "prev" -> player.previous()
+            "back", "ahead" -> if (player.queue.value.current?.live == false)
+                jumpTarget(player.positionMs, player.durationMs, i.action == "ahead")?.let { player.seek(it) }
+            "like" -> player.queue.value.current?.takeIf { !it.live }?.let { app.like(it) }
+            else -> { super.onReceive(c, i); return }
+        }
+        onUpdate(c, AppWidgetManager.getInstance(c), intArrayOf())
+    }
+    companion object {
+        private var last: Pair<String?, Bitmap?>? = null
+        private var generation = 0
+        private var timer: Job? = null
+        private fun timeline(v: RemoteViews, app: Bbm) {
+            val duration = app.player.durationMs.coerceAtLeast(0)
+            val position = app.player.positionMs.coerceIn(0L, duration)
+            val live = app.player.queue.value.current?.live == true
+            v.setTextViewText(R.id.w_elapsed, if (live) "LIVE" else time(position))
+            v.setTextViewText(R.id.w_total, if (live) "" else time(duration))
+            v.setProgressBar(R.id.w_progress, 1000, (position * 1000 / duration.coerceAtLeast(1)).toInt(), false)
+            for (id in intArrayOf(R.id.w_back, R.id.w_ahead, R.id.w_progress))
+                v.setViewVisibility(id, if (live || duration == 0L) android.view.View.INVISIBLE else android.view.View.VISIBLE)
+        }
+        suspend fun draw(c: Context, app: Bbm) {
+            val m = AppWidgetManager.getInstance(c) ?: return
+            val component = ComponentName(c, Widget::class.java)
+            val ids = m.getAppWidgetIds(component)
+            if (ids.isEmpty()) return
+            val ticket = ++generation
+            val t = app.player.queue.value.current
+            val v = RemoteViews(c.packageName, R.layout.widget)
+            val playing = app.player.state.value.playing
             fun act(a: String) = PendingIntent.getBroadcast(c, a.hashCode(), Intent(c, Widget::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
-            v.setTextViewText(R.id.w_title, t?.title ?: "1-wave"); v.setTextViewText(R.id.w_artist, t?.artist ?: "Press play"); v.setImageViewResource(R.id.w_play, if (app.player.state.value.playing) R.drawable.ic_pause else R.drawable.ic_play); v.setOnClickPendingIntent(R.id.w_play, act("play")); v.setOnClickPendingIntent(R.id.w_next, act("next")); v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            val pic = last?.takeIf { it.first == t?.art }?.second ?: t?.art?.let { a -> (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(resolveArt(app, a, 200)).size(160).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap() }.also { last = t?.art to it }; if (pic != null) v.setImageViewBitmap(R.id.w_art, pic) else v.setImageViewResource(R.id.w_art, R.drawable.ic_badge); m.updateAppWidget(ids, v) } }
+            v.setTextViewText(R.id.w_title, t?.title ?: "1-wave")
+            v.setTextViewText(R.id.w_artist, t?.artist ?: "Press play")
+            v.setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+            v.setContentDescription(R.id.w_play, if (playing) "Pause" else "Play")
+            val liked = app.library.data.value.liked.any { it.id == t?.id }
+            v.setImageViewResource(R.id.w_like, if (liked) R.drawable.widget_liked else R.drawable.ic_heart)
+            v.setViewVisibility(R.id.w_like, if (t == null || t.live) android.view.View.GONE else android.view.View.VISIBLE)
+            for ((id, action) in listOf(R.id.w_like to "like", R.id.w_prev to "prev", R.id.w_play to "play",
+                R.id.w_next to "next", R.id.w_back to "back", R.id.w_ahead to "ahead"))
+                v.setOnClickPendingIntent(id, act(action))
+            v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 907, Intent(c, MainActivity::class.java)
+                .putExtra("player", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val art = t?.art
+            val cached = last?.takeIf { it.first == art }?.second
+            if (cached != null) v.setImageViewBitmap(R.id.w_art, cached) else v.setImageViewResource(R.id.w_art, R.drawable.ic_badge)
+            timeline(v, app)
+            m.updateAppWidget(ids, v)
+            timer?.cancel()
+            if (playing && t?.live == false) timer = app.scope.launch {
+                val power = c.getSystemService(android.os.PowerManager::class.java)
+                while (app.player.state.value.playing) {
+                    delay(2000)
+                    if (power?.isInteractive == false) continue
+                    val active = m.getAppWidgetIds(component)
+                    if (active.isEmpty()) break
+                    val tick = RemoteViews(c.packageName, R.layout.widget)
+                    timeline(tick, app)
+                    m.partiallyUpdateAppWidget(active, tick)
+                }
+            }
+            if (art != null && cached == null) {
+                val image = (SingletonImageLoader.get(c).execute(ImageRequest.Builder(c).data(resolveArt(app, art, 200))
+                    .size(160).allowHardware(false).build()) as? SuccessResult)?.image?.toBitmap() ?: return
+                if (ticket != generation) return
+                last = art to image
+                val photo = RemoteViews(c.packageName, R.layout.widget)
+                photo.setImageViewBitmap(R.id.w_art, image)
+                m.partiallyUpdateAppWidget(ids, photo)
+            }
+        }
+    }
 }
 /** Play on a headset wakes the app only when there is a song: a service called to the front that stays silent takes the app down. */
 @OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() { override fun shouldStartForegroundService(c: Context, i: Intent) = (c.applicationContext as BbmApplication).bbm.player.queue.value.current != null }

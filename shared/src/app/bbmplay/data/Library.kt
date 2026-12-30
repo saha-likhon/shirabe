@@ -21,12 +21,12 @@ import java.time.*
 }
 @Serializable
 data class Settings(
-    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true,
+    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val navigationGlass: Boolean = glass, val touch3d: Boolean = true,
     val quality: Quality = Quality.Best, val mobile: Quality = Quality.Balanced, val downloads: Quality = Quality.Best, val downloadWifi: Boolean = true,
     /** Where songs are kept (empty: the music folder), and how many arrive side by side. */
     val downloadPlace: String = "", val downloadMany: Int = 2,
     val autoplay: Boolean = true, val volume: Float = 1f, val cacheMb: Int = 1024, val hideExplicit: Boolean = false, val region: String? = null, val language: String? = null,
-    val musicFolders: List<String> = emptyList(), val serverHost: String = "", val serverUser: String = "", val updates: Boolean = true, val updateLoad: Boolean = true, val lyricsSize: Float = 1f, val lyricsOffset: Int = 0, val letters: Letters = Letters.Own,
+    val musicFolders: List<String> = emptyList(), val chosenFoldersOnly: Boolean = false, val serverHost: String = "", val serverUser: String = "", val updates: Boolean = true, val updateLoad: Boolean = true, val lyricsSize: Float = 1f, val lyricsOffset: Int = 0, val letters: Letters = Letters.Own,
     val scale: Float = 1f, val welcomed: Boolean = false, val favouriteArtists: List<Card> = emptyList(), val skipTalk: Boolean = true, val slim: Boolean = false,
     /** The line being sung on the lock screen, missing covers looked up, and the small player when the app is left. */
     val lockLyrics: Boolean = false, val playerLyrics: Boolean = false, val lockPlayer: Boolean = true, val lockAsked: Boolean = false, val findCovers: Boolean = true, val autoFloat: Boolean = false, val floatShape: Int = 0,
@@ -93,8 +93,12 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     } }
     private inline fun change(f: (LibraryData) -> LibraryData) { _data.update(f); dirty.trySend(Unit) }
 
-    /** What was found out about one of the user's own files; nothing found is remembered as well. */
-    fun detail(t: Track) = change { it.copy(details = (if (it.details.size > 4000) it.details.entries.drop(500).associate { e -> e.toPair() } else it.details) + (t.id to t)) }
+    fun rememberDetails(found: List<Track>) = change { state ->
+        val merged = LinkedHashMap(state.details)
+        for (t in found) { merged.remove(t.id); merged[t.id] = t }
+        while (merged.size > 12000) merged.remove(merged.keys.first())
+        state.copy(details = merged)
+    }
     fun settings(f: (Settings) -> Settings) {
         change { it.copy(settings = f(it.settings)) }
         Net.configureDns(_data.value.settings)
@@ -178,11 +182,37 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         change { d -> d.copy(
             liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
             playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
+            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(musicFolders = d.settings.musicFolders, chosenFoldersOnly = d.settings.chosenFoldersOnly, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
         // Importing a backup never opts this device into a third-party resolver.
         Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
         return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before
+    }
+}
+
+internal fun songCount(size: Int) = if (size == 1) "1 song" else "$size songs"
+
+// Presentation only. Old queues keep their identifiers, contents and editable names.
+internal fun playlistTitles(lists: List<Playlist>): Map<String, String> {
+    val used = hashSetOf<String>()
+    val sequence = hashMapOf<String, Int>()
+    return lists.associate { list ->
+        val base = if (list.name.trim().equals("Search", true))
+            list.tracks.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.plus(" mix") ?: "Saved mix"
+        else list.name
+        var n = sequence[base] ?: 1
+        var name = base
+        while (!used.add(name.lowercase())) { n++; name = "($n) $base" }
+        sequence[base] = n
+        list.id to name
+    }
+}
+
+internal fun distinctQueues(lists: List<Playlist>): List<Playlist> {
+    val seen = HashSet<List<String>>()
+    return lists.filter { pl ->
+        !pl.name.trim().equals("Search", true) || pl.tracks.isEmpty() || pl.about.isNotBlank() ||
+            seen.add(pl.tracks.map { it.id })
     }
 }

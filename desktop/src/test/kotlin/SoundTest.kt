@@ -8,6 +8,46 @@ import org.junit.Test
 import kotlin.math.*
 
 class SoundTest {
+    @Test fun seekGestureRespectsTrackBoundaries() {
+        assertEquals(0L, app.bbmplay.ui.jumpTarget(2500L, 60000L, false))
+        assertEquals(60000L, app.bbmplay.ui.jumpTarget(55000L, 60000L, true))
+        assertEquals(40000L, app.bbmplay.ui.jumpTarget(30000L, 60000L, true))
+        assertEquals(20000L, app.bbmplay.ui.jumpTarget(30000L, 60000L, false))
+        assertNull(app.bbmplay.ui.jumpTarget(1000L, 0L, false))
+    }
+    @Test fun localGroupingAndPlaylistNames() {
+        val a = Track("a", "Echo", listOf(Ref("One"), Ref("Two")), Ref("Day"), quality = "FLAC 24-bit")
+        val b = Track("b", "Bird", listOf(Ref("Two")), Ref("Night"), quality = "MP3")
+        val names = playlistTitles(listOf(Playlist("1", "Search", listOf(a)), Playlist("2", "Search", listOf(a))))
+        assertEquals(2, names.values.toSet().size)
+        assertFalse("Search" in names.values)
+        val exact = Playlist("1", "Search", listOf(a,b))
+        val reversed = Playlist("3", "Search", listOf(b,a))
+        val saved = listOf(exact, exact.copy(id = "2"), reversed)
+        assertEquals(listOf(exact, reversed), distinctQueues(saved))
+        assertEquals(3, saved.size)
+        val platform = Shots.Fake(Form.Desk, kotlin.io.path.createTempDirectory().toFile())
+        val songs = listOf(a,b)
+        val picks = app.bbmplay.ui.SongPicks()
+        picks.toggle(b)
+        picks.toggle(a)
+        assertEquals(songs, picks.ordered(songs))
+        picks.toggle(a)
+        assertEquals(listOf(b), picks.ordered(songs))
+        picks.clear()
+        assertTrue(picks.chosen.isEmpty())
+        assertEquals(listOf(b,a), app.bbmplay.ui.deviceView(platform,songs,2,"Two","",0,1).songs)
+        assertEquals(listOf(a), app.bbmplay.ui.deviceView(platform,songs,1,"Day","echo",2,0).songs)
+        assertEquals(emptyList<Track>(), app.bbmplay.ui.deviceView(platform,songs,1,"Night","",2,0).songs)
+    }
+
+    @Test fun nativeOrderMatchesJvm() {
+        val keys = List(10000) { listOf("", "द", "Z", "a", "🙂", "a")[it % 6] }
+        if (javaClass.getResource("/native/" + System.mapLibraryName("wave_sort")) != null) {
+            assertEquals(keys.indices.sortedBy { keys[it] }, LocalOrder.sort(keys)?.toList())
+        }
+    }
+
     @Test fun equaliserAlwaysHasOneValuePerBand() {
         val original = SoundSettings(sliders = Presets.equaliser.getValue("Rock"))
         assertSame(original, original.studioSafe())

@@ -107,15 +107,15 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     }
 }
 
-fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
-    val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
-    val tint = if (p.dark) Color(0xFF18181A) else Color(0xFFFAFAFC)
-    val a = if (p.pure) (if (strong) 0.62f else 0.46f) else if (p.dark) (if (strong) 0.70f else 0.49f) else if (strong) 0.68f else 0.48f
+fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, navigation: Boolean = false): Modifier = composed {
+    val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.let { if (navigation) it.navigationGlass else it.glass }
+    val tint = if (navigation) p.ground else if (p.dark) Color(0xFF18181A) else Color(0xFFFAFAFC)
+    val a = if (navigation) (if (p.dark) .44f else .53f) else if (p.pure) (if (strong) 0.62f else 0.46f) else if (p.dark) (if (strong) 0.70f else 0.49f) else if (strong) 0.68f else 0.48f
     // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
     val tints = remember(tint, a, p.dark) { listOf(if (p.dark) HazeTint(Color(0xFF333333), BlendMode.ColorDodge) else HazeTint(Color(0xFFCCCCCC), BlendMode.ColorBurn), if (p.dark) HazeTint(Color(0xFF757575), BlendMode.Darken) else HazeTint(Color(0xFFB3B3B3), BlendMode.Lighten), HazeTint(tint.copy(alpha = a))) }
     // The shadow lies below the pane and the pane is opaque to it. On true black nobody would see one. A light pane gets a hair of shade outside its rim.
     val base = (if (lift > 0.dp && !p.pure) Modifier.shadow(lift, shape, clip = false) else Modifier).then(if (p.dark) Modifier else Modifier.drawWithCache { val o = shape.createOutline(size, layoutDirection, this); val w = Stroke(1.dp.toPx()); onDrawBehind { drawOutline(o, Color.Black.copy(0.10f), style = w) } }).clip(shape)
-    val m = if (on) base.hazeEffect(h) { blurRadius = (if (strong) 60.dp else 48.dp) * (if (skiko) 0.4f else 1f); noiseFactor = 0.025f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(tint)
+    val m = if (on) base.hazeEffect(h) { blurRadius = (if (navigation) 28.dp else if (strong) 60.dp else 48.dp) * (if (skiko) 0.4f else 1f); noiseFactor = if (navigation) .009f else .025f; inputScale = if (skiko) HazeInputScale.Fixed(0.4f) else HazeInputScale.Auto; backgroundColor = p.ground; this.tints = tints } else base.background(tint)
     m.reflectiveRim(shape, p.dark)
 }
 
@@ -253,8 +253,30 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, (size.width - k).coerceAtLeast(k)), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
-
+@Composable fun Switch(on: Boolean) {
+    val p = paint
+    val x by animateFloatAsState(if (on) 1f else 0f, if (LocalStill.current) snap() else tween(170), label = "switch")
+    Canvas(Modifier.size(50.dp, 30.dp)) {
+        val track = lerp(if (p.dark) Color(0xFF41444B) else Color(0xFFC5C8CF), p.accent.copy(alpha = 1f), x)
+        // Pick whichever thumb has higher contrast against the actual, animated track.
+        val light = track.luminance() > .179f
+        val thumb = if (light) Color.Black else Color.White
+        val ink = if (light) Color.White else Color.Black
+        val half = size.height / 2
+        val center = Offset(half + (size.width - size.height) * x, half)
+        val radius = half - 3.dp.toPx()
+        drawRoundRect(track, cornerRadius = CornerRadius(half))
+        drawRoundRect(p.text.copy(.38f), cornerRadius = CornerRadius(half), style = Stroke(1.dp.toPx()))
+        drawCircle(Color.Black.copy(.23f), radius, center + Offset(0f, 1.dp.toPx()))
+        drawCircle(thumb, radius, center)
+        val pen = 2.dp.toPx()
+        if (on) {
+            val mid = center + Offset(-.12f, .28f) * radius
+            drawLine(ink, center + Offset(-.42f, -.02f) * radius, mid, pen, StrokeCap.Round)
+            drawLine(ink, mid, center + Offset(.43f, -.30f) * radius, pen, StrokeCap.Round)
+        } else drawCircle(ink, radius * .32f, center, style = Stroke(pen))
+    }
+}
 @Composable fun Busy(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { val p = paint; val still = LocalStill.current; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "busy").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "busy")
     Canvas(Modifier.size(46.dp, 30.dp).semantics { contentDescription = "Loading" }) { val w = size.width / 9; for (i in 0..4) { val h = size.height * (0.28f + 0.72f * ((sin(t.value + i * 0.8f) + 1) / 2)); drawRoundRect(p.warm, Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) } } }
 /** Grey shapes where the shelves will be. */
@@ -289,9 +311,9 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
 @Composable
 internal fun Modifier.raisedCard(shape: Shape): Modifier {
     val p = paint
-    val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 4.dp else 8.dp
+    val depth = if (LocalApp.current.light || p.pure) 0.dp else if (p.dark) 6.dp else 9.dp
     return shadow(depth, shape, clip = false).clip(shape)
-        .background(if (p.dark) Color(0xFF19191B) else Color(0xFFF4F4F6))
-        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .115f else .94f), Color.Transparent, Color.Black.copy(if (p.dark) .08f else .025f))))
+        .background(if (p.dark) Color(0xFF19191B) else Color(0xFFF1F2F5))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .15f else .98f), Color.White.copy(if (p.dark) .04f else .42f), Color.Black.copy(if (p.dark) .12f else .018f))))
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) .18f else .96f), p.text.copy(.065f))), shape)
 }
