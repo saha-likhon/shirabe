@@ -86,7 +86,7 @@ fun NearEnd(st: LazyListState, key: Any?, more: () -> Unit) {
 }
 
 /** Podcast shelves and cards are not shown in the UI; saved podcast data itself is left untouched. */
-private fun Shelf.withoutPodcasts(): Shelf? {
+internal fun Shelf.withoutPodcasts(): Shelf? {
     if (title.contains("podcast", true)) return null
     val shown = entries.filterNot { it is Tile && it.card.kind == Kind.Podcast }
     return if (shown.isEmpty()) null else copy(entries = shown)
@@ -519,7 +519,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
             }
             if (state is Load.Done && tracks.isEmpty()) item { Sorry("Nothing in here yet", Icons.Rounded.MusicOff, null) }
             if (more) item { Busy() }
-            items(shelves.size) { Box(Modifier.padding(top = 24.dp)) { ShelfView(shelves[it]) } }
+            val shownShelves = shelves.mapNotNull { it.withoutPodcasts() }; items(shownShelves.size) { Box(Modifier.padding(top = 24.dp)) { ShelfView(shownShelves[it]) } }
         } }
 }
 @Composable
@@ -545,7 +545,7 @@ fun RadioView() {
     val app = LocalApp.current
     val d by app.library.data.collectAsState()
     val menu = LocalMenu.current
-    val c = d.settings.region ?: app.platform.country
+    val c = (d.settings.region ?: app.platform.country).let { if (it == "IN") "BD" else it }
     val tabs = listOf("Mine", "Near you", "Lossless", "World")
     var pick by rememberSaveable { mutableIntStateOf(if (d.stations.isNotEmpty()) 0 else 1) }
     var filters by rememberSaveable { mutableStateOf(false) }

@@ -542,7 +542,7 @@ class Updates(private val app: Bbm) {
             val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
             val tvSeen = app.platform.form == Form.Tv && f != null && app.platform.secret("tvUpdateSha") == f["digest"].str?.removePrefix("sha256:")
-            if (!tvSeen && newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { if (app.platform.form == Form.Tv) app.platform.secret("tvUpdateSha", f["digest"].str!!.removePrefix("sha256:")) val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 val cached = withContext(Dispatchers.IO) {
                     File(dir, n.file).takeIf { it.isFile && it.length() == n.size && sum(it) == n.sha }
                 }
@@ -551,8 +551,10 @@ class Updates(private val app: Bbm) {
                 found = n
                 ready = cached
                 note = null
-                if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
-            else if (!tvSeen && newer(v, app.platform.version)) {
+                // A TV update the user already put aside is still found here (Settings and a
+                // hand check show it); only the automatic offer and download stay quiet.
+                if (!quiet) shown = true else if (!tvSeen) { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
+            else if (newer(v, app.platform.version)) {
                 if (!quiet) note = "The package for this device is not ready yet"
             } else if (v.isNotBlank() && (previous == null || !newer(previous.version, v))) {
                 note = "You have the newest version"
@@ -565,11 +567,16 @@ class Updates(private val app: Bbm) {
     private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
     private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
     /** Says once that there is something new, and once that it is ready; what was put aside stays aside until the next start. */
-    private fun offer() { val r = found ?: return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
+    private fun offer() { val r = found ?: return; if (app.platform.form == Form.Tv && app.platform.secret("tvUpdateSha") == r.sha) return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
     /** Waits for the download that runs, if one does. */
     suspend fun join() { job?.join() }
-    /** The system has said how the installation went; null when the user turned it down. */
-    fun over(text: String?) { installing = false; note = text; if (ready != null) card = true }
+    /** The user put this update aside: on a TV it is remembered, so the automatic
+        offer does not loop, but a hand check still finds it. Merely seeing it, or
+        turning the system installer down, remembers nothing. */
+    fun dismiss() { card = false; if (app.platform.form == Form.Tv) found?.sha?.takeIf { it.isNotBlank() }?.let { app.platform.secret("tvUpdateSha", it) } }
+    /** The system has said how the installation went; null when the user turned it down.
+        Only a finished installation is remembered on a TV. */
+    fun over(text: String?, installed: Boolean = false) { installing = false; note = text; if (installed && app.platform.form == Form.Tv) found?.sha?.takeIf { it.isNotBlank() }?.let { app.platform.secret("tvUpdateSha", it) }; if (ready != null && !installed) card = true }
     /** How much has come, how fast, and the finished file. */
     var got by mutableStateOf(0L); var speed by mutableStateOf(0L); var ready by mutableStateOf<File?>(null); private var job: Job? = null
     val left: Int? get() = found?.let { if (speed > 0) ((it.size - got).coerceAtLeast(0) / speed).toInt() else null }

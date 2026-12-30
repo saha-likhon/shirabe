@@ -55,7 +55,7 @@ fun plate(p: app.bbmplay.ui.Paint): Pair<Color, Color> = if (p.dark) calm(lerp(C
 
 private class Part(val name: String, val shelf: Shelf? = null)
 private fun year(c: Card) = Regex("\\b(19|20)\\d\\d\\b").find(c.subtitle)?.value?.toInt() ?: 0
-private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Tile>().map { it.card }.distinctBy { it.id }
+private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Tile>().map { it.card }.filter { it.kind != Kind.Podcast }.distinctBy { it.id }
 
 /** Everything by one artist, in order: songs, albums, singles, videos, and what the listener already has. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -73,7 +73,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
     val more = a?.allSongs.takeIf { part.name == "Songs" }; val songs = more?.let { m -> load("songs:$id") { YtMusic.collection(Card(Kind.Playlist, m.browse, "$name: all songs", art = art, params = m.params)) } }; val first = (songs?.state?.value as? Load.Done)?.v; val later = remember(first) { mutableStateListOf<Track>() }
     LaunchedEffect(first) { var n = first?.next; while (n != null && later.size < 3000) { val (t, m) = try { withContext(Dispatchers.Default) { YtMusic.collectionMore(n) } } catch (e: CancellationException) { throw e } catch (_: Exception) { break }; if (t.isEmpty()) break; later += t; n = m } }
     val shelf = part.shelf; val listed = shelf?.more?.let { m -> load("part:$id:${part.name}") { if (m.browse.startsWith("VL")) YtMusic.collection(Card(Kind.Playlist, m.browse, shelf.title, params = m.params)).tracks.map { Song(it) } else YtMusic.page(m).shelves.flatMap { it.entries } } }
-    val entries = ((listed?.state?.value as? Load.Done)?.v?.takeIf { it.size >= (shelf?.entries?.size ?: 0) } ?: shelf?.entries.orEmpty()).distinctBy { it.key }
+    val entries = ((listed?.state?.value as? Load.Done)?.v?.takeIf { it.size >= (shelf?.entries?.size ?: 0) } ?: shelf?.entries.orEmpty()).filterNot { it is Tile && it.card.kind == Kind.Podcast }.distinctBy { it.key }
     OnBack(part.name != "Overview" && page.part == "Overview") { tab = "Overview" }
     fun pick(n: String) { tab = n; sc.launch { if (st.firstVisibleItemIndex > 0) st.scrollToItem(1) } }
     BoxWithConstraints { val wide = maxWidth > 760.dp; val h = if (tv) 300.dp else if (wide) 380.dp else (maxWidth * 0.98f).coerceAtMost(430.dp); val sd = side(); val gap = 16.dp; val n = ((maxWidth - sd * 2 + gap) / (tile() + gap)).toInt().coerceAtLeast(2); val w = (maxWidth - sd * 2 - gap * (n - 1)) / n; val vn = ((maxWidth - sd * 2 + gap) / ((if (wide) 260.dp else 154.dp) + gap)).toInt().coerceAtLeast(2); val vw = (maxWidth - sd * 2 - gap * (vn - 1)) / vn
@@ -125,7 +125,7 @@ private fun tiles(l: List<Shelf>) = l.flatMap { it.entries }.filterIsInstance<Ti
                                 items(minOf(top.size, 5)) { i -> SongRow(top[i], number = i + 1) { app.player.play(top, i, name) } }
                             }
                         }
-                        items(a.shelves.size) { i -> val x = a.shelves[i]; val go = parts.firstOrNull { it.shelf === x }; Box(Modifier.padding(top = 22.dp)) { ShelfView(x, more = go?.let { g -> { pick(g.name) } }) } }
+                        val shownShelves = a.shelves.mapNotNull { shelf -> shelf.withoutPodcasts()?.let { shelf to it } }; items(shownShelves.size) { i -> val (raw, x) = shownShelves[i]; val go = parts.firstOrNull { it.shelf === raw }; Box(Modifier.padding(top = 22.dp)) { ShelfView(x, more = go?.let { g -> { pick(g.name) } }) } }
                         if (!a.about.isNullOrBlank()) item { Column(Modifier.padding(top = 26.dp)) { Heading("About"); Box(Modifier.padding(horizontal = sd, vertical = 6.dp).widthIn(max = 860.dp).tap(RoundedCornerShape(12.dp), sink = 0.99f) { full = !full }) { T(a.about, Type.body.copy(lineHeight = 22.sp), color = p.soft, lines = if (full) 100 else 5) } } } } } } }
         } } }
 
