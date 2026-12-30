@@ -695,7 +695,8 @@ private fun AutoEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Boolean)
 
     SoundCard(
         "Headphone correction (AutoEq)",
-        "Search ~2,800 measured models. Popular profiles are built " +
+        "Bangladesh-popular earbuds first, then ~2,800 measured " +
+            "models. Popular profiles are built " +
             "in for offline use; others download once from the free " +
             "AutoEq project and are cached.",
     ) {
@@ -714,10 +715,42 @@ private fun AutoEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Boolean)
             value = query,
             onValueChange = { query = it },
             label = { Text("Search headphone model") },
-            placeholder = { Text("e.g. HD 650, WH-1000XM5, Aria") },
+            placeholder = { Text("e.g. EQ34, QCY, Oraimo, HD 650") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(8.dp))
+        // Brand chips: Bangladesh-popular brands first, tap to filter.
+        Row(
+            Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                "All", "Hoco", "QCY", "Oraimo", "Realme", "Redmi",
+                "Soundcore", "SoundPeats", "Edifier", "Baseus",
+                "Haylou", "OnePlus", "Samsung", "Apple", "Sony",
+                "JBL", "boAt", "Noise", "Nothing",
+            ).forEach { brand ->
+                FilterChip(
+                    selected = if (brand == "All") {
+                        query.isBlank()
+                    } else {
+                        query.equals(brand, ignoreCase = true)
+                    },
+                    onClick = { query = if (brand == "All") "" else brand },
+                    label = { Text(brand) },
+                )
+            }
+        }
+        if (query.isBlank()) {
+            Text(
+                "Popular in Bangladesh",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+            )
+        }
         Spacer(Modifier.height(8.dp))
         if (loading) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -789,7 +822,8 @@ private fun AutoEqCard(vm: AppViewModel, prefs: Settings.Prefs, bypass: Boolean)
         }
         Text(
             "Correction data: AutoEq by Jaakko Pasanen (MIT License), " +
-                "measurements from oratory1990 and crinacle. " +
+                "measurements from AutoEq contributors. Generic tunings " +
+                "are labelled and are not measurements. " +
                 "github.com/jaakkopasanen/AutoEq",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
