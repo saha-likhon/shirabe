@@ -50,6 +50,9 @@ interface Platform {
     fun listen(done: (String) -> Unit) {}
     /** The music files on this device. */
     suspend fun ownMusic(folders: List<String>): List<Track>
+    suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> = ownMusic(folders)
+    suspend fun ownMusic(settings: Settings): List<Track> =
+        scanMusic(settings.musicFolders, !settings.chosenFoldersOnly || settings.musicFolders.isEmpty())
     /** Puts a finished song where the user keeps music, with its names and picture inside; returns the place. */
     suspend fun store(song: File, t: Track, codec: String, place: String = ""): String
     fun remove(file: String)
@@ -129,13 +132,14 @@ class Bbm(val platform: Platform) {
         private set
     private var lookup: Job? = null
 
-    fun readOwn() {
-        if (scanning) return
+    private var rescan = false
+    fun readOwn(sourcesChanged: Boolean = false) {
+        if (scanning) { if (sourcesChanged) rescan = true; return }
         scanning = true
         lookup?.cancel()
         scope.launch {
             try {
-                val raw = platform.ownMusic(library.data.value.settings.musicFolders)
+                val raw = platform.ownMusic(library.data.value.settings)
                 own = withContext(Dispatchers.IO) { raw.map { t ->
                     val local = t.copy(album = t.album?.takeUnless { it.name == "<unknown>" })
                     val cached = cachedDetail(local)
@@ -143,7 +147,7 @@ class Bbm(val platform: Platform) {
                 } }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (own == null) own = emptyList(); say("Could not read your music. Check folder access.") }
-            finally { scanning = false }
+            finally { scanning = false; if (rescan && isActive) { rescan = false; readOwn() } }
         }
     }
 
