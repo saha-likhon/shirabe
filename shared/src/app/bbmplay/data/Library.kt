@@ -208,3 +208,11 @@ internal fun playlistTitles(lists: List<Playlist>): Map<String, String> {
         list.id to name
     }
 }
+
+internal fun distinctQueues(lists: List<Playlist>): List<Playlist> {
+    val seen = HashSet<List<String>>()
+    return lists.filter { pl ->
+        !pl.name.trim().equals("Search", true) || pl.tracks.isEmpty() || pl.about.isNotBlank() ||
+            seen.add(pl.tracks.map { it.id })
+    }
+}
