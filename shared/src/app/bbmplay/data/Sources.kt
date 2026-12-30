@@ -76,7 +76,7 @@ object Radio {
     suspend fun top() = ask("order=clickcount&reverse=true&limit=60")
     suspend fun genre(tag: String) = ask("tag=${Net.enc(tag)}&order=votes&reverse=true&limit=60")
     suspend fun search(text: String) = ask("name=${Net.enc(text)}&order=votes&reverse=true&limit=60")
-    val genres = listOf("jazz", "classical", "bollywood", "lofi", "rock", "electronic", "ambient", "hip hop", "80s", "news")
+    val genres = listOf("jazz", "classical", "bangladeshi", "lofi", "rock", "electronic", "ambient", "hip hop", "80s", "news")
 }
 
 /** The user's own music server: Navidrome, Jellyfin with its plugin, Gonic, Ampache. It sends files as they are. */

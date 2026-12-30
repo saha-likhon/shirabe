@@ -33,7 +33,7 @@ data class Settings(
     /** In the car: a sound of its own (the name of a preset or of an own sound), music that goes on by itself, and what the sound was before. */
     val carSound: String = "", val carPlay: Boolean = false, val homeSound: SoundSettings? = null, val learns: Boolean = true, val kiss: Boolean = true,
     val appFont: AppFont = AppFont.Wave,
-    val dns: DnsMode = DnsMode.System,
+    val dns: DnsMode = DnsMode.System, val anonymousStats: Boolean = true, val statsInstallId: String = "", val sponsorBlock: Boolean = true,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
@@ -151,6 +151,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }
     fun listened(t: Track, seconds: Int) {
         val p = Play(System.currentTimeMillis(), seconds, t.id, t.title, t.artists.firstOrNull()?.name.orEmpty(), t.artists.firstOrNull()?.id, t.art, t.seconds)
+        Stats.send(this, t, seconds, p.t)
         _history.update { it + p }; scope.launch(Dispatchers.IO) { runCatching { synchronized(plays) { plays.appendText(json.encodeToString(p) + "\n") } } }
     }
     fun passed(t: Track) = change { d -> d.copy(passed = (d.passed + Passed(System.currentTimeMillis(), t.id, t.artists.firstOrNull()?.name.orEmpty())).takeLast(800)) }

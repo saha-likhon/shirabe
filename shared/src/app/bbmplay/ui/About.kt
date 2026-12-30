@@ -59,10 +59,10 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
             val tv = LocalForm.current == Form.Tv; val wide = Modifier.padding(horizontal = side()).widthIn(max = 560.dp).fillMaxWidth()
             @Composable fun sign(outer: Modifier) { val sh = RoundedCornerShape(34.dp); val m = outer.rises(0).glass(sh)
                     @Composable fun mark(s: Dp) = Box(contentAlignment = Alignment.Center) { Canvas(Modifier.size(s)) { val r = size.width * 0.86f; drawCircle(Brush.radialGradient(0.35f to Color(0xFFB03AFB).copy(0.42f), 1f to Color.Transparent, radius = r), r) }; Logo(s) }
-                    val words = "Version ${app.platform.version}\nNo ads and no account.\nWhat you hear is counted on this device only."
+                    val words = "Version ${app.platform.version}\nShirabe is a free, open-source Android music player. Stream songs online, play your offline library, read synced lyrics, shape the sound with a studio equalizer and visualizer, and download tracks for later — all in one app, with no ads."
                     // Lying down where there is little height, as on a television.
-                    if (low) Row(m.padding(22.dp), verticalAlignment = Alignment.CenterVertically) { mark(96.dp); Spacer(Modifier.width(24.dp)); Column(Modifier.weight(1f)) { T("Shirabe", Type.title); Spacer(Modifier.height(8.dp)); T(words, Type.small, color = p.soft, lines = 5) } }
-                    else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 5, align = TextAlign.Center) } }
+                    if (low) Row(m.padding(22.dp), verticalAlignment = Alignment.CenterVertically) { mark(96.dp); Spacer(Modifier.width(24.dp)); Column(Modifier.weight(1f)) { T("Shirabe", Type.title); Spacer(Modifier.height(8.dp)); T(words, Type.small, color = p.soft, lines = 12) } }
+                    else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 12, align = TextAlign.Center) } }
             @Composable fun maker(outer: Modifier) { Column(outer.rises(1).glass(RoundedCornerShape(34.dp)).padding(18.dp)) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("RS", Type.head, color = Color.White) }
@@ -74,15 +74,48 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         card(Modifier.weight(1f).focusRequester(first), "GitHub", "github.com", GITHUB, Brush.linearGradient(listOf(Color(0xFF7A3BF0), Color(0xFF3A2A78), Color(0xFF1C1B2E))), Color.White) { GitMark(30.dp, Color.White) }
                     } } }
+            var showTerms by remember { mutableStateOf(false) }
+            if (showTerms) TermsDialog { showTerms = false }
             @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {
                     @Composable fun row(name: String, sub: String, i: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) = Row(Modifier.padding(horizontal = 7.dp).fillMaxWidth().tap(RoundedCornerShape(21.dp), sink = 0.985f, onClick = f).padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(i, 23.dp, p.accent); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); T(sub, Type.small, color = p.soft, lines = 2) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
                     row("Look for a new version", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt) { sc.launch { u.look(false) } }
                     Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
-                    row("Open-source licences", "For the building blocks of the app", Icons.Rounded.Description) { app.nav.go(Page.Licences) } } }
+                    row("Terms & Conditions", "What Shirabe does, in plain words", Icons.Rounded.Description) { showTerms = true }
+                    Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
+                    row("GitHub", "github.com/saha-likhon/shirabe", Icons.Rounded.Explore) { app.platform.open("https://github.com/saha-likhon/shirabe") }
+                    Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
+                    row("Telegram", "@saha807", Icons.Rounded.Person) { app.platform.open("https://t.me/saha807") }
+                    Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
+                    row("Email", "sahalikhon.official@gmail.com", Icons.Rounded.Description) { app.platform.open("mailto:sahalikhon.official@gmail.com") } } }
             Rows(Modifier.fillMaxSize(), contentPadding = pads(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { PageTop("About") }
                 // On a television everything stands on one screen, side by side.
                 if (tv) item { Row(Modifier.padding(horizontal = side()), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { sign(Modifier.weight(1f)); Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(14.dp)) { maker(Modifier.fillMaxWidth()); links(Modifier.fillMaxWidth()) } } }
                 else { item { sign(wide) }; item { maker(wide) }; item { links(wide) } }
-                item { T("Credits: 1-wave © 2026 Sky (GPL-3.0)", Type.small, Modifier.rises(3).padding(horizontal = side(), vertical = 8.dp).padding(4.dp), p.soft, lines = 3, align = TextAlign.Center) }
+                item { T("Credits: Metrolist, Hibiki (GPL-3.0), One Wave (GPL-3.0), AutoEq (MIT). InnerTube request/response shapes adapted from InnerTubeX (GPL-3.0); download approach informed by yt-dlp (Unlicense).", Type.small, Modifier.rises(3).padding(horizontal = side(), vertical = 8.dp).padding(4.dp), p.soft, lines = 6, align = TextAlign.Center) }
             } } } }
+
+
+private val termCards = listOf(
+    "One library, with or without internet" to "The songs already on your phone are the heart of Shirabe: they play happily with no connection at all. There is also an optional Online section (YouTube Music) for discovering more — that part needs internet, and it works signed-out as a guest. Some features also contact other services automatically while you use them (the main ones are in the \"Who Shirabe talks to online\" card below; Settings has the fuller details). There are no ads. Anonymous usage stats are on by default and can be turned off in Settings, where exactly what is sent is listed. Signing in to YouTube Music is entirely your call: it may go against YouTube's Terms of Service, so the choice — and the risk — is yours alone.",
+    "What is yours stays yours" to "Shirabe reads the audio files that already live on your phone, purely so it can list them and play them back to you. Your songs, playlists, favorites and settings stay on this device. What leaves the phone is requests to the online services behind the features you use — the cards below name the main ones, and Settings describes them in fuller detail.",
+    "Permissions, in plain words" to "Music access is how Shirabe finds the songs on your phone. Notifications put the play/pause controls where you can reach them. The optional \"display over other apps\" permission exists for one thing only — the little floating visualizer wave — and it is used only if you switch that feature on yourself.",
+    "Sound shaping, on your device" to "The equalizer and the visualizer run inside Shirabe's own audio pipeline, right here on your phone. A word of care: very loud volume and extreme bass boosts can damage your ears or your speaker. Enjoy it, but listen kindly.",
+    "Who Shirabe talks to online" to "YouTube Music (search, home, streaming; a random visitor ID, and your sign-in cookie only if you sign in — it stays on this phone). JioSaavn fallback (song title and artist, when a stream fails; can be turned off). SponsorBlock (the video ID, to skip sponsor segments; can be turned off). LRCLIB and Lyrics.ovh (song title and artist, for lyrics). MusicBrainz and ListenBrainz (title and artist, for similar songs), and Last.fm only if you add your own API key. GitHub (update check). Album-art image servers. No ads.",
+    "The honest small print" to "Shirabe comes as it is, with no warranty of any kind. You are responsible for the files you choose to play and for how you use the app. The developer cannot be held liable for damage or lost data that comes from using it.",
+    "Free, open, and yours to tinker with" to "Shirabe is free and open-source software under the GPL-3.0 licence. Use it, study how it works, share it, and make it your own — all under that licence. Built with care, so your music always has a home.",
+)
+
+@Composable fun TermsDialog(close: () -> Unit) {
+    val p = paint
+    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(28.dp)).background(p.panel).padding(20.dp)) {
+            T("Terms & Conditions", Type.head); Spacer(Modifier.height(12.dp))
+            LazyColumn(Modifier.weight(1f, false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(termCards.size) { i -> Column(Modifier.clip(RoundedCornerShape(20.dp)).background(p.text.copy(0.05f)).padding(16.dp)) {
+                    T(termCards[i].first, Type.item); Spacer(Modifier.height(6.dp)); T(termCards[i].second, Type.small, color = p.soft, lines = 30) } }
+            }
+            Spacer(Modifier.height(12.dp)); Pill("OK", filled = true, big = true, modifier = Modifier.fillMaxWidth(), onClick = close)
+        }
+    }
+}

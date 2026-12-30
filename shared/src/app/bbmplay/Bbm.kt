@@ -102,6 +102,7 @@ class Bbm(val platform: Platform) {
         return serverNow
     }
     val songs = SongCache(File(platform.cache, "songs"), scope) { library.data.value.settings.cacheMb.toLong() shl 20 }
+    Stats.appVersion = platform.version
     val streams = Streams(library, songs, platform::metered, platform::second, ::server)
     val engine = platform.engine(songs, streams::key)
     val player = Player(engine, scope, library, streams::of)
@@ -256,7 +257,7 @@ class Bbm(val platform: Platform) {
     val verse = Verse(this)
 
     init {
-        library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
+        library.data.value.settings.let { YtMusic.region = it.region ?: "BD"; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
         scope.launch {
             yield() // Let startup restore the current download before checking for a new one.
@@ -331,7 +332,6 @@ sealed interface Page {
     data class Mine2(val what: String) : Page
     data class OwnList(val id: String) : Page
     data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
-    data object Licences : Page
     data object About : Page
     data class ImportPage(val link: String = "") : Page
 }
@@ -462,15 +462,34 @@ class Downloads(private val app: Bbm) {
         if (s.downloadWifi && app.platform.metered()) { if (jobs.any { it.at == At.Waiting }) { if (!told) { told = true; app.say("Downloads wait for Wi-Fi") }; later?.cancel(); later = app.scope.launch { delay(15_000); run() } }; return }
         told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) } }
     private fun start(t: Track) { work[t.id] = app.scope.launch { try {
-        val s = if (t.source == Source.YouTube) {
-            val options = app.streams.options(t.id).filterNot { it.hls }
-            if (options.isEmpty()) throw java.io.IOException("Only streaming is available for this track")
-            Streams.choose(options, app.library.data.value.settings.downloads)
-        } else app.streams.of(t)
-        val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
-        // The speed is what came in over the last few seconds, so that the number stands still enough to be read.
-        val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
-        val f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
+        // A cached googlevideo link can be dead (403) while a fresh one works:
+        // on 401/403/404/410 forget it, resolve again and try the other options,
+        // as the normal version does, instead of failing the download at once.
+        var attempt = 0; var lastError: Exception? = null; var f: File? = null; var s: Stream? = null
+        while (f == null) {
+            attempt++
+            try {
+                s = if (t.source == Source.YouTube) {
+                    val options = app.streams.options(t.id, again = attempt > 1).filterNot { it.hls }
+                    if (options.isEmpty()) throw java.io.IOException("Only streaming is available for this track")
+                    val sorted = options.sortedByDescending { it.kbps }
+                    if (attempt == 1) Streams.choose(options, app.library.data.value.settings.downloads)
+                    else sorted.getOrElse(attempt - 2) { sorted.last() }
+                } else app.streams.of(t, again = attempt > 1)
+                val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
+                val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
+                f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                lastError = e
+                val status = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpError>().firstOrNull()?.code
+                if (t.source == Source.YouTube && status in listOf(401, 403, 404, 410) && attempt < 4) {
+                    app.streams.forgetOptions(t.id); parts.remove(t.id)?.close(); delay(600L * attempt); continue
+                }
+                throw e
+            }
+        }
+        val s2 = s!!; val f2 = f!!
+        run { val s = s2; val f = f2
         set(t.id) { it.copy(at = At.Writing, got = f.length(), total = f.length(), speed = 0) }
         val details = if (t.flac || s.codec.contains("FLAC", true)) withContext(Dispatchers.IO) {
             if (t.source == Source.Server) {
@@ -481,7 +500,7 @@ class Downloads(private val app: Bbm) {
         val track = if (details != null) t.copy(quality = details) else t
         val at = app.platform.store(f, track, s.codec, app.library.data.value.settings.downloadPlace)
         app.library.downloaded(Downloaded(track, at, f.length(), if (track.lossless) track.quality!! else s.codec, s.kbps, System.currentTimeMillis())); work.remove(t.id); leave(t.id); jobs.removeAll { it.track.id == t.id }; round++; fresh.remove(t.id); fresh.add(0, t.id); note()
-        if (jobs.isEmpty()) { done = t; app.platform.loaded(t, round); app.scope.launch { delay(2600); if (done === t) done = null }; if (jobs.isEmpty()) round = 0 }; run()
+        if (jobs.isEmpty()) { done = t; app.platform.loaded(t, round); app.scope.launch { delay(2600); if (done === t) done = null }; if (jobs.isEmpty()) round = 0 }; run() }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         val status = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpError>().firstOrNull()?.code
