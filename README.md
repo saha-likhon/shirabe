@@ -51,15 +51,15 @@ Frosted glass, soft colour that follows your music, and one calm design on every
 </tr>
 </table>
 
-## What's new in 2.0.16
+## What's new in 2.0.17
 
-Choose up to ten favourite artists on Home to build a **Made for you** mix. Search by name, skip setup, or change your picks later under **Your artists**. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
+Double-tap the artwork to skip 10 seconds, fold the phone dock as you scroll, and organise local files by folder. Install the matching APK over your existing app to keep your library. On Windows, close 1-wave before running the installer.
 
-- **Playback.** Home and the full player now share a seek line with elapsed and remaining time, a draggable thumb and an outlined play button. The clock keeps moving with reduced motion enabled.
-- **Library sidebar on desktop.** On larger screens, Windows and Linux have a library sidebar with search, local files, downloads and playlist shortcuts. Playback controls stay in the bottom dock.
-- **Search in phone navigation.** Search sits inside the expanded phone navigation bar.
-- **Calmer design.** A neutral palette, raised song rows and a responsive Controls sheet keep the focus on the artwork.
-- **Updates.** Automatic checks start at launch when enabled, and the new update card shows download progress. Delayed checks can no longer clear a download that has already started.
+- **Play and navigate.** Double-tap the artwork, or double-click it with a mouse, to skip 10 seconds, with live radio in real time. The phone dock folds away as you scroll, and **Navigation glass** in Settings → Look adds a live blur behind the navigation bar and dock.
+- **Local files by folder.** In Local files, choose **Choose folder** on Android, Windows or Linux to add a whole folder, or several folders. **Manage → Folders** removes a folder from the app only, and you can browse by song, album, artist or folder, then use **Find missing details online** for artwork and tags.
+- **Select and queue.** Select songs, albums and playlists to play, queue or save as a playlist. Home puts Liked, the queue and downloads near the top, and pressing Back cancels edits to your artists.
+- **Desktop.** Windows and Linux have a featured album shelf when covers are available, and the layout adapts to wider windows and Now playing. The new Android widget shows progress with previous, play or pause, next, Like and 10-second skip controls.
+- **Fixes.** Fixes cover search, downloads, lyrics, updates and playback, including a steadier seek line and clock.
 
 
 ## Music from everywhere
