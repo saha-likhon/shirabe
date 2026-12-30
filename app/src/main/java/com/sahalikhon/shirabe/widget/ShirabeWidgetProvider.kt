@@ -174,7 +174,6 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         }
         views.setTextColor(R.id.widget_title, title)
         views.setTextColor(R.id.widget_artist, artist)
-        views.setTextColor(R.id.widget_brand, accent)
         // Accent play button: per-accent oval background resource.
         views.setInt(
             R.id.widget_play, "setBackgroundResource", playBackground,
