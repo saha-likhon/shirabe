@@ -150,7 +150,7 @@ figure img{width:210px}
 <a class="link" href="#screenshots">Screenshots</a>
 <a class="link" href="#faq">FAQ</a>
 <a class="link" href="#download">Download</a>
-<a class="cta" href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download</a>
+<a class="cta" data-latest-apk href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download</a>
 </div>
 </nav>
 
@@ -160,8 +160,8 @@ figure img{width:210px}
 <p class="eyebrow"><span class="jp">しらべ</span> · Japanese for “melody”</p>
 <h1>Your melody,<span class="lime">your way.</span></h1>
 <p class="tag">A free, open-source music player for Android. Stream online or play the songs on your phone, with no ads and anonymous usage stats you can turn off.</p>
-<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download v1.2.1 APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/download/tv-v1.0.0/shirabe-tv-v1.0.0.apk">↓&nbsp; Android TV APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe">GitHub</a>
-<div class="badges"><span>Android 7.0–16</span><span>v1.2.1</span><span>GPL-3.0</span><span>No ads</span></div>
+<a class="btn" data-latest-apk data-label="Download {version} APK" href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download v1.2.1 APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/download/tv-v1.0.0/shirabe-tv-v1.0.0.apk">↓&nbsp; Android TV APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe">GitHub</a>
+<div class="badges"><span>Android 7.0–16</span><span data-latest-version>v1.2.1</span><span>GPL-3.0</span><span>No ads</span></div>
 </div>
 <div class="phones" aria-hidden="true">
 <img class="p-left" src="screenshots/library.png" alt="">
@@ -223,8 +223,8 @@ figure img{width:210px}
 <section id="download">
 <div class="wrap center">
 <h2>Download Shirabe</h2>
-<p class="sub">Version 1.2.1 · Android 7.0 to Android 16</p>
-<a class="btn" href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download shirabe-v1.2.1.apk</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/download/tv-v1.0.0/shirabe-tv-v1.0.0.apk">↓&nbsp; Download Android TV v1.0.0 APK</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/tag/v1.2.1">Release notes</a>
+<p class="sub">Version <span data-latest-version-number>1.2.1</span> · Android 7.0 to Android 16</p>
+<a class="btn" data-latest-apk data-label="Download {asset}" href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk">↓&nbsp; Download shirabe-v1.2.1.apk</a><a class="btn ghost" href="https://github.com/saha-likhon/shirabe/releases/download/tv-v1.0.0/shirabe-tv-v1.0.0.apk">↓&nbsp; Download Android TV v1.0.0 APK</a><a class="btn ghost" data-latest-release href="https://github.com/saha-likhon/shirabe/releases/tag/v1.2.1">Release notes</a>
 <ol class="steps">
 <li>Download the APK above on your Android phone.</li>
 <li>Open it. If asked, allow installing from your browser or files app.</li>
@@ -269,5 +269,26 @@ figure img{width:210px}
 <span style="width:100%">Shirabe is not affiliated with YouTube or Google.</span>
 </div>
 </footer>
+<script>
+(function(){
+  // Auto-fetch latest release from GitHub; static v1.2.1 links above stay as fallback.
+  fetch('https://api.github.com/repos/saha-likhon/shirabe/releases/latest',{headers:{'Accept':'application/vnd.github+json'}})
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(rel){
+      var tag=rel.tag_name||''; if(!tag) return;
+      var version=tag.charAt(0)==='v'?tag:'v'+tag;
+      var apk=(rel.assets||[]).filter(function(a){return /\.apk$/i.test(a.name)&&!/tv/i.test(a.name);})[0];
+      document.querySelectorAll('[data-latest-version]').forEach(function(el){el.textContent=version;});
+      document.querySelectorAll('[data-latest-version-number]').forEach(function(el){el.textContent=version.replace(/^v/,'');});
+      document.querySelectorAll('[data-latest-release]').forEach(function(el){el.href=rel.html_url;});
+      if(apk){
+        document.querySelectorAll('[data-latest-apk]').forEach(function(el){
+          el.href=apk.browser_download_url;
+          if(el.dataset.label) el.innerHTML='\u2193&nbsp; '+el.dataset.label.replace('{version}',version).replace('{asset}',apk.name);
+        });
+      }
+    }).catch(function(){ /* keep static fallback */ });
+})();
+</script>
 </body>
 </html>
