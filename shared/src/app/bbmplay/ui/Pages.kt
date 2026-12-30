@@ -126,6 +126,17 @@ private fun HomeFeed(regionKey: String) {
         if (!d.settings.welcomed) app.library.settings { it.copy(welcomed = true) }
         sc.launch { st.scrollToItem(0) }
     }
+    val listeningPane = LocalListeningPane.current
+    val deskHome = LocalLibraryRail.current && !choosing && selected == null
+    val featured = remember(deskHome, home.state.value, d.saved) {
+        if (!deskHome) emptyList() else {
+            val feed = (home.state.value as? Load.Done)?.v?.shelves.orEmpty()
+            (d.saved.asSequence() + feed.asSequence().flatMap { it.entries.asSequence() }
+                .filterIsInstance<Tile>().map { it.card })
+                .filter { it.kind == Kind.Album && !it.art.isNullOrBlank() }
+                .distinctBy { it.title to it.subtitle }.take(12).map { Tile(it) }.toList()
+        }
+    }
     val refreshing = refresh != 0L && home.state.value is Load.Busy
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = { if (!refreshing) reloadHome() },
@@ -148,7 +159,12 @@ private fun HomeFeed(regionKey: String) {
                 editing = false
             }
         }
-        item("current-track") { ContinueCard() }
+        if (featured.isNotEmpty()) item("album-rail") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                ShelfView(Shelf("Featured albums", featured), tile = ((maxWidth - side() * 2 - 48.dp) / 4).coerceIn(140.dp, 206.dp))
+            }
+        }
+        if (!listeningPane) item("current-track") { ContinueCard() }
         item("quick-access") { QuickGrid(d) }
         if (!choosing && selected == null) {
             item("preferences") {
@@ -181,7 +197,7 @@ private fun HomeFeed(regionKey: String) {
             val album = (home.state.value as? Load.Done)?.v?.shelves?.asSequence()
                 ?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }
                 ?.firstOrNull { it.kind == Kind.Album && it.art != null }
-            if (album != null) item("featured-album") {
+            if (album != null && featured.isEmpty()) item("featured-album") {
                 val shape = RoundedCornerShape(26.dp)
                 Column {
                     Heading("Featured album")
