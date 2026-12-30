@@ -57,8 +57,10 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     private fun music(): File { if (!windows) runCatching { ProcessBuilder("xdg-user-dir", "MUSIC").start().inputStream.bufferedReader().readText().trim().ifEmpty { null }?.let { val f = File(it); if (f.path != user) return f } }; return File(user, "Music") }
 
     // ---- own files
+    override fun orderKeys(keys: List<String>): IntArray? = LocalOrder.sort(keys)
     private val files = OwnFiles(cache) { a, f -> ProcessBuilder(listOf(ffmpeg) + a).apply { f?.let { redirectInput(it) } }.start() }
-    override suspend fun ownMusic(folders: List<String>): List<Track> { val l = withContext(Dispatchers.IO) { (listOf(music()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in Formats.all }.take(50_000).toList() }.distinctBy { it.path }.map(::found) }; return files.read(l, "own.json") }
+    override suspend fun ownMusic(folders: List<String>): List<Track> = scanMusic(folders, true)
+    override suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> { val l = withContext(Dispatchers.IO) { beside.clear(); ((if (includeDefault) listOf(music()) else emptyList()) + folders.map(::File)).distinct().filter { it.isDirectory }.flatMap { r -> r.walkTopDown().maxDepth(12).onEnter { !it.name.startsWith(".") }.filter { it.isFile && it.extension.lowercase() in Formats.all }.take(50_000).toList() }.distinctBy { it.path }.map(::found) }; return files.read(l, "own.json") }
     private val beside = java.util.concurrent.ConcurrentHashMap<String, String>()
     private fun found(f: File) = OwnFiles.Found(f.path, f.name, f.lastModified(), { f.path }, beside.getOrPut(f.parent) { f.parentFile.listFiles { x -> x.extension.lowercase() in listOf("jpg", "jpeg", "png") }?.minByOrNull { if (Regex("cover|folder|front", RegexOption.IGNORE_CASE).containsMatchIn(it.name)) 0 else 1 }?.toURI()?.toString().orEmpty() }.ifEmpty { null })
     internal fun read(f: File): Track = files.one(found(f))
@@ -126,4 +128,41 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
         }
     }
     override fun licences() = (parts?.let { File(it, "LICENCES.txt") }?.takeIf { it.exists() } ?: File("licences/LICENCES.txt")).let { runCatching { it.readText() }.getOrDefault("The texts are in the folder of the app.") }
+}
+
+internal interface SortLibrary : com.sun.jna.Library {
+    fun wave_sort(data: ShortArray, length: Int, offsets: IntArray, count: Int, output: IntArray): Int
+}
+
+internal object LocalOrder {
+    private val library by lazy {
+        runCatching {
+            val name = System.mapLibraryName("wave_sort")
+            val stream = LocalOrder::class.java.getResourceAsStream("/native/$name") ?: return@runCatching null
+            val file = stream.use { src ->
+                val path = kotlin.io.path.createTempFile("wave-sort-", "-" + name).toFile()
+                path.deleteOnExit()
+                path.outputStream().use { src.copyTo(it) }
+                path
+            }
+            com.sun.jna.Native.load(file.absolutePath, SortLibrary::class.java)
+        }.getOrNull()
+    }
+
+    fun sort(keys: List<String>): IntArray? {
+        val lib = library ?: return null
+        val length = keys.sumOf { it.length.toLong() }
+        if (length !in 1L..16_000_000L || keys.size > 1_000_000) return null
+        val data = ShortArray(length.toInt())
+        val offsets = IntArray(keys.size + 1)
+        var pos = 0
+        keys.forEachIndexed { i, s ->
+            for (unit in s) data[pos++] = unit.code.toShort()
+            offsets[i + 1] = pos
+        }
+        val out = IntArray(keys.size)
+        return runCatching {
+            if (lib.wave_sort(data, data.size, offsets, keys.size, out) == 1) out else null
+        }.getOrNull()
+    }
 }

@@ -64,4 +64,10 @@ fun Modifier.gem(lit: Float = 0f): Modifier = drawBehind { val r = size.minDimen
 
 /** The three faces of the player, always in sight at the top: the picture, the words, and what comes next. */
 @Composable fun Faces(modifier: Modifier = Modifier) { val nav = LocalApp.current.nav; val l = listOf("cover" to "Player", "lyrics" to "Lyrics", "queue" to "Up next"); val at = when (nav.side) { "lyrics" -> 1; "queue" -> 2; else -> 0 }
-    Glider(3, at, modifier.widthIn(max = 336.dp).fillMaxWidth().height(if (LocalLow.current) 40.dp else 46.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.Black.copy(0.20f), Color.Black.copy(0.32f)))).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.24f), Color.White.copy(0.05f))), CircleShape).padding(3.5.dp), name = { l[it].second }, onPick = { nav.side = l[it].first }) { i, c -> T(l[i].second, Type.small.copy(fontSize = 14.sp, fontWeight = if (i == at) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium), color = c) } }
+    Glider(3, at, modifier.widthIn(max = 390.dp).fillMaxWidth().height(52.dp).glass(CircleShape, lift = 7.dp, navigation = true).padding(2.dp), name = { l[it].second }, onPick = { nav.side = l[it].first }) { i, c -> T(l[i].second, Type.small.copy(fontSize = 13.sp, fontWeight = if (i == at) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium), color = c) } }
+
+internal fun Modifier.playerGlass(): Modifier = shadow(9.dp, CircleShape, clip = false)
+    .clip(CircleShape)
+    .background(Color.Black.copy(.24f))
+    .background(Brush.verticalGradient(listOf(Color.White.copy(.21f), Color.White.copy(.075f), Color.White.copy(.12f))))
+    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(.46f), Color.White.copy(.08f), Color.White.copy(.19f))), CircleShape)

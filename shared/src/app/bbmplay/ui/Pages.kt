@@ -119,8 +119,24 @@ private fun HomeFeed(regionKey: String) {
     val favourites = d.settings.favouriteArtists
     var editing by rememberSaveable { mutableStateOf(false) }
     val choosing = !d.settings.welcomed || editing
-    val rail = LocalLibraryRail.current
     val draft = remember(favourites, choosing) { mutableStateOf(favourites) }
+    OnBack(choosing && (form != Form.Tv || editing)) {
+        draft.value = favourites
+        editing = false
+        if (!d.settings.welcomed) app.library.settings { it.copy(welcomed = true) }
+        sc.launch { st.scrollToItem(0) }
+    }
+    val listeningPane = LocalListeningPane.current
+    val deskHome = LocalLibraryRail.current && !choosing && selected == null
+    val featured = remember(deskHome, home.state.value, d.saved) {
+        if (!deskHome) emptyList() else {
+            val feed = (home.state.value as? Load.Done)?.v?.shelves.orEmpty()
+            (d.saved.asSequence() + feed.asSequence().flatMap { it.entries.asSequence() }
+                .filterIsInstance<Tile>().map { it.card })
+                .filter { it.kind == Kind.Album && !it.art.isNullOrBlank() }
+                .distinctBy { it.title to it.subtitle }.take(12).map { Tile(it) }.toList()
+        }
+    }
     val refreshing = refresh != 0L && home.state.value is Load.Busy
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = { if (!refreshing) reloadHome() },
@@ -143,7 +159,13 @@ private fun HomeFeed(regionKey: String) {
                 editing = false
             }
         }
-        item("current-track") { ContinueCard() }
+        if (featured.isNotEmpty()) item("album-rail") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                ShelfView(Shelf("Featured albums", featured), tile = ((maxWidth - side() * 2 - 48.dp) / 4).coerceIn(140.dp, 206.dp))
+            }
+        }
+        if (!listeningPane) item("current-track") { ContinueCard() }
+        item("quick-access") { QuickGrid(d) }
         if (!choosing && selected == null) {
             item("preferences") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = side()), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +197,7 @@ private fun HomeFeed(regionKey: String) {
             val album = (home.state.value as? Load.Done)?.v?.shelves?.asSequence()
                 ?.flatMap { it.entries.asSequence() }?.filterIsInstance<Tile>()?.map { it.card }
                 ?.firstOrNull { it.kind == Kind.Album && it.art != null }
-            if (album != null) item("featured-album") {
+            if (album != null && featured.isEmpty()) item("featured-album") {
                 val shape = RoundedCornerShape(26.dp)
                 Column {
                     Heading("Featured album")
@@ -195,7 +217,7 @@ private fun HomeFeed(regionKey: String) {
             }
             if (d.recent.isNotEmpty()) item("recent-artwork") { RecentCovers(d.recent) }
         }
-        if (!rail) item { QuickGrid(d) }
+
         if (chips.isNotEmpty()) item { Chips(chips.map { it.title }, chips.indexOf(mood)) { i -> mood = if (mood == chips[i]) null else chips[i] } }
         if (mood == null) {
             val regional = (charts?.state?.value as? Load.Done)?.v?.shelves
@@ -329,10 +351,10 @@ private fun ContinueCard() {
         .padding(top = 12.dp, bottom = if (current == null || song.live) 12.dp else 3.dp)) {
         Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).tap(cover, label = "Open player, $title") {
-            if (current == null) app.continueListening()
-            app.nav.show()
-        }, verticalAlignment = Alignment.CenterVertically) {
+        val openSong = { if (current == null) app.continueListening(); app.nav.show(); Unit }
+        val area = Modifier.weight(1f)
+        Row(if (current == null) area.tap(cover, label = "Open player, $title", onClick = openSong)
+            else area.seekSurface(song, "Open player, $title", single = openSong), verticalAlignment = Alignment.CenterVertically) {
             Art(song.art, Modifier.size(if (large) 108.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
                 T(if (playing) "NOW PLAYING" else if (current == null) "CONTINUE LISTENING" else "PAUSED", Type.tag, color = p.soft)
@@ -342,7 +364,7 @@ private fun ContinueCard() {
             }
         }
         if (current != null && !song.live) {
-            if (large) Heart(song, 44.dp)
+            Heart(song, 44.dp)
             RoundB(Icons.Rounded.MoreHoriz, "Song options", 44.dp, 23.dp) { options(Menu.ForSong(song, playing = true)) }
         } else RoundB(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (playing) "Pause" else "Play", if (large) 58.dp else 48.dp,
@@ -376,7 +398,7 @@ private fun QuickGrid(d: LibraryData) {
     Row(Modifier.padding(horizontal = side()).widthIn(max = 840.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun Shortcut(title: String, icon: ImageVector, page: String, count: Int) {
-            Column(Modifier.weight(1f).background(p.text.copy(alpha = .045f), RoundedCornerShape(18.dp)).tap(RoundedCornerShape(18.dp), label = "$title, $count songs") {
+            Column(Modifier.weight(1f).raisedCard(RoundedCornerShape(18.dp)).tap(RoundedCornerShape(18.dp), label = "$title, $count songs") {
                 app.nav.go(Page.Mine2(page))
             }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Ic(icon, if (tv) 30.dp else 24.dp, p.text)
@@ -448,6 +470,8 @@ fun TopHit(e: Entry, onClick: () -> Unit) { val sh = RoundedCornerShape(26.dp); 
 @Composable
 private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: String? = null, by: Ref? = null, own: String? = null, shelves: List<Shelf> = emptyList(), numbers: Boolean, state: Load<*>, again: () -> Unit, st: LazyListState = rememberLazyListState(), more: Boolean = false, picture: (@Composable (Dp) -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
     val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; val menu = LocalMenu.current; val art = c.art ?: tracks.firstOrNull()?.art; var find by remember { mutableStateOf("") }; var finding by remember { mutableStateOf(false) }; OnBack(finding) { finding = false; find = "" }; var full by remember { mutableStateOf(false) }
+    val picks = remember(c.id) { SongPicks() }
+    OnBack(picks.active) { picks.clear() }
     BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
         Rows(Modifier.fillMaxSize(), st, pads()) {
             item {
@@ -464,10 +488,17 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
                 if (wide) Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 14.dp), verticalAlignment = Alignment.Bottom) { pic(); Spacer(Modifier.width(30.dp)); Box(Modifier.weight(1f)) { info(Alignment.Start) } } else Column(Modifier.fillMaxWidth().padding(horizontal = side()), horizontalAlignment = Alignment.CenterHorizontally) { pic(); Spacer(Modifier.height(20.dp)); info(Alignment.CenterHorizontally) }
                 if (finding) Field(find, "Find in this list", Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { find = it }
                 if (!about.isNullOrBlank()) Box(Modifier.padding(horizontal = side(), vertical = 10.dp).tap(RoundedCornerShape(10.dp), sink = 0.99f) { full = !full }) { T(about, Type.body, color = p.soft, lines = if (full) 60 else 2) }
-                extra?.invoke(); Spacer(Modifier.height(12.dp))
+                extra?.invoke(); if (shown.isNotEmpty() || picks.active) SelectionBar(picks, shown, c.title); Spacer(Modifier.height(12.dp))
             }
             if (state is Load.Busy) item { Busy() }; if (state is Load.Failed) item { Sorry(state.why, again = again) }
-            items(shown.size) { i -> val t = shown[i]; SongRow(t, number = if (numbers) i + 1 else null, art = !numbers, sub = t.artist.takeIf { numbers && it.isNotEmpty() }) { app.player.play(shown, i, c.title) } }
+            items(shown.size, { "track:" + it + ":" + shown[it].id }) { i ->
+                val t = shown[i]
+                if (picks.active) PickRow(picks, t)
+                else SongRow(t, number = if (numbers) i + 1 else null, art = !numbers, sub = if (numbers) t.artist.ifBlank { c.subtitle } else null) {
+                    if (app.player.queue.value.current?.id != t.id) app.player.play(shown, i, c.title)
+                    app.nav.show()
+                }
+            }
             if (state is Load.Done && tracks.isEmpty()) item { Sorry("Nothing in here yet", Icons.Rounded.MusicOff, null) }
             if (more) item { Busy() }
             items(shelves.size) { Box(Modifier.padding(top = 24.dp)) { ShelfView(shelves[it]) } }
@@ -479,7 +510,7 @@ fun OpenedPage(card: Card) { val app = LocalApp.current; val sc = rememberCorout
     LaunchedEffect(c, next) { val n = next; if (n != null && !busy) { busy = true; try { val (t, m) = withContext(Dispatchers.Default) { YtMusic.collectionMore(n) }; later += t; next = m.takeIf { t.isNotEmpty() && later.size < 5000 } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } }
 @Composable
 fun OwnListPage(id: String) { val app = LocalApp.current; val d by app.library.data.collectAsState(); val pl = d.playlists.firstOrNull { it.id == id } ?: return Column(Modifier.padding(pads())) { PageTop("Playlist"); Sorry("This playlist is gone", Icons.Rounded.MusicOff, null) }
-    CollectionPage(Card(Kind.Playlist, id, pl.name, "Your playlist", pl.tracks.firstOrNull()?.art), pl.tracks, "", pl.about, own = id, numbers = false, state = Load.Done(Unit), again = {}, picture = { Cover(pl, it, RoundedCornerShape(26.dp)) }) }
+    CollectionPage(Card(Kind.Playlist, id, remember(d.playlists, id) { playlistTitles(d.playlists).getValue(id) }, "Your playlist", pl.tracks.firstOrNull()?.art), pl.tracks, "", pl.about, own = id, numbers = false, state = Load.Done(Unit), again = {}, picture = { Cover(pl, it, RoundedCornerShape(26.dp)) }) }
 
 // ---- radio and concerts
 private val Genres = listOf("bollywood", "pop", "rock", "jazz", "classical", "electronic", "chillout", "lofi", "hiphop", "news", "metal", "ambient", "country", "blues", "reggae", "oldies")
@@ -499,6 +530,8 @@ fun RadioView() {
     val c = d.settings.region ?: app.platform.country
     val tabs = listOf("Mine", "Near you", "Lossless", "World")
     var pick by rememberSaveable { mutableIntStateOf(if (d.stations.isNotEmpty()) 0 else 1) }
+    var filters by rememberSaveable { mutableStateOf(false) }
+    val tuned by app.player.queue.collectAsState()
     var tag by rememberSaveable { mutableIntStateOf(0) }
     var language by rememberSaveable { mutableIntStateOf(0) }
     var country by rememberSaveable { mutableIntStateOf(0) }
@@ -515,18 +548,33 @@ fun RadioView() {
     val l = load("radio:$pick:$query", 30) { if (pick == 0) emptyList() else Radio.filtered(query) }
     Rows(contentPadding = pads()) {
         item {
-            PageTop("Radio", sub = "Live from everywhere")
+            PageTop("Radio", sub = if (pick == 0) "Saved stations" else "Live stations") {
+                if (pick != 0) RoundB(Icons.Rounded.Tune, "Station filters", 46.dp, 23.dp, fill = paint.high) { filters = !filters }
+            }
+            tuned.current?.takeIf { it.live }?.let { station ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 8.dp)
+                    .raisedCard(RoundedCornerShape(26.dp)).tap(label = "Open station") { app.nav.show() }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Art(station.art, Modifier.size(64.dp), RoundedCornerShape(18.dp), 180, Icons.Rounded.Radio)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        T("ON AIR", Type.tag, color = paint.soft)
+                        T(station.title, Type.head)
+                        T(station.quality.orEmpty(), Type.small, color = paint.soft)
+                    }
+                    PlayPause(48.dp)
+                }
+            }
             Field(q, "Station name", Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp)) {
                 q = it
-                if (pick == 0 && it.isNotBlank()) pick = 3
+                
             }
             Spacer(Modifier.height(6.dp))
-            Chips(tabs, pick) {
+            Segments(tabs, pick, Modifier.padding(horizontal = side()).widthIn(max = 580.dp).fillMaxWidth(), 48.dp) {
                 pick = it
                 if (it == 0) { q = ""; ask = "" }
                 if (it == 1 || it == 3) country = 0
             }
-            if (pick != 0) {
+            if (pick != 0 && filters) {
                 Spacer(Modifier.height(8.dp))
                 Chips(listOf(tags[tag], radioLanguages[language], if (pick == 1) "Near you · $code" else countries[country],
                     "Sort · " + radioSorts[sort], if (descending) "↓ Descending" else "↑ Ascending", "Reset"), -1) {
@@ -545,7 +593,7 @@ fun RadioView() {
             }
             Spacer(Modifier.height(10.dp))
         }
-        if (pick == 0) { val s = d.stations; items(s.size) { i -> SongRow(s[i], sub = s[i].quality) { app.player.play(listOf(s[i]), 0, "Radio") } }; if (s.isEmpty()) item { Sorry("Stations you keep appear here. Hold a station to keep it", Icons.Rounded.Radio, null) } }
+        if (pick == 0) { val s = d.stations.filter { it.title.contains(q.trim(), true) || it.artist.contains(q.trim(), true) }; items(s.size) { i -> SongRow(s[i], sub = s[i].quality) { app.player.play(listOf(s[i]), 0, "Radio") } }; if (s.isEmpty()) item { Sorry("Stations you keep appear here. Hold a station to keep it", Icons.Rounded.Radio, null) } }
         else when (val s = l.state.value) { Load.Busy -> item { Busy() }; is Load.Failed -> item { Sorry(s.why) { l.again() } }; is Load.Done -> { items(s.v.size) { i -> val t = s.v[i]; SongRow(t, sub = listOfNotNull(t.quality?.takeIf { !t.lossless }, t.artist.ifEmpty { null }).joinToString(" • "), trailing = if (LocalForm.current == Form.Tv) null else ({ val on = d.stations.any { it.id == t.id }; RoundB(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from your stations" else "Keep this station", 42.dp, 21.dp, if (on) Color(0xFFFF4D6D) else paint.soft) { app.library.station(t) } })) { app.player.play(listOf(t), 0, "Radio") } }; if (s.v.isEmpty()) item { Sorry("No stations found", Icons.Rounded.Radio, null) } } } } }
 @Composable
 fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask by remember { mutableStateOf(q) }; LaunchedEffect(q) { delay(500); ask = q.trim() }
@@ -557,14 +605,18 @@ fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask b
 // ---- library
 @Composable
 fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val menu = LocalMenu.current; val p = paint; val form = LocalForm.current; var f by rememberSaveable { mutableIntStateOf(0) }; val kinds = listOf("Playlists", "Albums", "Artists")
+    var showCopies by rememberSaveable { mutableStateOf(false) }
+    val compact = remember(d.playlists) { distinctQueues(d.playlists) }
+    val lists = if (showCopies) d.playlists else compact
+    val labels = remember(lists) { playlistTitles(lists) }
     Rows(Modifier.sweep { w -> val n = f + w; if (n in kinds.indices) { f = n; true } else if (n < 0) { app.nav.go(Page.Explore); true } else false }, contentPadding = pads()) {
         item { PageTop("Library", false) { if (form != Form.Tv) { RoundB(Icons.Rounded.FileDownload, "Bring playlists from elsewhere", 44.dp, 23.dp) { app.nav.go(Page.ImportPage()) }; RoundB(Icons.Rounded.Add, "New playlist", 44.dp, 26.dp) { menu(Menu.Name(null)) } }; if (form == Form.Phone && !LocalWide.current) GearB() }
             class B(val t: String, val n: String, val i: ImageVector, val to: Page); val jobs = app.downloads.jobs.size
             val l = listOf(B("Liked", "${d.liked.size} songs", Icons.Rounded.Favorite, Page.Mine2("liked")), B("Downloads", if (jobs > 0) "$jobs on their way" else "${d.downloads.size} songs", Icons.Rounded.DownloadDone, Page.Mine2("downloads")), B("On this device", "Your own files", Icons.Rounded.Folder, Page.Mine2("own")), B("In numbers", "Your listening", Icons.Rounded.Insights, Page.Rotation))
-            BoxWithConstraints(Modifier.padding(horizontal = side(), vertical = 8.dp)) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { b -> val sh = RoundedCornerShape(22.dp); Column(Modifier.weight(1f).height(112.dp).tap(sh, grow = 1.03f) { app.nav.go(b.to) }.clip(sh).background(p.panel.part(if (p.dark) 0.72f else 0.92f)).border(1.dp, p.line, sh).padding(15.dp)) { Lens(b.i, 35.dp); Spacer(Modifier.weight(1f)); T(b.t, Type.item); T(b.n, Type.small, color = p.soft) } } } } } }
+            BoxWithConstraints(Modifier.padding(horizontal = side(), vertical = 8.dp)) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { b -> val sh = RoundedCornerShape(22.dp); Column(Modifier.weight(1f).height(112.dp).raisedCard(sh).tap(sh, grow = 1.03f) { app.nav.go(b.to) }.padding(15.dp)) { Lens(b.i, 35.dp); Spacer(Modifier.weight(1f)); T(b.t, Type.item); T(b.n, Type.small, color = p.soft) } } } } } }
             Spacer(Modifier.height(10.dp)); Segments(kinds, f, Modifier.padding(horizontal = side()).widthIn(max = 460.dp).fillMaxWidth()) { f = it }; Spacer(Modifier.height(10.dp)) }
         if (f == 0) {
-        item { Row(Modifier.fillMaxWidth().padding(horizontal = side()).tap(RoundedCornerShape(14.dp)) {
+        item { Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).raisedCard(RoundedCornerShape(22.dp)).padding(horizontal = 10.dp).tap(RoundedCornerShape(14.dp)) {
             app.nav.go(Page.Mine2("queued"))
         }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Lens(Icons.AutoMirrored.Rounded.QueueMusic, 48.dp)
@@ -574,16 +626,18 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
             }
             Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint)
         } }
-        items(d.playlists.size) { i -> val pl = d.playlists[i]; Row(Modifier.fillMaxWidth().padding(horizontal = side() - 8.dp).tap(RoundedCornerShape(16.dp), sink = 0.985f, hold = { menu(listMenu(app, pl.name, pl.tracks, pl, menu)) }) { app.nav.go(Page.OwnList(pl.id)) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Cover(pl, 58.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(pl.name, Type.item); T("${pl.tracks.size} songs", Type.small, color = p.soft) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) } } }
+        if (compact.size != d.playlists.size) item {
+            Pill(if (showCopies) "Hide duplicate queues" else "Show saved copies (" + (d.playlists.size - compact.size) + ")",
+                modifier = Modifier.padding(horizontal = side(), vertical = 6.dp)) { showCopies = !showCopies }
+        }
+        items(lists.size, { lists[it].id }) { i -> val pl = lists[i]; Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).raisedCard(RoundedCornerShape(22.dp)).tap(RoundedCornerShape(22.dp), sink = 0.985f, hold = { menu(listMenu(app, pl.name, pl.tracks, pl, menu)) }) { app.nav.go(Page.OwnList(pl.id)) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Cover(pl, 58.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(labels.getValue(pl.id), Type.item); T(songCount(pl.tracks.size), Type.small, color = p.soft) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) } } }
         val s = d.saved.filter { when (f) { 0 -> it.kind == Kind.Playlist || it.kind == Kind.Podcast; 1 -> it.kind == Kind.Album || it.kind == Kind.Concert; else -> it.kind == Kind.Artist } }; items(s.size) { CardRow(s[it]) }
         if (f == 1 && app.server() != null) item { val a = load("server:new", 10) { app.server()!!.albums("newest") }.state.value; if (a is Load.Done) Box(Modifier.padding(top = 16.dp)) { ShelfView(Shelf("On your server", a.v, strap = "YOUR OWN MUSIC")) } }
         if (s.isEmpty() && (f != 0 || d.playlists.isEmpty())) item { Sorry(when (f) { 0 -> "Make your first playlist, or bring yours from another service"; 1 -> "Albums you keep appear here"; else -> "Artists you follow appear here" }, icon(when (f) { 0 -> Kind.Playlist; 1 -> Kind.Album; else -> Kind.Artist }), if (f == 0 && form != Form.Tv) "Bring my playlists" else null) { app.nav.go(Page.ImportPage()) } }
     } }
 @Composable
-fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; if (what == "own" && app.own == null) LaunchedEffect(Unit) { app.readOwn() }
+fun MineList(what: String) { if (what == "own") { DeviceLibrary(); return }; if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint
     val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by rememberSaveable(what) { mutableIntStateOf(0) }; var q by rememberSaveable(what) { mutableStateOf("") }
-    var folders by rememberSaveable(what) { mutableStateOf(false) }
-    if (what == "own" && folders) { FolderBrowser(l) { folders = false }; return }
     var format by rememberSaveable(what) { mutableIntStateOf(0) }
     val filtered = remember(l, format) { when (format) {
         1 -> l.filter { it.lossless }
@@ -595,18 +649,15 @@ fun MineList(what: String) { if (what == "queued") { QueuedSongs(); return }; va
         val next = sort + step
         if (next in 0..3 && l.isNotEmpty()) { sort = next; true }
         else if (step < 0) app.nav.back() else false
-    }, contentPadding = pads()) { item { val sz = if (what == "downloads") remember(d.downloads) { d.downloads.values.sumOf { it.size } } else 0L; PageTop(title, sub = "${l.size} songs" + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (shown.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, shown)) }; if (what == "own") { if (LocalForm.current != Form.Tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 23.dp) { app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() } }; RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 23.dp) { app.readOwn() } } }
+    }, contentPadding = pads()) { item { val sz = if (what == "downloads") remember(d.downloads) { d.downloads.values.sumOf { it.size } } else 0L; PageTop(title, sub = songCount(l.size) + if (what == "downloads" && sz > 0) " • ${sz shr 20} MB" else "") { if (shown.isNotEmpty() && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 23.dp) { export(exportMenu(app, title, shown)) } }
             if (l.isNotEmpty()) {
-        if (what == "own") Box(Modifier.padding(horizontal = side(), vertical = 6.dp)) {
-            Pill("Browse folders", Icons.Rounded.Folder) { folders = true }
-        }
-        if (what == "downloads" || what == "own") {
+        if (what == "downloads") {
             Chips(listOf("All · " + l.size, "Lossless · " + remember(l) { l.count { it.lossless } }, "FLAC · " + remember(l) { l.count { it.flac } }), format) { format = it }
             if (shown.isEmpty()) T("No matching songs", Type.small, Modifier.padding(horizontal = side(), vertical = 10.dp), p.soft)
         }
         if (shown.isNotEmpty()) BigPlay(shown, title, Modifier.padding(horizontal = side(), vertical = 10.dp)); if (l.size > 12 && LocalForm.current != Form.Tv) Field(q, "Find", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp)) { q = it }; Segments(listOf("Newest", "Title", "Artist", "Album"), sort, Modifier.padding(horizontal = side(), vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth()) { sort = it } } }
         if (what == "downloads") { val j = app.downloads.jobs; if (j.isNotEmpty()) { item { LoadHead(Modifier.widthIn(max = 900.dp).padding(horizontal = side(), vertical = 10.dp)) }; items(j.size, { "job:" + j[it].track.id }) { i -> Box(Modifier.animateItem().widthIn(max = 900.dp)) { LoadRow(j[i], side() - 8.dp, i == 0) } } }; item { PlaceRow(Modifier.widthIn(max = 900.dp).padding(horizontal = side() - 8.dp, vertical = 10.dp)) } }
-        if (what == "own" && app.own == null) item { Busy() } else if (l.isEmpty() && app.downloads.jobs.isEmpty()) item { Sorry(when (what) { "liked" -> "Touch the heart on a song you love"; "downloads" -> "Songs you download play without a network"; else -> "No music files found on this device" }, Icons.Rounded.MusicOff, null) }
+        if (l.isEmpty() && app.downloads.jobs.isEmpty()) item { Sorry(when (what) { "liked" -> "Touch the heart on a song you love"; "downloads" -> "Songs you download play without a network"; else -> "No music files found on this device" }, Icons.Rounded.MusicOff, null) }
         items(shown.size) { i -> val x = if (what == "downloads") d.downloads[shown[i].id] else null; if (x != null) KeptRow(x, side()) { app.player.play(shown, i, title) } else SongRow(shown[i]) { app.player.play(shown, i, title) } } } }
 
 @Composable
@@ -755,7 +806,7 @@ fun ImportView(link: String) {
                 if (wanted.isNotEmpty()) {
                     note = if (onlyFlac) "Checking FLAC files on this device…" else "Matching songs…"
                     val local = if (onlyFlac) withContext(Dispatchers.IO) {
-                        app.platform.ownMusic(app.library.data.value.settings.musicFolders)
+                        app.platform.ownMusic(app.library.data.value.settings)
                             .filter { it.flac || it.id.endsWith(".flac", true) }
                             .groupBy { Import.matchKey(it.title, it.artist) }
                     } else emptyMap()
@@ -952,8 +1003,17 @@ private fun ArtistCircle(artist: Card, checked: Boolean, pick: () -> Unit) {
     Column(Modifier.width(88.dp).tap(RoundedCornerShape(18.dp), label = artist.title, onClick = pick)
         .semantics { selected = checked }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(72.dp).raisedCard(CircleShape), contentAlignment = Alignment.Center) {
-            if (artist.art != null) Art(artist.art, Modifier.fillMaxSize(), CircleShape, 180, Icons.Rounded.Person)
-            else T(artist.title.take(1), Type.head)
+            val photo = if (artist.art.isNullOrBlank()) load("artist-picker-image:" + artist.id + ":" + artist.title, 1440) {
+                delay(350)
+                val result = YtMusic.search(artist.title, SearchKind.Artists)
+                val match = (listOfNotNull(result.top) + result.entries).filterIsInstance<Tile>()
+                    .map { it.card }.firstOrNull { it.kind == Kind.Artist && it.title.equals(artist.title, true) }
+                val id = artist.id.ifBlank { match?.id.orEmpty() }
+                match?.art ?: if (id.startsWith("UC")) YtMusic.artist(id).card.art.orEmpty() else ""
+            } else null
+            val image = artist.art?.takeIf { it.isNotBlank() } ?: (photo?.state?.value as? Load.Done)?.v
+            if (!image.isNullOrBlank()) Art(image, Modifier.fillMaxSize(), CircleShape, 180, Icons.Rounded.Person)
+            else T(artist.title.take(1).uppercase(), Type.head)
             if (checked) Box(Modifier.fillMaxSize().background(Color.Black.copy(.55f)), contentAlignment = Alignment.Center) {
                 Ic(Icons.Rounded.Check, 30.dp, Color.White)
             }
@@ -988,7 +1048,15 @@ private fun ArtistPicker(saved: List<Card>, options: List<Card>, region: String,
             if (query.isNotEmpty()) RoundB(Icons.Rounded.Close, "Clear search", 40.dp, 18.dp) { query = "" }
         }) { query = it }
         if (picks.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(picks.size) { i -> val a = picks[i]; Pill(a.title, Icons.Rounded.Close) { picks = picks - a } }
+            items(picks.size) { i ->
+                val a = picks[i]
+                Row(Modifier.height(42.dp).raisedCard(CircleShape).tap(CircleShape, label = "Remove " + a.title) { picks = picks - a }
+                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T(a.title, Type.small, Modifier.widthIn(max = 145.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Ic(Icons.Rounded.Close, 16.dp, paint.soft)
+                }
+            }
         }
         if (results?.state?.value is Load.Busy) T("Searching…", Type.small)
         else if (results?.state?.value is Load.Failed) Pill("Retry search") { results?.again() }
@@ -1038,5 +1106,240 @@ private fun PersonalMix(artists: List<Card>, market: String) {
         is Load.Done -> ShelfView(Shelf("Made for you", state.v.map { Song(it) }))
         is Load.Failed -> Pill("Retry artist mix", modifier = Modifier.padding(horizontal = side())) { mix.again() }
         Load.Busy -> T("Finding songs from your artists…", Type.small, Modifier.padding(horizontal = side()), paint.soft)
+    }
+}
+
+internal data class DeviceView(val songs: List<Track>, val groups: List<Pair<String,List<Track>>>)
+
+internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected: String?, query: String, format: Int, sort: Int): DeviceView {
+    val term = query.trim()
+    val matches = all.filter { t ->
+        (format == 0 || (format == 1 && t.lossless) || (format == 2 && t.flac) || (format == 3 && t.highResolution)) &&
+            (term.isEmpty() || t.title.contains(term, true) || t.artist.contains(term, true) || t.album?.name.orEmpty().contains(term, true))
+    }
+    val groups = linkedMapOf<String, MutableList<Track>>()
+    if (tab != 0) for (t in matches) {
+        val names = if (tab == 1) listOf(t.album?.name?.ifBlank { null } ?: "Unknown album")
+            else t.artists.map { it.name }.filter { it.isNotBlank() }.distinct().ifEmpty { listOf("Unknown artist") }
+        for (name in names) groups.getOrPut(name) { mutableListOf() }.add(t)
+    }
+    if (tab != 0 && selected == null) return DeviceView(matches, groups.toList().sortedBy { it.first.lowercase() })
+    val songs = if (selected == null) matches else groups[selected].orEmpty()
+    if (sort == 0) return DeviceView(songs, emptyList())
+    val keys = songs.map { when (sort) { 1 -> it.title; 2 -> it.artist; else -> it.album?.name.orEmpty() }.lowercase() }
+    val order = if (keys.size >= 256) platform.orderKeys(keys) else null
+    val sorted = order?.map { songs[it] } ?: keys.indices.sortedBy { keys[it] }.map { songs[it] }
+    return DeviceView(sorted, emptyList())
+}
+
+@Composable private fun MusicSources(settings: app.bbmplay.data.Settings, changed: () -> Unit) {
+    val app = LocalApp.current
+    val paths = settings.musicFolders
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    OnBack(expanded) { expanded = false }
+    Column(Modifier.padding(horizontal = side(), vertical = 6.dp).fillMaxWidth()
+        .raisedCard(RoundedCornerShape(24.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pill("Choose folder", Icons.Rounded.CreateNewFolder, filled = true) {
+                app.platform.pickFolder { path ->
+                    val current = app.library.data.value.settings
+                    expanded = true
+                    if (path in current.musicFolders) app.say("Folder already included")
+                    else {
+                        app.library.settings { it.copy(musicFolders = it.musicFolders + path) }
+                        changed()
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (paths.isNotEmpty()) Pill(if (expanded) "Done" else "Manage (" + paths.size + ")") { expanded = !expanded }
+        }
+        T(if (paths.isEmpty()) "Add music from a folder and its subfolders."
+            else if (settings.chosenFoldersOnly) "Scanning only your chosen folders"
+            else "Device music and your chosen folders", Type.small, color = paint.soft, lines = 2)
+        if (expanded && paths.isNotEmpty()) {
+            Segments(listOf("Include device", "Folders only"), if (settings.chosenFoldersOnly) 1 else 0, Modifier.fillMaxWidth(), 48.dp) { i ->
+                if ((i == 1) != settings.chosenFoldersOnly) {
+                    app.library.settings { it.copy(chosenFoldersOnly = i == 1) }
+                    changed()
+                }
+            }
+            paths.forEach { path ->
+                val label = remember(path) {
+                    if (path.startsWith("content:")) runCatching {
+                        java.net.URLDecoder.decode(path.substringAfter("/tree/").replace("+", "%2B"), "UTF-8")
+                    }.getOrDefault(path) else path
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(Icons.Rounded.Folder, 22.dp, paint.soft)
+                    T(label, Type.small, Modifier.weight(1f).padding(horizontal = 10.dp), lines = 3)
+                    RoundB(Icons.Rounded.Close, "Remove folder " + label, 48.dp, 20.dp) {
+                        app.library.settings {
+                            val left = it.musicFolders - path
+                            it.copy(musicFolders = left, chosenFoldersOnly = left.isNotEmpty() && it.chosenFoldersOnly)
+                        }
+                        if (paths.size == 1) expanded = false
+                        changed()
+                    }
+                }
+            }
+            T("Removing a folder keeps your files. Removing the last one restores device music.", Type.small, color = paint.soft, lines = 3)
+        }
+    }
+}
+
+@Composable private fun DeviceLibrary() {
+    val app = LocalApp.current
+    val library by app.library.data.collectAsState()
+    val menu = LocalMenu.current
+    val all = app.own.orEmpty()
+    val tv = LocalForm.current == Form.Tv
+    LaunchedEffect(Unit) { if (app.own == null) app.readOwn() }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var format by rememberSaveable { mutableIntStateOf(0) }
+    var sort by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var folders by rememberSaveable { mutableStateOf(false) }
+    if (folders) { FolderBrowser(all) { folders = false }; return }
+    OnBack(group != null || query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else group = null }
+    val state = rememberLazyListState()
+    LaunchedEffect(tab, group, query, format, sort) { state.scrollToItem(0) }
+    val view by key(tab, group, query, format, sort) {
+        produceState<DeviceView?>(null, all) {
+            if (query.isNotEmpty()) delay(170)
+            val args = Triple(tab, group, query)
+            val filter = format
+            val ordering = sort
+            value = withContext(Dispatchers.Default) { deviceView(app.platform, all, args.first, args.second, args.third, filter, ordering) }
+        }
+    }
+    val result = view
+    val tracks = result?.songs.orEmpty()
+    val title = group ?: "On this device"
+    val browsing = tab != 0 && group == null
+    val picks = remember(tab, group) { SongPicks() }
+    OnBack(picks.active) { picks.clear() }
+    Rows(Modifier.fillMaxSize(), state, pads()) {
+        item {
+            PageTop("On this device", sub = if (app.scanning) "Scanning…" else songCount(all.size)) {
+                if (!tv && tracks.isNotEmpty()) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 22.dp) { menu(exportMenu(app, title, tracks)) }
+                RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 22.dp) { app.readOwn() }
+            }
+            if (!tv) MusicSources(library.settings) {
+                picks.clear(); tab = 0; group = null; query = ""; format = 0
+                app.readOwn(sourcesChanged = true)
+            }
+            if (all.isNotEmpty()) Column(Modifier.padding(horizontal = side(), vertical = 8.dp)
+                .raisedCard(RoundedCornerShape(26.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Segments(listOf("Songs", "Albums", "Artists", "Folders"), tab, Modifier.fillMaxWidth(), 48.dp) {
+                    if (it == 3) folders = true else { tab = it; group = null; query = "" }
+                }
+                if (group != null) Pill(title.take(24), Icons.AutoMirrored.Rounded.ArrowBack) { group = null; query = "" }
+                if (!tv) Field(query, "Search songs, artists and albums", Modifier.fillMaxWidth()) { query = it }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Lossless", "FLAC", "Hi-res").forEachIndexed { i, label ->
+                        Pill(label, filled = format == i) { format = i }
+                    }
+                }
+                if (!browsing) Segments(listOf("Newest", "Title", "Artist", "Album"), sort, Modifier.fillMaxWidth(), 44.dp) { sort = it }
+            }
+        }
+        if (all.isNotEmpty()) item {
+            Column(Modifier.padding(horizontal = side(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tracks.isNotEmpty() && !picks.active) BigPlay(tracks, title)
+            if (!browsing) SelectionBar(picks, tracks, title, 0.dp)
+            Row(Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!app.scanning && library.settings.findCovers) {
+                    val progress = app.lookupProgress
+                    Pill(if (progress == null) "Find missing details online" else "Stop · " + progress, Icons.Rounded.Search) { app.toggleLookup() }
+                }
+            }
+        }
+        }
+        when {
+            result == null || app.own == null -> item { Busy() }
+            tracks.isEmpty() -> item { Sorry(if (all.isEmpty()) "No music files found on this device" else "No matching songs", Icons.Rounded.MusicOff, null) }
+            browsing -> items(result.groups.size, { result.groups[it].first }) { i ->
+                val (name, songs) = result.groups[i]
+                val shape = RoundedCornerShape(22.dp)
+                Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 6.dp).raisedCard(shape)
+                    .tap(shape, label = name) { group = name; query = "" }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VisibleCover(songs.first())
+                    Art(songs.first().art, Modifier.size(58.dp), if (tab == 2) CircleShape else RoundedCornerShape(15.dp), 160)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        T(name, Type.item)
+                        T(songCount(songs.size), Type.small, color = paint.soft)
+                    }
+                    Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, paint.soft)
+                }
+            }
+            else -> items(tracks.size) { i ->
+                val t = tracks[i]
+                VisibleCover(t)
+                if (picks.active) PickRow(picks, t) else SongRow(t, sub = listOfNotNull(t.artist.takeIf { it.isNotBlank() }, t.album?.name, t.year, t.quality).joinToString(" · ")) {
+                    if (app.player.queue.value.current?.id != t.id) app.player.play(tracks, i, title)
+                    app.nav.show()
+                }
+            }
+        }
+    }
+}
+
+internal class SongPicks {
+    var active by mutableStateOf(false)
+    val chosen = mutableStateMapOf<String, Track>()
+    fun clear() { active = false; chosen.clear() }
+    fun toggle(t: Track) { if (chosen.remove(t.id) == null) chosen[t.id] = t }
+    fun ordered(songs: List<Track>): List<Track> {
+        val remaining = chosen.toMutableMap()
+        return songs.filter { remaining.remove(it.id) != null } + remaining.values
+    }
+}
+
+@Composable private fun SelectionBar(picks: SongPicks, songs: List<Track>, title: String, pad: Dp = side()) {
+    val app = LocalApp.current
+    val menu = LocalMenu.current
+    Row(Modifier.padding(horizontal = pad, vertical = 4.dp).horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!picks.active) Pill("Select songs", Icons.Rounded.Check) { picks.active = true }
+        else {
+            Pill("Cancel", Icons.Rounded.Close) { picks.clear() }
+            T(picks.chosen.size.toString() + " selected", Type.small)
+            if (picks.chosen.isNotEmpty()) {
+                Pill("Play", Icons.Rounded.PlayArrow, filled = true) { app.player.play(picks.ordered(songs), 0, title, once = true); picks.clear() }
+                Pill("Queue", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.add(picks.ordered(songs)); picks.clear() }
+                Pill("Add to playlist", Icons.Rounded.Add) { menu(Menu.Add(picks.ordered(songs))); picks.clear() }
+            }
+            Pill("Select all") { picks.chosen.putAll(songs.associateBy { it.id }) }
+        }
+    }
+}
+
+@Composable private fun PickRow(picks: SongPicks, t: Track) {
+    val checked = picks.chosen.containsKey(t.id)
+    val p = paint
+    Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 5.dp)
+        .raisedCard(RoundedCornerShape(20.dp)).background(if (checked) p.text.copy(.10f) else Color.Transparent)
+        .semantics { selected = checked }.tap(label = t.title) { picks.toggle(t) }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Art(t.art, Modifier.size(44.dp), RoundedCornerShape(12.dp), 120)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            T(t.title, Type.item)
+            T(t.artist, Type.small, color = p.soft)
+        }
+        Box(Modifier.size(28.dp).border(1.dp, p.soft, CircleShape)
+            .background(if (checked) p.text else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            if (checked) Ic(Icons.Rounded.Check, 18.dp, p.ground)
+        }
+    }
+}
+
+@Composable private fun VisibleCover(t: Track) {
+    val app = LocalApp.current
+    LaunchedEffect(t.id, t.art) {
+        delay(850)
+        app.visibleCover(t)
     }
 }
