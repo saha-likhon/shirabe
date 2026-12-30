@@ -83,7 +83,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -2321,7 +2321,7 @@ fun LibraryScreen(vm: AppViewModel) {
                         )
                         IconButton(onClick = { showSortDialog = true }) {
                             Icon(
-                                Icons.AutoMirrored.Filled.Sort,
+                                Icons.Filled.Sort,
                                 contentDescription = "Sort by",
                             )
                         }
