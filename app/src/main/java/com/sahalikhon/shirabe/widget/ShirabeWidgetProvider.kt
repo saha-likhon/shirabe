@@ -238,7 +238,7 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
         val url = PlayerState.artworkUrl.value ?: return false
         // HTTPS only: artwork URLs are sanitised upstream, and the
         // widget refuses anything else rather than fetching cleartext.
-        if (!url.startsWith("https://")) return false
+        if (!url.startsWith("https://") && !url.startsWith("content://")) return false
         if (url == cachedArtworkUrl && cachedArtwork != null) return false
         if (url == loadingArtworkUrl) return false
         loadingArtworkUrl = url
@@ -248,12 +248,18 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
             val bitmap = runCatching {
                 // Sampled decode at widget size with a byte cap: a
                 // full-size decode risks the RemoteViews bitmap limit.
-                val connection = URL(url).openConnection()
-                    as java.net.HttpURLConnection
-                connection.connectTimeout = 4000
-                connection.readTimeout = 4000
-                connection.instanceFollowRedirects = false
-                val bytes = connection.inputStream.use { input ->
+                val stream = if (url.startsWith("content://")) {
+                    appContext.contentResolver.openInputStream(android.net.Uri.parse(url))
+                        ?: return@runCatching null
+                } else {
+                    val connection = URL(url).openConnection()
+                        as java.net.HttpURLConnection
+                    connection.connectTimeout = 4000
+                    connection.readTimeout = 4000
+                    connection.instanceFollowRedirects = false
+                    connection.inputStream
+                }
+                val bytes = stream.use { input ->
                     val buffer = java.io.ByteArrayOutputStream()
                     val chunk = ByteArray(16 * 1024)
                     var total = 0

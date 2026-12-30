@@ -233,7 +233,6 @@ class FftAudioProcessor : BaseAudioProcessor() {
         // snap back after every seek (visible glitch). Decay gently;
         // fresh PCM after the seek drives them again.
         for (i in smoothed.indices) smoothed[i] *= 0.72f
-        beatPulse *= 0.5f
     }
 
     override fun onReset() {
@@ -320,20 +319,7 @@ class FftAudioProcessor : BaseAudioProcessor() {
             rawLevels[band] = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
         }
-        // Beat tracking: bass energy (lowest bands) rising sharply
-        // above its rolling average = a kick/bass hit. The pulse
-        // boosts low bars hardest so the wave moves WITH the beat,
-        // while pitch bands above keep their own shape.
-        var bass = 0f
-        for (band in 0 until 6) bass += rawLevels[band]
-        bass /= 6f
-        val flux = max(0f, bass - bassAverage)
-        bassAverage = bassAverage * 0.92f + bass * 0.08f
-        beatPulse = if (flux > 0.055f) {
-            min(1f, flux * 5.5f)
-        } else {
-            beatPulse * 0.80f
-        }
+        // No synthetic beat boost: bars are real PCM magnitudes only.
         // Gentle AGC: quiet songs still dance, loud songs do not
         // pin every bar at full height.
         var peak = 0f
@@ -345,15 +331,10 @@ class FftAudioProcessor : BaseAudioProcessor() {
             1f
         }
         for (band in 0 until bars) {
-            val bassBoost = if (band < 8) {
-                1f + beatPulse * 0.50f * (1f - band / 8f)
-            } else {
-                1f + beatPulse * 0.10f
-            }
-            val level = (rawLevels[band] * gain * bassBoost)
+            val level = (rawLevels[band] * gain)
                 .coerceIn(0f, 1f)
             // Fast attack (catch the beat), musical decay.
-            val rate = if (level > smoothed[band]) 0.82f else 0.26f
+            val rate = if (level > smoothed[band]) 0.92f else 0.48f
             smoothed[band] += (level - smoothed[band]) * rate
         }
         // Publish in symmetric display order (vocal centre, bass

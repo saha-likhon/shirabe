@@ -248,8 +248,8 @@ fun VisualizerCanvas(
                     EMPTY_LEVELS_ZERO
                 }
                 // Fast attack (catch the beat), slower release.
-                val attack = 1f - exp(-dtMs / 30f)
-                val release = 1f - exp(-dtMs / 130f)
+                val attack = 1f - exp(-dtMs / 12f)
+                val release = 1f - exp(-dtMs / 70f)
                 for (i in displayed.indices) {
                     val t = if (i < target.size) target[i] else 0f
                     val rate = if (t > displayed[i]) attack else release

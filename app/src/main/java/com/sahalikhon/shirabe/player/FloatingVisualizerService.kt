@@ -170,12 +170,18 @@ class FloatingVisualizerService : Service() {
             overlayHeightPx(prefs),
             type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             x = 0
             y = 0
+            // Flush with physical bottom incl. nav-bar area.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+            }
         }
 
         val view = FloatingVisualizerView(this, prefs)
@@ -325,8 +331,8 @@ class FloatingVisualizerService : Service() {
             }
             // Fast attack (catch the beat), slower release — the
             // same smoothing as the in-app overlay.
-            val attack = 1f - exp(-dtMs / 30f)
-            val release = 1f - exp(-dtMs / 130f)
+            val attack = 1f - exp(-dtMs / 12f)
+            val release = 1f - exp(-dtMs / 70f)
             for (i in displayed.indices) {
                 val t = if (i < target.size) target[i] else 0f
                 val rate = if (t > displayed[i]) attack else release

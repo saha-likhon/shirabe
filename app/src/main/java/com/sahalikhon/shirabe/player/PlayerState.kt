@@ -27,6 +27,9 @@ object PlayerState {
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
     /** Song id (YouTube videoId) of the current item, or null when idle. */
+    private val _isVideoMode = MutableStateFlow(false)
+    val isVideoMode: StateFlow<Boolean> = _isVideoMode.asStateFlow()
+    fun setVideoMode(v:Boolean){_isVideoMode.value=v}
     private val _songId = MutableStateFlow<String?>(null)
     val songId: StateFlow<String?> = _songId.asStateFlow()
 
@@ -64,6 +67,7 @@ object PlayerState {
 
     /** Back to idle (nothing loaded). */
     fun clear() {
+        _isVideoMode.value=false
         update(title = null, artist = null, artworkUrl = null, isPlaying = false, songId = null)
     }
 }

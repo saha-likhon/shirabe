@@ -29,6 +29,8 @@ data class SongEntity(
     val artworkUrl: String?,
     val liked: Boolean = false,
     val likedAt: Long = 0,
+    /** "online" | "offline" | "" — which tab's Favorites owns it. */
+    val favoriteScope: String = "",
     val lastPlayedAt: Long = 0,
     val playCount: Int = 0,
     val downloadPath: String? = null,
@@ -152,6 +154,12 @@ interface ShirabeDao {
 
     @Query("SELECT * FROM songs WHERE liked = 1 ORDER BY likedAt DESC")
     fun liked(): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM songs WHERE liked = 1 AND favoriteScope = 'online' ORDER BY likedAt DESC")
+    fun likedOnline(): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM songs WHERE liked = 1 AND favoriteScope = 'offline' ORDER BY likedAt DESC")
+    fun likedOffline(): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM songs WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT 100")
     fun history(): Flow<List<SongEntity>>
@@ -316,7 +324,7 @@ interface ShirabeDao {
         SavedAlbumEntity::class, FollowedArtistEntity::class, LyricsEntity::class,
         PlayEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class ShirabeDb : RoomDatabase() {
@@ -328,7 +336,7 @@ abstract class ShirabeDb : RoomDatabase() {
         fun get(context: Context): ShirabeDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, ShirabeDb::class.java, "shirabe.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 // Destructive fallback only for unknown future paths;
                 // 1 -> 2 above preserves library, likes and downloads.
                 .fallbackToDestructiveMigration().build().also { instance = it }
@@ -357,6 +365,26 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL(
             "ALTER TABLE `play_events` ADD COLUMN `eventUuid` " +
                 "TEXT NOT NULL DEFAULT ''",
+        )
+    }
+}
+
+/** v4: favorite scope. Backfill mis-saved favorites, delete nothing:
+ *  device/downloaded -> offline, everything else -> online. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `songs` ADD COLUMN `favoriteScope` " +
+                "TEXT NOT NULL DEFAULT ''",
+        )
+        db.execSQL(
+            "UPDATE `songs` SET `favoriteScope` = 'offline' " +
+                "WHERE `liked` = 1 AND (`id` LIKE 'local:%' " +
+                "OR `downloadPath` IS NOT NULL)",
+        )
+        db.execSQL(
+            "UPDATE `songs` SET `favoriteScope` = 'online' " +
+                "WHERE `liked` = 1 AND `favoriteScope` = ''",
         )
     }
 }

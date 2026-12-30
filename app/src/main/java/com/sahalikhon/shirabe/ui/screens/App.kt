@@ -1251,6 +1251,7 @@ fun HomeSkeleton() {
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val shelves by vm.homeShelves.collectAsState()
+    val onlineFavs by vm.likedOnline.collectAsState()
     val history by vm.history.collectAsState()
     val homeLoading by vm.homeLoading.collectAsState()
     val prefs by vm.prefs.collectAsState()
@@ -1585,6 +1586,11 @@ fun HomeScreen(vm: AppViewModel) {
                     else -> null
                 }
             }
+            if (onlineFavs.isNotEmpty()) {
+                item(key = "online-favorites") {
+                    ShelfSection(vm, Shelf("Favorites", songs = onlineFavs.map { it.toSong() }))
+                }
+            }
             remainingShelves.forEachIndexed { shelfIndex, shelf ->
                 item(key = "shelf-$shelfIndex-" + shelf.title) {
                     ShelfSection(vm, shelf)
@@ -1872,7 +1878,7 @@ fun SearchScreen(vm: AppViewModel) {
  */
 @Composable
 fun LibraryScreen(vm: AppViewModel) {
-    val liked by vm.liked.collectAsState()
+    val liked by vm.likedOffline.collectAsState()
     val history by vm.history.collectAsState()
     val downloaded by vm.downloaded.collectAsState()
     val savedAlbums by vm.savedAlbums.collectAsState()
@@ -1957,10 +1963,10 @@ fun LibraryScreen(vm: AppViewModel) {
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
-    val allSongs = (deviceSongs + (liked + history + downloaded).map { it.toSong() }).distinctBy { it.id }
+    val allSongs = (deviceSongs + (liked + downloaded).map { it.toSong() }).distinctBy { it.id }
     val baseSongs = when (tab) {
         1 -> allSongs.filter { it.id in likedIds }
-        2 -> history.map { it.toSong() }.distinctBy { it.id }
+        2 -> history.filter { it.id.startsWith("local:") || it.downloadPath != null }.map { it.toSong() }.distinctBy { it.id }
         3 -> deviceSongs
         4 -> downloaded.map { it.toSong() }
         // Lossless: FLAC/WAV/ALAC/AIFF device files.
