@@ -382,8 +382,12 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
 @Composable fun NowPlaying(tones: Tones?, modifier: Modifier = Modifier, close: () -> Unit) { val app = LocalApp.current; val q by app.player.queue.collectAsState(); val t = q.current ?: return; val nav = app.nav; val form = LocalForm.current; val menu = LocalMenu.current; val s by app.player.state.collectAsState(); val tv = form == Form.Tv
     val showInlineLyrics = app.library.data.collectAsState().value.settings.playerLyrics && nav.side != "lyrics" && nav.side != "queue"
     val ly = rememberLyrics(if (showInlineLyrics) t else null); val has = (ly as? Load.Done)?.v?.synced == true; val bend = app.fold; val den = LocalDensity.current
-    Box(modifier.fillMaxSize()) { Fluid(tones); /* Words and lists are read in peace where they reach down to the wave. */ AnimatedVisibility(app.library.data.collectAsState().value.settings.motion && nav.side !in listOf("lyrics", "queue") && !app.light, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.20f).graphicsLayer { alpha = 0.44f }, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) { Swell(tones, Modifier.fillMaxSize()) }; OnStage { BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { val w = maxWidth; val h = maxHeight; val f = remember { FocusRequester() };
-        val top = @Composable { m: Modifier -> Row(m.fillMaxWidth().arriving().height(if (h < 520.dp) 48.dp else 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) { RoundB(Icons.Rounded.KeyboardArrowDown, "Close the player", 46.dp, 30.dp, onClick = close); Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Faces() }; RoundB(Icons.Rounded.MoreHoriz, "More", 46.dp, 26.dp) { menu(Menu.ForSong(t, playing = true)) } } }
+    val backdrop = remember { HazeState() }
+    val frost = !tv && app.platform.blurs && !app.light && app.library.data.collectAsState().value.settings.navigationGlass
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(if (frost) Modifier.hazeSource(backdrop) else Modifier)) {
+            Fluid(tones); /* Words and lists are read in peace where they reach down to the wave. */ AnimatedVisibility(app.library.data.collectAsState().value.settings.motion && nav.side !in listOf("lyrics", "queue") && !app.light, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.20f).graphicsLayer { alpha = 0.44f }, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) { Swell(tones, Modifier.fillMaxSize()) } }; OnStage { BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { val w = maxWidth; val h = maxHeight; val f = remember { FocusRequester() };
+        val top = @Composable { m: Modifier -> Row(m.fillMaxWidth().arriving().height(if (h < 520.dp) 48.dp else 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) { RoundB(Icons.Rounded.KeyboardArrowDown, "Close the player", 46.dp, 30.dp, onClick = close); Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { CompositionLocalProvider(LocalHaze provides backdrop) { Faces() } }; RoundB(Icons.Rounded.MoreHoriz, "More", 46.dp, 26.dp) { menu(Menu.ForSong(t, playing = true)) } } }
         val tools = @Composable { Tools(t) }
         val low = h < 640.dp; val beside = w > 420.dp && w > h * 0.92f
         // The words of the moment, under the title.
@@ -449,7 +453,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
                     }
                 }
                 Spacer(Modifier.height(if (small) 6.dp else 14.dp))
-                Faces()
+                CompositionLocalProvider(LocalHaze provides backdrop) { Faces() }
             }
         } } } } } }
 
