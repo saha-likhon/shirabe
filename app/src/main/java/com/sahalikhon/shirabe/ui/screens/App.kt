@@ -1,5 +1,9 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -103,9 +107,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -401,7 +402,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
+                        .auroraBackground(),
                 ) {
                 when (val s = targetScreen) {
                     Screen.Home -> HomeScreen(vm)
@@ -436,62 +437,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                         if (currentSong != null && !twoPane) {
                             MiniPlayer(vm)
                         }
-                        NavigationBar(
-                            // Liquid Glass: animated sheen surface,
-                            // transparent container so it shows.
-                            containerColor = Color.Transparent,
-                            modifier = Modifier
-                                .clip(
-                                    RoundedCornerShape(
-                                        topStart = 22.dp, topEnd = 22.dp,
-                                    ),
-                                )
-                                .frostedGlass(
-                                    hazeState,
-                                    prefs.liquidGlass &&
-                                        prefs.frostedGlass,
-                                    MaterialTheme.colorScheme
-                                        .surfaceContainerLow,
-                                )
-                                .liquidGlass(
-                                    prefs.liquidGlass,
-                                    RoundedCornerShape(
-                                        topStart = 22.dp, topEnd = 22.dp,
-                                    ),
-                                ),
-                        ) {
-                            NavigationBarItem(
-                                selected = screen is Screen.Home || screen is Screen.Search,
-                                onClick = { vm.goRoot(Screen.Home) },
-                                icon = { Icon(Icons.Filled.Language, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_online)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Library ||
-                                    screen is Screen.Playlists ||
-                                    screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads || screen is Screen.Stats,
-                                onClick = { vm.goRoot(Screen.Library) },
-                                icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_library)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Tools,
-                                onClick = { vm.goRoot(Screen.Tools) },
-                                icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                                label = { Text("Atelier") },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Equalizer,
-                                onClick = { vm.goRoot(Screen.Equalizer) },
-                                icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_equalizer)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                        }
+                        FloatingNav(vm, screen, hazeState, prefs.liquidGlass, prefs.frostedGlass)
             }
         }
         // Full-screen visualizer overlay: drawn over the whole app
@@ -688,6 +634,86 @@ private fun Modifier.liquidGlass(enabled: Boolean, shape: Shape): Modifier {
         )
 }
 
+/** Soft colour behind every page: mint at the top, lavender lower down. */
+@Composable
+private fun Modifier.auroraBackground(): Modifier {
+    val ground = MaterialTheme.colorScheme.background
+    val strength = if (ground.luminance() > 0.5f) 0.42f else 0.16f
+    return background(ground).drawBehind {
+        fun light(color: Color, x: Float, y: Float) = drawRect(
+            Brush.radialGradient(
+                listOf(color.copy(alpha = strength), Color.Transparent),
+                center = Offset(size.width * x, size.height * y),
+                radius = size.width * 1.1f,
+            ),
+        )
+        light(Color(0xFF8FE3C0), 1f, 0f)
+        light(Color(0xFFB4A7FF), 0f, 0.6f)
+    }
+}
+
+/** Floating pill of pages with search as a round button of its own. */
+@Composable
+private fun FloatingNav(
+    vm: AppViewModel,
+    screen: Screen,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    liquid: Boolean,
+    frosted: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+
+    @Composable
+    fun Modifier.glass(): Modifier = clip(CircleShape)
+        .frostedGlass(hazeState, liquid && frosted, colors.surfaceContainerLow)
+        .liquidGlass(liquid, CircleShape)
+        .border(1.dp, colors.onSurface.copy(alpha = 0.08f), CircleShape)
+
+    @Composable
+    fun Item(icon: ImageVector, label: String, selected: Boolean, to: Screen, modifier: Modifier) {
+        Box(
+            modifier
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(if (selected) colors.onSurface.copy(alpha = 0.10f) else Color.Transparent)
+                .clickable(onClickLabel = label) { vm.goRoot(to) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            )
+        }
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Row(Modifier.weight(1f).glass().padding(4.dp)) {
+            Item(Icons.Filled.Language, stringResource(R.string.nav_online),
+                screen is Screen.Home, Screen.Home, Modifier.weight(1f))
+            Item(Icons.Filled.LibraryMusic, stringResource(R.string.nav_library),
+                screen is Screen.Library || screen is Screen.Playlists ||
+                    screen is Screen.PlaylistDetail || screen is Screen.Downloads ||
+                    screen is Screen.Stats,
+                Screen.Library, Modifier.weight(1f))
+            Item(Icons.Filled.AutoAwesome, "Atelier",
+                screen is Screen.Tools, Screen.Tools, Modifier.weight(1f))
+            Item(Icons.Filled.GraphicEq, stringResource(R.string.nav_equalizer),
+                screen is Screen.Equalizer, Screen.Equalizer, Modifier.weight(1f))
+        }
+        Box(Modifier.glass().padding(4.dp)) {
+            Item(Icons.Filled.Search, "Search",
+                screen is Screen.Search, Screen.Search, Modifier.width(48.dp))
+        }
+    }
+}
+
 /** Home timeline card; empty until a song is playing. */
 @Composable
 private fun HomeNowPlayingSection(vm: AppViewModel) {
@@ -722,19 +748,20 @@ private fun MiniPlayer(vm: AppViewModel) {
         // Liquid Glass mini-player: animated sheen + rim (see
         // Modifier.liquidGlass); surface itself stays transparent.
         color = Color.Transparent,
-        shape = ShirabeExpressive.cardShape,
-        tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        // A transparent Surface has no content colour of its own, and a
+        // shadow would show through it.
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = CircleShape,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            .clip(ShirabeExpressive.cardShape)
+            .clip(CircleShape)
             .frostedGlass(
                 LocalHazeState.current,
                 prefs.liquidGlass && prefs.frostedGlass,
                 MaterialTheme.colorScheme.surfaceContainerLow,
             )
-            .liquidGlass(prefs.liquidGlass, ShirabeExpressive.cardShape)
+            .liquidGlass(prefs.liquidGlass, CircleShape)
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
         Column {
@@ -748,7 +775,7 @@ private fun MiniPlayer(vm: AppViewModel) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(52.dp)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 8.dp, bottomEnd = 18.dp, bottomStart = 8.dp)),
+                        .clip(CircleShape),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -797,7 +824,8 @@ private fun MiniPlayer(vm: AppViewModel) {
                     .copy(alpha = 0.25f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp),
+                    .padding(horizontal = 32.dp)
+                    .height(2.dp),
             )
         }
     }
@@ -811,6 +839,9 @@ fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
     val canGoBack by vm.canGoBack.collectAsState()
     val effectiveShowBack = showBack ?: canGoBack
     TopAppBar(
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+        ),
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold) },
         navigationIcon = {
             if (effectiveShowBack) {
