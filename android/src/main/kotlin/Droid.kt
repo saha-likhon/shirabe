@@ -44,7 +44,7 @@ class BbmApplication : Application() {
         // The service comes to life with the first song, and the widget follows along.
         bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { if (curtain.down) launch(Dispatchers.Main) { if (curtain.down) bbm.player.close() } else { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } } }
         app.bbmplay.ui.pictures(bbm.platform, null); car.start(bbm); runCatching { Lookout.plan(this) }; curtain.start(); if (!BuildConfig.TV) runCatching { LockActivity.watch(this) }; if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
-        bbm.scope.launch { combine(bbm.player.queue, bbm.player.state, bbm.library.data.map { it.liked }.distinctUntilChanged()) { q, s, likes -> Triple(q.current, s.playing, likes.any { it.id == q.current?.id }) }.distinctUntilChanged().collectLatest { Widget.draw(this@BbmApplication, bbm) } }
+        if (!BuildConfig.TV) bbm.scope.launch { combine(bbm.player.queue, bbm.player.state, bbm.library.data.map { it.liked }.distinctUntilChanged()) { q, s, likes -> Triple(q.current, s.playing, likes.any { it.id == q.current?.id }) }.distinctUntilChanged().collectLatest { Widget.draw(this@BbmApplication, bbm) } }
     }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.bbmplay.ui.forgetPages(12) else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level < android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) app.bbmplay.ui.forgetPages(20) }
     /** What the app's own icon offers when it is held. */
@@ -235,8 +235,9 @@ class Droid(private val c: Context) : Platform, CarOptions {
     private val files = OwnFiles(File(c.filesDir, "own"), tool)
     private fun any(u: String) = "any://x/" + Uri.encode(u)
 
-    override suspend fun ownMusic(folders: List<String>): List<Track> {
-        val may = activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
+    override suspend fun ownMusic(folders: List<String>): List<Track> = scanMusic(folders, true)
+    override suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> {
+        val may = includeDefault && activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
         return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); val dirs = HashMap<String, String>(); if (may) runCatching { listed(out, paths, rest, dirs) }
             for (f in folders) if (f.startsWith("content:")) runCatching { walk(Uri.parse(f), paths, rest, dirs) }
             // Kinds that Android knows nothing about get their names and covers from FFmpeg, once.
