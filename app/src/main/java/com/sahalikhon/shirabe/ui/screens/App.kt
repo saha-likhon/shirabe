@@ -186,6 +186,8 @@ import com.sahalikhon.shirabe.ui.Screen
 import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
@@ -343,8 +345,25 @@ fun ShirabeRoot(vm: AppViewModel) {
         Modifier.fillMaxSize(),
     ) {
     val expandedWidth = maxWidth >= 840.dp
+    // Nav bar shrinks while a list scrolls down and grows back on scroll up.
+    var navCompact by remember { mutableStateOf(false) }
+    val navScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (consumed.y < -4f) navCompact = true
+                if (consumed.y > 4f) navCompact = false
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(screen) { navCompact = false }
+    val navScale by animateFloatAsState(if (navCompact) 0.82f else 1f, label = "navScale")
     val twoPane = expandedWidth && showChrome && currentSong != null
-    Box(Modifier.fillMaxSize().auroraBackground()) {
+    Box(Modifier.fillMaxSize().auroraBackground().nestedScroll(navScroll)) {
     Scaffold(
         containerColor = Color.Transparent,
         // Transparent has no matching content colour (black by default).
@@ -440,7 +459,16 @@ fun ShirabeRoot(vm: AppViewModel) {
                         if (currentSong != null && !twoPane) {
                             MiniPlayer(vm)
                         }
-                        FloatingNav(vm, screen, hazeState, prefs.liquidGlass, prefs.frostedGlass)
+                        // Scaled in the draw layer only, so lists do not jump.
+                        Box(
+                            Modifier.graphicsLayer {
+                                scaleX = navScale
+                                scaleY = navScale
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            },
+                        ) {
+                            FloatingNav(vm, screen, hazeState, prefs.liquidGlass, prefs.frostedGlass)
+                        }
             }
         }
         // Full-screen visualizer overlay: drawn over the whole app
