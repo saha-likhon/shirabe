@@ -167,8 +167,6 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private var ringWrite = 0
     private var ringFilled = 0
     private val rawLevels = FloatArray(VisualizerBus.BAR_COUNT)
-    private var bassAverage = 0f
-    private var beatPulse = 0f
     private var peakLevel = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
