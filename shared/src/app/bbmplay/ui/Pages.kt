@@ -329,10 +329,10 @@ private fun ContinueCard() {
         .padding(top = 12.dp, bottom = if (current == null || song.live) 12.dp else 3.dp)) {
         Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).tap(cover, label = "Open player, $title") {
-            if (current == null) app.continueListening()
-            app.nav.show()
-        }, verticalAlignment = Alignment.CenterVertically) {
+        val openSong = { if (current == null) app.continueListening(); app.nav.show(); Unit }
+        val area = Modifier.weight(1f)
+        Row(if (current == null) area.tap(cover, label = "Open player, $title", onClick = openSong)
+            else area.seekSurface(song, "Open player, $title", openSong), verticalAlignment = Alignment.CenterVertically) {
             Art(song.art, Modifier.size(if (large) 108.dp else 68.dp).shadow(4.dp, cover).border(1.dp, p.line, cover), cover, 320)
             Column(Modifier.weight(1f).padding(horizontal = if (large) 20.dp else 12.dp)) {
                 T(if (playing) "NOW PLAYING" else if (current == null) "CONTINUE LISTENING" else "PAUSED", Type.tag, color = p.soft)

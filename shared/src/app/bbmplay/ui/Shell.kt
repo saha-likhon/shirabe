@@ -491,7 +491,7 @@ private fun DesktopLibrary(app: Bbm, modifier: Modifier) {
                 Heart(t)
             }
             val shape = RoundedCornerShape(23.dp)
-            Art(t.art, Modifier.fillMaxWidth().aspectRatio(1f).tap(shape, label = "Open the player") { app.nav.show() }, shape, 580)
+            Art(t.art, Modifier.fillMaxWidth().aspectRatio(1f).seekSurface(t, "Open the player") { app.nav.show() }, shape, 580)
             T(t.title, Type.head, Modifier.padding(top = 14.dp))
             T(t.artist, Type.small, color = p.soft)
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
