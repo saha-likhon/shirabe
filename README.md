@@ -1,6 +1,6 @@
 [![Shirabe. Your melody, your way.](docs/readme/hero.png)](https://getshirabe.asf.run)
 
-<a href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.0/shirabe-v1.2.0.apk"><img src="docs/readme/btn-download.svg" height="36" alt="Download the latest release" /></a> <a href="https://getshirabe.asf.run"><img src="docs/readme/btn-website.svg" height="36" alt="Website" /></a> <a href="https://t.me/saha807"><img src="docs/readme/btn-telegram.svg" height="36" alt="Telegram" /></a> <a href="https://github.com/saha-likhon/shirabe/releases"><img src="docs/readme/btn-releases.svg" height="36" alt="Releases" /></a> <a href="https://github.com/saha-likhon/shirabe/issues/new/choose"><img src="docs/readme/btn-issues.svg" height="36" alt="Report a bug" /></a> <a href="CHANGELOG.md"><img src="docs/readme/btn-changelog.svg" height="36" alt="Changelog" /></a>
+<a href="https://github.com/saha-likhon/shirabe/releases/download/v1.2.1/shirabe-v1.2.1.apk"><img src="docs/readme/btn-download.svg" height="36" alt="Download the latest release" /></a> <a href="https://getshirabe.asf.run"><img src="docs/readme/btn-website.svg" height="36" alt="Website" /></a> <a href="https://t.me/saha807"><img src="docs/readme/btn-telegram.svg" height="36" alt="Telegram" /></a> <a href="https://github.com/saha-likhon/shirabe/releases"><img src="docs/readme/btn-releases.svg" height="36" alt="Releases" /></a> <a href="https://github.com/saha-likhon/shirabe/issues/new/choose"><img src="docs/readme/btn-issues.svg" height="36" alt="Report a bug" /></a> <a href="CHANGELOG.md"><img src="docs/readme/btn-changelog.svg" height="36" alt="Changelog" /></a>
 
 ![Online and offline in one player. Stream, or play the songs already on your phone, with queue, autoplay, waveform seek and a floating mini player.](docs/readme/strip-listen.png)
 
@@ -12,17 +12,7 @@
 
 Free and open source, with no ads and no subscription. Works on Android 7.0 to 16, with voice search, library sorting, notification seek, AutoEq and a live visualizer — get it from the [website](https://getshirabe.asf.run) or [GitHub Releases](https://github.com/saha-likhon/shirabe/releases). A separate [Android TV APK](https://github.com/saha-likhon/shirabe/releases/tag/tv-v1.0.0) is available for TV boxes.
 
-**What's new in v1.2.0** — Library sorting (artist, song, filename, time added, play count, sound quality), notification/lock-screen seek, a cleaned-up Home (Featured Mix, Year end bangers, one Bangladeshi Music album, normal suggestions), AutoEq with Bangladeshi-popular earbuds first including Hoco EQ34 Plus, a real-audio visualizer with opacity slider, separate online/offline favorites, and a home-screen widget. Full notes in the [v1.2.0 release](https://github.com/saha-likhon/shirabe/releases/tag/v1.2.0) and [CHANGELOG.md](CHANGELOG.md). Screenshots above predate v1.2.0 and may differ slightly.
-
-**Known issues in v1.2.0** — fixes are in progress for v1.2.1 (not released yet; it will only ship after phone testing):
-
-1. Visualizer bars can run under the phone navigation buttons, and the visualizer is on by default (it should be off by default, enabled from Settings).
-2. Lock-screen visualizer does not work properly on some phones.
-3. Seeking (dragging the progress bar) from the lock screen / notification may not work reliably.
-4. Short audio under 1 minute (voice recordings, meme clips) can appear in the library as songs.
-5. Some downloads fail with “no downloadable stream” or “stream link expired (403)” and queued downloads can stay at 0%.
-6. Home-screen widget is oversized and may fail to add on some phones (reported on iQOO Z9 Turbo).
-7. Background services may keep running and use battery when the app has not been used for a while.
+**What's new in v1.2.1** — Visualizer stays above the navigation buttons and is off by default (enable in Settings), lock-screen visualizer respects the on/off switch, lock/notification seeking resumes sound quickly, audio under 1 minute no longer appears as songs, download failures (no stream / expired 403 / stuck queue) fixed, smaller home-screen widget with clearer add guidance, vibration while playing fixed, and reduced idle battery use (please report any remaining drain). Full notes in the [v1.2.1 release](https://github.com/saha-likhon/shirabe/releases/tag/v1.2.1) and [CHANGELOG.md](CHANGELOG.md).
 
 ![Questions](docs/readme/banner-questions.svg)
 
@@ -87,8 +77,8 @@ com.sahalikhon.shirabe
 On a computer, with the Android SDK Build Tools:
 
 ```bash
-aapt2 dump packagename shirabe-v1.2.0.apk
-apksigner verify --print-certs shirabe-v1.2.0.apk
+aapt2 dump packagename shirabe-v1.2.1.apk
+apksigner verify --print-certs shirabe-v1.2.1.apk
 ```
 
 Compare the package name and certificate SHA-256 digest with the lines above. If either differs, do not install the APK.

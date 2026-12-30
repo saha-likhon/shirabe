@@ -4,6 +4,16 @@ All notable changes to Shirabe are documented here.
 Download builds from [GitHub Releases](https://github.com/saha-likhon/shirabe/releases)
 or the [website](https://getshirabe.asf.run).
 
+## v1.2.1 — 2026-12-30
+
+- Visualizer stays above navigation buttons, off by default.
+- Lock-screen visualizer shows only when visualizer is on.
+- Lock/notification seek resumes sound quickly.
+- Audio under 1 minute excluded from library scans.
+- Download no-stream/403/stuck-queue fixes.
+- Smaller widget, clearer add guidance; vibration fixed.
+- Reduced idle battery use — please report remaining drain.
+
 ## v1.2.0 — 2026-12-30
 
 - Home cleaned up: Featured Mix, Year end bangers, one
