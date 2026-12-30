@@ -2772,3 +2772,29 @@ ZMF Verite Closed (hybrid Universe earpads)|crinacle|GRAS 43AG-7 over-ear/ZMF Ve
 ZMF Verite Closed|crinacle|EARS + 711 over-ear/ZMF Verite Closed
 ZMF Verite|crinacle|EARS + 711 over-ear/ZMF Verite
 ZMF Verite|oratory1990|over-ear/ZMF Verite
+QCY MeloBuds Pro|DHRME|in-ear/QCY MeloBuds Pro
+QCY T13 ANC2 (ANC on)|Filk|in-ear/QCY T13 ANC2 (ANC on)
+Haylou Moripods|Auriculares Argentina|in-ear/Haylou Moripods
+realme Buds Air6 Pro|Filk|in-ear/realme Buds Air6 Pro
+realme Buds Air 5 Pro|Filk|in-ear/realme Buds Air 5 Pro
+Redmi Buds 6 Pro (ANC on)|Regan Cipher|in-ear/Redmi Buds 6 Pro (ANC on)
+SoundPeats Air4 Pro (ANC on)|DHRME|in-ear/SoundPeats Air4 Pro (ANC on)
+SoundPeats Capsule 3 Pro|Fahryst|in-ear/SoundPeats Capsule 3 Pro
+SoundPeats Mini Pro|DHRME|in-ear/SoundPeats Mini Pro
+Anker Soundcore Liberty 4 NC|DHRME|in-ear/Anker Soundcore Liberty 4 NC
+Anker Soundcore Liberty 3 Pro|Harpo|in-ear/Anker Soundcore Liberty 3 Pro
+Edifier NeoBuds Pro 2|Regan Cipher|in-ear/Edifier NeoBuds Pro 2
+Edifier W260NC|Filk|in-ear/Edifier W260NC
+Baseus Bowie MA20 (ANC on)|Filk|in-ear/Baseus Bowie MA20 (ANC on)
+OnePlus Buds 3|DHRME|in-ear/OnePlus Buds 3
+OnePlus Buds Pro 2|Rtings|HMS II.3 in-ear/OnePlus Buds Pro 2
+Samsung Galaxy Buds FE|DHRME|in-ear/Samsung Galaxy Buds FE
+Samsung Galaxy Buds3 Pro|DHRME|in-ear/Samsung Galaxy Buds3 Pro
+Samsung Galaxy Buds2|Kazi|in-ear/Samsung Galaxy Buds2
+Apple Airpods Pro 2|Filk|in-ear/Apple Airpods Pro 2
+Apple AirPods 4 (ANC on)|Regan Cipher|earbud/Apple AirPods 4 (ANC on)
+JBL Tune Beam 2|Filk|in-ear/JBL Tune Beam 2
+JBL Live 300TWS|Rtings|HMS II.3 in-ear/JBL Live 300TWS
+Nothing ear (a)|DHRME|in-ear/Nothing ear (a)
+CMF by Nothing Buds Pro (ANC on, balanced EQ)|DHRME|in-ear/CMF by Nothing Buds Pro (ANC on, balanced EQ)
+Sony WF-1000XM5|DHRME|in-ear/Sony WF-1000XM5
