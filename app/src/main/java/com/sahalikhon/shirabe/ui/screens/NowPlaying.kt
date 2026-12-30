@@ -1264,13 +1264,14 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 6.dp,
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
@@ -1295,7 +1296,8 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     }
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 6.dp,
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
@@ -1320,8 +1322,12 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     }
                 }
             }
-            // Clear of visualizer + nav bar on every phone.
-            Spacer(Modifier.height(36.dp))
+            // Raised well clear of the bottom visualizer + nav bar
+            // on every phone (Saha, 2026-12-30: buttons had sunk
+            // into the bars). Cover Box above is weight(1f), so
+            // this reserve lifts the row without pushing content
+            // off-screen.
+            Spacer(Modifier.height(88.dp))
             Spacer(Modifier.navigationBarsPadding())
         }
         // No reserved visualizer strip here: the full-screen
