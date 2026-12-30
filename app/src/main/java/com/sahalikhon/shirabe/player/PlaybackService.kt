@@ -370,8 +370,9 @@ class PlaybackService : MediaLibraryService() {
         // Periodic position persistence while playing (process-death resume).
         scope.launch {
             while (isActive) {
-                delay(10_000)
-                runCatching { periodicTick() }
+                // Idle/paused: wake rarely (battery, 2026-12-30).
+                delay(if (playerPlaying) 10_000 else 60_000)
+                if (playerPlaying) runCatching { periodicTick() }
             }
         }
         // Cache prefs for the tick/transition paths (see cachedPrefs)
@@ -391,7 +392,7 @@ class PlaybackService : MediaLibraryService() {
         // playing.
         scope.launch {
             while (isActive) {
-                delay(500)
+                delay(if (playerPlaying) 500 else 5_000)
                 if (playerPlaying) {
                     runCatching { withContext(Dispatchers.Main) { fastTick() } }
                 }

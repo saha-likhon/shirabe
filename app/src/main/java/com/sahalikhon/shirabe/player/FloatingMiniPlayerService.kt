@@ -96,6 +96,9 @@ class FloatingMiniPlayerService : Service() {
                         // when the app leaves the foreground. Never show
                         // alongside the in-app mini player.
                         detach()
+                        // Hidden + paused: stop entirely instead
+                        // of holding a service for nothing.
+                        if (!state.playing) stopSelf()
                     } else {
                         attachIfNeeded()
                         titleView?.text = state.title
