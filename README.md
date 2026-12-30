@@ -4,7 +4,7 @@ Your melody, your way — a free, open-source music player for Android phones an
 
 ## Download
 
-Get the latest release from the [Releases page](https://github.com/saha-likhon/shirabe/releases/latest).
+Download **Shirabe v1.3** from the [Releases page](https://github.com/saha-likhon/shirabe/releases/tag/v1.3).
 
 - **Most phones:** the 64-bit APK (`shirabe-arm64-v8a-release.apk`)
 - **Older phones:** the 32-bit APK (`shirabe-armeabi-v7a-release.apk`)
