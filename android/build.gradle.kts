@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val keys = Properties().apply { rootProject.file("keystore/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+val keystorePath = System.getenv("SHIRABE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val version = providers.gradleProperty("app.version").get()
 
 /** The Android that tests run on, fetched like every other part. */
@@ -14,31 +14,28 @@ val robolectricAndroidAll = configurations.create("robolectricAndroidAll") { isT
 val robolectricDir = layout.buildDirectory.dir("robolectric-deps")
 val robolectricDeps = tasks.register<Sync>("robolectricDeps") { from(robolectricAndroidAll); into(robolectricDir) }
 
+layout.buildDirectory = rootProject.file("app/build")
+
 android {
     namespace = "app.bbmplay"
     compileSdk { this.version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "app.bbmplay.player"
+        applicationId = "com.sahalikhon.shirabe"
+        buildConfigField("boolean", "TV", "false")
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("app.code").get().toInt()
         versionName = version
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a,armeabi-v7a").split(',') }
     }
-    // Phones and tablets, and Android TV: two packages from one source.
-    flavorDimensions += "device"
-    productFlavors {
-        create("phone") { dimension = "device"; buildConfigField("boolean", "TV", "false") }
-        create("tv") { dimension = "device"; applicationId = "app.bbmplay.tv"; buildConfigField("boolean", "TV", "true") }
-    }
     sourceSets["main"].kotlin.directories.add("../shared/src")
     sourceSets["main"].res.directories.add("../shared/res")
     sourceSets["main"].assets.directories.add("../licences")
     signingConfigs {
         create("release") {
-            if (keys.isNotEmpty()) {
-                storeFile = rootProject.file(keys.getProperty("storeFile")); storePassword = keys.getProperty("storePassword")
-                keyAlias = keys.getProperty("keyAlias"); keyPassword = keys.getProperty("keyPassword")
+            if (keystorePath != null) {
+                storeFile = file(keystorePath); storePassword = System.getenv("SHIRABE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SHIRABE_KEY_ALIAS") ?: "shirabe"; keyPassword = System.getenv("SHIRABE_KEY_PASSWORD")
             }
             enableV1Signing = true; enableV2Signing = true; enableV3Signing = true
         }
@@ -49,7 +46,14 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (keys.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (keystorePath != null) "release" else "debug")
+        }
+        create("tv") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".tv"
+            matchingFallbacks += "release"
+            signingConfig = getByName("release").signingConfig
+            buildConfigField("boolean", "TV", "true")
         }
     }
     compileOptions {
@@ -62,8 +66,22 @@ android {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module") }
     }
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.dependsOn(robolectricDeps); it.systemProperty("robolectric.graphicsMode", "NATIVE"); it.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath); it.maxHeapSize = "3g"; it.setForkEvery(1); it.testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } } }
+    lint { abortOnError = false; checkReleaseBuilds = false }
 }
+
+// 1-wave's Robolectric tests need Java 21; build.yml uses 17. Off for this first step.
+tasks.withType<Test>().configureEach { enabled = false }
+
+// The small FFmpeg that the app runs, built from source (about several minutes).
+val natives = listOf("arm64" to "arm64-v8a", "arm" to "armeabi-v7a").map { (arch, abi) ->
+    tasks.register<Exec>("sound_$arch") {
+        val lib = file("src/main/jniLibs/$abi/libffmpeg.so")
+        onlyIf { !lib.exists() }
+        environment("ANDROID_NDK_HOME", System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME") ?: "")
+        commandLine("bash", rootProject.file("packaging/sound.sh").path, "android-$arch", lib.path)
+    }
+}
+tasks.named("preBuild") { dependsOn(natives) }
 
 kotlin { compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") } }
 

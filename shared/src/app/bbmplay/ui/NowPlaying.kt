@@ -518,7 +518,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         RoundB(if (LocalForm.current == Form.Desk) Icons.Rounded.Tune
             else if (data.settings.volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff
             else Icons.AutoMirrored.Rounded.VolumeUp,
-            if (LocalForm.current == Form.Desk) "Controls" else "1-wave volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
+            if (LocalForm.current == Form.Desk) "Controls" else "Shirabe volume and controls", 48.dp, 23.dp, hold = { menu(Menu.StudioMenu) }) { menu(Menu.Controls) }
         if (app.platform.floats) RoundB(Icons.Rounded.PictureInPictureAlt, "Small player", 48.dp, 23.dp) { app.platform.float() }
         RoundB(Icons.Rounded.MoreHoriz, "More", 48.dp, 25.dp) { menu(Menu.ForSong(t, playing = true)) }
         }
@@ -557,12 +557,12 @@ internal fun AppVolume(modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("1-wave volume", Type.item, Modifier.weight(1f), lines = 2)
+            T("Shirabe volume", Type.item, Modifier.weight(1f), lines = 2)
             T(if (percent == 0) "Muted" else percent.toString() + "%", Type.item, color = p.accent)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             StepButton("−", "Decrease app volume by one percent", -1)
-            Slide(v, 0f..1f, "1-wave volume", Modifier.weight(1f).height(48.dp), step = 0.01f) { level ->
+            Slide(v, 0f..1f, "Shirabe volume", Modifier.weight(1f).height(48.dp), step = 0.01f) { level ->
                 val next = (level * 100).roundToInt().coerceIn(0, 100) / 100f
                 if (next != app.library.data.value.settings.volume) app.player.volume(next)
             }
@@ -573,7 +573,7 @@ internal fun AppVolume(modifier: Modifier = Modifier) {
             Pill("Mute", Icons.AutoMirrored.Rounded.VolumeOff, percent == 0) { app.player.volume(0f) }
         }
         T(if (data.sound.exact) "Exact USB output may bypass app volume. Use the DAC controls."
-            else "Only affects 1-wave. Use − and + for quiet listening.",
+            else "Only affects Shirabe. Use − and + for quiet listening.",
             Type.small, Modifier.padding(horizontal = 12.dp), color = p.soft, lines = 3)
     }
 }
