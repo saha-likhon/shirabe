@@ -25,7 +25,7 @@ class LockActivity : ComponentActivity() {
     private var listening = false
     private fun leave() { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }
     /** The phone asks for its own code or finger; only when that was right does this picture go. */
-    private fun unlock() { val k = getSystemService(KeyguardManager::class.java); if (k == null || !k.isKeyguardLocked) leave() else k.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = leave(); override fun onDismissError() = leave() }) }
+    private fun unlock() { val k = getSystemService(KeyguardManager::class.java); if (k == null || !k.isKeyguardLocked) leave() else if (Build.VERSION.SDK_INT >= 26) k.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = leave(); override fun onDismissError() = leave() }) }
     override fun onDestroy() { observe?.cancel(); here = false; if (listening) runCatching { unregisterReceiver(woken) }; super.onDestroy() }
     companion object { @Volatile var here = false; private set
         /** Waits for the screen to go dark while music plays. */

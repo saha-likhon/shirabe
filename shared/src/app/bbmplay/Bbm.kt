@@ -27,6 +27,7 @@ interface Platform {
     fun localFlac(path: String): String? = File(path).takeIf { it.isAbsolute && it.isFile }?.inputStream()?.use { flacDetails(it) }
     val form: Form
     val version: String
+    /** OS version for anonymous stats, e.g. Android 14. */ val osVersion: String get() = System.getProperty("os.version").orEmpty()
     val dir: File
     val cache: File
     val country: String
@@ -95,7 +96,7 @@ interface Platform {
 /** The app's parts, once per process. */
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
-    init { Net.cacheDir = platform.cache; Stats.appVersion = platform.version }
+    init { Net.cacheDir = platform.cache; Stats.appVersion = platform.version; Stats.osVersion = platform.osVersion }
     /** Only what lies behind is painted more simply: from the start on a weak device, later on when pictures are seen to come too late. */ var light by mutableStateOf(platform.weak)
     val library = Library(platform.dir, scope)
     private var serverFor: Triple<String, String, String>? = null; private var serverNow: Server? = null
@@ -259,7 +260,7 @@ class Bbm(val platform: Platform) {
     val verse = Verse(this)
 
     init {
-        library.data.value.settings.let { YtMusic.region = it.region ?: "BD"; YtMusic.language = it.language ?: platform.language }
+        library.data.value.settings.let { YtMusic.region = (it.region ?: "BD").let { r -> if (r == "IN") "BD" else r }; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
         scope.launch {
             yield() // Let startup restore the current download before checking for a new one.

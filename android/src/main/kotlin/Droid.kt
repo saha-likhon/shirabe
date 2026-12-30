@@ -196,6 +196,7 @@ class Droid(private val c: Context) : Platform, CarOptions {
     var activity: MainActivity? = null
     override val form = if (BuildConfig.TV) Form.Tv else Form.Phone
     override val version: String = BuildConfig.VERSION_NAME
+    override val osVersion: String get() = Build.VERSION.RELEASE.orEmpty()
     override val dir = File(c.filesDir, "library"); override val cache: File = c.cacheDir
     override val country: String get() = (c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.ifEmpty { null } ?: java.util.Locale.getDefault().country).ifEmpty { "US" }
     override val language: String get() = java.util.Locale.getDefault().language
@@ -314,7 +315,16 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun secret(key: String): String? = open.getOrPut(key) { box.getString(key, null)?.let { s -> runCatching { val b = Base64.decode(s, 0); Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12)); String(doFinal(b, 12, b.size - 12)) } }.getOrNull() } }
     override fun secret(key: String, value: String?) { open[key] = value; if (value == null) box.edit().remove(key).apply() else { val x = Cipher.getInstance("AES/GCM/NoPadding"); x.init(Cipher.ENCRYPT_MODE, key()); box.edit().putString(key, Base64.encodeToString(x.iv + x.doFinal(value.toByteArray()), Base64.NO_WRAP)).apply() } }
 
-    override fun updateFile(names: List<String>) = names.firstOrNull { it.endsWith(".apk") && ("Android-TV" in it) == BuildConfig.TV }
+    override fun updateFile(names: List<String>): String? {
+        // Per-ABI phone APKs and one universal TV APK: never hand a phone the
+        // wrong kind (a 32-bit file on a 64-bit phone, or the TV file).
+        val apks = names.filter { it.endsWith(".apk", true) }
+        fun tv(n: String) = "tv" in n.lowercase()
+        if (BuildConfig.TV) return apks.firstOrNull { tv(it) }
+        val phone = apks.filterNot { tv(it) }
+        for (abi in Build.SUPPORTED_ABIS) phone.firstOrNull { abi in it.lowercase() }?.let { return it }
+        return phone.firstOrNull { n -> listOf("arm64", "armeabi", "x86").none { it in n.lowercase() } }
+    }
     override fun install(file: File) { Lookout.quiet(c); val app = (c as BbmApplication).bbm; app.scope.launch { if (withContext(Dispatchers.IO) { runCatching { Installer.start(c, file) } }.isFailure) { app.updates.over(null); if (!Installer.window(c, file)) app.updates.over("Android's installer didn't open") } } }
     override val front get() = activity?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true
     override fun updateReady(version: String) = Lookout.tell(c, "Shirabe $version is ready", "Downloaded and checked. Touch to install", true)
