@@ -1772,6 +1772,12 @@ fun SearchScreen(vm: AppViewModel) {
                 query = it
                 vm.suggest(it)
             },
+            shape = CircleShape,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedBorderColor = Color.Transparent,
+            ),
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
@@ -2075,12 +2081,17 @@ fun LibraryScreen(vm: AppViewModel) {
             Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(R.string.nav_library),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.nav_library),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+                Text(
+                    stringResource(R.string.songs_count, allSongs.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = { vm.go(Screen.Settings) }) {
                 Icon(
                     Icons.Filled.Settings,
@@ -2095,54 +2106,17 @@ fun LibraryScreen(vm: AppViewModel) {
             ),
         ) {
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(greetingRes),
-                                // Figma greeting: Jakarta 800, -0.045em tracking.
-                                style = MaterialTheme.typography.headlineSmall
-                                    .copy(letterSpacing = (-0.99).sp),
-                            )
-                            Text(
-                                stringResource(R.string.library_greeting_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                stringResource(R.string.songs_count, allSongs.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            currentSong?.let { playing ->
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    stringResource(R.string.now_playing_label) + ": " + playing.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .clickable {
@@ -2174,6 +2148,10 @@ fun LibraryScreen(vm: AppViewModel) {
                         }
                     }
                     Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { tab = 4 },
@@ -2200,9 +2178,42 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    listOf<Triple<ImageVector, String, () -> Unit>>(
+                        Triple(Icons.Filled.Favorite, "Liked songs") { tab = 1 },
+                        Triple(Icons.Filled.LibraryMusic, "Playlists") { vm.go(Screen.Playlists) },
+                    ).forEach { (icon, label, open) ->
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                            modifier = Modifier.weight(1f).clickable(onClick = open),
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Icon(icon, contentDescription = null)
+                                Spacer(Modifier.height(8.dp))
+                                Text(label, style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
+            shape = CircleShape,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedBorderColor = Color.Transparent,
+            ),
                     placeholder = { Text(stringResource(R.string.library_search_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
@@ -2213,7 +2224,6 @@ fun LibraryScreen(vm: AppViewModel) {
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp),
