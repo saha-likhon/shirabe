@@ -1,65 +1,71 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-
 plugins {
-    kotlin("jvm") version "2.3.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20"
-    id("org.jetbrains.compose") version "1.10.3"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.jbcompose)
 }
 
-group = "com.sahalikhon.shirabe"
-version = "0.1.0"
+sourceSets["main"].kotlin.srcDir("../shared/src")
+sourceSets["main"].resources.srcDir("../shared/res")
 
-repositories {
-    mavenCentral()
-    google()
-}
+tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g" }
 
-val javafxVersion = "21.0.5"
-val osName = System.getProperty("os.name").lowercase()
-val javafxPlatform = when {
-    osName.contains("win") -> "win"
-    osName.contains("mac") -> "mac"
-    else -> "linux"
+kotlin {
+    jvmToolchain(21)
+    compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") }
 }
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
-    implementation(compose.materialIconsExtended)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-    implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
-    // Local-file playback (MP3/AAC/WAV). Online Opus/WebM streams need the
-    // mpv/vlcj backend planned in DESKTOP_PLAN.md.
-    implementation("org.openjfx:javafx-base:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-graphics:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-media:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-swing:$javafxVersion:$javafxPlatform")
-}
-
-kotlin {
-    jvmToolchain(17)
+    implementation(libs.jb.material3)
+    // On Windows the pictures go the way Chrome takes as well: the direct one to Direct3D 12 drops parts of a rich picture on some graphics chips.
+    if (System.getProperty("os.name").startsWith("Windows")) runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-angle-windows-${if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"}:${libs.versions.skiko.get()}")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.doh)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.swing)
+    implementation(libs.newpipe.extractor)
+    implementation(libs.haze)
+    implementation(libs.jna.platform)
+    implementation(libs.dbus)
+    implementation(libs.dbus.unix)
+    testImplementation(libs.junit)
+    testImplementation(compose.desktop.uiTestJUnit4)
 }
 
 compose.desktop {
     application {
-        mainClass = "com.sahalikhon.shirabe.desktop.MainKt"
-        nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "Shirabe"
-            packageVersion = "0.1.0"
-            description = "Shirabe — free, open-source music player"
-            copyright = "© 2026 Rakesh Saha Likhon, GPL-3.0"
-            vendor = "Rakesh Saha Likhon"
-            windows {
-                menuGroup = "Shirabe"
-                // iconFile.set(project.file("icons/icon.ico")) // TODO: generate .ico
-            }
-            linux {
-                iconFile.set(project.file("icons/icon.png"))
-                packageName = "shirabe"
-                appCategory = "AudioVideo"
-            }
-        }
+        mainClass = "app.bbmplay.MainKt"
     }
+}
+
+tasks.register("classpath") { val c = sourceSets["main"].runtimeClasspath; dependsOn("classes"); val out = layout.buildDirectory.file("classpath.txt"); doLast { out.get().asFile.writeText(c.asPath) } }
+
+// No external crates. Developer machines without rustc keep the shared JVM path.
+val nativeSortDir = layout.buildDirectory.dir("waveSort")
+val rustAvailable = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+    .any { File(it, if (File.separator == "\\") "rustc.exe" else "rustc").isFile }
+if (rustAvailable) {
+    val sortTest = layout.buildDirectory.file("wave-sort-test" + if (File.separator == "\\") ".exe" else "")
+    val compileSortTest by tasks.registering(Exec::class) {
+        inputs.file("wave_sort.rs")
+        outputs.file(sortTest)
+        commandLine("rustc", "--edition=2021", "--test", "wave_sort.rs", "-o", sortTest.get().asFile)
+    }
+    val checkSort by tasks.registering(Exec::class) {
+        dependsOn(compileSortTest)
+        commandLine(sortTest.get().asFile.absolutePath)
+    }
+    val buildSort by tasks.registering(Exec::class) {
+        inputs.file("wave_sort.rs")
+        val binary = nativeSortDir.get().file("native/" + System.mapLibraryName("wave_sort")).asFile
+        outputs.file(binary)
+        doFirst { binary.parentFile.mkdirs() }
+        commandLine("rustc", "--edition=2021", "--crate-type=cdylib", "-O", "wave_sort.rs", "-o", binary)
+    }
+    sourceSets["main"].resources.srcDir(nativeSortDir)
+    tasks.named("processResources") { dependsOn(buildSort) }
+    tasks.named("test") { dependsOn(checkSort) }
 }

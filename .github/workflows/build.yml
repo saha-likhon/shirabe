@@ -94,26 +94,44 @@ jobs:
       - name: Print signing certificate fingerprint
         if: steps.keystore.outputs.available == 'true'
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=app/build/outputs/apk/release/shirabe-arm64-v8a-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$APK" \
             | grep -i "SHA-256 digest" || true
-          ls -l "$APK"
+          ls -l app/build/outputs/apk/release/*.apk
 
-      - name: Upload release APK
+      - name: Upload release APK (64-bit)
         if: steps.keystore.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: shirabe-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: shirabe-release-apk-64bit
+          path: app/build/outputs/apk/release/shirabe-arm64-v8a-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload debug APK
+      - name: Upload release APK (32-bit)
+        if: steps.keystore.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-release-apk-32bit
+          path: app/build/outputs/apk/release/shirabe-armeabi-v7a-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload debug APK (64-bit)
         if: steps.keystore.outputs.available != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: shirabe-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: shirabe-debug-apk-64bit
+          path: app/build/outputs/apk/debug/shirabe-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload debug APK (32-bit)
+        if: steps.keystore.outputs.available != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shirabe-debug-apk-32bit
+          path: app/build/outputs/apk/debug/shirabe-armeabi-v7a-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -128,10 +146,10 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleTv --stacktrace
 
-      - name: Upload TV APK
+      - name: Upload TV APK (universal, 32+64-bit)
         uses: actions/upload-artifact@v4
         with:
           name: shirabe-tv-apk
-          path: app/build/outputs/apk/tv/*.apk
+          path: app/build/outputs/apk/tv/shirabe-universal-tv.apk
           if-no-files-found: error
           retention-days: 30
