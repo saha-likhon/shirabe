@@ -262,6 +262,11 @@ fun SettingsHome(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+            // The app Scaffold already clears the status bar.
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = {
                 Text(
                     section?.let { settingsSectionTitle(it) }
@@ -527,28 +532,73 @@ private fun SettingsHubList(
                 )
             }
         } else {
-        items(items, key = { it.section.name }) { item ->
-            ListItem(
-                headlineContent = { Text(item.title) },
-                supportingContent = { Text(item.subtitle) },
-                leadingContent = {
-                    Icon(
-                        item.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                trailingContent = {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                },
-                modifier = Modifier.clickable {
-                    onOpen(item.section, null, null)
-                },
-            )
-            if (item.section == SettingsSection.ABOUT) HorizontalDivider()
+        val groups = listOf(
+            "Personalisation" to listOf(
+                SettingsSection.APPEARANCE, SettingsSection.VISUALIZER,
+                SettingsSection.LOCK_SCREEN, SettingsSection.WIDGETS,
+            ),
+            "Listening" to listOf(
+                SettingsSection.LIBRARY, SettingsSection.PLAYBACK,
+                SettingsSection.ACCOUNT,
+            ),
+        )
+        val grouped = groups.flatMap { it.second }
+        // Anything not named above lands in the last group.
+        val cards = groups.map { (name, sections) ->
+            name to sections.mapNotNull { wanted -> items.find { it.section == wanted } }
+        } + ("App" to items.filter { it.section !in grouped })
+        items(cards, key = { it.first }) { (name, rows) ->
+            SettingsGroup(name, rows) { onOpen(it, null, null) }
         }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    name: String,
+    rows: List<SettingsHubItem>,
+    onOpen: (SettingsSection) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp),
+        )
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column {
+                rows.forEach { item ->
+                    ListItem(
+                        headlineContent = { Text(item.title) },
+                        supportingContent = { Text(item.subtitle) },
+                        leadingContent = {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                        },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                        modifier = Modifier.clickable { onOpen(item.section) },
+                    )
+                }
+            }
+        }
     }
 }
 

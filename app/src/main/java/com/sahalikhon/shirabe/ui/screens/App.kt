@@ -342,9 +342,9 @@ fun ShirabeRoot(vm: AppViewModel) {
     ) {
     val expandedWidth = maxWidth >= 840.dp
     val twoPane = expandedWidth && showChrome && currentSong != null
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().auroraBackground()) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
                     Snackbar(
@@ -392,7 +392,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                         // spring fade-in over an instant fade-out
                         // left the outgoing screen ghosting over
                         // Home rows during back transitions.
-                        fadeIn(androidx.compose.animation.core.tween(160)) togetherWith
+                        fadeIn(androidx.compose.animation.core.tween(160, delayMillis = 120)) togetherWith
                             fadeOut(androidx.compose.animation.core.tween(120))
                     },
                     label = "screenTransition",
@@ -402,7 +402,6 @@ fun ShirabeRoot(vm: AppViewModel) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .auroraBackground(),
                 ) {
                 when (val s = targetScreen) {
                     Screen.Home -> HomeScreen(vm)
@@ -1189,6 +1188,31 @@ fun SectionTitle(
     )
 }
 
+@Composable
+private fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 2.dp,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** A home shelf: horizontal cards for albums/artists, rows for songs. */
 @Composable
 fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
@@ -1196,7 +1220,6 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
     SectionTitle(shelf.title)
@@ -1314,27 +1337,31 @@ fun HomeScreen(vm: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    greeting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Find your sound",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    Modifier.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.shirabe_icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(32.dp).clip(CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Shirabe", style = MaterialTheme.typography.titleSmall)
+                }
             }
+            Spacer(Modifier.weight(1f))
             FilledIconButton(
                 onClick = { vm.go(Screen.Settings) },
                 shape = CircleShape,
@@ -1349,17 +1376,14 @@ fun HomeScreen(vm: AppViewModel) {
                     contentDescription = stringResource(R.string.nav_settings),
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Image(
-                painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = "Shirabe",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable { vm.go(Screen.Settings) },
-            )
         }
+        Text(
+            greeting,
+            style = MaterialTheme.typography.headlineLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
         val homeError by vm.homeError.collectAsState()
         LoadingOrError(loading = false, error = homeError)
         val voiceSearch = rememberVoiceSearch { text ->
@@ -1413,14 +1437,28 @@ fun HomeScreen(vm: AppViewModel) {
         LazyColumn(
             Modifier
                 .weight(1f)
-                .clipToBounds()
-                .background(MaterialTheme.colorScheme.background),
+                .clipToBounds(),
             contentPadding = PaddingValues(
                 bottom = LocalBottomChromeInset.current,
             ),
         ) {
             item(key = "home-now-playing") {
                 HomeNowPlayingSection(vm)
+            }
+            item(key = "home-tiles") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HomeTile(Icons.Filled.LibraryMusic, stringResource(R.string.your_library),
+                        Modifier.weight(1f)) { vm.go(Screen.Library) }
+                    HomeTile(Icons.AutoMirrored.Filled.QueueMusic, "Playlists",
+                        Modifier.weight(1f)) { vm.go(Screen.Playlists) }
+                    HomeTile(Icons.Filled.Download, stringResource(R.string.downloads),
+                        Modifier.weight(1f)) { vm.go(Screen.Downloads) }
+                }
             }
             if (featuredShelf != null || featuredAlbum != null) {
                 item(key = "home-featured") {
@@ -1522,18 +1560,6 @@ fun HomeScreen(vm: AppViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AssistChip(
-                        onClick = { vm.go(Screen.Library) },
-                        label = { Text(stringResource(R.string.your_library)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.LibraryMusic, contentDescription = null)
-                        },
-                    )
-                    AssistChip(
-                        onClick = { vm.go(Screen.Downloads) },
-                        label = { Text(stringResource(R.string.downloads)) },
-                        leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                    )
                     // Movie soundtrack pill (Atelier > Movie).
                     AssistChip(
                         onClick = { vm.go(Screen.Tools) },
