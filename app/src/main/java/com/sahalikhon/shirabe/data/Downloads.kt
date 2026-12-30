@@ -259,7 +259,8 @@ object DownloadManager {
             // resumes from the partial file instead of dying at 1%.
             var ok = false
             var lastError = "network error"
-            for (attempt in 1..3) {
+            val excludedClients = mutableSetOf<String>()
+            for (attempt in 1..5) {
                 if (isPausedOrCancelled(song.id)) break
                 if (attempt > 1) {
                     innerTube.invalidateStream(song.id)
@@ -271,6 +272,12 @@ object DownloadManager {
                     )
                     delay(1500L * attempt)
                 }
+                setProgress(
+                    song.id,
+                    _progress.value[song.id]?.percent ?: 0,
+                    "Downloading",
+                    song.title,
+                )
                 // Subsonic/Archive songs carry a direct URL.
                 val directUrl = if (song.isDirectStream) {
                     DirectStreams.streamUrl(song, settings)
@@ -281,7 +288,7 @@ object DownloadManager {
                     if (directUrl != null) {
                         null
                     } else {
-                        resolveDownloadStream(innerTube, song.id)
+                        resolveDownloadStream(innerTube, song.id, excludedClients)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -320,6 +327,7 @@ object DownloadManager {
                     song.title,
                 )
                 DownloadService.start(context)
+                val usedClient = stream?.clientName.orEmpty()
                 ok = try {
                     withContext(Dispatchers.IO) {
                         transfer(context, song.id, url, target, existing, userAgent) { percent ->
@@ -330,6 +338,15 @@ object DownloadManager {
                     throw e
                 } catch (e: Exception) {
                     lastError = e.message ?: "transfer failed"
+                    // 403/410 from this client: never ask it again
+                    // in this download; re-resolve via next client.
+                    if (usedClient.isNotBlank() &&
+                        (lastError.contains("403") ||
+                            lastError.contains("410") ||
+                            lastError.contains("expired"))
+                    ) {
+                        excludedClients += usedClient
+                    }
                     false
                 }
                 if (ok) break
@@ -420,14 +437,17 @@ object DownloadManager {
     private suspend fun resolveDownloadStream(
         innerTube: InnerTube,
         videoId: String,
+        alreadyExcluded: Set<String> = emptySet(),
     ): StreamInfo? {
-        val excluded = mutableSetOf<String>()
+        val excluded = alreadyExcluded.toMutableSet()
         repeat(8) {
             val result = innerTube.streamResult(
                 videoId,
                 video = false,
                 excludeClients = excluded,
-                forceFresh = excluded.isNotEmpty(),
+                // Never reuse a cached playback URL for a
+                // download: it may already be expired (403).
+                forceFresh = true,
             )
             val info = (result as? StreamResult.Success)?.info
                 ?: return null
