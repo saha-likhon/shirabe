@@ -35,7 +35,7 @@ class Decoded(private val tool: Tool, private val input: () -> File?, private va
     }
     private fun from() = if (address == "fd:") listOf("-i", "fd:") else listOf("-i", address)
     val facts: Facts by lazy {
-        val p = tool(listOf("-hide_banner", "-nostdin") + from(), input()); val f = facts(p.inputStream.bufferedReader().use { it.readText() } + p.errorStream.bufferedReader().use { it.readText() }) ?: throw IOException("No sound in this file")
+        val p = tool(listOf("-hide_banner", "-nostdin") + from(), input()); val err = StringBuilder(); val drainer = Thread({ runCatching { p.errorStream.bufferedReader().use { err.append(it.readText()) } } }, "ffmpeg-facts").apply { isDaemon = true; start() }; val out = p.inputStream.bufferedReader().use { it.readText() }; drainer.join(5000); runCatching { p.waitFor() }; val f = facts(out + err.toString()) ?: throw IOException("No sound in this file")
         // Some old kinds don't say how long they are. Then it is counted once.
         if (f.ms > 0) f else { val q = tool(listOf("-hide_banner", "-nostdin") + from() + listOf("-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "8000", "-"), input()); drain(q); var n = 0L; val b = ByteArray(65536); q.inputStream.use { while (true) { val k = it.read(b); if (k < 0) break; n += k } }; Facts(f.rate, f.bits, n / 16) }
     }

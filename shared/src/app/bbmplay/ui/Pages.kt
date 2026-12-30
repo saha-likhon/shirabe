@@ -231,7 +231,7 @@ private fun HomeFeed(regionKey: String) {
             val chart = regional?.firstOrNull { shelf -> shelf.entries.any { it is Song } }
                 ?: regional?.firstOrNull { it.entries.isNotEmpty() }
             if (chart != null) item("country:$market") {
-                ShelfView(chart.copy(title = chart.title + " · " + local, strap = null))
+                chart.withoutPodcasts()?.let { ShelfView(it.copy(title = it.title + " · " + local, strap = null)) }
             }
 
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
