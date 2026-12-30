@@ -1961,7 +1961,7 @@ class PlaybackService : MediaLibraryService() {
             val prefs = runCatching {
                 Settings(this@PlaybackService).current()
             }.getOrNull() ?: return@launch
-            if (prefs.floatingMiniPlayer &&
+            if (prefs.floatingMiniPlayer && PlayerState.isVideoMode.value &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     AndroidSettings.canDrawOverlays(this@PlaybackService))
             ) {

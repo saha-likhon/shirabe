@@ -422,6 +422,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- library flows (mirrored from Room) ----
     private val _liked = MutableStateFlow<List<SongEntity>>(emptyList())
     val liked: StateFlow<List<SongEntity>> = _liked.asStateFlow()
+    private val _likedOnline = MutableStateFlow<List<SongEntity>>(emptyList())
+    val likedOnline: StateFlow<List<SongEntity>> = _likedOnline.asStateFlow()
+    private val _likedOffline = MutableStateFlow<List<SongEntity>>(emptyList())
+    val likedOffline: StateFlow<List<SongEntity>> = _likedOffline.asStateFlow()
     val likedIds: StateFlow<Set<String>> get() = _likedIds
     private val _likedIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -952,6 +956,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _liked.value = list
             _likedIds.value = list.map { it.id }.toSet()
         }
+        collectSafely(dao.likedOnline()) { _likedOnline.value = it }
+        collectSafely(dao.likedOffline()) { _likedOffline.value = it }
         collectSafely(dao.history()) { _history.value = it }
         collectSafely(dao.downloads()) { _downloaded.value = it }
         collectSafely(dao.playlists()) { _playlists.value = it }
@@ -1323,6 +1329,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _videoMode.value = false
+            com.sahalikhon.shirabe.player.PlayerState.setVideoMode(false)
             _queue.value = listOf(tapped)
             _currentSong.value = tapped
             clearSimilarIfSongChanged(tapped.id)
@@ -1752,6 +1759,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (wasPlaying && c.playWhenReady) c.play()
             }.onFailureNotCancelled { showMessage("Video switch failed: ${it.message}") }
             _videoMode.value = target
+            com.sahalikhon.shirabe.player.PlayerState.setVideoMode(target)
             _loading.value = false
         }
     }

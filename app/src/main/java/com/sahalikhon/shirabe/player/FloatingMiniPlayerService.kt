@@ -68,8 +68,9 @@ class FloatingMiniPlayerService : Service() {
                     PlayerState.artist,
                     PlayerState.isPlaying,
                     AppForeground.flow,
-                ) { prefs, title, artist, playing, foreground ->
-                    State(prefs.floatingMiniPlayer, title, artist, playing, foreground)
+                    PlayerState.isVideoMode,
+                ) { prefs, title, artist, playing, foreground, video ->
+                    State(prefs.floatingMiniPlayer && video, title, artist, playing, foreground)
                 }.collect { state ->
                     if (destroyed) return@collect
                     if (!state.enabled ||

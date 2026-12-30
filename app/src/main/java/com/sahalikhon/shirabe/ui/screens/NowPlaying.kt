@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1263,7 +1264,7 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1319,7 +1320,9 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            // Clear of visualizer + nav bar on every phone.
+            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.navigationBarsPadding())
         }
         // No reserved visualizer strip here: the full-screen
         // overlay at the app root draws over this screen too.

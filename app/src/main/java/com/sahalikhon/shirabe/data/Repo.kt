@@ -70,6 +70,9 @@ class Repo(context: Context) {
             entity.copy(
                 liked = likedNow,
                 likedAt = if (likedNow) System.currentTimeMillis() else 0,
+                favoriteScope = if (!likedNow) "" else if (
+                    song.isLocal || entity.downloadPath != null
+                ) "offline" else "online",
             ),
         )
         if (!song.isLocal) runCatching { innerTube.setLiked(song.id, likedNow) }

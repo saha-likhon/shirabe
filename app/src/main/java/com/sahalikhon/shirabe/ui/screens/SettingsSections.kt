@@ -855,9 +855,9 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
     val floatingContext = LocalContext.current
     var floatingHint by remember { mutableStateOf(false) }
     SettingsSwitchRow(
-        title = "Floating mini player",
-        description = "A small draggable player over other apps " +
-            "while music plays. Needs display-over-apps permission.",
+        title = "Floating mini player (video only)",
+        description = "Video only. Audio uses the home-screen widget instead. " +
+            "Needs display-over-apps permission.",
         checked = prefs.floatingMiniPlayer,
         onCheckedChange = { v ->
             vm.updateSettings { it.setFloatingMiniPlayer(v) }
