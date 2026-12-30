@@ -236,7 +236,7 @@ private fun HomeFeed(regionKey: String) {
 
             if (repeat.size >= 6) item { ShelfView(Shelf("On repeat", repeat.map { Song(it) }, strap = "YOUR LAST WEEKS")) }
             if (roots.isNotEmpty()) item { val r = load("foryou:$market:${roots.joinToString()}", 6 * 60) { val taste = app.library.taste(); val l = roots.map { runCatching { YtMusic.radio(it).tracks }.getOrDefault(emptyList()) }; taste.order((0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.filterNot(taste::known)).take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("New for you", r.v.map { Song(it) }, strap = "LEARNED FROM YOUR LISTENING")) }
-            item("bangladeshi:$market") { val r = load("bangladeshi:$market", 180) { YtMusic.search("Bangladeshi Bangla songs", SearchKind.Songs).entries.filterIsInstance<Song>().take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Bangladeshi music", r.v, strap = "BANGLA SONGS")) }
+            item("bangladeshi:$market") { val r = load("bangladeshi:$market", 180) { bangladeshiSongs() }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Bangladeshi music", r.v, strap = "BANGLA BAND · CLASSICS · COKE STUDIO")) }
             if (seed != null) item { val r = load("because:$market:${seed.i}", 24 * 60) { YtMusic.radio(seed.i).tracks.filter { it.id != seed.i && it.id !in d.hidden }.take(24) }.state.value; if (r is Load.Done && r.v.size > 5) ShelfView(Shelf("Because you played ${seed.a}", r.v.map { Song(it) }, strap = "MADE HERE, FOR YOU")) }
         }
         when (val s = home.state.value) {
@@ -246,6 +246,26 @@ private fun HomeFeed(regionKey: String) {
     }
     }
     key(home.state) { val pageScope = rememberCoroutineScope(); NearEnd(st, next) { val n = next; if (n != null && !busy) { busy = true; pageScope.launch { try { val f = withContext(Dispatchers.Default) { YtMusic.feedMore(n) }; later += f.shelves; next = f.next.takeIf { f.shelves.isNotEmpty() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { next = null } finally { busy = false } } } } }
+}
+
+/** Good Bangladeshi songs, not whatever a plain search throws up: band classics,
+ *  the well-loved singers, old songs and Coke Studio Bangla, mixed round-robin. */
+private suspend fun bangladeshiSongs(): List<Song> {
+    val queries = listOf(
+        "Bangla band songs LRB Warfaze Miles Aurthohin",
+        "Habib Wahid Nancy Tahsan Bangla songs",
+        "Coke Studio Bangla songs",
+        "old Bangla songs classics Arfan Rumi",
+        "Bangladeshi Bangla songs",
+    )
+    val lists = queries.map { q -> runCatching { YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>() }.getOrDefault(emptyList()) }
+    val seen = HashSet<String>(); val out = ArrayList<Song>()
+    var i = 0
+    while (out.size < 24 && lists.any { i < it.size }) {
+        for (l in lists) { val s = l.getOrNull(i) ?: continue; if (seen.add(s.track.id)) out += s; if (out.size >= 24) break }
+        i++
+    }
+    return out
 }
 
 /** The queue is restored before playback starts. Never start audio just by opening Home. */
@@ -426,7 +446,7 @@ private fun ExploreFeed(market: String) {
     val app = LocalApp.current; val ex = load("explore:$market") { YtMusic.explore() }; val ch = load("charts:$market") { YtMusic.charts() }; val moods = load("moods:$market", 24 * 60) { YtMusic.moods() }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item { PageTop("Explore", false) { RoundB(Icons.Rounded.Refresh, "Refresh Explore") { ex.again(); ch.again(); moods.again() }; if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
-        item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases_albums")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio)
+        item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } } } } } } }
         (ch.state.value as? Load.Done)?.v?.shelves?.mapNotNull { it.withoutPodcasts() }?.forEach { s -> item { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }

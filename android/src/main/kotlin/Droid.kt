@@ -211,6 +211,8 @@ class Droid(private val c: Context) : Platform, CarOptions {
     /** A television often has no browser: then the address itself is shown. */
     override fun open(url: String) { if (!go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) android.widget.Toast.makeText(c, url.removePrefix("https://"), android.widget.Toast.LENGTH_LONG).show() }
     override fun share(title: String, text: String) { go(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), title)) }
+    override fun sharePoster(title: String, artist: String, art: String?, lines: List<String>, style: String) =
+        shareLyricsPoster(c, (c.applicationContext as BbmApplication).bbm.scope, title, artist, art, lines, style) { (c as BbmApplication).bbm.say(it) }
     override fun copy(text: String) { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Shirabe", text)) }
     override fun pickText(done: (String) -> Unit) { activity?.open(done) }
     override fun saveText(name: String, text: String, done: (Boolean) -> Unit) { activity?.write(name, text, done) }
