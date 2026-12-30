@@ -44,7 +44,7 @@ class WalkTest {
     private fun focused() = rule.onAllNodes(isFocused()).fetchSemanticsNodes().lastOrNull()?.config?.let { c -> (c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull() ?: c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text) }
 
     @Test fun everyPageAndHome() {
-        app.library.settings { it.copy(glass = false) }; pass(1500); snap("home-${app.platform.form}")
+        app.library.settings { it.copy(glass = false, navigationGlass = false) }; pass(1500); snap("home-${app.platform.form}")
         for (p in listOf(Page.Explore, Page.Mine, Page.Studio, Page.SettingsPage, Page.About, Page.Rotation, Page.RadioPage, Page.ConcertsPage, Page.Mine2("liked"), Page.Licences)) { rule.runOnUiThread { app.nav.go(p) }; pass(900) }
         // The floating search opens over the page and Back takes it away; the face laughs when touched.
         rule.runOnUiThread { app.nav.go(Page.Home); app.nav.spot = true }; pass(900); snap("spot-${app.platform.form}"); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; pass(500); assertFalse(app.nav.spot)
@@ -56,7 +56,7 @@ class WalkTest {
         assertEquals(Page.Home, app.nav.current.page); assertTrue("$n", n < 25)
     }
     /** A finger on the bar carries the bright field to a page, back to the first one too; a sweep across a page leads to the next, and in the settings back to the list. */
-    @Test fun aSweepOfTheHand() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, welcomed = true) }; pass(1500)
+    @Test fun aSweepOfTheHand() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }; pass(1500)
         fun bar(from: String, to: String) { val a = rule.onAllNodesWithContentDescription(from).fetchSemanticsNodes().last().boundsInRoot.center; val b = rule.onAllNodesWithContentDescription(to).fetchSemanticsNodes().last().boundsInRoot.center; rule.onRoot().performTouchInput { swipe(a, b, 300) }; pass(900) }
         fun page(left: Boolean, y: Float = 0.11f) { rule.onRoot().performTouchInput { val a = androidx.compose.ui.geometry.Offset(width * 0.75f, height * y); val b = androidx.compose.ui.geometry.Offset(width * 0.2f, height * y); if (left) swipe(a, b, 220) else swipe(b, a, 220) }; pass(900) }
         bar("Home", "Library"); assertEquals(Page.Mine, app.nav.tab); bar("Library", "Home"); assertEquals("back to where the bar began", Page.Home, app.nav.tab); bar("Home", "Explore"); assertEquals(Page.Explore, app.nav.tab); bar("Explore", "Home"); assertEquals(Page.Home, app.nav.tab)
@@ -82,7 +82,7 @@ class WalkTest {
         val c = org.robolectric.Robolectric.buildActivity(LockActivity::class.java).setup(); assertTrue(LockActivity.here); val v = c.get().window.decorView; repeat(6) { pass(200) }; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(b)); File(System.getProperty("java.io.tmpdir"), "bbm-android-lock.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
         assertTrue(c.get().intent.component?.className?.endsWith("LockActivity") != false); c.pause().stop().destroy(); assertFalse(LockActivity.here) }
     /** A new version floats over the page on phones; on a television its window has the remote on the next step. Android's own installer gets the very file. */
-    @Test fun aNewVersionIsInstalled() { app.library.settings { it.copy(glass = false, welcomed = true, updates = false) }; pass(1500); val tv = app.platform.form == Form.Tv; val f = java.io.File(rule.activity.cacheDir, "update/new.apk").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(70_000) { it.toByte() }) }
+    @Test fun aNewVersionIsInstalled() { app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true, updates = false) }; pass(1500); val tv = app.platform.form == Form.Tv; val f = java.io.File(rule.activity.cacheDir, "update/new.apk").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(70_000) { it.toByte() }) }
         rule.runOnUiThread { app.updates.found = Updates.Release("9.0.0", "### New\n" + (1..30).joinToString("\n") { "- Line $it of what is new" }, "new.apk", "", f.length(), ""); app.updates.ready = f; app.updates.card = true }; pass(2600); snap("version")
         if (tv) { assertEquals("Install", focused()); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_DOWN, 3); snap("version-news"); key(KeyEvent.KEYCODE_DPAD_DOWN, 25); key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("Install", focused()) } else { rule.onNodeWithText("1-wave 9.0.0 is ready", useUnmergedTree = true).assertExists(); rule.onNodeWithText("What's new", useUnmergedTree = true).performClick(); pass(900); snap("version-news"); rule.runOnUiThread { app.nav.back() }; pass(900) }
         // The system here answers at once and closes the session, so its birth is what counts.
@@ -91,7 +91,7 @@ class WalkTest {
         val t0 = System.nanoTime(); while (born.isEmpty() && System.nanoTime() - t0 < 8_000_000_000L) { pass(100); Thread.sleep(20) }; assertEquals("one session with Android's installer: ${app.updates.note}", 1, born.size)
         rule.runOnUiThread { app.updates.over(null) }; pass(900); rule.runOnUiThread { app.updates.found = null; app.updates.ready = null; app.updates.card = false } }
     /** The small window drawn large again shows the player, not the page behind it; the page is as it was left. A second touch on a tab leads to its top. */
-    @Test fun theSmallWindowOpensThePlayer() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, welcomed = true) }; pass(1200)
+    @Test fun theSmallWindowOpensThePlayer() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }; pass(1200)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val songs = (1..40).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }
         rule.runOnUiThread { app.library.create("Walk", songs); app.nav.go(Page.OwnList(app.library.data.value.playlists.first { it.name == "Walk" }.id)); app.player.play(songs, 3) }; pass(1500); assertFalse(app.nav.open)
         fun small(on: Boolean) { rule.runOnUiThread { rule.activity.onPictureInPictureModeChanged(on, rule.activity.resources.configuration) }; pass(900) }
@@ -134,13 +134,13 @@ class WalkTest {
     }
     /** The song at the foot of a television: whatever way one comes, the remote is on Pause; Up, Back and OK each lead to one place, and never round in a circle. */
     /** The channel keys of the remote change the song, on a page and in the player; in the studio they are left to its points. */
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun theChannelKeys() { Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, welcomed = true, updates = false) }; pass(2000)
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun theChannelKeys() { Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true, updates = false) }; pass(2000)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); fun at() = app.player.queue.value.index
         rule.runOnUiThread { app.player.play((1..9).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }, 3) }; pass(900); assertEquals(3, at()); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals(4, at()); key(KeyEvent.KEYCODE_CHANNEL_DOWN); assertEquals(3, at())
         rule.runOnUiThread { app.nav.show(); app.player.sleep(25) }; pass(1500); snap("tv-sleep"); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals(4, at()); rule.runOnUiThread { app.nav.go(Page.Studio) }; pass(1500); key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("in the studio", 4, at()) }
 
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-keyshidden-dpad") fun theSongAtTheFoot() {
-        Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, welcomed = true, updates = false) }; pass(2500)
+        Assume.assumeTrue(app.platform.form == Form.Tv); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true, updates = false) }; pass(2500)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val nav = app.nav
         fun on() = focused().orEmpty()
         val songs = (1..14).map { Track("id$it", "Song $it", listOf(Ref("Singer $it", "UC$it")), seconds = 200) }
