@@ -72,6 +72,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     @Volatile private var generation = 0L
     private var stalled = 0; private var lastPosition = -1L
     private var heard = 0L; private var counted = false
+    private var sponsorFor: String? = null; private var sponsorSegs: List<Sponsor.Segment> = emptyList()
     /** A song waiting to be loaded once the user presses play: the app starts silently where it stopped. */
     private var resting = 0L; private var rest = false
     /** Where a song that is still being fetched will begin; until then the engine speaks of the one before. */
@@ -102,7 +103,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 queue.value.current?.let { failed(it, "Playback stalled. Press play to reconnect.") }
                 continue
             }
-            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+            if (engine.playing && !engine.waiting && !stuck) { sponsorSkip(at); heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -307,6 +308,14 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
 
     }
 
+    /** SponsorBlock: jump over sponsor/intro/outro parts, as the normal version does. */
+    private fun sponsorSkip(atMs: Long) {
+        val t = queue.value.current ?: return
+        if (!library.data.value.settings.sponsorBlock || t.source != Source.YouTube || t.live) return
+        if (sponsorFor != t.id) { sponsorFor = t.id; sponsorSegs = emptyList(); scope.launch { sponsorSegs = Sponsor.segments(t.id) }; return }
+        val at = atMs / 1000.0
+        sponsorSegs.firstOrNull { at >= it.startSec && at < it.endSec - 0.5 }?.let { seek((it.endSec * 1000).toLong()) }
+    }
     private fun count() { val t = _queue.value.current ?: return; if (!counted && !t.live && heard >= minOf(30_000L, (t.seconds * 500L).coerceAtLeast(10_000L))) { counted = true; library.played(t) } }
     private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) }; counted = false; heard = 0 }
     /** The user goes on to something else. What was heard counts; a song left within its first moments was not wanted now. */

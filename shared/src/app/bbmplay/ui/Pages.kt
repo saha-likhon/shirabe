@@ -55,7 +55,7 @@ fun PageView(page: Page, modifier: Modifier = Modifier) = Box(modifier.fillMaxSi
     when (page) {
         Page.Home -> HomePage(); Page.Explore -> ExplorePage(); Page.Mine -> MinePage()
         is Page.Opened -> OpenedPage(page.card); is Page.ArtistPage -> ArtistView(page); is Page.Listing -> ListingPage(page.title, page.more); is Page.Mine2 -> MineList(page.what); is Page.OwnList -> OwnListPage(page.id)
-        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.Licences -> LicencesView(); Page.About -> AboutView()
+        Page.RadioPage -> RadioView(); Page.ConcertsPage -> ConcertsView(); Page.Studio -> StudioView(Modifier.widthIn(max = 1180.dp), PaddingValues(top = LocalHead.current + 14.dp, bottom = LocalFoot.current + 24.dp)); Page.Rotation -> LookBack(); Page.SettingsPage -> SettingsView(); is Page.ImportPage -> ImportView(page.link); Page.About -> AboutView()
     }
 }
 @Composable fun pads() = PaddingValues(top = LocalHead.current + 12.dp, bottom = LocalFoot.current + 28.dp)
@@ -105,7 +105,7 @@ private fun HomeFeed(regionKey: String) {
     LaunchedEffect(app.nav.rise) { if (seenRise != app.nav.rise) { seenRise = app.nav.rise; st.scrollToItem(0); reloadHome() } }
 
     var mood by remember(app.nav.rise) { mutableStateOf<Mood?>(null) }
-    val selected = mood; val podcasts = selected?.title?.startsWith("Podcast", ignoreCase = true) == true
+    val selected = mood; val podcasts = false
     val home = load("home:$market:${selected?.params}") { YtMusic.home(selected?.params) }; val chips = remember(market) { mutableStateListOf<Mood>() }
     val later = remember(home.state, home.state.value) { mutableStateListOf<Shelf>() }; var next by remember(home.state, home.state.value) { mutableStateOf((home.state.value as? Load.Done)?.v?.next) }; var busy by remember(home.state) { mutableStateOf(false) }
     (home.state.value as? Load.Done)?.v?.chips?.let { c -> LaunchedEffect(c) { if (chips.isEmpty()) chips += c } }
@@ -513,7 +513,7 @@ fun OwnListPage(id: String) { val app = LocalApp.current; val d by app.library.d
     CollectionPage(Card(Kind.Playlist, id, remember(d.playlists, id) { playlistTitles(d.playlists).getValue(id) }, "Your playlist", pl.tracks.firstOrNull()?.art), pl.tracks, "", pl.about, own = id, numbers = false, state = Load.Done(Unit), again = {}, picture = { Cover(pl, it, RoundedCornerShape(26.dp)) }) }
 
 // ---- radio and concerts
-private val Genres = listOf("bollywood", "pop", "rock", "jazz", "classical", "electronic", "chillout", "lofi", "hiphop", "news", "metal", "ambient", "country", "blues", "reggae", "oldies")
+private val Genres = listOf("bangladeshi", "bangla", "pop", "rock", "jazz", "classical", "electronic", "chillout", "lofi", "hiphop", "news", "metal", "ambient", "country", "blues", "reggae", "oldies")
 private val radioLanguages = listOf("Any language", "Hindi", "English", "Punjabi", "Urdu", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada", "Malayalam", "Nepali", "Arabic", "French", "Spanish", "German", "Italian", "Portuguese", "Russian", "Japanese", "Korean", "Chinese", "Turkish", "Dutch", "Indonesian")
 private val radioSorts = listOf("Clicks", "Trend", "Votes", "Name")
 private val radioCountries by lazy {
@@ -898,33 +898,9 @@ fun ImportView(link: String) {
 
 // ---- settings
 val Accents = listOf(null, 0xFFFF7A45, 0xFFFF4D6D, 0xFFE0368C, 0xFFA855F7, 0xFF5B6CFF, 0xFF1FA2FF, 0xFF14B8A6, 0xFF22B455, 0xFFE5B100)
-internal val Regions = listOf("IN" to "India", "US" to "United States", "GB" to "United Kingdom", "CA" to "Canada", "AU" to "Australia", "AE" to "United Arab Emirates", "PK" to "Pakistan", "BD" to "Bangladesh", "NP" to "Nepal", "DE" to "Germany", "FR" to "France", "ES" to "Spain", "IT" to "Italy", "NL" to "Netherlands", "SE" to "Sweden", "BR" to "Brazil", "MX" to "Mexico", "JP" to "Japan", "KR" to "South Korea", "ID" to "Indonesia", "TR" to "Turkey", "ZA" to "South Africa", "NG" to "Nigeria", "EG" to "Egypt", "SA" to "Saudi Arabia", "SG" to "Singapore", "PH" to "Philippines", "PL" to "Poland", "PT" to "Portugal")
+internal val Regions = listOf("BD" to "Bangladesh", "US" to "United States", "GB" to "United Kingdom", "CA" to "Canada", "AU" to "Australia", "AE" to "United Arab Emirates", "PK" to "Pakistan", "NP" to "Nepal", "DE" to "Germany", "FR" to "France", "ES" to "Spain", "IT" to "Italy", "NL" to "Netherlands", "SE" to "Sweden", "BR" to "Brazil", "MX" to "Mexico", "JP" to "Japan", "KR" to "South Korea", "ID" to "Indonesia", "TR" to "Turkey", "ZA" to "South Africa", "NG" to "Nigeria", "EG" to "Egypt", "SA" to "Saudi Arabia", "SG" to "Singapore", "PH" to "Philippines", "PL" to "Poland", "PT" to "Portugal")
 internal val Looks = listOf("System", "Dark", "Black", "Light")
 internal fun round20(v: Float) = (v * 20).roundToInt() / 20f
-@Composable fun LicencesView() { val app = LocalApp.current; val t = remember { app.platform.licences().split("\n\n") }; Rows(contentPadding = pads()) { item { PageTop("Open-source licences") }; items(t.size) { Box(Modifier.focusable()) { T(t[it], Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), paint.soft, 1000) } } } }
-
-internal data class FolderContents(val children: List<Pair<String, List<Track>>>, val direct: List<Track>, val all: List<Track>)
-
-internal fun folderContents(library: List<Track>, path: String, search: String): FolderContents {
-    val prefix = if (path.isEmpty()) "" else "$path/"
-    val groups = LinkedHashMap<String, MutableList<Track>>()
-    val direct = ArrayList<Track>()
-    for (t in library) {
-        val folder = t.localFolder ?: if (t.id.startsWith("/") || t.id.getOrNull(1) == ':' || t.id.startsWith("\\\\")) {
-            val parent = t.id.replace('\\', '/').substringBeforeLast('/', "").ifEmpty { "/" }
-            when { parent.startsWith("//") -> "Network/" + parent.trimStart('/'); parent.startsWith("/") -> "Filesystem$parent"; else -> parent }
-        } else "Other files"
-        val location = folder.trimEnd('/')
-        if (location != path && !location.startsWith(prefix)) continue
-        if (search.isNotBlank() && !location.contains(search, true) && !t.title.contains(search, true) && !t.artist.contains(search, true)) continue
-        if (location == path) direct.add(t)
-        else groups.getOrPut(location.substring(prefix.length).substringBefore('/')) { ArrayList() }.add(t)
-    }
-    val children = groups.toList().sortedBy { it.first.lowercase() }
-    val here = direct.sortedBy { it.title.lowercase() }
-    return FolderContents(children, here, here + children.flatMap { it.second })
-}
-
 @Composable
 private fun FolderBrowser(library: List<Track>, exit: () -> Unit) {
     val app = LocalApp.current

@@ -302,9 +302,13 @@ fun HeadphonePicker(close: () -> Unit) {
         when (val s = all.state.value) {
             Load.Busy -> Busy(); is Load.Failed -> Sorry(s.why) { all.again() }
             is Load.Done -> { val words = q.lowercase().split(' ').filter { it.isNotEmpty() }; val hits = remember(q, s.v) { s.v.asSequence().filter { x -> val n = x.name.lowercase(); words.all { it in n } }.take(80).toList() }
-                Rows(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) { items(hits.size) { i -> val h = hits[i]
+                val local = listOf("Haylou W1 ANC TWS", "Hoco EQ34 Plus", "Oraimo FreePods 4", "Oraimo FreePods Pro", "Realme Buds Air 5", "Realme Buds T300", "OnePlus Buds 3", "OnePlus Nord Buds 2", "Hoco EW35", "Haylou GT1 Pro").filter { n -> words.all { it in n.lowercase() } }
+                Rows(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    items(local.size) { i -> val name = local[i]
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { val c = EqCurve(name + " (flat / neutral)", 0f, emptyList()); app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to $name"); close() }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(name, Type.item); T("Flat / neutral — no measured correction yet", Type.small, color = p.soft) } } }
+                    items(hits.size) { i -> val h = hits[i]
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { busy = h.path; sc.launch { runCatching { AutoEq.load(h) }.onSuccess { c -> app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to ${h.name}"); close() }.onFailure { app.say("That didn't load"); busy = null } } }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(h.name, Type.item); T("Measured by ${h.by}", Type.small, color = p.soft) }; if (busy == h.path) CircularProgressIndicator(Modifier.size(20.dp), p.accent, strokeWidth = 2.dp) } }
-                    if (hits.isEmpty()) item { Sorry("Nobody has measured these yet", Icons.Rounded.HeadsetOff, null) } } }
+                    if (hits.isEmpty() && local.isEmpty()) item { Sorry("Nobody has measured these yet", Icons.Rounded.HeadsetOff, null) } } }
         }
     }
 }

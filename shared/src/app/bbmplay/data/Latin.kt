@@ -20,18 +20,19 @@ object Latin {
         "ਤੁਸੀਂ" to "tussi", "ਤੁਸੀ" to "tussi", "ਅਸੀਂ" to "assi", "ਅਸੀ" to "assi", "ਸੋਹਣਿਆ" to "sohneya", "ਹੋਇਆ" to "hoya", "ਚਾਹੁੰਦਾ" to "chahunda", "ਚਾਹੁੰਦੀ" to "chahundi", "ਪੰਜਾਬ" to "punjab", "ਪੰਜਾਬੀ" to "punjabi", "ਵਰਗਾ" to "warga", "ਵਰਗੀ" to "wargi", "ਵਰਗੇ" to "warge", "हम" to "hum", "हमें" to "humein", "हमको" to "humko", "हमने" to "humne", "ख़्वाब" to "khwab", "ख्वाब" to "khwab", "ख़्वाबों" to "khwabon", "ख्वाबों" to "khwabon", "आसमान" to "aasman", "आसमां" to "aasman", "आसमाँ" to "aasman", "जिंदगी" to "zindagi", "जिन्दगी" to "zindagi", "जिंदा" to "zinda", "वहाँ" to "wahan", "वहां" to "wahan", "वहीं" to "wahin", "वही" to "wahi", "इंतज़ार" to "intezaar", "इंतजार" to "intezaar", "इन्तज़ार" to "intezaar", "वफ़ा" to "wafa", "वफा" to "wafa", "बेवफ़ा" to "bewafa", "बेवफा" to "bewafa", "वक़्त" to "waqt", "वक्त" to "waqt", "आवाज़" to "awaaz", "आवाज" to "awaaz", "कुछ" to "kuch", "मेहरबान" to "meherbaan", "इबादत" to "ibaadat", "नजर" to "nazar", "जरा" to "zara", "जमीन" to "zameen", "जमाना" to "zamana", "जमाने" to "zamane", "मंजिल" to "manzil", "हजार" to "hazaar", "हजारों" to "hazaaron", "रोज" to "roz", "चीज" to "cheez", "गम" to "gham", "सफर" to "safar", "सिर्फ" to "sirf", "मैंने" to "maine", "आ" to "aa", "ਆ" to "aa", "ਰਿਹਾ" to "reha", "तूफान" to "toofan", "बाजार" to "bazaar", "गजल" to "ghazal", "जुल्फ" to "zulf", "जुल्फें" to "zulfein", "इजहार" to "izhaar", "फिजा" to "fiza", "खुदा" to "khuda", "दुआएँ" to "duaayein", "मुहब्बतें" to "mohabbatein").mapKeys { (k, _) -> plain(k) }
 
     private fun punjabi(c: Char) = c in '\u0A05'..'\u0A39' || c in '\u0A59'..'\u0A5E'
-    private fun indic(s: String) = s.any { it in '\u0904'..'\u0939' || it in '\u0958'..'\u095F' || punjabi(it) }
+    private fun bengali(c: Char) = c in '\u0980'..'\u09FF'
+    private fun indic(s: String) = s.any { it in '\u0904'..'\u0939' || it in '\u0958'..'\u095F' || punjabi(it) || bengali(it) }
     /** Arabic letters alone say little: Arabic and Persian stay as they are. Ask for the whole song, as one short line can lack the signs of Urdu. */
     fun reads(s: String) = indic(s) || Urdu.letters(s) && Urdu.reads(sequenceOf(s))
     fun reads(l: Lyrics) = l.lines.any { indic(it.text) } || l.lines.any { Urdu.letters(it.text) } && Urdu.reads(l.lines.asSequence().map { it.text })
     /** The name of the script in its own letters. */
-    fun own(l: Lyrics) = if (l.lines.any { x -> x.text.any(::punjabi) }) "ਪੰਜਾਬੀ" else if (l.lines.any { indic(it.text) }) "हिन्दी" else Urdu.own(l.lines.asSequence().map { it.text })
+    fun own(l: Lyrics) = if (l.lines.any { x -> x.text.any(::bengali) }) "বাংলা" else if (l.lines.any { x -> x.text.any(::punjabi) }) "ਪੰਜਾਬੀ" else if (l.lines.any { indic(it.text) }) "हिन्दी" else Urdu.own(l.lines.asSequence().map { it.text })
     private fun plain(s: String) = one(s).joinToString("") { it.c.toString() }
 
     /** One sign in the common table, and how far the text had come after it. */
     internal class Sign(val c: Char, val from: Int, var to: Int)
     private const val TWICE = '\u0001'; private const val NASAL = 'ं'; private const val STOP = '्'
-    private fun one(s: String): List<Sign> { val l = ArrayList<Sign>(); s.forEachIndexed { i, x -> val c = when (x) { '\u0A71' -> TWICE; '\u0A70', '\u0A02', '\u0A01', 'ँ' -> NASAL; in '\u0A03'..'\u0A6F' -> x - 0x100; else -> x }
+    private fun one(s: String): List<Sign> { val l = ArrayList<Sign>(); s.forEachIndexed { i, x -> val c = when (x) { '\u0A71' -> TWICE; '\u0A70', '\u0A02', '\u0A01', 'ँ' -> NASAL; in '\u0A03'..'\u0A6F' -> x - 0x100; in '\u0980'..'\u09FF' -> x - 0x80; else -> x }
         if (c == '़') { val last = l.lastOrNull(); val d = last?.let { dotted[it.c] }; if (d != null) l[l.lastIndex] = Sign(d, last.from, i + 1) else last?.to = i + 1 } else l += Sign(c, i, i + 1) }; return l }
     private fun part(c: Char) = c in consonants || c in signs || c in vowels || c == TWICE || c == NASAL || c == STOP || c == 'ः' || c == '\u0A75'
 
