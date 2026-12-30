@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -22,7 +23,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -806,7 +806,11 @@ private fun EffectCard(
     Card(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
+            .padding(bottom = 10.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
@@ -825,13 +829,69 @@ private fun EffectCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Slider(
+            EffectKnob(
                 value = value,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
                 enabled = enabled,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
             )
         }
+    }
+}
+
+/** Rotary knob with a 270 degree sweep; drag up or right to raise. */
+@Composable
+private fun EffectKnob(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val current by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onValueChange)
+    val finished by rememberUpdatedState(onValueChangeFinished)
+    val span = valueRange.endInclusive - valueRange.start
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val active = if (enabled) colors.primary else colors.outline
+    Canvas(
+        modifier
+            .size(96.dp)
+            .pointerInput(enabled, valueRange) {
+                if (!enabled) return@pointerInput
+                var dragged = 0f
+                detectDragGestures(
+                    onDragStart = { dragged = current },
+                    onDragEnd = { finished() },
+                    onDragCancel = { finished() },
+                ) { input, amount ->
+                    input.consume()
+                    dragged = (dragged + (amount.x - amount.y) / 200.dp.toPx() * span)
+                        .coerceIn(valueRange.start, valueRange.endInclusive)
+                    change(dragged)
+                }
+            },
+    ) {
+        val ring = Stroke(8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val inset = 6.dp.toPx()
+        val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+        val topLeft = Offset(inset, inset)
+        drawArc(colors.onSurface.copy(alpha = 0.12f), 135f, 270f, false, topLeft, arcSize, style = ring)
+        drawArc(active, 135f, 270f * fraction, false, topLeft, arcSize, style = ring)
+        drawCircle(colors.surfaceContainerHighest, radius = size.minDimension * 0.30f)
+        val angle = Math.toRadians((135f + 270f * fraction).toDouble())
+        val dot = size.minDimension * 0.20f
+        drawCircle(
+            active,
+            radius = 4.dp.toPx(),
+            center = center + Offset(
+                (kotlin.math.cos(angle) * dot).toFloat(),
+                (kotlin.math.sin(angle) * dot).toFloat(),
+            ),
+        )
     }
 }

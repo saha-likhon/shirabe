@@ -233,7 +233,7 @@ private fun LockScreenPlayer(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(280.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(28.dp)),
                 )
             } else {
                 Image(
@@ -242,7 +242,7 @@ private fun LockScreenPlayer(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(280.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(28.dp)),
                 )
             }
 
@@ -310,6 +310,7 @@ private fun LockScreenPlayer(
                 }
                 FilledIconButton(
                     onClick = { onCommand(PlaybackService.ACTION_TOGGLE) },
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     modifier = Modifier.size(76.dp),
                 ) {
                     Icon(

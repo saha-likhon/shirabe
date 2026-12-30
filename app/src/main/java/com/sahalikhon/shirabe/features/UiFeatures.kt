@@ -251,22 +251,11 @@ object ShirabeExpressive {
     )
 
     /** Expressive card silhouette used across Atelier/home/player. */
-    val cardShape = RoundedCornerShape(
-        topStart = 28.dp, topEnd = 10.dp,
-        bottomEnd = 28.dp, bottomStart = 10.dp,
-    )
-    val blobShape = RoundedCornerShape(
-        topStart = 36.dp, topEnd = 14.dp,
-        bottomEnd = 36.dp, bottomStart = 14.dp,
-    )
+    val cardShape = RoundedCornerShape(20.dp)
+    val blobShape = RoundedCornerShape(24.dp)
 
     /** Asymmetric hero/artwork shape, the one expressive silhouette. */
-    val heroShape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 10.dp,
-        bottomEnd = 28.dp,
-        bottomStart = 10.dp,
-    )
+    val heroShape = RoundedCornerShape(20.dp)
 
     /** Chips, filter pills and transport buttons. */
     val pillShape = CircleShape

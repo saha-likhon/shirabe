@@ -1,5 +1,6 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import androidx.compose.foundation.background
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.animateFloatAsState
 import android.content.Intent
@@ -175,8 +176,33 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
             }
         }
     }
+    // Soft wash of the artwork behind the whole player: a tiny
+    // decode scaled up is blurred enough on every Android version.
+    if (!embedded && current != null) {
+        AsyncImage(
+            model = coil.request.ImageRequest.Builder(context)
+                .data(current.artworkUrl).size(24).build(),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.62f),
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    ),
+                ),
+            ),
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = {
                 Column(
                     Modifier.fillMaxWidth(),
@@ -1206,20 +1232,14 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
                 )
                 FilledIconButton(
                     onClick = { vm.togglePlay() },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = CircleShape,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                     modifier = Modifier
-                        .size(76.dp)
+                        .size(68.dp)
                         .scale(playScale)
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = RoundedCornerShape(24.dp),
-                            ambientColor = MaterialTheme.colorScheme.primary,
-                            spotColor = MaterialTheme.colorScheme.primary,
-                        ),
                 ) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -1267,59 +1287,39 @@ fun NowPlayingScreen(vm: AppViewModel, embedded: Boolean = false) {
             Spacer(Modifier.height(12.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 6.dp,
-                    shape = CircleShape,
-                    modifier = Modifier
+                val ink = MaterialTheme.colorScheme.onSurface
+                Row(
+                    Modifier
                         .weight(1f)
-                        .clickable { vm.go(Screen.Lyrics) },
+                        .clip(CircleShape)
+                        .background(ink.copy(alpha = 0.08f))
+                        .padding(4.dp),
                 ) {
-                    Row(
-                        Modifier.padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Lyrics,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
+                    val tabs = listOf<Pair<String, () -> Unit>>(
+                        "Player" to {},
+                        stringResource(R.string.lyrics) to { vm.go(Screen.Lyrics) },
+                        "Up next" to { showQueue = true },
+                    )
+                    tabs.forEachIndexed { index, (label, open) ->
                         Text(
-                            stringResource(R.string.lyrics),
+                            label,
                             style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(ink.copy(alpha = if (index == 0) 0.14f else 0f))
+                                .clickable(onClick = open)
+                                .padding(vertical = 10.dp),
                         )
                     }
                 }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 6.dp,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { shareCurrent() },
-                ) {
-                    Row(
-                        Modifier.padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Share,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "Share",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+                IconButton(onClick = { shareCurrent() }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Share")
                 }
             }
             // Raised well clear of the bottom visualizer + nav bar

@@ -1,5 +1,11 @@
 package com.sahalikhon.shirabe.ui.screens
 
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -103,9 +109,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -183,6 +186,8 @@ import com.sahalikhon.shirabe.ui.Screen
 import com.sahalikhon.shirabe.widget.ShirabeWidgetProvider
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
@@ -340,10 +345,29 @@ fun ShirabeRoot(vm: AppViewModel) {
         Modifier.fillMaxSize(),
     ) {
     val expandedWidth = maxWidth >= 840.dp
+    // Nav bar shrinks while a list scrolls down and grows back on scroll up.
+    var navCompact by remember { mutableStateOf(false) }
+    val navScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (consumed.y < -4f) navCompact = true
+                if (consumed.y > 4f) navCompact = false
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(screen) { navCompact = false }
+    val navScale by animateFloatAsState(if (navCompact) 0.82f else 1f, label = "navScale")
     val twoPane = expandedWidth && showChrome && currentSong != null
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().auroraBackground().nestedScroll(navScroll)) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        // Transparent has no matching content colour (black by default).
+        contentColor = MaterialTheme.colorScheme.onBackground,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
                     Snackbar(
@@ -391,7 +415,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                         // spring fade-in over an instant fade-out
                         // left the outgoing screen ghosting over
                         // Home rows during back transitions.
-                        fadeIn(androidx.compose.animation.core.tween(160)) togetherWith
+                        fadeIn(androidx.compose.animation.core.tween(160, delayMillis = 120)) togetherWith
                             fadeOut(androidx.compose.animation.core.tween(120))
                     },
                     label = "screenTransition",
@@ -401,7 +425,6 @@ fun ShirabeRoot(vm: AppViewModel) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
                 ) {
                 when (val s = targetScreen) {
                     Screen.Home -> HomeScreen(vm)
@@ -436,61 +459,15 @@ fun ShirabeRoot(vm: AppViewModel) {
                         if (currentSong != null && !twoPane) {
                             MiniPlayer(vm)
                         }
-                        NavigationBar(
-                            // Liquid Glass: animated sheen surface,
-                            // transparent container so it shows.
-                            containerColor = Color.Transparent,
-                            modifier = Modifier
-                                .clip(
-                                    RoundedCornerShape(
-                                        topStart = 22.dp, topEnd = 22.dp,
-                                    ),
-                                )
-                                .frostedGlass(
-                                    hazeState,
-                                    prefs.liquidGlass &&
-                                        prefs.frostedGlass,
-                                    MaterialTheme.colorScheme
-                                        .surfaceContainerLow,
-                                )
-                                .liquidGlass(
-                                    prefs.liquidGlass,
-                                    RoundedCornerShape(
-                                        topStart = 22.dp, topEnd = 22.dp,
-                                    ),
-                                ),
+                        // Scaled in the draw layer only, so lists do not jump.
+                        Box(
+                            Modifier.graphicsLayer {
+                                scaleX = navScale
+                                scaleY = navScale
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            },
                         ) {
-                            NavigationBarItem(
-                                selected = screen is Screen.Home || screen is Screen.Search,
-                                onClick = { vm.goRoot(Screen.Home) },
-                                icon = { Icon(Icons.Filled.Language, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_online)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Library ||
-                                    screen is Screen.Playlists ||
-                                    screen is Screen.PlaylistDetail ||
-                                    screen is Screen.Downloads || screen is Screen.Stats,
-                                onClick = { vm.goRoot(Screen.Library) },
-                                icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_library)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Tools,
-                                onClick = { vm.goRoot(Screen.Tools) },
-                                icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                                label = { Text("Atelier") },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
-                            NavigationBarItem(
-                                selected = screen is Screen.Equalizer,
-                                onClick = { vm.goRoot(Screen.Equalizer) },
-                                icon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_equalizer)) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface, indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            )
+                            FloatingNav(vm, screen, hazeState, prefs.liquidGlass, prefs.frostedGlass)
                         }
             }
         }
@@ -688,6 +665,86 @@ private fun Modifier.liquidGlass(enabled: Boolean, shape: Shape): Modifier {
         )
 }
 
+/** Soft colour behind every page: mint at the top, lavender lower down. */
+@Composable
+private fun Modifier.auroraBackground(): Modifier {
+    val ground = MaterialTheme.colorScheme.background
+    val strength = if (ground.luminance() > 0.5f) 0.42f else 0.16f
+    return background(ground).drawBehind {
+        fun light(color: Color, x: Float, y: Float) = drawRect(
+            Brush.radialGradient(
+                listOf(color.copy(alpha = strength), Color.Transparent),
+                center = Offset(size.width * x, size.height * y),
+                radius = size.width * 1.1f,
+            ),
+        )
+        light(Color(0xFF8FE3C0), 1f, 0f)
+        light(Color(0xFFB4A7FF), 0f, 0.6f)
+    }
+}
+
+/** Floating pill of pages with search as a round button of its own. */
+@Composable
+private fun FloatingNav(
+    vm: AppViewModel,
+    screen: Screen,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    liquid: Boolean,
+    frosted: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+
+    @Composable
+    fun Modifier.glass(): Modifier = clip(CircleShape)
+        .frostedGlass(hazeState, liquid && frosted, colors.surfaceContainerLow)
+        .liquidGlass(liquid, CircleShape)
+        .border(1.dp, colors.onSurface.copy(alpha = 0.08f), CircleShape)
+
+    @Composable
+    fun Item(icon: ImageVector, label: String, selected: Boolean, to: Screen, modifier: Modifier) {
+        Box(
+            modifier
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(if (selected) colors.onSurface.copy(alpha = 0.10f) else Color.Transparent)
+                .clickable(onClickLabel = label) { vm.goRoot(to) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            )
+        }
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Row(Modifier.weight(1f).glass().padding(4.dp)) {
+            Item(Icons.Filled.Language, stringResource(R.string.nav_online),
+                screen is Screen.Home, Screen.Home, Modifier.weight(1f))
+            Item(Icons.Filled.LibraryMusic, stringResource(R.string.nav_library),
+                screen is Screen.Library || screen is Screen.Playlists ||
+                    screen is Screen.PlaylistDetail || screen is Screen.Downloads ||
+                    screen is Screen.Stats,
+                Screen.Library, Modifier.weight(1f))
+            Item(Icons.Filled.AutoAwesome, "Atelier",
+                screen is Screen.Tools, Screen.Tools, Modifier.weight(1f))
+            Item(Icons.Filled.GraphicEq, stringResource(R.string.nav_equalizer),
+                screen is Screen.Equalizer, Screen.Equalizer, Modifier.weight(1f))
+        }
+        Box(Modifier.glass().padding(4.dp)) {
+            Item(Icons.Filled.Search, "Search",
+                screen is Screen.Search, Screen.Search, Modifier.width(48.dp))
+        }
+    }
+}
+
 /** Home timeline card; empty until a song is playing. */
 @Composable
 private fun HomeNowPlayingSection(vm: AppViewModel) {
@@ -706,6 +763,8 @@ private fun HomeNowPlayingSection(vm: AppViewModel) {
         onTogglePlay = { vm.togglePlay() },
         onSeek = { vm.seekTo(it) },
         onOpen = { vm.go(Screen.NowPlaying) },
+        onPrev = { vm.prev() },
+        onNext = { vm.next() },
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
     )
 }
@@ -717,24 +776,26 @@ private fun MiniPlayer(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsState()
     val positionMs by vm.positionMs.collectAsState()
     val durationMs by vm.durationMs.collectAsState()
+    val likedIds by vm.likedIds.collectAsState()
     val current = song ?: return
     Surface(
         // Liquid Glass mini-player: animated sheen + rim (see
         // Modifier.liquidGlass); surface itself stays transparent.
         color = Color.Transparent,
-        shape = ShirabeExpressive.cardShape,
-        tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        // A transparent Surface has no content colour of its own, and a
+        // shadow would show through it.
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = CircleShape,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            .clip(ShirabeExpressive.cardShape)
+            .clip(CircleShape)
             .frostedGlass(
                 LocalHazeState.current,
                 prefs.liquidGlass && prefs.frostedGlass,
                 MaterialTheme.colorScheme.surfaceContainerLow,
             )
-            .liquidGlass(prefs.liquidGlass, ShirabeExpressive.cardShape)
+            .liquidGlass(prefs.liquidGlass, CircleShape)
             .clickable { vm.go(Screen.NowPlaying) },
     ) {
         Column {
@@ -748,7 +809,7 @@ private fun MiniPlayer(vm: AppViewModel) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(52.dp)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 8.dp, bottomEnd = 18.dp, bottomStart = 8.dp)),
+                        .clip(CircleShape),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -764,6 +825,12 @@ private fun MiniPlayer(vm: AppViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = { vm.toggleLike(current) }) {
+                    Icon(
+                        if (current.id in likedIds) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Like",
                     )
                 }
                 FilledIconButton(
@@ -797,7 +864,8 @@ private fun MiniPlayer(vm: AppViewModel) {
                     .copy(alpha = 0.25f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp),
+                    .padding(horizontal = 32.dp)
+                    .height(2.dp),
             )
         }
     }
@@ -811,6 +879,11 @@ fun ScreenTopBar(title: String, vm: AppViewModel, showBack: Boolean? = null) {
     val canGoBack by vm.canGoBack.collectAsState()
     val effectiveShowBack = showBack ?: canGoBack
     TopAppBar(
+        // The app Scaffold already clears the status bar.
+        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+        ),
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold) },
         navigationIcon = {
             if (effectiveShowBack) {
@@ -1158,6 +1231,31 @@ fun SectionTitle(
     )
 }
 
+@Composable
+private fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 2.dp,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** A home shelf: horizontal cards for albums/artists, rows for songs. */
 @Composable
 fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
@@ -1165,7 +1263,6 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
     SectionTitle(shelf.title)
@@ -1283,27 +1380,31 @@ fun HomeScreen(vm: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    greeting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Find your sound",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    Modifier.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.shirabe_icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(32.dp).clip(CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Shirabe", style = MaterialTheme.typography.titleSmall)
+                }
             }
+            Spacer(Modifier.weight(1f))
             FilledIconButton(
                 onClick = { vm.go(Screen.Settings) },
                 shape = CircleShape,
@@ -1318,17 +1419,14 @@ fun HomeScreen(vm: AppViewModel) {
                     contentDescription = stringResource(R.string.nav_settings),
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Image(
-                painter = painterResource(R.drawable.shirabe_icon),
-                contentDescription = "Shirabe",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable { vm.go(Screen.Settings) },
-            )
         }
+        Text(
+            greeting,
+            style = MaterialTheme.typography.headlineLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
         val homeError by vm.homeError.collectAsState()
         LoadingOrError(loading = false, error = homeError)
         val voiceSearch = rememberVoiceSearch { text ->
@@ -1382,14 +1480,28 @@ fun HomeScreen(vm: AppViewModel) {
         LazyColumn(
             Modifier
                 .weight(1f)
-                .clipToBounds()
-                .background(MaterialTheme.colorScheme.background),
+                .clipToBounds(),
             contentPadding = PaddingValues(
                 bottom = LocalBottomChromeInset.current,
             ),
         ) {
             item(key = "home-now-playing") {
                 HomeNowPlayingSection(vm)
+            }
+            item(key = "home-tiles") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HomeTile(Icons.Filled.LibraryMusic, stringResource(R.string.your_library),
+                        Modifier.weight(1f)) { vm.go(Screen.Library) }
+                    HomeTile(Icons.AutoMirrored.Filled.QueueMusic, "Playlists",
+                        Modifier.weight(1f)) { vm.go(Screen.Playlists) }
+                    HomeTile(Icons.Filled.Download, stringResource(R.string.downloads),
+                        Modifier.weight(1f)) { vm.go(Screen.Downloads) }
+                }
             }
             if (featuredShelf != null || featuredAlbum != null) {
                 item(key = "home-featured") {
@@ -1491,18 +1603,6 @@ fun HomeScreen(vm: AppViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AssistChip(
-                        onClick = { vm.go(Screen.Library) },
-                        label = { Text(stringResource(R.string.your_library)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.LibraryMusic, contentDescription = null)
-                        },
-                    )
-                    AssistChip(
-                        onClick = { vm.go(Screen.Downloads) },
-                        label = { Text(stringResource(R.string.downloads)) },
-                        leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                    )
                     // Movie soundtrack pill (Atelier > Movie).
                     AssistChip(
                         onClick = { vm.go(Screen.Tools) },
@@ -1700,6 +1800,12 @@ fun SearchScreen(vm: AppViewModel) {
                 query = it
                 vm.suggest(it)
             },
+            shape = CircleShape,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedBorderColor = Color.Transparent,
+            ),
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
@@ -2003,12 +2109,17 @@ fun LibraryScreen(vm: AppViewModel) {
             Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(R.string.nav_library),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.nav_library),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+                Text(
+                    stringResource(R.string.songs_count, allSongs.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = { vm.go(Screen.Settings) }) {
                 Icon(
                     Icons.Filled.Settings,
@@ -2023,54 +2134,17 @@ fun LibraryScreen(vm: AppViewModel) {
             ),
         ) {
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(greetingRes),
-                                // Figma greeting: Jakarta 800, -0.045em tracking.
-                                style = MaterialTheme.typography.headlineSmall
-                                    .copy(letterSpacing = (-0.99).sp),
-                            )
-                            Text(
-                                stringResource(R.string.library_greeting_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                stringResource(R.string.songs_count, allSongs.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            currentSong?.let { playing ->
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    stringResource(R.string.now_playing_label) + ": " + playing.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .clickable {
@@ -2102,6 +2176,10 @@ fun LibraryScreen(vm: AppViewModel) {
                         }
                     }
                     Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { tab = 4 },
@@ -2128,9 +2206,42 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    listOf<Triple<ImageVector, String, () -> Unit>>(
+                        Triple(Icons.Filled.Favorite, "Liked songs") { tab = 1 },
+                        Triple(Icons.Filled.LibraryMusic, "Playlists") { vm.go(Screen.Playlists) },
+                    ).forEach { (icon, label, open) ->
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                            modifier = Modifier.weight(1f).clickable(onClick = open),
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Icon(icon, contentDescription = null)
+                                Spacer(Modifier.height(8.dp))
+                                Text(label, style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
+            shape = CircleShape,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedBorderColor = Color.Transparent,
+            ),
                     placeholder = { Text(stringResource(R.string.library_search_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
@@ -2141,7 +2252,6 @@ fun LibraryScreen(vm: AppViewModel) {
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp),

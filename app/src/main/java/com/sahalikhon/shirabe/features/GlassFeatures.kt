@@ -1,5 +1,8 @@
 package com.sahalikhon.shirabe.features
 
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.foundation.background
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.util.LruCache
@@ -344,6 +347,7 @@ private fun formatClock(ms: Long): String {
  * and seeks once on release, so the player is not hammered with
  * seek calls mid-drag.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeNowPlayingCard(
     song: Song,
@@ -353,6 +357,8 @@ fun HomeNowPlayingCard(
     onTogglePlay: () -> Unit,
     onSeek: (Long) -> Unit,
     onOpen: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var scrub by remember(song.id) { mutableStateOf<Float?>(null) }
@@ -380,10 +386,7 @@ fun HomeNowPlayingCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(
-                            RoundedCornerShape(
-                                topStart = 16.dp, topEnd = 8.dp,
-                                bottomEnd = 16.dp, bottomStart = 8.dp,
-                            ),
+                            RoundedCornerShape(14.dp),
                         ),
                 )
                 Spacer(Modifier.width(12.dp))
@@ -409,6 +412,50 @@ fun HomeNowPlayingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Slider(
+                value = fraction,
+                onValueChange = { scrub = it },
+                onValueChangeFinished = {
+                    scrub?.let { onSeek((it * durationMs).toLong()) }
+                    scrub = null
+                },
+                enabled = durationMs > 0L,
+                thumb = {
+                    Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape))
+                },
+                track = {
+                    val line = MaterialTheme.colorScheme.onSurface
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(line.copy(alpha = 0.18f))) {
+                        Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(line))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    formatClock(shownPositionMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    formatClock(durationMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(
+                    24.dp, Alignment.CenterHorizontally,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.IconButton(onClick = onPrev) {
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous")
+                }
                 FilledIconButton(
                     onClick = onTogglePlay,
                     shape = CircleShape,
@@ -431,30 +478,9 @@ fun HomeNowPlayingCard(
                         },
                     )
                 }
-            }
-            Spacer(Modifier.height(6.dp))
-            Slider(
-                value = fraction,
-                onValueChange = { scrub = it },
-                onValueChangeFinished = {
-                    scrub?.let { onSeek((it * durationMs).toLong()) }
-                    scrub = null
-                },
-                enabled = durationMs > 0L,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(
-                    formatClock(shownPositionMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    formatClock(durationMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                androidx.compose.material3.IconButton(onClick = onNext) {
+                    Icon(Icons.Filled.SkipNext, contentDescription = "Next")
+                }
             }
         }
     }

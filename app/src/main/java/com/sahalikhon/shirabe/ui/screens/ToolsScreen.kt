@@ -384,6 +384,10 @@ fun ToolsScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = {
                 Text(
                     when {
@@ -596,6 +600,7 @@ fun ToolsScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 listOf(
+                    Triple(AccentChoice.MONOCHROME, "Monochrome", Color(0xFFE4E5E7)),
                     Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
                     Triple(AccentChoice.SAPPHIRE, "Sapphire Night", Color(0xFF8EBBFF)),
                     Triple(AccentChoice.AMETHYST, "Amethyst Smoke", Color(0xFFCDB4FF)),

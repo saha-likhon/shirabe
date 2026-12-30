@@ -190,9 +190,10 @@ class ShirabeWidgetProvider : AppWidgetProvider() {
     private fun accentPalette(context: Context): Triple<Int, Int, Int> {
         val name = runCatching {
             context.getSharedPreferences("shirabe_widget", Context.MODE_PRIVATE)
-                .getString("accent_choice", "LIME")
-        }.getOrNull() ?: "LIME"
+                .getString("accent_choice", "MONOCHROME")
+        }.getOrNull() ?: "MONOCHROME"
         return when (name) {
+            "MONOCHROME" -> Triple(0xFFF4F4F5.toInt(), 0xFF111214.toInt(), R.drawable.widget_play_mono)
             "SAPPHIRE" -> Triple(0xFF8EBBFF.toInt(), 0xFF0A1E42.toInt(), R.drawable.widget_play_sky)
             "AMETHYST" -> Triple(0xFFCDB4FF.toInt(), 0xFF2A1452.toInt(), R.drawable.widget_play_violet)
             "SOLAR" -> Triple(0xFFFF9A4D.toInt(), 0xFF421D00.toInt(), R.drawable.widget_play_sunset)

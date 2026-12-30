@@ -45,8 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahalikhon.shirabe.data.Song
-import com.sahalikhon.shirabe.ui.theme.Accent
-import com.sahalikhon.shirabe.ui.theme.OnAccent
 
 /**
  * Composables for feature group A. All colors come from the app's
@@ -63,11 +61,11 @@ internal fun formatDuration(totalSec: Int): String {
 
 @Composable
 private fun AccentBadge(text: String) {
-    Surface(color = Accent, shape = RoundedCornerShape(50)) {
+    Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = OnAccent,
+            color = MaterialTheme.colorScheme.onPrimary,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )

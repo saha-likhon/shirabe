@@ -262,6 +262,11 @@ fun SettingsHome(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+            // The app Scaffold already clears the status bar.
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = {
                 Text(
                     section?.let { settingsSectionTitle(it) }
@@ -317,9 +322,12 @@ fun SettingsHome(vm: AppViewModel) {
                     }
                     .verticalScroll(sectionScroll)
                     .padding(
-                        start = 16.dp, end = 16.dp,
+                        start = 16.dp, end = 16.dp, top = 8.dp,
                         bottom = LocalBottomChromeInset.current,
-                    ),
+                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 14.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
                 val found = highlight
@@ -485,7 +493,7 @@ private fun SettingsHubList(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -527,28 +535,92 @@ private fun SettingsHubList(
                 )
             }
         } else {
-        items(items, key = { it.section.name }) { item ->
-            ListItem(
-                headlineContent = { Text(item.title) },
-                supportingContent = { Text(item.subtitle) },
-                leadingContent = {
-                    Icon(
-                        item.icon,
+        val groups = listOf(
+            "Personalisation" to listOf(
+                SettingsSection.APPEARANCE, SettingsSection.VISUALIZER,
+                SettingsSection.LOCK_SCREEN, SettingsSection.WIDGETS,
+            ),
+            "Listening" to listOf(
+                SettingsSection.LIBRARY, SettingsSection.PLAYBACK,
+                SettingsSection.ACCOUNT,
+            ),
+        )
+        val grouped = groups.flatMap { it.second }
+        item(key = "app-card") {
+            androidx.compose.material3.Surface(
+                onClick = { onOpen(SettingsSection.ABOUT, null, null) },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.shirabe_icon),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)),
                     )
-                },
-                trailingContent = {
+                    Spacer(Modifier.width(12.dp))
+                    Text("Shirabe", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                },
-                modifier = Modifier.clickable {
-                    onOpen(item.section, null, null)
-                },
-            )
-            if (item.section == SettingsSection.ABOUT) HorizontalDivider()
+                }
+            }
+        }
+        // Anything not named above lands in the last group.
+        val cards = groups.map { (name, sections) ->
+            name to sections.mapNotNull { wanted -> items.find { it.section == wanted } }
+        } + ("App" to items.filter { it.section !in grouped })
+        items(cards, key = { it.first }) { (name, rows) ->
+            SettingsGroup(name, rows) { onOpen(it, null, null) }
         }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    name: String,
+    rows: List<SettingsHubItem>,
+    onOpen: (SettingsSection) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp),
+        )
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column {
+                rows.forEach { item ->
+                    ListItem(
+                        headlineContent = { Text(item.title) },
+                        supportingContent = { Text(item.subtitle) },
+                        leadingContent = {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                        },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                        modifier = Modifier.clickable { onOpen(item.section) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -763,6 +835,7 @@ private fun AppearanceSection(vm: AppViewModel, prefs: Settings.Prefs) {
 
     SettingsLabel("Theme pack")
     val themePack = listOf(
+        Triple(AccentChoice.MONOCHROME, "Monochrome", Color(0xFFE4E5E7)),
         Triple(AccentChoice.LIME, "Olive", Color(0xFFD7FA77)),
         Triple(AccentChoice.SAPPHIRE, "Sapphire Night", Color(0xFF8EBBFF)),
         Triple(AccentChoice.AMETHYST, "Amethyst Smoke", Color(0xFFCDB4FF)),
