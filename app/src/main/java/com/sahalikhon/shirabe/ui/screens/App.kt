@@ -83,6 +83,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -155,6 +156,8 @@ import com.sahalikhon.shirabe.R
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.DeviceMusic
+import com.sahalikhon.shirabe.data.SongSort
+import com.sahalikhon.shirabe.data.sortSongs
 import com.sahalikhon.shirabe.data.LocalAudioInfo
 import com.sahalikhon.shirabe.data.DownloadManager
 import com.sahalikhon.shirabe.data.MusicSourceChoice
@@ -1919,6 +1922,11 @@ fun LibraryScreen(vm: AppViewModel) {
         )
     }
 
+    var sort by rememberSaveable {
+        mutableStateOf(SongSort.fromName(libPrefs.getString("sort", null)))
+    }
+    var showSortDialog by rememberSaveable { mutableStateOf(false) }
+
     // Offline device music: runtime audio permission, owned by this tab.
     val context = LocalContext.current
     var permissionGranted by remember {
@@ -1984,7 +1992,12 @@ fun LibraryScreen(vm: AppViewModel) {
         5 -> deviceSongs.filter { LocalAudioInfo.isLosslessFormat(it.format) }
         else -> allSongs
     }
-    val songs = if (query.isBlank()) {
+    val playCounts = remember(liked, history, downloaded) {
+        (liked + history + downloaded)
+            .groupBy { it.id }
+            .mapValues { (_, rows) -> rows.maxOf { it.playCount } }
+    }
+    val filteredSongs = if (query.isBlank()) {
         baseSongs
     } else {
         baseSongs.filter {
@@ -1992,6 +2005,9 @@ fun LibraryScreen(vm: AppViewModel) {
                 it.artist.contains(query, ignoreCase = true) ||
                 it.album?.contains(query, ignoreCase = true) == true
         }
+    }
+    val songs = remember(filteredSongs, sort, playCounts) {
+        sortSongs(filteredSongs, sort, playCounts)
     }
     LaunchedEffect(tab) { libPrefs.edit().putInt("tab", tab).apply() }
     val greetingRes = when (remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }) {
@@ -2280,6 +2296,38 @@ fun LibraryScreen(vm: AppViewModel) {
                     }
                 }
             }
+            if (songs.isNotEmpty()) {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { vm.playSongs(songs, 0) },
+                        ) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = "Play all",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            "Play all (${songs.size} songs)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { showSortDialog = true }) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Sort by",
+                            )
+                        }
+                    }
+                }
+            }
             itemsIndexed(
                 songs, key = { index, s -> "lib-$tab-$index-${s.id}" },
             ) { index, song ->
@@ -2413,6 +2461,55 @@ fun LibraryScreen(vm: AppViewModel) {
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+    if (showSortDialog) {
+        AlertDialog(
+            onDismissRequest = { showSortDialog = false },
+            title = { Text("Sort by") },
+            text = {
+                Column {
+                    SongSort.entries.forEach { option ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    sort = option
+                                    libPrefs.edit()
+                                        .putString("sort", option.name)
+                                        .apply()
+                                    showSortDialog = false
+                                }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (option == sort) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (option == sort) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showSortDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 

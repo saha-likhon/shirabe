@@ -97,6 +97,8 @@ object DeviceMusic {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_SIZE,
             )
             context.contentResolver.query(childrenUri, columns, null, null, null)
                 ?.use { cursor ->
@@ -108,6 +110,12 @@ object DeviceMusic {
                     )
                     val mimeCol = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    )
+                    val modifiedCol = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                    )
+                    val sizeCol = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_SIZE,
                     )
                     while (cursor.moveToNext()) {
                         val docId = cursor.getString(idCol) ?: continue
@@ -139,6 +147,17 @@ object DeviceMusic {
                             artworkUrl = null,
                             localUri = docUri.toString(),
                             format = LocalAudioInfo.codecForMime(mime, name),
+                            fileName = name,
+                            dateAddedSec = if (modifiedCol >= 0) {
+                                cursor.getLong(modifiedCol) / 1000
+                            } else {
+                                0
+                            },
+                            sizeBytes = if (sizeCol >= 0) {
+                                cursor.getLong(sizeCol)
+                            } else {
+                                0
+                            },
                         )
                     }
                 }
@@ -160,7 +179,12 @@ object DeviceMusic {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.MIME_TYPE,
+            MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.SIZE,
         )
+        if (Build.VERSION.SDK_INT >= 31) {
+            columns += MediaStore.Audio.Media.BITRATE
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             columns += MediaStore.Audio.Media.RELATIVE_PATH
             columns += MediaStore.Audio.Media.VOLUME_NAME
@@ -196,6 +220,14 @@ object DeviceMusic {
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
+            val dateAddedCol =
+                cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+            val sizeCol = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
+            val bitrateCol = if (Build.VERSION.SDK_INT >= 31) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE)
+            } else {
+                -1
+            }
             val relCol = if (Build.VERSION.SDK_INT >= 29) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
             } else {
@@ -254,6 +286,22 @@ object DeviceMusic {
                         if (mimeCol >= 0) cursor.getString(mimeCol) else null,
                         cursor.getString(nameCol),
                     ),
+                    fileName = cursor.getString(nameCol),
+                    dateAddedSec = if (dateAddedCol >= 0) {
+                        cursor.getLong(dateAddedCol)
+                    } else {
+                        0
+                    },
+                    sizeBytes = if (sizeCol >= 0) {
+                        cursor.getLong(sizeCol)
+                    } else {
+                        0
+                    },
+                    bitrateKbps = if (bitrateCol >= 0) {
+                        cursor.getInt(bitrateCol) / 1000
+                    } else {
+                        0
+                    },
                 )
             }
         }
