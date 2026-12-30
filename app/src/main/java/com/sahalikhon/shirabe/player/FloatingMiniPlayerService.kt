@@ -62,15 +62,18 @@ class FloatingMiniPlayerService : Service() {
         collecting = true
         scope.launch {
             runCatching {
-                combine(
+                val enabledFlow = combine(
                     Settings(applicationContext).prefs,
+                    PlayerState.isVideoMode,
+                ) { prefs, video -> prefs.floatingMiniPlayer && video }
+                combine(
+                    enabledFlow,
                     PlayerState.title,
                     PlayerState.artist,
                     PlayerState.isPlaying,
                     AppForeground.flow,
-                    PlayerState.isVideoMode,
-                ) { prefs, title, artist, playing, foreground, video ->
-                    State(prefs.floatingMiniPlayer && video, title, artist, playing, foreground)
+                ) { enabled, title, artist, playing, foreground ->
+                    State(enabled, title, artist, playing, foreground)
                 }.collect { state ->
                     if (destroyed) return@collect
                     if (!state.enabled ||
