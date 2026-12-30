@@ -10,7 +10,9 @@
 
 ![Your year, rewound. Listening stats, Rewind, 11 theme packs and an Atelier full of tools.](docs/readme/banner-more.svg)
 
-Free and open source, with no ads and no subscription. Works on Android 7.0 to 16, with voice search, a floating mini player and a live visualizer — get it from the [website](https://getshirabe.asf.run) or [GitHub Releases](https://github.com/saha-likhon/shirabe/releases). A separate [Android TV APK](https://github.com/saha-likhon/shirabe/releases/tag/tv-v1.0.0) is available for TV boxes.
+Free and open source, with no ads and no subscription. Works on Android 7.0 to 16, with voice search, library sorting, notification seek, AutoEq and a live visualizer — get it from the [website](https://getshirabe.asf.run) or [GitHub Releases](https://github.com/saha-likhon/shirabe/releases). A separate [Android TV APK](https://github.com/saha-likhon/shirabe/releases/tag/tv-v1.0.0) is available for TV boxes.
+
+**What's new in v1.2.0** — Library sorting (artist, song, filename, time added, play count, sound quality), notification/lock-screen seek, a cleaned-up Home (Featured Mix, Year end bangers, one Bangladeshi Music album, normal suggestions), AutoEq with Bangladeshi-popular earbuds first including Hoco EQ34 Plus, a real-audio visualizer with opacity slider, separate online/offline favorites, and a home-screen widget. Full notes in the [v1.2.0 release](https://github.com/saha-likhon/shirabe/releases/tag/v1.2.0) and [CHANGELOG.md](CHANGELOG.md). Screenshots above predate v1.2.0 and may differ slightly.
 
 ![Questions](docs/readme/banner-questions.svg)
 
