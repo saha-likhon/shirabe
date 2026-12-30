@@ -12,12 +12,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -207,10 +209,18 @@ private fun LockScreenPlayer(
     val shownPositionMs = scrubMs ?: positionMs
 
     Surface(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = 32.dp,
+                    // Reserve the strip area so controls never push
+                    // the bars off the bottom of the screen.
+                    bottom = if (prefs.visualizerEnabled) 180.dp else 32.dp,
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
@@ -321,8 +331,19 @@ private fun LockScreenPlayer(
             }
 
             Spacer(Modifier.weight(1f))
-            BottomVisualizer(prefs, isPlaying, overlay = false)
         }
+        // ON: bars pinned to the bottom (above nav bar), never
+        // clipped by the controls. OFF: BottomVisualizer returns
+        // early on the master switch, so nothing shows.
+        BottomVisualizer(
+            prefs,
+            isPlaying,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding(),
+            overlay = false,
+        )
+      }
     }
 }
 
