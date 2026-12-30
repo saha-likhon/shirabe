@@ -900,37 +900,26 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
     var sizePct by remember(prefs.visualizerSizePct) {
         mutableFloatStateOf(prefs.visualizerSizePct.toFloat())
     }
+    var opacityPct by remember(prefs.visualizerOpacityPct) {
+        mutableFloatStateOf(prefs.visualizerOpacityPct.toFloat())
+    }
     // Size = max bar height of the full-screen overlay; the
     // preview box itself is capped so Settings stays compact.
     val previewDp = (VISUALIZER_BASE_DP * sizePct.toInt() / 100).coerceIn(60, VISUALIZER_MAX_DP)
 
-    // Animated fake levels (sine mix) so style/colour/size/speed can be
-    // previewed without music playing.
-    var tickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(prefs.visualizerSpeedPct) {
-        // Frame-driven preview, same clock as the real overlay.
-        while (true) {
-            androidx.compose.runtime.withFrameMillis { frameMs ->
-                tickMs = frameMs
-            }
-        }
-    }
-    val t = tickMs / 1000.0 * (prefs.visualizerSpeedPct / 100.0)
-    // Symmetric preview, same eye shape as the real wave: centre
-    // beams breathe with the "voice", edges pulse like bass.
-    val fakeLevels = FloatArray(VisualizerBus.BAR_COUNT) { i ->
-        val d = com.sahalikhon.shirabe.player.VisualizerBandMap
-            .distanceFromCenter(i, VisualizerBus.BAR_COUNT)
-        val wave = 0.55 + 0.45 * sin(t * 2.2 + d * 0.6)
-        val envelope = 0.65 + 0.35 * sin(t * 0.9 + d * 0.23)
-        (wave * envelope).coerceIn(0.05, 1.0).toFloat()
+    // REAL preview only: live PCM levels from VisualizerBus.
+    // No fake/sine animation — flat when nothing plays.
+    val liveLevels = VisualizerBus.levels.collectAsState()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        VisualizerBus.acquireSurface()
+        onDispose { VisualizerBus.releaseSurface() }
     }
     VisualizerCanvas(
-        magnitudesState = androidx.compose.runtime.rememberUpdatedState(fakeLevels),
+        magnitudesState = liveLevels,
         style = prefs.visualizerStyle,
         colorMode = prefs.visualizerColorMode,
         speedPct = prefs.visualizerSpeedPct,
-        opacityPct = prefs.visualizerOpacityPct,
+        opacityPct = opacityPct.toInt(),
         maxBarHeightDp = previewDp,
         modifier = Modifier
             .fillMaxWidth()
@@ -1004,9 +993,6 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         steps = 29,
     )
 
-    var opacityPct by remember(prefs.visualizerOpacityPct) {
-        mutableFloatStateOf(prefs.visualizerOpacityPct.toFloat())
-    }
     SettingsLabel(stringResource(R.string.visualizer_opacity, opacityPct.toInt()))
     Slider(
         value = opacityPct,
