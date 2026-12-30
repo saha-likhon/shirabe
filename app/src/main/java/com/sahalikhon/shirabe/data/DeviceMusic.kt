@@ -6,6 +6,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -134,6 +135,8 @@ object DeviceMusic {
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(
                             treeUri, docId,
                         )
+                        val probedSec = probeDurationSec(context, docUri)
+                        if (probedSec in 1..59) continue
                         songs += Song(
                             id = Song.LOCAL_ID_PREFIX + "folder:" +
                                 java.security.MessageDigest.getInstance("SHA-256")
@@ -143,7 +146,7 @@ object DeviceMusic {
                                 .ifBlank { "Unknown" },
                             artist = "Unknown artist",
                             album = folderName.ifBlank { null },
-                            durationSec = 0,
+                            durationSec = probedSec,
                             artworkUrl = null,
                             localUri = docUri.toString(),
                             format = LocalAudioInfo.codecForMime(mime, name),
@@ -208,7 +211,10 @@ object DeviceMusic {
             // all audio except ringtones/alarms/notifications.
             "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
                 "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
-                "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0",
+                "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
+                // Under 1 minute is not a song (voice recordings
+                // were flooding the library; Saha, 2026-12-30).
+                "${MediaStore.Audio.Media.DURATION} >= 60000",
             null,
             "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
         )?.use { cursor ->
@@ -368,4 +374,18 @@ object DeviceMusic {
         val folders = parts.drop(drop).dropLast(1)
         return if (folders.isEmpty()) "" else folders.joinToString("/") + "/"
     }
+
+    /** Duration in seconds via metadata, 0 when unknown. */
+    private fun probeDurationSec(context: Context, uri: Uri): Int =
+        runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                (retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_DURATION,
+                )?.toLongOrNull() ?: 0L) / 1000
+            } finally {
+                retriever.release()
+            }
+        }.getOrDefault(0L).toInt()
 }
