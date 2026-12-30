@@ -56,7 +56,9 @@ private fun fetchArt(art: String?): Bitmap? {
     if (art.isNullOrBlank() || !art.startsWith("http")) return null
     return runCatching {
         val conn = URL(art).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
-        val bytes = conn.getInputStream().use { it.readBytes() }; val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds); var sample = 1; while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) sample *= 2; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        // A cover is a picture, not a download: anything past 8 MB is refused
+        // while it arrives, before it can fill memory.
+        val cap = 8 * 1024 * 1024; val out = java.io.ByteArrayOutputStream(); conn.getInputStream().use { input -> val buf = ByteArray(8192); while (true) { val k = input.read(buf); if (k < 0) break; if (out.size() + k > cap) return null; out.write(buf, 0, k) } }; val bytes = out.toByteArray(); val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds); var sample = 1; while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) sample *= 2; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }.getOrNull()
 }
 

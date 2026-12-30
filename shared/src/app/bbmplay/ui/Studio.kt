@@ -297,18 +297,23 @@ private fun BandView(b: EqBand, move: (EqBand) -> Unit, done: () -> Unit, remove
 @Composable
 fun HeadphonePicker(close: () -> Unit) {
     val app = LocalApp.current; var q by remember { mutableStateOf("") }; val all = load("autoeq", 24 * 60) { AutoEq.all() }; val sc = rememberCoroutineScope(); var busy by remember { mutableStateOf<String?>(null) }; val p = paint
+    // The local models need no network: they stand even while the measured list
+    // is still coming, and when it cannot come at all.
+    val words = q.lowercase().split(' ').filter { it.isNotEmpty() }
+    val local = listOf("Haylou W1 ANC TWS", "Hoco EQ34 Plus", "Oraimo FreePods 4", "Oraimo FreePods Pro", "Realme Buds Air 5", "Realme Buds T300", "OnePlus Buds 3", "OnePlus Nord Buds 2", "Hoco EW35", "Haylou GT1 Pro").filter { n -> words.all { it in n.lowercase() } }
     Column(Modifier.fillMaxHeight()) {
         Column(Modifier.padding(horizontal = 24.dp)) { T("Your headphones", Type.head, Modifier.padding(vertical = 8.dp)); Field(q, "Brand or model", Modifier.fillMaxWidth()) { q = it }; Spacer(Modifier.height(10.dp)) }
-        when (val s = all.state.value) {
-            Load.Busy -> Busy(); is Load.Failed -> Sorry(s.why) { all.again() }
-            is Load.Done -> { val words = q.lowercase().split(' ').filter { it.isNotEmpty() }; val hits = remember(q, s.v) { s.v.asSequence().filter { x -> val n = x.name.lowercase(); words.all { it in n } }.take(80).toList() }
-                val local = listOf("Haylou W1 ANC TWS", "Hoco EQ34 Plus", "Oraimo FreePods 4", "Oraimo FreePods Pro", "Realme Buds Air 5", "Realme Buds T300", "OnePlus Buds 3", "OnePlus Nord Buds 2", "Hoco EW35", "Haylou GT1 Pro").filter { n -> words.all { it in n.lowercase() } }
-                Rows(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    items(local.size) { i -> val name = local[i]
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { val c = EqCurve(name + " (flat / neutral)", 0f, emptyList()); app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to $name"); close() }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(name, Type.item); T("Flat / neutral — no measured correction yet", Type.small, color = p.soft) } } }
+        Rows(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(local.size) { i -> val name = local[i]
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { val c = EqCurve(name + " (flat / neutral)", 0f, emptyList()); app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to $name"); close() }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(name, Type.item); T("Flat / neutral — no measured correction yet", Type.small, color = p.soft) } } }
+            when (val s = all.state.value) {
+                Load.Busy -> item { Busy() }
+                is Load.Failed -> item { Sorry(s.why) { all.again() } }
+                is Load.Done -> { val hits = s.v.asSequence().filter { x -> val n = x.name.lowercase(); words.all { it in n } }.take(80).toList()
                     items(hits.size) { i -> val h = hits[i]
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { busy = h.path; sc.launch { runCatching { AutoEq.load(h) }.onSuccess { c -> app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to ${h.name}"); close() }.onFailure { app.say("That didn't load"); busy = null } } }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(h.name, Type.item); T("Measured by ${h.by}", Type.small, color = p.soft) }; if (busy == h.path) CircularProgressIndicator(Modifier.size(20.dp), p.accent, strokeWidth = 2.dp) } }
-                    if (hits.isEmpty() && local.isEmpty()) item { Sorry("Nobody has measured these yet", Icons.Rounded.HeadsetOff, null) } } }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tap(RoundedCornerShape(14.dp), sink = 0.98f) { busy = h.path; sc.launch { runCatching { AutoEq.load(h) }.onSuccess { c -> app.library.sound { it.copy(headphones = c, on = true) }; app.library.keepCurve(c); app.say("Tuned to ${h.name}"); close() }.onFailure { app.say("That didn't load"); busy = null } } }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(h.name, Type.item); T("Measured by ${h.by}", Type.small, color = p.soft) }; if (busy == h.path) CircularProgressIndicator(Modifier.size(20.dp), p.accent, strokeWidth = 2.dp) } }
+                    if (hits.isEmpty() && local.isEmpty()) item { Sorry("Nobody has measured these yet", Icons.Rounded.HeadsetOff, null) } }
+            }
         }
     }
 }

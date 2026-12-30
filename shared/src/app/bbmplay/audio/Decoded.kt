@@ -11,6 +11,24 @@ import java.io.*
 /** Starts FFmpeg with these arguments. The file, where there is one, is its standard input. */
 typealias Tool = (List<String>, File?) -> Process
 
+/** Destroys an FFmpeg that outstays its welcome, so a damaged file cannot hold
+    a probe, a scan or a download forever. destroy() only: the forcible kind is
+    not on Android 7. */
+private class Watchdog(private val p: Process, ms: Long) {
+    val late = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var done = false
+    init { Thread({ try { Thread.sleep(ms) } catch (_: InterruptedException) { }; if (!done) { late.set(true); runCatching { p.destroy() } } }, "ffmpeg-watch").apply { isDaemon = true; start() } }
+    fun finish() { done = true }
+}
+
+/** Reads to the end, keeping only the first [cap] characters: FFmpeg's words are
+    drained so it never blocks on a full pipe, but they cannot fill memory. */
+private fun java.io.Reader.readCapped(cap: Int = 262_144): String {
+    val out = StringBuilder(); val buf = CharArray(8192)
+    while (true) { val k = read(buf); if (k < 0) break; if (out.length < cap) out.append(buf, 0, minOf(k, cap - out.length)) }
+    return out.toString()
+}
+
 /** Kinds of music files. What a phone can't read by itself, FFmpeg reads for it. */
 object Formats {
     /** Everything that is looked for in the user's folders. */
@@ -35,9 +53,13 @@ class Decoded(private val tool: Tool, private val input: () -> File?, private va
     }
     private fun from() = if (address == "fd:") listOf("-i", "fd:") else listOf("-i", address)
     val facts: Facts by lazy {
-        val p = tool(listOf("-hide_banner", "-nostdin") + from(), input()); val err = StringBuilder(); val drainer = Thread({ runCatching { p.errorStream.bufferedReader().use { err.append(it.readText()) } } }, "ffmpeg-facts").apply { isDaemon = true; start() }; val out = p.inputStream.bufferedReader().use { it.readText() }; drainer.join(5000); runCatching { p.waitFor() }; val f = facts(out + err.toString()) ?: throw IOException("No sound in this file")
+        val p = tool(listOf("-hide_banner", "-nostdin") + from(), input()); val watch = Watchdog(p, 30_000); val err = StringBuilder(); val drainer = Thread({ runCatching { p.errorStream.bufferedReader().use { err.append(it.readCapped()) } } }, "ffmpeg-facts").apply { isDaemon = true; start() }
+        val out = try { p.inputStream.bufferedReader().use { it.readCapped() } } finally { drainer.join(5000); runCatching { p.waitFor() }; watch.finish() }
+        val f = facts(out + err.toString()) ?: throw IOException("No sound in this file")
         // Some old kinds don't say how long they are. Then it is counted once.
-        if (f.ms > 0) f else { val q = tool(listOf("-hide_banner", "-nostdin") + from() + listOf("-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "8000", "-"), input()); drain(q); var n = 0L; val b = ByteArray(65536); q.inputStream.use { while (true) { val k = it.read(b); if (k < 0) break; n += k } }; Facts(f.rate, f.bits, n / 16) }
+        if (f.ms > 0) f else { val q = tool(listOf("-hide_banner", "-nostdin") + from() + listOf("-map", "0:a:0", "-f", "s16le", "-ac", "1", "-ar", "8000", "-"), input()); val watch = Watchdog(q, 180_000); drain(q); var n = 0L; val b = ByteArray(65536)
+            try { q.inputStream.use { while (true) { val k = it.read(b); if (k < 0) break; n += k } }; runCatching { q.waitFor() } } finally { watch.finish() }
+            if (watch.late.get()) throw IOException("This file took too long to read"); Facts(f.rate, f.bits, n / 16) }
     }
     private val frame get() = facts.bits / 8 * 2
     /** A little more than the file says, because it rounds: nothing of the end is lost, and the sound simply stops where it stops. */
@@ -87,7 +109,10 @@ class OwnFiles(private val cache: File, private val tool: Tool) {
     }
     fun one(f: Found): Track {
         val pic = File(cache, "covers/${Integer.toHexString(f.id.hashCode())}${f.at.toString(16)}.jpg")
-        val p = tool(listOf("-hide_banner", "-nostdin", "-y", "-i", f.address(), "-map", "0:v:0?", "-frames:v", "1", "-vf", "scale='min(700,iw)':-2", "-q:v", "3", "-f", "image2", "-update", "1", pic.path), f.input()); val said = p.inputStream.bufferedReader(); val text = p.errorStream.bufferedReader().readText() + said.readText(); p.waitFor()
+        val p = tool(listOf("-hide_banner", "-nostdin", "-y", "-i", f.address(), "-map", "0:v:0?", "-frames:v", "1", "-vf", "scale='min(700,iw)':'min(700,ih)':force_original_aspect_ratio=decrease", "-q:v", "3", "-f", "image2", "-update", "1", pic.path), f.input()); val watch = Watchdog(p, 30_000)
+        val said = StringBuilder(); val drainer = Thread({ runCatching { p.inputStream.bufferedReader().use { said.append(it.readCapped()) } } }, "ffmpeg-scan").apply { isDaemon = true; start() }
+        val text = try { p.errorStream.bufferedReader().use { it.readCapped() } } finally { drainer.join(5000); runCatching { p.waitFor() }; watch.finish() } + said.toString()
+        if (pic.length() > 5 * 1024 * 1024) pic.delete()
         val tags = HashMap<String, String>(); text.lineSequence().takeWhile { !it.startsWith("Output") && !it.startsWith("Stream mapping") }.forEach { l -> Regex("^\\s+([A-Za-z_ ]+?)\\s*: (.+)$").find(l)?.let { tags.putIfAbsent(it.groupValues[1].lowercase(), it.groupValues[2].trim()) } }
         val line = text.lineSequence().firstOrNull { "Audio:" in it } ?: throw IOException("no sound"); val codec = Regex("Audio: ([\\w-]+)").find(line)!!.groupValues[1].lowercase(); val hz = Regex("(\\d+) Hz").find(line)!!.groupValues[1].toInt(); val end = Formats.ending(f.name)
         val d = Regex("Duration: (\\d+):(\\d+):(\\d+)").find(text)?.destructured?.let { (h, m, s) -> h.toInt() * 3600 + m.toInt() * 60 + s.toInt() } ?: 0

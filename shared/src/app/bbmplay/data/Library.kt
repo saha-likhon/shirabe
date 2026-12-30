@@ -176,18 +176,52 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     // ---- backup
     @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
     fun export(): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value))
+    // A backup is a file from elsewhere: every number and list in it is brought
+    // back inside the ranges the app itself can produce, so a damaged or hostile
+    // backup cannot crash the studio (sliders past the ten bands, a float too
+    // large for roundToInt) or bury the library under endless lists.
+    private fun Float.inside(lo: Float, hi: Float, fallback: Float = 0f) =
+        if (isFinite()) coerceIn(lo, hi) else fallback
+    private fun EqBand.inside() = copy(hz = hz.inside(20f, 20_000f, 1000f), gain = gain.inside(-15f, 15f), q = q.inside(0.05f, 10f, 0.707f))
+    private fun EqCurve.inside() = copy(name = name.take(200), preamp = preamp.inside(-30f, 30f), bands = bands.take(32).map { it.inside() })
+    private fun SoundSettings.inside() = copy(
+        sliders = List(10) { sliders.getOrElse(it) { 0f }.inside(-15f, 15f) },
+        parametric = parametric.take(12).map { it.inside() }, headphones = headphones?.inside(),
+        bass = bass.inside(0f, 1f), clarity = clarity.inside(0f, 1f), warmth = warmth.inside(0f, 1f),
+        width = width.inside(-1f, 1f), crossfeed = crossfeed.inside(0f, 1f), room = room.inside(0f, 1f),
+        balance = balance.inside(-1f, 1f), speed = speed.inside(0.25f, 4f, 1f), pitch = pitch.inside(0.25f, 4f, 1f),
+        crossfade = crossfade.coerceIn(0, 12))
+    private fun Track.inside() = copy(title = title.take(500), artists = artists.take(20), seconds = seconds.coerceIn(0, 604_800))
+    private fun Card.inside() = copy(title = title.take(500), subtitle = subtitle.take(500))
+    private fun Playlist.inside() = copy(name = name.take(500), about = about.take(2000), tracks = tracks.take(10_000).map { it.inside() })
+
     /** Adds what the backup has and this device lacks; nothing here is taken away. */
     fun import(text: String): Int {
         val b = json.decodeFromString<Backup>(text); val o = b.library
         val before = data.value.let { it.liked.size + it.playlists.size + it.saved.size }
         change { d -> d.copy(
-            liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
-            playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound.copy(sliders = List(10) { o.sound.sliders.getOrElse(it) { 0f }.coerceIn(-15f, 15f) }, speed = o.sound.speed.coerceIn(0.25f, 4f), pitch = o.sound.pitch.coerceIn(0.25f, 4f)), settings = o.settings.copy(cacheMb = o.settings.cacheMb.coerceIn(64, 65536), downloadMany = o.settings.downloadMany.coerceIn(1, 8), musicFolders = d.settings.musicFolders, chosenFoldersOnly = d.settings.chosenFoldersOnly, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
+            liked = (d.liked + o.liked.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
+            saved = (d.saved + o.saved.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
+            stations = (d.stations + o.stations.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
+            recent = (d.recent + o.recent.take(200)).distinctBy { it.id }.take(200).map { it.inside() },
+            playlists = (d.playlists.map { p -> o.playlists.take(1000).firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.take(1000).filter { q -> d.playlists.none { it.id == q.id } }).take(1000).map { it.inside() },
+            curves = (d.curves + o.curves.take(500)).distinctBy { it.name }.take(500).map { it.inside() },
+            sounds = (d.sounds + o.sounds.take(500)).distinctBy { it.name }.take(500).map { it.copy(name = it.name.take(200), sound = it.sound.inside()) },
+            sound = o.sound.inside(),
+            settings = o.settings.copy(
+                cacheMb = o.settings.cacheMb.coerceIn(64, 65536), downloadMany = o.settings.downloadMany.coerceIn(1, 8),
+                lyricsSize = o.settings.lyricsSize.inside(0.7f, 1.5f, 1f), lyricsOffset = o.settings.lyricsOffset.coerceIn(-1500, 1500),
+                scale = o.settings.scale.inside(0.5f, 2f, 1f), floatShape = o.settings.floatShape.coerceIn(0, 2),
+                region = o.settings.region?.trim()?.uppercase()?.takeIf { it.length == 2 }?.let { if (it == "IN") "BD" else it },
+                language = o.settings.language?.take(10), serverHost = o.settings.serverHost.take(500), serverUser = o.settings.serverUser.take(200),
+                carSound = o.settings.carSound.take(200), favouriteArtists = o.settings.favouriteArtists.take(200).map { it.inside() },
+                musicFolders = d.settings.musicFolders, chosenFoldersOnly = d.settings.chosenFoldersOnly, downloadPlace = d.settings.downloadPlace,
+                volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns, statsInstallId = d.settings.statsInstallId),
+            hidden = (d.hidden + o.hidden.take(20_000)).take(20_000).toSet()) }
         // Importing a backup never opts this device into a third-party resolver.
         Net.configureDns(_data.value.settings)
-        val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
-        if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
+        val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.takeLast(60_000).filter { it.t !in have }.map { it.copy(s = it.s.coerceIn(0, 86_400), l = it.l.coerceIn(0, 604_800), n = it.n.take(500), a = it.a.take(500)) }
+        if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }.takeLast(60_000); scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
         return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before
     }
 }

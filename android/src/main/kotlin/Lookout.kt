@@ -44,7 +44,7 @@ class Installed : BroadcastReceiver() {
         if (i.action != Installer.DONE) return; val file = i.getStringExtra("file")?.let(::File)
         when (val s = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> { val ask = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT); app.updates.over(null); if (ask == null || runCatching { (droid.activity ?: c).startActivity(if (droid.activity == null) ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else ask) }.isFailure) file?.let { Installer.window(c, it) } }
-            PackageInstaller.STATUS_SUCCESS -> app.updates.over(null)
+            PackageInstaller.STATUS_SUCCESS -> app.updates.over(null, installed = true)
             PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.over(null)
             PackageInstaller.STATUS_FAILURE_STORAGE -> app.updates.over("There isn't enough room for the new version")
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INVALID, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> app.updates.over("Android refused this file (${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: s})")

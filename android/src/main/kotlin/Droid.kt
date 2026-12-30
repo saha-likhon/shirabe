@@ -94,7 +94,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard?.invoke(it) } }
-    private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> allowed?.complete(r.values.any { it }) }
+    private val permit = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> val d = allowed; allowed = null; d?.complete(r.values.any { it }) }
+    private val permitLock = Mutex()
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.onFailure { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; folder?.invoke(u.toString()) } }
     private var folder: ((String) -> Unit)? = null
     fun folder(f: (String) -> Unit) { folder = f; runCatching { tree.launch(null) }.onFailure { app.say("No file picker on this device") } }
@@ -176,7 +177,19 @@ class MainActivity : ComponentActivity() {
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
     fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { val type = when (name.substringAfterLast(".")) { "csv" -> "text/csv"; "txt" -> "text/plain"; else -> "application/json" }; save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,name)) }.onFailure { app.say("No file picker on this device") } }
     fun hear(f: (String) -> Unit) { heard = f; runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH).putExtra(RecognizerIntent.EXTRA_PROMPT, "A song, an artist or a line you remember")) }.onFailure { app.say("This device has no speech recognition") } }
-    suspend fun allow(vararg p: String): Boolean { if (p.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return true; val d = CompletableDeferred<Boolean>(); allowed = d; permit.launch(arrayOf(*p)); return d.await() }
+    // One permission question at a time: a second caller waits its turn instead of
+    // replacing the first caller's waiter, which would leave it hanging forever.
+    suspend fun allow(vararg p: String): Boolean {
+        if (p.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return true
+        return permitLock.withLock {
+            if (p.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return@withLock true
+            val d = CompletableDeferred<Boolean>(); allowed = d
+            try { permit.launch(arrayOf(*p)) } catch (_: Exception) { if (allowed === d) allowed = null; return@withLock false }
+            // The system dialog is already up; cancelling the caller must not let the
+            // next question replace this one before Android answers.
+            withContext(NonCancellable) { d.await() }
+        }
+    }
     private companion object { const val SearchManagerQuery = "query" }
 }
 @androidx.compose.runtime.Composable private fun StateFlow<LibraryData>.collectAsStateIn(): LibraryData { val s = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(value) }; androidx.compose.runtime.LaunchedEffect(this) { collect { s.value = it } }; return s.value }
@@ -277,7 +290,15 @@ class Droid(private val c: Context) : Platform, CarOptions {
         val run = java.util.UUID.randomUUID().toString()
         return try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings"), run, null).out) } } finally { YoutubeDL.destroyProcessById(run) } }
     private fun start(a: List<String>, joined: Boolean = false): java.lang.Process { val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(joined); p.environment()["TMPDIR"] = c.cacheDir.path; return p.start() }
-    private fun ffmpeg(a: List<String>): Boolean { val x = start(a, true); x.inputStream.readBytes(); return x.waitFor() == 0 }
+    private fun ffmpeg(a: List<String>): Boolean {
+        val x = start(a, true); val done = java.util.concurrent.atomic.AtomicBoolean(false); val late = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Tagging is a stream copy; two minutes is generous. A stuck FFmpeg is
+        // destroyed rather than holding the download forever, and its words are
+        // drained without being kept, so they cannot fill memory either.
+        Thread({ try { Thread.sleep(120_000) } catch (_: InterruptedException) { }; if (!done.get()) { late.set(true); runCatching { x.destroy() } } }, "ffmpeg-tag").apply { isDaemon = true; start() }
+        try { val b = ByteArray(8192); while (x.inputStream.read(b) >= 0) { /* drained, not kept */ }; return x.waitFor() == 0 && !late.get() }
+        finally { done.set(true) }
+    }
     // ---- where songs are kept: the music folder, cards and USB sticks by name, or any folder the user points at
     private val disks get() = c.getSystemService(android.os.storage.StorageManager::class.java)
     override fun places(): List<Place> = buildList { add(Place("", "Music/Shirabe", if (BuildConfig.TV) "This television" else "This device", room(Environment.getExternalStorageDirectory())))
@@ -299,7 +320,9 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override suspend fun store(song: File, t: Track, codec: String, place: String): String { val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }; val tags = runCatching { ready() }.isSuccess
         if (Build.VERSION.SDK_INT < 29) activity?.allow(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         return withContext(Dispatchers.IO) { val ext = Tagger.extension(codec); val work = File(c.cacheDir, "tags-${System.nanoTime()}").apply { mkdirs() }; val out = File(work, "song.$ext")
-            val cover = t.art?.takeIf { it.startsWith("http") }?.let { runCatching { YtMusic.ways(it, 1200).firstNotNullOfOrNull { w -> Net.media.newCall(Net.request(w)).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null } } }.getOrNull() }?.takeIf { it.size > 3 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
+            fun capped(body: okhttp3.ResponseBody): ByteArray? { val cap = 8 * 1024 * 1024; val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); val input = body.byteStream()
+                while (true) { val k = input.read(buf); if (k < 0) break; if (out.size() + k > cap) return null; out.write(buf, 0, k) }; return out.toByteArray() }
+            val cover = t.art?.takeIf { it.startsWith("http") }?.let { runCatching { YtMusic.ways(it, 1200).firstNotNullOfOrNull { w -> Net.media.newCall(Net.request(w)).execute().use { r -> if (r.isSuccessful) capped(r.body) else null } } }.getOrNull() }?.takeIf { it.size > 3 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
             try { val done = tags && (runCatching { Tagger.write(song, out, t, codec, cover, lyrics, work, ::ffmpeg) }.getOrDefault(false)); val from = if (done) out else song
                 val mime = when (ext) { "opus" -> if (done) "audio/ogg" else "audio/webm"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; else -> "audio/x-matroska" }
                 if (place.startsWith("content:")) into(Uri.parse(place), "${Tagger.name(t)}.$ext", mime, from)
