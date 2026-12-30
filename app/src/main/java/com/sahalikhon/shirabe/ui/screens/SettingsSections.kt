@@ -1044,37 +1044,66 @@ private fun LockScreenSection(vm: AppViewModel, prefs: Settings.Prefs) {
 @Composable
 private fun WidgetsSection() {
     val context = LocalContext.current
+    var showHelp by remember { mutableStateOf(false) }
     Spacer(Modifier.height(8.dp))
     SettingsBodyText(stringResource(R.string.widget_desc))
     Spacer(Modifier.height(12.dp))
-    val widgetManager = remember {
-        android.appwidget.AppWidgetManager.getInstance(context)
+    // Some launchers (FuntouchOS/iQOO) accept the pin request and
+    // silently do nothing, so always show manual steps too.
+    OutlinedButton(onClick = { showHelp = true }) {
+        Text("Add widget to home screen")
     }
-    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
-        widgetManager.isRequestPinAppWidgetSupported
-    ) {
-        OutlinedButton(onClick = {
-            val requested = runCatching {
-                widgetManager.requestPinAppWidget(
-                    android.content.ComponentName(
-                        context,
-                        com.sahalikhon.shirabe.widget
-                            .ShirabeWidgetProvider::class.java,
-                    ),
-                    null,
-                    null,
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("Add Shirabe widget") },
+            text = {
+                Text(
+                    "1. Long-press an empty area on your home screen\n" +
+                        "2. Tap Widgets\n" +
+                        "3. Find Shirabe and drag it to your home screen\n\n" +
+                        "Or tap Add below and confirm if your phone asks.",
                 )
-            }.getOrDefault(false)
-            if (!requested) {
-                android.widget.Toast.makeText(
-                    context,
-                    "Long-press home screen > Widgets > Shirabe",
-                    android.widget.Toast.LENGTH_LONG,
-                ).show()
-            }
-        }) {
-            Text("Add widget to home screen")
-        }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHelp = false
+                    val widgetManager =
+                        android.appwidget.AppWidgetManager.getInstance(context)
+                    val requested = if (
+                        android.os.Build.VERSION.SDK_INT >=
+                        android.os.Build.VERSION_CODES.O &&
+                        widgetManager.isRequestPinAppWidgetSupported
+                    ) {
+                        runCatching {
+                            widgetManager.requestPinAppWidget(
+                                android.content.ComponentName(
+                                    context,
+                                    com.sahalikhon.shirabe.widget
+                                        .ShirabeWidgetProvider::class.java,
+                                ),
+                                null,
+                                null,
+                            )
+                        }.getOrDefault(false)
+                    } else {
+                        false
+                    }
+                    if (!requested) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Long-press home screen > Widgets > Shirabe",
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHelp = false }) {
+                    Text("Close")
+                }
+            },
+        )
     }
 }
 
