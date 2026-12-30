@@ -541,7 +541,8 @@ class Updates(private val app: Bbm) {
             if (stale()) return
             val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
-            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+            val tvSeen = app.platform.form == Form.Tv && f != null && app.platform.secret("tvUpdateSha") == f["digest"].str?.removePrefix("sha256:")
+            if (!tvSeen && newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { if (app.platform.form == Form.Tv) app.platform.secret("tvUpdateSha", f["digest"].str!!.removePrefix("sha256:")) val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 val cached = withContext(Dispatchers.IO) {
                     File(dir, n.file).takeIf { it.isFile && it.length() == n.size && sum(it) == n.sha }
                 }
@@ -551,7 +552,7 @@ class Updates(private val app: Bbm) {
                 ready = cached
                 note = null
                 if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
-            else if (newer(v, app.platform.version)) {
+            else if (!tvSeen && newer(v, app.platform.version)) {
                 if (!quiet) note = "The package for this device is not ready yet"
             } else if (v.isNotBlank() && (previous == null || !newer(previous.version, v))) {
                 note = "You have the newest version"

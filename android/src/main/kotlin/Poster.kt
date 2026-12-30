@@ -56,7 +56,7 @@ private fun fetchArt(art: String?): Bitmap? {
     if (art.isNullOrBlank() || !art.startsWith("http")) return null
     return runCatching {
         val conn = URL(art).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
-        conn.getInputStream().use { BitmapFactory.decodeStream(it) }
+        val bytes = conn.getInputStream().use { it.readBytes() }; val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds); var sample = 1; while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) sample *= 2; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }.getOrNull()
 }
 

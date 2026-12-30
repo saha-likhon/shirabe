@@ -249,7 +249,7 @@ object Presets {
         "Flat" to List(10) { 0f },
         "Studio" to listOf(1f, 1.5f, 1f, 0f, -0.5f, 0f, 1f, 1.5f, 2f, 2f),
         "Bass" to listOf(6f, 5.5f, 4f, 2f, 0f, 0f, 0f, 0.5f, 1f, 1f),
-        "Bollywood" to listOf(3f, 3f, 2f, 0f, 1f, 2f, 2.5f, 2.5f, 3f, 2f),
+        "Bangla Pop" to listOf(3f, 3f, 2f, 0f, 1f, 2f, 2.5f, 2.5f, 3f, 2f),
         "Vocal" to listOf(-3f, -2f, -1f, 1f, 3f, 4f, 3.5f, 2f, 0.5f, -0.5f),
         "Hip-hop" to listOf(5f, 4.5f, 2f, 1f, -1f, -0.5f, 1f, 0f, 1.5f, 2.5f),
         "Rock" to listOf(4f, 3f, 1.5f, 0f, -1f, -0.5f, 1f, 2.5f, 3.5f, 3.5f),

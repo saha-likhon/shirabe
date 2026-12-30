@@ -312,7 +312,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private fun sponsorSkip(atMs: Long) {
         val t = queue.value.current ?: return
         if (!library.data.value.settings.sponsorBlock || t.source != Source.YouTube || t.live) return
-        if (sponsorFor != t.id) { sponsorFor = t.id; sponsorSegs = emptyList(); scope.launch { sponsorSegs = Sponsor.segments(t.id) }; return }
+        if (sponsorFor != t.id) { sponsorFor = t.id; sponsorSegs = emptyList(); val id = t.id; scope.launch { val segs = Sponsor.segments(id); if (sponsorFor == id) sponsorSegs = segs }; return }
         val at = atMs / 1000.0
         sponsorSegs.firstOrNull { at >= it.startSec && at < it.endSec - 0.5 }?.let { seek((it.endSec * 1000).toLong()) }
     }
