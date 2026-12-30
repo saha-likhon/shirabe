@@ -18,9 +18,9 @@ class Lookout : JobService() {
     override fun onStopJob(p: JobParameters): Boolean { work?.cancel(); return true }
     companion object { private const val ID = 61; private const val WAY = "versions"
         fun plan(c: Context) { val s = c.getSystemService(JobScheduler::class.java) ?: return; if (s.getPendingJob(ID) == null) s.schedule(JobInfo.Builder(ID, ComponentName(c, Lookout::class.java)).setPeriodic(12 * 3_600_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build()) }
-        fun tell(c: Context, title: String, text: String, update: Boolean) { val n = c.getSystemService(NotificationManager::class.java) ?: return; n.createNotificationChannel(NotificationChannel(WAY, "New versions", NotificationManager.IMPORTANCE_DEFAULT))
+        fun tell(c: Context, title: String, text: String, update: Boolean) { val n = c.getSystemService(NotificationManager::class.java) ?: return; if (Build.VERSION.SDK_INT >= 26) n.createNotificationChannel(NotificationChannel(WAY, "New versions", NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(c, if (update) 8 else 9, Intent(c, MainActivity::class.java).putExtra("update", update), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val b = Notification.Builder(c, WAY).setSmallIcon(R.drawable.ic_load).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).setColor(0xFF6A5CFF.toInt()); if (update) b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_load), "Install", open).build()); runCatching { n.notify(ID, b.build()) } }
+            val b = @Suppress("DEPRECATION") (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, WAY) else Notification.Builder(c)).setSmallIcon(R.drawable.ic_load).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).setColor(0xFF6A5CFF.toInt()); if (update) b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_load), "Install", open).build()); runCatching { n.notify(ID, b.build()) } }
         fun quiet(c: Context) { c.getSystemService(NotificationManager::class.java)?.cancel(ID) }
     }
 }

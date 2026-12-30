@@ -226,13 +226,17 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
 
     // ---- calls, navigation and other apps
     private var paused = false; private var has = false
-    private val ask = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener({ x -> when (x) {
+    private val focusChange = AudioManager.OnAudioFocusChangeListener { x -> when (x) {
         AudioManager.AUDIOFOCUS_GAIN -> { has = true; duck = 1f; volume(); if (paused) { paused = false; play() } }
         AudioManager.AUDIOFOCUS_LOSS -> { has = false; if (want) pause() }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (want) { want = false; hold(); paused = true; listener?.changed() } else has = false // a call while the song is still on its way: it has to ask again before it sounds
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.3f; volume() } } }, main).build()
-    private fun focus(): Boolean { if (has) return true; has = am.requestAudioFocus(ask) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
-    private fun unfocus() { if (has) { am.abandonAudioFocusRequest(ask); has = false } }
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (want) { want = false; hold(); paused = true; listener?.changed() } else has = false
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.3f; volume() } } }
+    // AudioFocusRequest is Android 8+; Android 7 phones use the older call.
+    private val ask: AudioFocusRequest? = if (android.os.Build.VERSION.SDK_INT >= 26)
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener(focusChange, main).build()
+        else null
+    private fun focus(): Boolean { if (has) return true; has = (if (ask != null) am.requestAudioFocus(ask) else @Suppress("DEPRECATION") am.requestAudioFocus(focusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
+    private fun unfocus() { if (has) { if (ask != null) am.abandonAudioFocusRequest(ask) else @Suppress("DEPRECATION") am.abandonAudioFocus(focusChange); has = false } }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (want) pause() } }
     init { androidx.core.content.ContextCompat.registerReceiver(c, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
 }

@@ -13,6 +13,7 @@ import java.util.UUID
 object Stats {
     const val ENDPOINT = "https://shirabe-stats.sahalikhon-official.workers.dev/v1/events"
     @Volatile var appVersion: String = ""
+    @Volatile var osVersion: String = ""
     private val scope = CoroutineScope(Dispatchers.IO)
 
     fun send(library: Library, t: Track, listenedSec: Int, startedAt: Long) {
@@ -25,7 +26,7 @@ object Stats {
                 val country = library.data.value.settings.region ?: Locale.getDefault().country.ifBlank { "BD" }
                 val body = buildJsonObject {
                     put("installId", installId); put("appVersion", appVersion)
-                    put("androidVersion", System.getProperty("os.version").orEmpty()); put("country", country)
+                    put("androidVersion", osVersion); put("country", country)
                     put("events", buildJsonArray { add(buildJsonObject {
                         put("eventUuid", UUID.randomUUID().toString())
                         put("songId", if (t.source == Source.YouTube) t.id else "local")

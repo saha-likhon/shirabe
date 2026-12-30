@@ -55,7 +55,8 @@ internal fun shareLyricsPoster(
 private fun fetchArt(art: String?): Bitmap? {
     if (art.isNullOrBlank() || !art.startsWith("http")) return null
     return runCatching {
-        URL(art).openStream().use { BitmapFactory.decodeStream(it) }
+        val conn = URL(art).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
+        conn.getInputStream().use { BitmapFactory.decodeStream(it) }
     }.getOrNull()
 }
 
