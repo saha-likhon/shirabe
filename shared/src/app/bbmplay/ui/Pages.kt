@@ -120,7 +120,7 @@ private fun HomeFeed(regionKey: String) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val choosing = !d.settings.welcomed || editing
     val draft = remember(favourites, choosing) { mutableStateOf(favourites) }
-    OnBack(choosing) {
+    OnBack(choosing && (form != Form.Tv || editing)) {
         draft.value = favourites
         editing = false
         if (!d.settings.welcomed) app.library.settings { it.copy(welcomed = true) }
@@ -806,7 +806,7 @@ fun ImportView(link: String) {
                 if (wanted.isNotEmpty()) {
                     note = if (onlyFlac) "Checking FLAC files on this device…" else "Matching songs…"
                     val local = if (onlyFlac) withContext(Dispatchers.IO) {
-                        app.platform.ownMusic(app.library.data.value.settings.musicFolders)
+                        app.platform.ownMusic(app.library.data.value.settings)
                             .filter { it.flac || it.id.endsWith(".flac", true) }
                             .groupBy { Import.matchKey(it.title, it.artist) }
                     } else emptyMap()
@@ -1132,6 +1132,62 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     return DeviceView(sorted, emptyList())
 }
 
+@Composable private fun MusicSources(settings: app.bbmplay.data.Settings, changed: () -> Unit) {
+    val app = LocalApp.current
+    val paths = settings.musicFolders
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    OnBack(expanded) { expanded = false }
+    Column(Modifier.padding(horizontal = side(), vertical = 6.dp).fillMaxWidth()
+        .raisedCard(RoundedCornerShape(24.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pill("Choose folder", Icons.Rounded.CreateNewFolder, filled = true) {
+                app.platform.pickFolder { path ->
+                    val current = app.library.data.value.settings
+                    expanded = true
+                    if (path in current.musicFolders) app.say("Folder already included")
+                    else {
+                        app.library.settings { it.copy(musicFolders = it.musicFolders + path) }
+                        changed()
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (paths.isNotEmpty()) Pill(if (expanded) "Done" else "Manage (" + paths.size + ")") { expanded = !expanded }
+        }
+        T(if (paths.isEmpty()) "Add music from a folder and its subfolders."
+            else if (settings.chosenFoldersOnly) "Scanning only your chosen folders"
+            else "Device music and your chosen folders", Type.small, color = paint.soft, lines = 2)
+        if (expanded && paths.isNotEmpty()) {
+            Segments(listOf("Include device", "Folders only"), if (settings.chosenFoldersOnly) 1 else 0, Modifier.fillMaxWidth(), 48.dp) { i ->
+                if ((i == 1) != settings.chosenFoldersOnly) {
+                    app.library.settings { it.copy(chosenFoldersOnly = i == 1) }
+                    changed()
+                }
+            }
+            paths.forEach { path ->
+                val label = remember(path) {
+                    if (path.startsWith("content:")) runCatching {
+                        java.net.URLDecoder.decode(path.substringAfter("/tree/").replace("+", "%2B"), "UTF-8")
+                    }.getOrDefault(path) else path
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(Icons.Rounded.Folder, 22.dp, paint.soft)
+                    T(label, Type.small, Modifier.weight(1f).padding(horizontal = 10.dp), lines = 3)
+                    RoundB(Icons.Rounded.Close, "Remove folder " + label, 48.dp, 20.dp) {
+                        app.library.settings {
+                            val left = it.musicFolders - path
+                            it.copy(musicFolders = left, chosenFoldersOnly = left.isNotEmpty() && it.chosenFoldersOnly)
+                        }
+                        if (paths.size == 1) expanded = false
+                        changed()
+                    }
+                }
+            }
+            T("Removing a folder keeps your files. Removing the last one restores device music.", Type.small, color = paint.soft, lines = 3)
+        }
+    }
+}
+
 @Composable private fun DeviceLibrary() {
     val app = LocalApp.current
     val library by app.library.data.collectAsState()
@@ -1168,10 +1224,11 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
         item {
             PageTop("On this device", sub = if (app.scanning) "Scanning…" else songCount(all.size)) {
                 if (!tv && tracks.isNotEmpty()) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 22.dp) { menu(exportMenu(app, title, tracks)) }
-                if (!tv) RoundB(Icons.Rounded.CreateNewFolder, "Add a folder", 44.dp, 22.dp) {
-                    app.platform.pickFolder { f -> app.library.settings { it.copy(musicFolders = (it.musicFolders + f).distinct()) }; app.readOwn() }
-                }
                 RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 22.dp) { app.readOwn() }
+            }
+            if (!tv) MusicSources(library.settings) {
+                picks.clear(); tab = 0; group = null; query = ""; format = 0
+                app.readOwn(sourcesChanged = true)
             }
             if (all.isNotEmpty()) Column(Modifier.padding(horizontal = side(), vertical = 8.dp)
                 .raisedCard(RoundedCornerShape(26.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
