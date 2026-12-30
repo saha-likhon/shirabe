@@ -321,7 +321,7 @@ private fun LockScreenPlayer(
             }
 
             Spacer(Modifier.weight(1f))
-            BottomVisualizer(prefs, isPlaying, overlay = false)
+            BottomVisualizer(prefs, isPlaying, overlay = false, force = true)
         }
     }
 }

@@ -141,8 +141,11 @@ fun BottomVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") overlay: Boolean = true,
+    force: Boolean = false,
 ) {
-    if (!prefs.visualizerEnabled) return
+    // Lock screen passes force=true: its own toggle is the gate,
+    // the master visualizer switch (default off) must not kill it.
+    if (!force && !prefs.visualizerEnabled) return
     val stripHeightDp =
         (LOCK_STRIP_BASE_DP * prefs.visualizerSizePct / 100)
             .coerceIn(24, LOCK_STRIP_MAX_DP)
