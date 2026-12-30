@@ -48,7 +48,7 @@ class Settings(private val context: Context) {
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
         val dynamicColor: Boolean = false,
         val wifiOnlyDownloads: Boolean = false,
-        val visualizerEnabled: Boolean = true,
+        val visualizerEnabled: Boolean = false,
         val visualizerStyle: VisualizerStyle = VisualizerStyle.BOX,
         val visualizerColorMode: VisualizerColorMode = VisualizerColorMode.STATIC,
         val visualizerSizePct: Int = 100, // 50..200
@@ -275,7 +275,7 @@ class Settings(private val context: Context) {
                 .getOrDefault(ThemeMode.SYSTEM),
             dynamicColor = p[Keys.dynamicColor] ?: false,
             wifiOnlyDownloads = p[Keys.wifiOnly] ?: false,
-            visualizerEnabled = p[Keys.visualizer] ?: true,
+            visualizerEnabled = p[Keys.visualizer] ?: false,
             visualizerStyle = runCatching { VisualizerStyle.valueOf(p[Keys.visualizerStyle] ?: "BOX") }.getOrDefault(VisualizerStyle.BOX),
             visualizerColorMode = runCatching { VisualizerColorMode.valueOf(p[Keys.visualizerColorMode] ?: "STATIC") }.getOrDefault(VisualizerColorMode.STATIC),
             visualizerSizePct = (p[Keys.visualizerSizePct] ?: 100).coerceIn(50, 200),

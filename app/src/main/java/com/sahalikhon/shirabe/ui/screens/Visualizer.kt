@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -110,6 +111,9 @@ fun FullScreenVisualizerOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // Bars end ABOVE the system navigation bar, never
+            // under back/home/recents (Saha, 2026-12-30).
+            .navigationBarsPadding()
             .clearAndSetSemantics { },
     ) {
         VisualizerCanvas(

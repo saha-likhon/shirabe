@@ -171,16 +171,17 @@ class FloatingVisualizerService : Service() {
             type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             x = 0
-            y = 0
-            // Flush with physical bottom incl. nav-bar area.
+            // End ABOVE the system navigation bar, never under
+            // back/home/recents (Saha, 2026-12-30).
+            y = navigationBarHeightPx()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                fitInsetsTypes = 0
+                fitInsetsTypes =
+                    android.view.WindowInsets.Type.navigationBars()
             }
         }
 
@@ -195,6 +196,13 @@ class FloatingVisualizerService : Service() {
         VisualizerBus.acquireSurface()
         surfaceAcquired = true
         view.setPlaying(playing)
+    }
+
+    private fun navigationBarHeightPx(): Int {
+        val id = resources.getIdentifier(
+            "navigation_bar_height", "dimen", "android",
+        )
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 
     private fun detachOverlay() {
