@@ -146,18 +146,10 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleTv --stacktrace
 
-      - name: Upload TV APK (64-bit)
+      - name: Upload TV APK (universal, 32+64-bit)
         uses: actions/upload-artifact@v4
         with:
-          name: shirabe-tv-apk-64bit
-          path: app/build/outputs/apk/tv/shirabe-arm64-v8a-tv.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload TV APK (32-bit)
-        uses: actions/upload-artifact@v4
-        with:
-          name: shirabe-tv-apk-32bit
-          path: app/build/outputs/apk/tv/shirabe-armeabi-v7a-tv.apk
+          name: shirabe-tv-apk
+          path: app/build/outputs/apk/tv/shirabe-universal-tv.apk
           if-no-files-found: error
           retention-days: 30
