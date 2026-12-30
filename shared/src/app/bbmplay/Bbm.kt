@@ -43,6 +43,9 @@ interface Platform {
     fun metered(): Boolean = false
     fun open(url: String)
     fun share(title: String, text: String)
+    /** Lyrics poster picture; platforms without one share the words. */
+    fun sharePoster(title: String, artist: String, art: String?, lines: List<String>, style: String) =
+        share(title, "$title — $artist\n\n" + lines.take(6).joinToString("\n") + "\n\n— via Shirabe")
     fun copy(text: String)
     fun pickText(done: (String) -> Unit)
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)

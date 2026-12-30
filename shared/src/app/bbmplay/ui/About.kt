@@ -30,7 +30,7 @@ const val GITHUB = "saha-likhon"
 @Composable fun AboutRow(modifier: Modifier = Modifier, slim: Boolean = false) { val app = LocalApp.current; val p = paint; val sh = RoundedCornerShape(26.dp)
     Row(modifier.fillMaxWidth().tap(sh, sink = 0.985f, grow = 1.01f, label = "About Shirabe") { app.nav.go(Page.About) }.clip(sh).background(Brush.linearGradient(listOf(Color(0xFFB03AFB).copy(if (p.dark) 0.26f else 0.20f), p.panel.part(if (p.dark) 0.72f else 0.92f)), Offset.Zero, Offset(900f, 260f))).border(1.dp, p.line, sh).padding(if (slim) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(if (slim) 48.dp else 58.dp); Spacer(Modifier.width(if (slim) 13.dp else 16.dp))
-        Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { T("Shirabe", Type.head) }; Spacer(Modifier.height(3.dp)); T(if (slim) MAKER else "Made by $MAKER", Type.small, color = p.soft) }
+        Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { T("Shirabe", Type.head); Spacer(Modifier.width(10.dp)); T(if (slim) MAKER else "Made by $MAKER", Type.small, color = p.soft, lines = 2) } }
         Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.faint) } }
 
 /** Soft lights in the logo's colours that wander behind the glass. */
@@ -59,7 +59,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
             val tv = LocalForm.current == Form.Tv; val wide = Modifier.padding(horizontal = side()).widthIn(max = 560.dp).fillMaxWidth()
             @Composable fun sign(outer: Modifier) { val sh = RoundedCornerShape(34.dp); val m = outer.rises(0).glass(sh)
                     @Composable fun mark(s: Dp) = Box(contentAlignment = Alignment.Center) { Canvas(Modifier.size(s)) { val r = size.width * 0.86f; drawCircle(Brush.radialGradient(0.35f to Color(0xFFB03AFB).copy(0.42f), 1f to Color.Transparent, radius = r), r) }; Logo(s) }
-                    val words = "Version ${app.platform.version}\nShirabe is a free, open-source Android music player. Stream songs online, play your offline library, read synced lyrics, shape the sound with a studio equalizer and visualizer, and download tracks for later — all in one app, with no ads."
+                    val words = "Version ${app.platform.version}\n\nFree and open-source, with no ads.\nStream online or play your offline library.\nSynced lyrics, a studio equalizer and visualizer,\nand downloads for later — all in one app."
                     // Lying down where there is little height, as on a television.
                     if (low) Row(m.padding(22.dp), verticalAlignment = Alignment.CenterVertically) { mark(96.dp); Spacer(Modifier.width(24.dp)); Column(Modifier.weight(1f)) { T("Shirabe", Type.title); Spacer(Modifier.height(8.dp)); T(words, Type.small, color = p.soft, lines = 12) } }
                     else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 12, align = TextAlign.Center) } }

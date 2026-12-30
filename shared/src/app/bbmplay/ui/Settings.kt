@@ -306,11 +306,14 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                 Logo(if (both) 44.dp else 58.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    T("Shirabe", Type.head)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T("Shirabe", Type.head)
+                        Spacer(Modifier.width(10.dp))
+                        T("Made by " + MAKER, Type.small, color = p.soft, lines = 2)
+                    }
                 }
                 Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.soft)
             }
-            T("Made by " + MAKER, Type.small, Modifier.padding(top = 10.dp), p.soft, lines = 2)
         }
     }
     val lastCategory = remember { mutableStateOf<FocusRequester?>(null) }
