@@ -51,7 +51,7 @@
     { "@type": "Question", "name": "Which Android versions are supported?", "acceptedAnswer": { "@type": "Answer", "text": "Shirabe runs on Android 7.0 to Android 16." } },
     { "@type": "Question", "name": "How do I update Shirabe?", "acceptedAnswer": { "@type": "Answer", "text": "Shirabe checks GitHub Releases for updates in the app (you can turn this off in Settings). Download the newest APK from the releases page and install it over the old version." } },
     { "@type": "Question", "name": "Is Shirabe open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, the full source code is on GitHub under the GPL-3.0 license. You may use, study, share and modify it under that license." } },
-    { "@type": "Question", "name": "What sound features does Shirabe have?", "acceptedAnswer": { "@type": "Answer", "text": "A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus a live FFT visualizer in the app, on the lock screen and as an optional floating overlay." } },
+    { "@type": "Question", "name": "What sound features does Shirabe have?", "acceptedAnswer": { "@type": "Answer", "text": "A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus AutoEq headphone correction and a real-audio FFT visualizer with opacity control in the app, on the lock screen and as an optional floating overlay." } },
     { "@type": "Question", "name": "Can I download songs for offline listening?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Downloads include progress, pause and resume, and an optional Wi-Fi-only setting." } }
   ]
 }
@@ -176,7 +176,7 @@ figure img{width:210px}
 <section id="screenshots">
 <div class="wrap">
 <h2>A closer listen.</h2>
-<p class="sub">Six screens from the app, shown in its light theme. Olive-black and lime, artwork-forward, in Light, Dark and AMOLED.</p>
+<p class="sub">Six screens from the app, shown in its light theme. Olive-black and lime, artwork-forward, in Light, Dark and AMOLED. Screenshots predate v1.2.0 and may differ slightly from the current release.</p>
 <div class="shots">
 <figure><img src="screenshots/online.png" alt="Shirabe Online home with recent songs and music shelves" loading="lazy"><figcaption>Online</figcaption></figure>
 <figure><img src="screenshots/library.png" alt="Shirabe Library with device songs and downloads" loading="lazy"><figcaption>Library</figcaption></figure>
@@ -193,12 +193,12 @@ figure img{width:210px}
 <h2>Everything your music needs</h2>
 <p class="sub">One fast app for streaming and your own collection.</p>
 <div class="grid">
-<article class="card"><h3>🎧 Online music</h3><p>Home shelves and search for songs, albums, artists and playlists. Browse as guest, or sign in for likes and subscriptions.</p></article>
-<article class="card"><h3>📱 Offline library</h3><p>Every song on your phone, or just one folder you choose — plus downloads, playlists, favorites and history.</p></article>
+<article class="card"><h3>🎧 Online music</h3><p>Clean Home with Featured Mix, Year end bangers, one Bangladeshi Music album and normal suggestions — no Trending or Video charts clutter. Search songs, albums, artists and playlists.</p></article>
+<article class="card"><h3>📱 Offline library</h3><p>Every song on your phone, or just one folder you choose — plus downloads, playlists, favorites and history. Sort by artist, song, filename, time added, play count or sound quality; online favorites stay in Online, offline favorites in Library.</p></article>
 <article class="card"><h3>🎤 Synced lyrics</h3><p>Line-synced lyrics with tap-to-seek, plain-lyrics fallback, an offline cache and shareable lyric cards.</p></article>
-<article class="card"><h3>🎛️ Studio equalizer</h3><p>Draggable band curve, built-in, device and saved presets, preamp, bass boost, virtualizer and loudness — applied live.</p></article>
-<article class="card"><h3>🌈 Live visualizer</h3><p>An FFT visualizer that moves with your music — in the app, on the lock screen, and as an optional floating overlay.</p></article>
-<article class="card"><h3>🎚️ Full playback control</h3><p>Queue, autoplay, shuffle, repeat, ±10s, speed 0.25×–2×, pitch, sleep timer, widget, Quick Settings tile and Android Auto.</p></article>
+<article class="card"><h3>🎛️ Studio equalizer + AutoEq</h3><p>Draggable band curve, parametric EQ, presets and Sound Lab, plus AutoEq headphone correction with Bangladeshi-popular earbuds first, including Hoco EQ34 Plus.</p></article>
+<article class="card"><h3>🌈 Live visualizer</h3><p>Real-audio FFT visualizer synced to the beat — in the app, on the lock screen, and as an optional floating overlay, with an opacity slider. It stops on pause or zero volume.</p></article>
+<article class="card"><h3>🎚️ Full playback control</h3><p>Queue, autoplay, shuffle, repeat, ±10s, speed, pitch, sleep timer, home-screen widget, notification and lock-screen seek, Quick Settings tile and Android Auto.</p></article>
 </div>
 </div>
 </section>
@@ -210,6 +210,13 @@ figure img{width:210px}
 <p><strong>Your music, without the noise.</strong> No ads interrupting songs, anonymous usage stats you can turn off, no account required to press play. Anonymous usage stats can be turned off in Settings.</p>
 <p>Shirabe brings online streaming and the songs already on your phone into <strong>one library</strong>, with the sound-shaping tools music lovers actually use — and because it is <strong>free and open source (GPL-3.0)</strong>, anyone can read exactly what it does.</p>
 </div>
+</div>
+</section>
+
+<section id="whats-new">
+<div class="wrap">
+<h2>What’s new in v1.2.0</h2>
+<p class="sub">Library sorting, notification/lock-screen seek, a cleaned-up Home, AutoEq for Bangladeshi-popular earbuds, a real-audio visualizer with opacity control, separate online/offline favorites, and a home-screen widget. See the <a href="https://github.com/saha-likhon/shirabe/releases/tag/v1.2.0">full release notes</a>.</p>
 </div>
 </section>
 
@@ -238,7 +245,7 @@ figure img{width:210px}
 <details><summary>Which Android versions are supported?</summary><p>Shirabe runs on Android 7.0 to Android 16.</p></details>
 <details><summary>How do I update Shirabe?</summary><p>Shirabe checks GitHub Releases for updates in the app (you can turn this off in Settings &gt; Updates). Download the newest APK from the <a href="https://github.com/saha-likhon/shirabe/releases">releases page</a> and install it over the old version — your library stays.</p></details>
 <details><summary>Is Shirabe open source?</summary><p>Yes, the full source code is on <a href="https://github.com/saha-likhon/shirabe">GitHub</a> under the GPL-3.0 license. You may use, study, share and modify it under that license.</p></details>
-<details><summary>What sound features does Shirabe have?</summary><p>A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus a live FFT visualizer in the app, on the lock screen and as an optional floating overlay.</p></details>
+<details><summary>What sound features does Shirabe have?</summary><p>A studio equalizer with a draggable band curve, presets, preamp, bass boost, virtualizer and loudness, plus AutoEq headphone correction and a real-audio FFT visualizer with opacity control in the app, on the lock screen and as an optional floating overlay.</p></details>
 <details><summary>Can I download songs for offline listening?</summary><p>Yes. Downloads include a queue with progress, pause, resume and cancel, an optional Wi-Fi-only setting, and album, playlist and pasted-link downloads.</p></details>
 </div>
 </section>
