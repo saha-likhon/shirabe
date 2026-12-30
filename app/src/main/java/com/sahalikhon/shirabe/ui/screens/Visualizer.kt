@@ -56,8 +56,8 @@ const val VISUALIZER_MAX_DP = 380
 
 /** Lock-screen strip height (dp) at 100% size; that surface keeps
  *  its own reserved strip, unlike the in-app overlay. */
-private const val LOCK_STRIP_BASE_DP = 44
-private const val LOCK_STRIP_MAX_DP = 88
+private const val LOCK_STRIP_BASE_DP = 96
+private const val LOCK_STRIP_MAX_DP = 170
 
 /**
  * Full-screen in-app visualizer overlay (Saha, 2026-12-29): bars
@@ -117,6 +117,7 @@ fun FullScreenVisualizerOverlay(
             style = prefs.visualizerStyle,
             colorMode = prefs.visualizerColorMode,
             speedPct = prefs.visualizerSpeedPct,
+            opacityPct = prefs.visualizerOpacityPct,
             isPlaying = isPlaying,
             maxBarHeightDp = maxBarHeightDp,
             modifier = Modifier
@@ -162,6 +163,8 @@ fun BottomVisualizer(
             style = prefs.visualizerStyle,
             colorMode = prefs.visualizerColorMode,
             speedPct = prefs.visualizerSpeedPct,
+            // Lock screen must actually be visible: floor opacity.
+            opacityPct = maxOf(prefs.visualizerOpacityPct, 45),
             isPlaying = isPlaying,
             maxBarHeightDp = stripHeightDp,
             modifier = Modifier
@@ -187,6 +190,7 @@ fun VisualizerCanvas(
     style: VisualizerStyle,
     colorMode: VisualizerColorMode,
     speedPct: Int,
+    opacityPct: Int = 25,
     modifier: Modifier = Modifier,
     isPlaying: Boolean = true,
     maxBarHeightDp: Int = VISUALIZER_BASE_DP,
@@ -280,9 +284,11 @@ fun VisualizerCanvas(
                         index, values.size,
                     ) * 360f / values.size) % 360f,
                     0.65f, 0.9f,
-                ).copy(alpha = 0.25f)
+                ).copy(alpha = opacityPct.coerceIn(5, 100) / 100f)
             } else {
-                baseColor.copy(alpha = 0.22f)
+                baseColor.copy(
+                    alpha = opacityPct.coerceIn(5, 100) / 100f,
+                )
             }
             // Both styles are smooth rounded bars (Box = wider).
             val barWidth = slot * when (style) {
@@ -297,7 +303,7 @@ fun VisualizerCanvas(
                 level > 0.35f
             ) {
                 drawRoundRect(
-                    color = color.copy(alpha = 0.10f * level),
+                    color = color.copy(alpha = color.alpha * 0.45f * level),
                     topLeft = Offset(index * slot, size.height - barHeight),
                     size = Size(slot, barHeight),
                     cornerRadius = CornerRadius(slot / 2, slot / 2),

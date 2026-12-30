@@ -369,7 +369,7 @@ fun ShirabeRoot(vm: AppViewModel) {
                         // Two-pane player controls must stay clear
                         // of the nav; single-pane lists use the
                         // bottom inset inside their scroll content.
-                        bottom = if (twoPane) chromeInset else 0.dp,
+                        bottom = if (showChrome) chromeInset else 0.dp,
                     )
                     .hazeSource(hazeState),
             ) {
