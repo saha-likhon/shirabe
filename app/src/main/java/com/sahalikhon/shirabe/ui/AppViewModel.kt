@@ -17,6 +17,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.sahalikhon.shirabe.data.AlbumItem
+import com.sahalikhon.shirabe.data.HomeCleanup
 import com.sahalikhon.shirabe.data.AlbumPage
 import com.sahalikhon.shirabe.data.ArtistItem
 import com.sahalikhon.shirabe.data.ArtistPage
@@ -263,8 +264,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .getOrDefault(emptyList())
                 if (generation != homeGeneration) return@launch
                 if (cached.isNotEmpty()) {
-                    _homeShelves.value = cached
-                    cache(cached.flatMap { it.songs })
+                    _homeShelves.value = HomeCleanup.clean(cached)
+                    cache(HomeCleanup.clean(cached).flatMap { it.songs })
                 }
             }
             // Personalised Home seeds from local history/likes.

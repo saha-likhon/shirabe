@@ -1,6 +1,7 @@
 package com.sahalikhon.shirabe.data.innertube
 
 import com.sahalikhon.shirabe.data.DohDns
+import com.sahalikhon.shirabe.data.HomeCleanup
 
 import com.sahalikhon.shirabe.data.AlbumItem
 import com.sahalikhon.shirabe.data.AlbumPage
@@ -154,7 +155,7 @@ class InnerTube(
             }
             shelves.addAll(insertAt, extra)
         }
-        val cleaned = dedupeShelves(shelves)
+        val cleaned = HomeCleanup.clean(dedupeShelves(shelves))
         Log.i(
             TAG,
             "home: ${cleaned.size} shelves, " +
@@ -169,20 +170,9 @@ class InnerTube(
         seedArtists: List<String>,
         seedSongs: List<String>,
     ): List<Shelf> = coroutineScope {
+        // Home cleanup (2026-12-30): no "Because you listen"
+        // or "More like" shelves. Exactly one curated shelf.
         val queries = mutableListOf<Pair<String, String>>()
-        // (b) Based on recent/liked listening.
-        seedArtists.filter { it.isNotBlank() }.distinct()
-            .take(2).forEach { artist ->
-                queries.add("Because you listen to $artist" to "$artist songs")
-            }
-        seedSongs.filter { it.isNotBlank() }.distinct()
-            .take(1).forEach { song ->
-                queries.add("More like $song" to "$song similar songs")
-            }
-        // (c) Exactly one extra shelf, by Saha's order. Normal
-        // suggestions otherwise: server feed + trending +
-        // personalised above. Region setting stays harmless
-        // (InnerTube gl only); it no longer picks shelves.
         queries.add(
             "Bangladeshi Music" to
                 "Bangladeshi rock band songs popular",
@@ -195,8 +185,9 @@ class InnerTube(
                 val (results, failed) = searchFiltered(query, null)
                 if (failed) return@async null
                 val (songs, albums, artists) = results
-                val cleanSongs = songs.filterNot { isJunkTrack(it) }
-                    .ifEmpty { songs }
+                val cleanSongs = songs.filterNot {
+                        isJunkTrack(it) || HomeCleanup.isJunkSong(it)
+                    }
                 if (cleanSongs.isEmpty() && albums.isEmpty()) {
                     return@async null
                 }
@@ -206,7 +197,8 @@ class InnerTube(
                 Shelf(
                     title = title,
                     songs = cleanSongs.shuffled(random).take(12),
-                    albums = albums.shuffled(random).take(10),
+                    albums = albums.filterNot { HomeCleanup.isJunkAlbum(it) }
+                        .shuffled(random).take(10),
                     artists = artists.take(8),
                 )
             }

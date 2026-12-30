@@ -1180,6 +1180,7 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
         }
     }
     if (shelf.artists.isNotEmpty()) {
+        if (shelf.albums.isNotEmpty()) Spacer(Modifier.height(12.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1189,9 +1190,15 @@ fun ShelfSection(vm: AppViewModel, shelf: Shelf) {
             ) { _, artist -> ArtistCard(vm, artist) }
         }
     }
+    if (shelf.songs.isNotEmpty() &&
+        (shelf.albums.isNotEmpty() || shelf.artists.isNotEmpty())
+    ) {
+        Spacer(Modifier.height(8.dp))
+    }
     shelf.songs.forEachIndexed { index, song ->
         SongRow(vm, song, onClick = { vm.playSongs(shelf.songs, index) })
     }
+    Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -1236,9 +1243,10 @@ fun HomeSkeleton() {
 /**
  * Online tab, Lovable preview layout: time greeting + "Find your
  * sound", settings + Shirabe icon avatar, pill search (opens [Screen.Search]),
- * FEATURED MIX lime card and "Trending now" rows from the first home
- * shelf's real data, then the existing chips, sign-in card, Recent
- * rows and the remaining shelves below — no feature loss.
+ * FEATURED MIX lime card, then chips, sign-in card, Recent rows
+ * and clean shelves (Year end bangers, Bangladeshi Music, normal
+ * suggestions). Removed 2026-12-30: Trending now / community
+ * playlists / Because you listen / More like / Video charts.
  */
 @Composable
 fun HomeScreen(vm: AppViewModel) {
@@ -1255,15 +1263,20 @@ fun HomeScreen(vm: AppViewModel) {
             else -> "Good night"
         }
     }
-    // Featured/trending come from the first shelf that has songs;
-    // that shelf's albums/artists (if any) still render below.
-    val featuredShelf = shelves.firstOrNull { it.songs.isNotEmpty() }
+    // Featured Mix comes from a normal suggestion shelf when one
+    // exists, so Year end bangers / Bangladeshi Music keep their
+    // own beautiful sections below instead of duplicating.
+    val featuredShelf = shelves.firstOrNull {
+        it.songs.isNotEmpty() &&
+            !it.title.contains("year end", ignoreCase = true) &&
+            !it.title.contains("bangers", ignoreCase = true) &&
+            !it.title.equals("Bangladeshi Music", ignoreCase = true)
+    } ?: shelves.firstOrNull { it.songs.isNotEmpty() }
     val featuredAlbum = if (featuredShelf == null) {
         shelves.firstOrNull { it.albums.isNotEmpty() }?.albums?.firstOrNull()
     } else {
         null
     }
-    var showAllTrending by rememberSaveable { mutableStateOf(false) }
     // Opaque background + clipping: scrolling rows must never
     // ghost over the fixed header/search pill.
     Column(
@@ -1468,52 +1481,12 @@ fun HomeScreen(vm: AppViewModel) {
                     }
                 }
             }
-            if (featuredShelf != null) {
-                item(key = "home-trending-header") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Trending now",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (featuredShelf.songs.size > 5) {
-                            Text(
-                                if (showAllTrending) "Show less" else "See all",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable {
-                                    showAllTrending = !showAllTrending
-                                },
-                            )
-                        }
-                    }
-                }
-                val trending = if (showAllTrending) {
-                    featuredShelf.songs
-                } else {
-                    featuredShelf.songs.take(5)
-                }
-                itemsIndexed(
-                    trending, key = { index, s -> "trending-$index-${s.id}" },
-                ) { index, song ->
-                    SongRow(
-                        vm, song,
-                        onClick = { vm.playSongs(featuredShelf.songs, index) },
-                    )
-                }
-            }
             item {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 8.dp, top = 12.dp),
+                        .padding(start = 16.dp, end = 8.dp, top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1600,8 +1573,10 @@ fun HomeScreen(vm: AppViewModel) {
                     SongRow(vm, song, onClick = { vm.playSongs(recent, index) })
                 }
             }
-            // Remaining shelves; the featured shelf's songs already
-            // showed as Trending, its albums/artists still render.
+            // Clean shelves in order; the featured shelf's songs
+            // play from the Featured Mix card, its albums/artists
+            // still render below. No orphan headers: empty
+            // shelves were dropped by HomeCleanup.
             val remainingShelves = shelves.mapNotNull { shelf ->
                 when {
                     shelf !== featuredShelf -> shelf
