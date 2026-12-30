@@ -374,6 +374,7 @@ object ShirabeBackup {
         put("visualizerColorMode", p.visualizerColorMode.name)
         put("visualizerSizePct", p.visualizerSizePct)
         put("visualizerSpeedPct", p.visualizerSpeedPct)
+        put("visualizerOpacityPct", p.visualizerOpacityPct)
         put("floatingVisualizer", p.floatingVisualizer)
         put("lockScreenPlayer", p.lockScreenPlayer)
         put("liquidGlass", p.liquidGlass)
@@ -642,6 +643,7 @@ object ShirabeBackup {
         }
         int("visualizerSizePct")?.let { settings.setVisualizerSizePct(it) }
         int("visualizerSpeedPct")?.let { settings.setVisualizerSpeedPct(it) }
+        int("visualizerOpacityPct")?.let { settings.setVisualizerOpacityPct(it) }
         bool("floatingVisualizer")?.let { settings.setFloatingVisualizer(it) }
         bool("lockScreenPlayer")?.let { settings.setLockScreenPlayer(it) }
         bool("liquidGlass")?.let { settings.setLiquidGlass(it) }

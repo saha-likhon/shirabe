@@ -53,6 +53,7 @@ class Settings(private val context: Context) {
         val visualizerColorMode: VisualizerColorMode = VisualizerColorMode.STATIC,
         val visualizerSizePct: Int = 100, // 50..200
         val visualizerSpeedPct: Int = 100, // 50..200
+        val visualizerOpacityPct: Int = 25, // 5..100, default very light
         val floatingVisualizer: Boolean = false,
         val lockScreenPlayer: Boolean = false,
         val liquidGlass: Boolean = false,
@@ -184,6 +185,7 @@ class Settings(private val context: Context) {
         val visualizerColorMode = stringPreferencesKey("visualizer_color_mode")
         val visualizerSizePct = intPreferencesKey("visualizer_size_pct")
         val visualizerSpeedPct = intPreferencesKey("visualizer_speed_pct")
+        val visualizerOpacityPct = intPreferencesKey("visualizer_opacity_pct")
         val floatingVisualizer = booleanPreferencesKey("floating_visualizer")
         val lockScreenPlayer = booleanPreferencesKey("lock_screen_player")
         val liquidGlass = booleanPreferencesKey("liquid_glass")
@@ -278,6 +280,7 @@ class Settings(private val context: Context) {
             visualizerColorMode = runCatching { VisualizerColorMode.valueOf(p[Keys.visualizerColorMode] ?: "STATIC") }.getOrDefault(VisualizerColorMode.STATIC),
             visualizerSizePct = (p[Keys.visualizerSizePct] ?: 100).coerceIn(50, 200),
             visualizerSpeedPct = (p[Keys.visualizerSpeedPct] ?: 100).coerceIn(50, 200),
+            visualizerOpacityPct = (p[Keys.visualizerOpacityPct] ?: 25).coerceIn(5, 100),
             floatingVisualizer = p[Keys.floatingVisualizer] ?: false,
             lockScreenPlayer = p[Keys.lockScreenPlayer] ?: false,
             liquidGlass = p[Keys.liquidGlass] ?: false,
@@ -401,6 +404,7 @@ class Settings(private val context: Context) {
     suspend fun setVisualizerColorMode(v: VisualizerColorMode) = edit { it[Keys.visualizerColorMode] = v.name }
     suspend fun setVisualizerSizePct(v: Int) = edit { it[Keys.visualizerSizePct] = v.coerceIn(50, 200) }
     suspend fun setVisualizerSpeedPct(v: Int) = edit { it[Keys.visualizerSpeedPct] = v.coerceIn(50, 200) }
+    suspend fun setVisualizerOpacityPct(v: Int) = edit { it[Keys.visualizerOpacityPct] = v.coerceIn(5, 100) }
     suspend fun setFloatingVisualizer(v: Boolean) = edit { it[Keys.floatingVisualizer] = v }
     suspend fun setLockScreenPlayer(v: Boolean) = edit { it[Keys.lockScreenPlayer] = v }
     suspend fun setLiquidGlass(v: Boolean) = edit { it[Keys.liquidGlass] = v }

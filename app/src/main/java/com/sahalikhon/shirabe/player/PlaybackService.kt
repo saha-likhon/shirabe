@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.net.Uri
@@ -238,9 +241,43 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private val volumeObserver = object :
+        android.database.ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            updateVisualizerOutputScale()
+        }
+    }
+
+    /** Visualizer bars follow ACTUAL audible output: system
+     *  music volume (0 = flat/stop) x player volume factor. */
+    private fun updateVisualizerOutputScale() {
+        val am = getSystemService(AudioManager::class.java)
+        val max = am?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val cur = am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val system = if (max > 0) {
+            Math.pow((cur.toFloat() / max).toDouble(), 0.7).toFloat()
+        } else {
+            0f
+        }
+        val playerFactor = if (::player.isInitialized) {
+            player.volume
+        } else {
+            1f
+        }
+        VisualizerBus.outputScale =
+            (system * playerFactor).coerceIn(0f, 1f)
+        if (VisualizerBus.outputScale == 0f) VisualizerBus.clear()
+    }
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        runCatching {
+            contentResolver.registerContentObserver(
+                AndroidSettings.System.CONTENT_URI, true, volumeObserver,
+            )
+        }
+        updateVisualizerOutputScale()
 
         val fftProcessor = FftAudioProcessor()
         val soundProcessor = SoundAudioProcessor()
@@ -491,6 +528,7 @@ class PlaybackService : MediaLibraryService() {
         val volume = (crossfadeFactor * sleepFactor * nightFactor)
             .coerceIn(0f, 1f)
         if (player.volume != volume) player.volume = volume
+        updateVisualizerOutputScale()
     }
 
     /**
@@ -1671,6 +1709,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        runCatching {
+            contentResolver.unregisterContentObserver(volumeObserver)
+        }
         if (screenReceiverRegistered) {
             runCatching { unregisterReceiver(screenOffReceiver) }
             screenReceiverRegistered = false

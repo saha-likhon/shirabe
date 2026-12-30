@@ -9,7 +9,6 @@ import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -105,6 +104,12 @@ object VisualizerBus {
 
     private val surfaceCount = AtomicInteger(0)
 
+    /** Actual audible output scale 0..1 (system music volume x
+     *  player volume), set by PlaybackService. PCM is tapped
+     *  BEFORE system volume, so without this the bars dance at
+     *  volume zero. 0 = muted: bars must flatten/stop. */
+    @Volatile var outputScale: Float = 1f
+
     fun acquireSurface() {
         surfaceCount.incrementAndGet()
     }
@@ -167,7 +172,6 @@ class FftAudioProcessor : BaseAudioProcessor() {
     private var ringWrite = 0
     private var ringFilled = 0
     private val rawLevels = FloatArray(VisualizerBus.BAR_COUNT)
-    private var peakLevel = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRate = inputAudioFormat.sampleRate.coerceIn(8000, 192000)
@@ -313,27 +317,30 @@ class FftAudioProcessor : BaseAudioProcessor() {
             val power = s1 * s1 + s2 * s2 - coeff * s1 * s2
             var magnitude = sqrt(max(0.0, power)) / frames
             magnitude *= min(6.0, Math.pow(freq / 120.0, 0.45))
-            val logged = ln(1.0 + magnitude * 900.0) / ln(901.0)
-            rawLevels[band] = Math.pow(logged.coerceIn(0.0, 1.0), 0.62)
+            // Soft-knee linear mapping, NO saturating log/AGC:
+            // quiet passages stay low, beats jump — dynamics of
+            // the real PCM are preserved so bars follow rhythm.
+            val level = 1.0 - Math.exp(-magnitude * 38.0)
+            rawLevels[band] = level.coerceIn(0.0, 1.0)
                 .toFloat().takeIf { it.isFinite() } ?: 0f
         }
-        // No synthetic beat boost: bars are real PCM magnitudes only.
-        // Gentle AGC: quiet songs still dance, loud songs do not
-        // pin every bar at full height.
-        var peak = 0f
-        for (band in 0 until bars) peak = max(peak, rawLevels[band])
-        peakLevel = max(peakLevel * 0.995f, peak)
-        val gain = if (peakLevel > 0.20f) {
-            (0.92f / peakLevel).coerceIn(0.72f, 1.65f)
-        } else {
-            1f
-        }
+        // No synthetic beat boost, no AGC: bars are real PCM
+        // magnitudes scaled by actual audible output. Volume
+        // zero/muted => scale 0 => bars flatten and stop.
+        val scale = VisualizerBus.outputScale.coerceIn(0f, 1f)
         for (band in 0 until bars) {
-            val level = (rawLevels[band] * gain)
+            val level = (rawLevels[band] * scale)
                 .coerceIn(0f, 1f)
-            // Fast attack (catch the beat), musical decay.
-            val rate = if (level > smoothed[band]) 0.92f else 0.48f
-            smoothed[band] += (level - smoothed[band]) * rate
+            // Instant attack (catch the beat exactly), decay
+            // only; canvas adds frame interpolation.
+            if (level >= smoothed[band]) {
+                smoothed[band] = level
+            } else {
+                smoothed[band] += (level - smoothed[band]) * 0.55f
+            }
+            if (scale == 0f && smoothed[band] < 0.01f) {
+                smoothed[band] = 0f
+            }
         }
         // Publish in symmetric display order (vocal centre, bass
         // edges); every surface — in-app overlay, floating wave,

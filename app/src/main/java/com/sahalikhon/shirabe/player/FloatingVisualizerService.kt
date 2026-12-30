@@ -369,7 +369,7 @@ class FloatingVisualizerService : Service() {
                     STATIC_COLOR
                 }
                 // Subtle over other apps, never opaque blocks.
-                paint.alpha = (100f * fadeAlpha).toInt()
+                paint.alpha = (255f * prefs.visualizerOpacityPct.coerceIn(5, 100) / 100f * fadeAlpha).toInt()
                 val barWidth = slot * when (prefs.visualizerStyle) {
                     VisualizerStyle.BEAM -> 0.50f
                     VisualizerStyle.BOX -> 0.72f
@@ -380,7 +380,7 @@ class FloatingVisualizerService : Service() {
                 if (VisualizerBandMap.isBassEdge(index, displayed.size) &&
                     level > 0.35f
                 ) {
-                    paint.alpha = (26f * level * fadeAlpha).toInt()
+                    paint.alpha = (255f * prefs.visualizerOpacityPct.coerceIn(5, 100) / 100f * 0.45f * level * fadeAlpha).toInt()
                     rect.set(
                         index * slot,
                         height - barHeight,
@@ -388,7 +388,7 @@ class FloatingVisualizerService : Service() {
                         height.toFloat(),
                     )
                     canvas.drawRoundRect(rect, slot / 2, slot / 2, paint)
-                    paint.alpha = (100f * fadeAlpha).toInt()
+                    paint.alpha = (255f * prefs.visualizerOpacityPct.coerceIn(5, 100) / 100f * fadeAlpha).toInt()
                 }
                 val left = index * slot + (slot - barWidth) / 2
                 rect.set(left, height - barHeight, left + barWidth, height.toFloat())

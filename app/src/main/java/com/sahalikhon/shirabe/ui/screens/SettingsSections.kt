@@ -930,6 +930,7 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         style = prefs.visualizerStyle,
         colorMode = prefs.visualizerColorMode,
         speedPct = prefs.visualizerSpeedPct,
+        opacityPct = prefs.visualizerOpacityPct,
         maxBarHeightDp = previewDp,
         modifier = Modifier
             .fillMaxWidth()
@@ -1001,6 +1002,20 @@ private fun VisualizerSection(vm: AppViewModel, prefs: Settings.Prefs) {
         },
         valueRange = 50f..200f,
         steps = 29,
+    )
+
+    var opacityPct by remember(prefs.visualizerOpacityPct) {
+        mutableFloatStateOf(prefs.visualizerOpacityPct.toFloat())
+    }
+    SettingsLabel(stringResource(R.string.visualizer_opacity, opacityPct.toInt()))
+    Slider(
+        value = opacityPct,
+        onValueChange = { opacityPct = it },
+        onValueChangeFinished = {
+            vm.updateSettings { it.setVisualizerOpacityPct(opacityPct.toInt()) }
+        },
+        valueRange = 5f..100f,
+        steps = 18,
     )
 
     var overlayHint by remember { mutableStateOf(false) }
