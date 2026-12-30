@@ -78,9 +78,12 @@ data class DeviceSongInfo(
 )
 
 /**
- * Every audio row MediaStore knows, with size/path/date. Ignores the
+ * Every song row MediaStore knows, with size/path/date. Ignores the
  * library-source/folder settings on purpose: duplicate finding and
- * folder browsing should see the whole device. Caller checks
+ * folder browsing should see the whole device. Same >= 60s rule as
+ * DeviceMusic.scan: voice recordings/meme clips under a minute are
+ * not songs, so they stay out of duplicates, folders, smart
+ * playlists and playlist import matching too. Caller checks
  * [DeviceMusic.hasPermission] first; returns empty without it.
  * SAF-folder songs are not included (MediaStore may not know them).
  */
@@ -114,7 +117,8 @@ suspend fun queryDeviceSongInfo(context: Context): List<DeviceSongInfo> =
                 columns.toTypedArray(),
                 "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
                     "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
-                    "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0",
+                    "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
+                    "${MediaStore.Audio.Media.DURATION} >= 60000",
                 null,
                 "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
             )?.use { cursor ->
