@@ -1,7 +1,10 @@
 package com.sahalikhon.shirabe.data
 
 import android.content.Context
+import android.content.ContentValues
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -49,6 +52,48 @@ object CrashLog {
 
     fun clear(context: Context) {
         runCatching { file(context).delete() }
+        runCatching { pendingFile(context).delete() }
+    }
+
+    private fun pendingFile(context: Context): File =
+        File(context.filesDir, "crash.pending")
+
+    /** True once after a crash, until the user dismisses it. */
+    fun hasPendingCrash(context: Context): Boolean =
+        runCatching { pendingFile(context).exists() }.getOrDefault(false)
+
+    fun clearPending(context: Context) {
+        runCatching { pendingFile(context).delete() }
+    }
+
+    /** Also save to Downloads/Shirabe-crash.txt (no app needed). */
+    private fun writeDownloads(context: Context, text: String) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val resolver = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, "Shirabe-crash.txt")
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS,
+                    )
+                }
+                val uri = resolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values,
+                ) ?: return
+                resolver.openOutputStream(uri, "wt")?.use {
+                    it.write(text.toByteArray())
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS,
+                )
+                dir.mkdirs()
+                File(dir, "Shirabe-crash.txt").writeText(text)
+            }
+        }
     }
 
     private fun write(context: Context, thread: Thread, error: Throwable) {
@@ -66,6 +111,9 @@ object CrashLog {
             ""
         }
         // Keep only the newest ~64 KB so the log never grows unbounded.
-        f.writeText((existing + entry).takeLast(64 * 1024))
+        val all = (existing + entry).takeLast(64 * 1024)
+        f.writeText(all)
+        runCatching { pendingFile(context).writeText(stamp) }
+        writeDownloads(context, all)
     }
 }
