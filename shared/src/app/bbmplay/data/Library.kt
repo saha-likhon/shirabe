@@ -21,7 +21,7 @@ import java.time.*
 }
 @Serializable
 data class Settings(
-    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val touch3d: Boolean = true,
+    val look: Look = Look.System, val accent: Long? = null, val stage: Stage = Stage.Cover, val motion: Boolean = true, val glass: Boolean = true, val navigationGlass: Boolean = glass, val touch3d: Boolean = true,
     val quality: Quality = Quality.Best, val mobile: Quality = Quality.Balanced, val downloads: Quality = Quality.Best, val downloadWifi: Boolean = true,
     /** Where songs are kept (empty: the music folder), and how many arrive side by side. */
     val downloadPlace: String = "", val downloadMany: Int = 2,
