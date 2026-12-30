@@ -1922,7 +1922,7 @@ fun LibraryScreen(vm: AppViewModel) {
         )
     }
 
-    var sort by rememberSaveable {
+    var sort by remember {
         mutableStateOf(SongSort.fromName(libPrefs.getString("sort", null)))
     }
     var showSortDialog by rememberSaveable { mutableStateOf(false) }
