@@ -65,7 +65,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 12, align = TextAlign.Center) } }
             @Composable fun maker(outer: Modifier) { Column(outer.rises(1).glass(RoundedCornerShape(34.dp)).padding(18.dp)) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Art("https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/images/1000779984_1_cf0o.jpg", Modifier.size(64.dp).border(2.dp, Color(0xFFB03AFB), CircleShape), CircleShape, icon = Icons.Rounded.Person)
+                        Art("https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/images/1000779984_1_cf0o.jpg", Modifier.size(104.dp).border(3.dp, Color(0xFFB03AFB), CircleShape), CircleShape, icon = Icons.Rounded.Person, at = BiasAlignment(0f, -0.3f), px = 768)
                         Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("Designed and developed by", Type.small, color = p.soft); T(MAKER, Type.title.copy(fontSize = 23.sp, lineHeight = 29.sp)) } }
                     } }
             @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {
@@ -78,7 +78,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     line()
                     row("Telegram", "@saha807", Icons.Rounded.IosShare) { app.platform.open("https://t.me/saha807") }
                     line()
-                    row("Email", "sahalikhon.official@gmail.com", Icons.Rounded.Description) { app.platform.open("mailto:sahalikhon.official@gmail.com") }; line(); T("Explore more apps by Saha", Type.head, Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp)); appRow("Nokshi", "Bangla keyboard", "https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/docs/images/icon-192.png", "https://github.com/saha-likhon/Nokshi-Keyboard"); line(); appRow("Nabbo", "Video & audio downloader", "https://raw.githubusercontent.com/saha-likhon/Nabbo/main/favicon.png", "https://github.com/saha-likhon/Nabbo") } }
+                    row("Email", "sahalikhon.official@gmail.com", Icons.Rounded.Description) { app.platform.open("mailto:sahalikhon.official@gmail.com") }; line(); T("Explore more apps by Saha", Type.head, Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp)); appRow("Nokshi Keyboard", "Bangla keyboard", "https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/assets/icon.png", "https://github.com/saha-likhon/Nokshi-Keyboard"); line(); appRow("Nabbo", "Video & audio downloader", "https://raw.githubusercontent.com/saha-likhon/Nabbo/main/favicon.png", "https://github.com/saha-likhon/Nabbo") } }
             @Composable fun terms(outer: Modifier) { Column(outer.rises(3).glass(RoundedCornerShape(28.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     T("Terms & Conditions", Type.head)
                     val cards = listOf(
