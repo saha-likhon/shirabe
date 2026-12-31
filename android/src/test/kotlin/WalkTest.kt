@@ -62,7 +62,8 @@ class WalkTest {
         rule.runOnUiThread { app.nav.go(Page.Mine2("all")) }; pass(900)
         snap("all-songs-list")
         rule.onAllNodesWithText("All songs", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
-        rule.runOnUiThread { app.nav.go(Page.SettingsPage) }; pass(900); snap("settings-add-widget")
+        rule.runOnUiThread { app.nav.part = ""; app.nav.go(Page.SettingsPage) }; pass(900); snap("settings-add-widget")
+        runCatching { rule.onNode(hasScrollAction()).performScrollToNode(hasText("Add widget")) }; pass(600)
         rule.onNodeWithText("Add widget", useUnmergedTree = true).assertExists()
     }
 
