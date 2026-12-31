@@ -428,7 +428,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                     if (terms.isEmpty()) {
                         if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
                         item("about") { Brand(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
-                    if (form == Form.Phone) item("widget") { Group("Home screen") { Go("Add widget", "Put the Shirabe player on your home screen", Icons.Rounded.Add) { if (!app.platform.addWidget()) menu(Menu.Quick("Add the Shirabe widget", "Long-press an empty place on your home screen, touch Widgets, find Shirabe and drag it where you want it.", acts = listOf(QuickAct(Icons.Rounded.Check, "Got it") {}))) } } }
+                    if (form == Form.Phone) item("widget") { Group("Home screen") { Go("Add widget", "Put the Shirabe player on your home screen", Icons.Rounded.Widgets) { if (!app.platform.addWidget()) menu(Menu.Quick("Add the Shirabe widget", "Long-press an empty place on your home screen, touch Widgets, find Shirabe and drag it where you want it.", acts = listOf(QuickAct(Icons.Rounded.Check, "Got it") {}))) } } }
                     }
                     if (visible.isEmpty()) item("none") { NoMatches() }
                     visible.groupBy { it.group }.forEach { (title, entries) ->

@@ -622,7 +622,7 @@ fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask b
 
 // ---- library
 @Composable
-fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAsState(); LaunchedEffect(Unit) { app.readOwn() } val menu = LocalMenu.current; val p = paint; val form = LocalForm.current; var f by rememberSaveable { mutableIntStateOf(0) }; val kinds = listOf("Playlists", "Albums", "Artists")
+fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAsState(); LaunchedEffect(Unit) { app.readOwn() }; val menu = LocalMenu.current; val p = paint; val form = LocalForm.current; var f by rememberSaveable { mutableIntStateOf(0) }; val kinds = listOf("Playlists", "Albums", "Artists")
     var showCopies by rememberSaveable { mutableStateOf(false) }
     val compact = remember(d.playlists) { distinctQueues(d.playlists) }
     val lists = if (showCopies) d.playlists else compact
