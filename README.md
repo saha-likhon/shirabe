@@ -104,18 +104,6 @@ Depending on the features you use, Shirabe contacts YouTube Music (search, strea
 
 Shirabe is free software under the GPL-3.0 licence. It is provided as is, with no warranty; use it at your own risk. Music belongs to its owners — Shirabe hosts no music and claims no rights to it, so download only what you have the right to and respect copyright and each service's terms. Shirabe is not affiliated with YouTube or Google.
 
-## Contributor
-
-<p align="center">
-  <a href="https://github.com/saha-likhon">
-    <img src="https://github.com/saha-likhon.png?size=120" alt="Rakesh Saha Likhon" width="90" height="90">
-  </a>
-  <br>
-  <strong><a href="https://github.com/saha-likhon">Rakesh Saha Likhon</a></strong>
-  <br>
-  <sub>Creator and maintainer</sub>
-</p>
-
 ## Licence
 
 Shirabe is free software, released under the [GNU General Public License v3.0](LICENSE).
