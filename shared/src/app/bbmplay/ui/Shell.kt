@@ -152,7 +152,7 @@ private fun Pages(app: Bbm, modifier: Modifier = Modifier) {
 }
 
 private class Tab(val page: Page, val name: String, val icon: ImageVector)
-private val tabs = listOf(Tab(Page.Home, "Home", Icons.Rounded.Home), Tab(Page.Explore, "Discover", Icons.Rounded.Explore), Tab(Page.Mine, "Library", Icons.Rounded.LibraryMusic))
+private val tabs = listOf(Tab(Page.Home, "Home", Icons.Rounded.Home), Tab(Page.Explore, "Discover", Icons.Rounded.Sparkles), Tab(Page.Mine, "Library", Icons.Rounded.LibraryMusic))
 
 /** How far the floating bar is drawn together: it follows the hand while a page is scrolled and settles on one side when it rests. */
 private class Fold(private val reach: Float, private val fixed: Boolean = false) : NestedScrollConnection { var goal by mutableFloatStateOf(0f); var down = false
