@@ -70,7 +70,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
     }
     private val keywords get() = when (id) {
         "Look" -> "light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace"
-        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip widget home screen add widget"
         "Lyrics" -> "Bangla Bengali Banglish script sync words notification font delay"
         "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
@@ -428,6 +428,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                     if (terms.isEmpty()) {
                         if (app.updates.found != null) item("update") { UpdateRow(Modifier.padding(horizontal = side(), vertical = 6.dp)) }
                         item("about") { Brand(Modifier.padding(horizontal = side(), vertical = 8.dp)) }
+                    if (form == Form.Phone) item("widget") { Group("Home screen") { Go("Add widget", "Put the Shirabe player on your home screen", Icons.Rounded.Add) { if (!app.platform.addWidget()) menu(Menu.Quick("Add the Shirabe widget", "Long-press an empty place on your home screen, touch Widgets, find Shirabe and drag it where you want it.", acts = listOf(QuickAct(Icons.Rounded.Check, "Got it") {}))) } } }
                     }
                     if (visible.isEmpty()) item("none") { NoMatches() }
                     visible.groupBy { it.group }.forEach { (title, entries) ->

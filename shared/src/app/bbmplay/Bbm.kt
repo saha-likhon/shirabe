@@ -85,6 +85,9 @@ interface Platform {
     /** A small player that stays above other apps. */
     val floats: Boolean get() = false
     fun float() {}
+    /** Putting the home-screen widget in place from inside the app; false where the system or launcher cannot. */
+    val canPinWidget: Boolean get() = false
+    fun addWidget(): Boolean = false
     /** Whether the song's picture is really there. */
     fun hasArt(t: Track): Boolean = t.art != null
     fun licences(): String
@@ -375,14 +378,18 @@ class Nav {
     /** The Back gesture under way: how far the finger is, and what gives way to it. */
     var peel by mutableFloatStateOf(0f); var peels by mutableStateOf("")
     fun peeled() = when { menu -> ""; spot -> "spot"; open -> if (side == "lyrics" || side == "queue") "" else "player"; inner.isNotEmpty() -> ""; else -> "page" }
+    /** Settings never stays buried in a tab stack: leaving it by a tab means it is gone, so a later tap on that tab opens the tab itself, never Settings again. */
+    private fun dropSettings() { stacks.values.forEach { st -> st.removeAll { it.page == Page.SettingsPage } }; part = "" }
     fun go(p: Page) {
         if (p == Page.Home) {
             barred = false; open = false; spot = false; side = null; ask = ""
+            dropSettings()
             before.clear(); forward = false; tab = Page.Home
             while (stack.size > 1) stack.removeAt(stack.lastIndex)
             rise++
             return
         }
+        if (p in Tabs && p != tab) dropSettings()
         val found = spot && ask.isNotEmpty(); val here = !open && !spot; barred = false; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
     /** From the rail of a television: one place at a time, so that Back never walks through all that was looked at. */
     fun place(p: Page) { if (p in Tabs) go(p) else { barred = false; open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
@@ -401,7 +408,7 @@ class Nav {
     fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
     val canBack get() = menu || side == "queue" || side == "lyrics" || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
     /** From the song at the foot, or on the way out, Back leads to the page before; from Home to the rail. */ val deeper get() = stack.size > 1 || tab != Page.Home
-    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else { close(); side = null }; side == "queue" || side == "lyrics" -> side = null; inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else { close(); side = null }; side == "queue" || side == "lyrics" -> side = null; inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; val gone = stack.removeAt(stack.lastIndex); if (gone.page == Page.SettingsPage) part = ""; if (gone.found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast(); dropSettings() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
 }
 
 /** A place where songs can be kept. */

@@ -622,7 +622,7 @@ fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask b
 
 // ---- library
 @Composable
-fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val menu = LocalMenu.current; val p = paint; val form = LocalForm.current; var f by rememberSaveable { mutableIntStateOf(0) }; val kinds = listOf("Playlists", "Albums", "Artists")
+fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAsState(); LaunchedEffect(Unit) { app.readOwn() } val menu = LocalMenu.current; val p = paint; val form = LocalForm.current; var f by rememberSaveable { mutableIntStateOf(0) }; val kinds = listOf("Playlists", "Albums", "Artists")
     var showCopies by rememberSaveable { mutableStateOf(false) }
     val compact = remember(d.playlists) { distinctQueues(d.playlists) }
     val lists = if (showCopies) d.playlists else compact
@@ -630,7 +630,8 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
     Rows(Modifier.sweep { w -> val n = f + w; if (n in kinds.indices) { f = n; true } else if (n < 0) { app.nav.go(Page.Explore); true } else false }, contentPadding = pads()) {
         item { PageTop("Library", false) { if (form != Form.Tv) { RoundB(Icons.Rounded.FileDownload, "Bring playlists from elsewhere", 44.dp, 23.dp) { app.nav.go(Page.ImportPage()) }; RoundB(Icons.Rounded.Add, "New playlist", 44.dp, 26.dp) { menu(Menu.Name(null)) } }; if (form == Form.Phone && !LocalWide.current) GearB() }
             class B(val t: String, val n: String, val i: ImageVector, val to: Page); val jobs = app.downloads.jobs.size
-            val l = listOf(B("Liked", "${d.liked.size} songs", Icons.Rounded.Favorite, Page.Mine2("liked")), B("Downloads", if (jobs > 0) "$jobs on their way" else "${d.downloads.size} songs", Icons.Rounded.DownloadDone, Page.Mine2("downloads")), B("On this device", "Your own files", Icons.Rounded.Folder, Page.Mine2("own")), B("In numbers", "Your listening", Icons.Rounded.Insights, Page.Rotation))
+            val allCount = (app.own.orEmpty() + d.downloads.values.map { it.track } + d.liked + d.recent + d.playlists.flatMap { it.tracks }).distinctBy { it.title.trim().lowercase() + "|" + it.artist.trim().lowercase() }.size
+            val l = listOf(B("All songs", if (app.own == null) "Device, downloads and online" else "$allCount songs together", Icons.Rounded.LibraryMusic, Page.Mine2("all")), B("Liked", "${d.liked.size} songs", Icons.Rounded.Favorite, Page.Mine2("liked")), B("Downloads", if (jobs > 0) "$jobs on their way" else "${d.downloads.size} songs", Icons.Rounded.DownloadDone, Page.Mine2("downloads")), B("On this device", "Your own files", Icons.Rounded.Folder, Page.Mine2("own")), B("In numbers", "Your listening", Icons.Rounded.Insights, Page.Rotation))
             BoxWithConstraints(Modifier.padding(horizontal = side(), vertical = 8.dp)) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { b -> val sh = RoundedCornerShape(22.dp); Column(Modifier.weight(1f).height(112.dp).raisedCard(sh).tap(sh, grow = 1.03f) { app.nav.go(b.to) }.padding(15.dp)) { Lens(b.i, 35.dp); Spacer(Modifier.weight(1f)); T(b.t, Type.item); T(b.n, Type.small, color = p.soft) } } } } } }
             Spacer(Modifier.height(10.dp)); Segments(kinds, f, Modifier.padding(horizontal = side()).widthIn(max = 460.dp).fillMaxWidth()) { f = it }; Spacer(Modifier.height(10.dp)) }
         if (f == 0) {
@@ -654,7 +655,7 @@ fun MinePage() { val app = LocalApp.current; val d by app.library.data.collectAs
         if (s.isEmpty() && (f != 0 || d.playlists.isEmpty())) item { Sorry(when (f) { 0 -> "Make your first playlist, or bring yours from another service"; 1 -> "Albums you keep appear here"; else -> "Artists you follow appear here" }, icon(when (f) { 0 -> Kind.Playlist; 1 -> Kind.Album; else -> Kind.Artist }), if (f == 0 && form != Form.Tv) "Bring my playlists" else null) { app.nav.go(Page.ImportPage()) } }
     } }
 @Composable
-fun MineList(what: String) { if (what == "own") { DeviceLibrary(); return }; if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint
+fun MineList(what: String) { if (what == "own" || what == "all") { DeviceLibrary(what == "all"); return }; if (what == "queued") { QueuedSongs(); return }; val export = LocalMenu.current; val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint
     val (title, l) = when (what) { "liked" -> "Liked songs" to d.liked; "downloads" -> "Downloads" to remember(d.downloads) { d.downloads.values.sortedByDescending { it.at }.map { it.track } }; else -> "On this device" to app.own.orEmpty() }; var sort by rememberSaveable(what) { mutableIntStateOf(0) }; var q by rememberSaveable(what) { mutableStateOf("") }
     var format by rememberSaveable(what) { mutableIntStateOf(0) }
     val filtered = remember(l, format) { when (format) {
@@ -1205,13 +1206,13 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     }
 }
 
-@Composable private fun DeviceLibrary() {
+@Composable private fun DeviceLibrary(allSongs: Boolean = false) {
     val app = LocalApp.current
     val library by app.library.data.collectAsState()
     val menu = LocalMenu.current
     val libraryData = app.library.data.value; val all = (app.own.orEmpty() + libraryData.downloads.values.map { it.track } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks }).distinctBy { it.title.trim().lowercase() + "|" + it.artist.trim().lowercase() }
     val tv = LocalForm.current == Form.Tv
-    LaunchedEffect(Unit) { if (app.own == null) app.readOwn() }
+    LaunchedEffect(Unit) { app.readOwn() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var format by rememberSaveable { mutableIntStateOf(0) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
@@ -1233,13 +1234,13 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     }
     val result = view
     val tracks = result?.songs.orEmpty()
-    val title = group ?: "On this device"
+    val title = group ?: if (allSongs) "All songs" else "On this device"
     val browsing = tab != 0 && group == null
     val picks = remember(tab, group) { SongPicks() }
     OnBack(picks.active) { picks.clear() }
     Rows(Modifier.fillMaxSize(), state, pads()) {
         item {
-            PageTop("On this device", sub = if (app.scanning) "Scanning…" else songCount(all.size)) {
+            PageTop(if (allSongs) "All songs" else "On this device", sub = if (app.scanning) "Scanning…" else songCount(all.size)) {
                 if (!tv && tracks.isNotEmpty()) RoundB(Icons.Rounded.IosShare, "Export playlist", 44.dp, 22.dp) { menu(exportMenu(app, title, tracks)) }
                 RoundB(Icons.Rounded.Refresh, "Look again", 44.dp, 22.dp) { app.readOwn() }
             }
@@ -1277,7 +1278,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
         }
         when {
             result == null || app.own == null -> item { Busy() }
-            tracks.isEmpty() -> item { Sorry(if (all.isEmpty()) "No music files found on this device" else "No matching songs", Icons.Rounded.MusicOff, null) }
+            tracks.isEmpty() -> item { Sorry(if (all.isEmpty()) "No songs yet. Device songs, Shirabe downloads and online songs you play will gather here. If Android has not allowed music access, look again to grant it." else "No matching songs", Icons.Rounded.MusicOff, if (all.isEmpty()) "Look again" else null) { app.readOwn() } }
             browsing -> items(result.groups.size, { result.groups[it].first }) { i ->
                 val (name, songs) = result.groups[i]
                 val shape = RoundedCornerShape(22.dp)

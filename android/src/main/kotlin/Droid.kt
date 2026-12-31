@@ -238,6 +238,14 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun badge() = android.graphics.BitmapFactory.decodeResource(c.resources, R.raw.badge).apply { setHasMipMap(true) }.asImageBitmap()
     override fun hasArt(t: Track): Boolean { val a = t.art ?: return false; if (!a.startsWith("content:")) return true; return runCatching { if (Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(Uri.parse(a), android.util.Size(64, 64), null).recycle() else c.contentResolver.openInputStream(Uri.parse(a))!!.close() }.isSuccess }
     override fun listen(done: (String) -> Unit) { activity?.hear(done) }
+    override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
+        android.appwidget.AppWidgetManager.getInstance(c)?.isRequestPinAppWidgetSupported == true
+    override fun addWidget(): Boolean {
+        if (Build.VERSION.SDK_INT < 26) return false
+        val m = android.appwidget.AppWidgetManager.getInstance(c) ?: return false
+        if (!m.isRequestPinAppWidgetSupported) return false
+        return runCatching { m.requestPinAppWidget(ComponentName(c, Widget::class.java), null, null) }.getOrDefault(false)
+    }
     override fun tick() { activity?.window?.decorView?.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
     override fun soft(b: coil3.request.ImageRequest.Builder) = b.allowHardware(false)
 

@@ -34,6 +34,37 @@ class WalkTest {
         assertTrue(nav.rise > first)
     }
 
+    @Test fun settingsNeverStaysBuriedInATab() {
+        for (tab in listOf(Page.Mine, Page.Explore, Page.Home)) {
+            val nav = Nav()
+            nav.go(tab)
+            nav.go(Page.SettingsPage)
+            assertEquals(Page.SettingsPage, nav.current.page)
+            assertTrue(nav.back())
+            assertEquals("Back from Settings returns to $tab", tab, nav.current.page)
+            // Leave Settings by a tab instead of Back, then return: the tab itself, never Settings.
+            nav.go(Page.SettingsPage)
+            nav.go(Page.Home)
+            nav.go(tab)
+            assertEquals("Tapping $tab after Settings opens $tab", tab, nav.current.page)
+            nav.go(Page.SettingsPage)
+            nav.go(if (tab == Page.Explore) Page.Mine else Page.Explore)
+            nav.go(tab)
+            assertEquals(tab, nav.current.page)
+        }
+    }
+
+    @Test fun allSongsAndAddWidgetAreVisible() {
+        Assume.assumeTrue(app.platform.form == Form.Phone)
+        app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }; pass(1500)
+        rule.runOnUiThread { app.nav.go(Page.Mine) }; pass(900); snap("library-all-songs")
+        rule.onNodeWithText("All songs", useUnmergedTree = true).assertExists().performClick(); pass(900)
+        snap("all-songs-list")
+        rule.onAllNodesWithText("All songs", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        rule.runOnUiThread { app.nav.go(Page.SettingsPage) }; pass(900); snap("settings-add-widget")
+        rule.onNodeWithText("Add widget", useUnmergedTree = true).assertExists()
+    }
+
     // The simulator can't blur, and must meet its native side on this thread first; a TV has no touch.
     init { Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(16)); androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!BuildConfig.TV) }
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()

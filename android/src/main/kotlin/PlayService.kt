@@ -152,7 +152,8 @@ class PlayService : MediaLibraryService() {
 class Widget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val app = (c.applicationContext as BbmApplication).bbm
-        app.scope.launch { draw(c.applicationContext, app) }
+        val pending = goAsync()
+        app.scope.launch { try { draw(c.applicationContext, app) } finally { pending.finish() } }
     }
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, options: Bundle) {
         onUpdate(c, m, intArrayOf(id))
