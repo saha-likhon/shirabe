@@ -65,7 +65,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     else Column(m.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) { mark(116.dp); Spacer(Modifier.height(18.dp)); T("Shirabe", Type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp)); Spacer(Modifier.height(16.dp)); T(words, Type.small, color = p.soft, lines = 12, align = TextAlign.Center) } }
             @Composable fun maker(outer: Modifier) { Column(outer.rises(1).glass(RoundedCornerShape(34.dp)).padding(18.dp)) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFB03AFB), Color(0xFF6A4BFF)))).border(1.dp, Color.White.copy(0.5f), CircleShape), contentAlignment = Alignment.Center) { T("RS", Type.head, color = Color.White) }
+                        Art("https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/images/likhon.jpg", Modifier.size(64.dp).border(2.dp, Color(0xFFB03AFB), CircleShape), CircleShape, icon = Icons.Rounded.Person)
                         Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T("Designed and developed by", Type.small, color = p.soft); T(MAKER, Type.title.copy(fontSize = 23.sp, lineHeight = 29.sp)) } }
                     } }
             @Composable fun links(outer: Modifier) { val sh = RoundedCornerShape(28.dp); Column(outer.rises(2).glass(sh).padding(vertical = 7.dp)) {

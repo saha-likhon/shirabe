@@ -253,19 +253,19 @@ class Droid(private val c: Context) : Platform, CarOptions {
 
     override suspend fun ownMusic(folders: List<String>): List<Track> = scanMusic(folders, true)
     override suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> {
-        val may = includeDefault && activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
-        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); val dirs = HashMap<String, String>(); if (may) runCatching { listed(out, paths, rest, dirs) }
+        val may = activity?.allow(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == true
+        return withContext(Dispatchers.IO) { val out = ArrayList<Track>(); val paths = HashSet<String>(); val rest = ArrayList<OwnFiles.Found>(); val dirs = HashMap<String, String>(); if (may) runCatching { listed(out, paths, rest, dirs, includeDefault) }
             for (f in folders) if (f.startsWith("content:")) runCatching { walk(Uri.parse(f), paths, rest, dirs) }
             // Kinds that Android knows nothing about get their names and covers from FFmpeg, once.
             files.read(rest.distinctBy { it.id }, "own.json").map { it.copy(localFolder = dirs[it.id]) } + out }
     }
-    private fun listed(out: ArrayList<Track>, paths: HashSet<String>, rest: ArrayList<OwnFiles.Found>, dirs: MutableMap<String, String>) { val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    private fun listed(out: ArrayList<Track>, paths: HashSet<String>, rest: ArrayList<OwnFiles.Found>, dirs: MutableMap<String, String>, includeDefault: Boolean) { val m = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         @Suppress("DEPRECATION") c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration", "mime_type", "_size", "year", "_data", "_display_name", "date_modified") + (if (Build.VERSION.SDK_INT >= 29) arrayOf("relative_path", "volume_name") else emptyArray<String>()), "is_music != 0 AND (duration > 20000 OR duration IS NULL OR duration = 0)", null, "date_added DESC")?.use { q -> while (q.moveToNext()) { val id = q.getLong(0); val u = ContentUris.withAppendedId(m, id).toString(); val name = q.getString(10).orEmpty(); q.getString(9)?.let { paths += it }; val ms = q.getLong(5)
             val folder = if (Build.VERSION.SDK_INT >= 29 && q.getString(12) != null) {
                 val volume = q.getString(13)?.takeUnless { it == "external_primary" } ?: "Internal storage"
                 (volume + "/" + q.getString(12)).trimEnd('/')
             } else q.getString(9)?.substringBeforeLast('/')?.removePrefix("/storage/")?.replaceFirst("emulated/0/", "Internal storage/")
-            if (ms <= 0 || Formats.ending(name) in Formats.foreign) { if (folder != null) dirs[any(u)] = folder; names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
+            if (!includeDefault && folder?.trim('/')?.endsWith("Music/Shirabe") != true) continue; if (ms <= 0 || Formats.ending(name) in Formats.foreign) { if (folder != null) dirs[any(u)] = folder; names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
             val sec = (ms / 1000).toInt(); val kind = q.getString(6).orEmpty().substringAfter('/').removePrefix("x-"); val kb = (q.getLong(7) * 8 / 1000 / sec.coerceAtLeast(1)).toInt()
             val codec = when { "flac" in kind -> "FLAC"; "wav" in kind -> "WAV"; "alac" in kind -> "ALAC"; "mpeg" in kind -> "MP3"; "mp4" in kind || "aac" in kind || "m4a" in kind -> if ("mp4" in kind || "m4a" in kind) "M4A" else "AAC"; "opus" in kind || name.endsWith(".opus", true) -> "Opus"; "ogg" in kind || "vorbis" in kind -> "Ogg"; else -> kind.uppercase() }
             out += Track(u, q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, if (Build.VERSION.SDK_INT >= 29) "content://media/external/audio/albums/${q.getLong(4)}" else "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = codec + if (kb > 0) " $kb kbps" else "", year = q.getInt(8).takeIf { it > 0 }?.toString(), localFolder = folder) } } }

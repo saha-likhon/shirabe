@@ -119,7 +119,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
                     override fun onProcessedStreamChange() { super.onProcessedStreamChange(); measure(mine); next?.let { studio.level = level(it.track); studio.set(); studio.dsp?.loudness?.clear() } }
                 }
             }
-        }.setEnableDecoderFallback(true), sources).setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 250, 1200).build()).build()
+        }.setEnableDecoderFallback(true), sources).setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(45_000, 120_000, 1_000, 3_000).setTargetBufferBytes(64 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(true).build()).build()
         fun measure(p: Playable?) { val l = studio.dsp?.loudness ?: return; if (p != null && l.seconds > 45) l.value()?.let { v -> main.post { levels.putIfAbsent(p.track.id, v); listener?.measured(p.track, v) } } }
         init { exo.addListener(this); exo.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false); exo.setWakeMode(C.WAKE_MODE_NETWORK); shape() }
         fun shape() { if (!pure) { studio.sound = sound; studio.set(); exo.playbackParameters = if (mine?.track?.live == true) PlaybackParameters.DEFAULT else PlaybackParameters(sound.speed, sound.pitch); exo.skipSilenceEnabled = sound.skipSilence } }

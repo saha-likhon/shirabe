@@ -537,12 +537,14 @@ class Updates(private val app: Bbm) {
         fun stale() = ticket != revision || installing || job?.isActive == true ||
             found != previous || (quiet && !app.library.data.value.settings.updates)
         try {
-            val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
+            val page = Net.where("https://github.com/$REPO/releases/latest")
+                val tag = page.substringAfter("/tag/", "").substringBefore("?").substringBefore("#").trim('/')
+                val assets = Net.text("https://github.com/$REPO/releases/expanded_assets/$tag", tries = 2)
             if (stale()) return
-            val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
-            val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
-            val tvSeen = app.platform.form == Form.Tv && f != null && app.platform.secret("tvUpdateSha") == f["digest"].str?.removePrefix("sha256:")
-            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+            val v = tag.trimStart('v'); val names = Regex("href=\"/[^\"]+/releases/download/[^\"]+/([^\"]+)\"").findAll(assets).map { it.groupValues[1] }.toSet()
+            val file = app.platform.updateFile(names.toList()); val sha = file?.let { Regex("sha256:([0-9a-fA-F]{64})").find(assets.substringAfter(it, ""))?.groupValues?.get(1)?.lowercase() }; val url = file?.let { "https://github.com/$REPO/releases/download/$tag/$it" }
+            val tvSeen = app.platform.form == Form.Tv && sha != null && app.platform.secret("tvUpdateSha") == sha
+            if (newer(v, app.platform.version) && file != null && sha != null && url != null) { val n = Release(v, "", file, url, Net.size(url), sha)
                 val cached = withContext(Dispatchers.IO) {
                     File(dir, n.file).takeIf { it.isFile && it.length() == n.size && sum(it) == n.sha }
                 }

@@ -1209,7 +1209,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     val app = LocalApp.current
     val library by app.library.data.collectAsState()
     val menu = LocalMenu.current
-    val all = app.own.orEmpty()
+    val libraryData = app.library.data.value; val all = (app.own.orEmpty() + libraryData.downloads.values.map { it.track } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks }).distinctBy { it.title.trim().lowercase() + "|" + it.artist.trim().lowercase() }
     val tv = LocalForm.current == Form.Tv
     LaunchedEffect(Unit) { if (app.own == null) app.readOwn() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
