@@ -95,12 +95,12 @@ def hero():
     img = gradient(W, H).convert("RGBA")
     d = ImageDraw.Draw(img)
     d.text((90, 210), "Shirabe", font=font(120), fill="white")
-    d.text((94, 360), "Your melody, your way.", font=font(56), fill=(255, 214, 240))
-    for j, line in enumerate(["Free, open-source Android music player.", "Online + offline, synced lyrics, downloads,", "studio sound. No ads."]):
+    d.text((94, 360), "Your melody, your way.", font=font(48), fill=(255, 214, 240))
+    for j, line in enumerate(["Free, open-source Android", "music player. Online + offline,", "synced lyrics, downloads,", "studio sound. No ads."]):
         d.text((94, 470+j*52), line, font=font(40, False), fill=(232, 226, 248))
     for j, n in enumerate((3, 1, 6)):
-        ph = phone(SRC / f"shirabe-{n:02d}.jpg", 300 if j != 1 else 340)
-        paste_shadow(img, ph, 820 + j*250 - (20 if j == 1 else 0), 150 if j != 1 else 90)
+        ph = phone(SRC / f"shirabe-{n:02d}.jpg", 250 if j != 1 else 285)
+        paste_shadow(img, ph, 880 + j*215 - (15 if j == 1 else 0), 150 if j != 1 else 90)
     img.convert("RGB").save(OUT / "hero.jpg", quality=90)
 
 CREDITS = ("Credits: Metrolist, Hibiki (GPL-3.0), One Wave (GPL-3.0), AutoEq (MIT). "
