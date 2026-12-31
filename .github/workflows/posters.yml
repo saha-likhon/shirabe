@@ -1,0 +1,29 @@
+name: Build showcase posters
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "docs/screenshots/**"
+      - "tools/make_posters.py"
+
+permissions:
+  contents: write
+
+jobs:
+  posters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: python tools/make_posters.py
+      - name: Commit posters and website update
+        run: |
+          git config user.name "Rakesh Saha Likhon"
+          git config user.email "sahalikhon.official@gmail.com"
+          git add docs/posters docs/index.html
+          git diff --cached --quiet || git commit -m "Build framed screenshot posters, add credits and terms to website"
+          git push
