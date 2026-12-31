@@ -146,7 +146,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
              want = false; unfocus(); listener?.ended() } else listener?.changed() }
         override fun onTracksChanged(t: Tracks) { if (this === deck && !t.isEmpty && !t.isTypeSupported(C.TRACK_TYPE_AUDIO)) now?.let(::otherwise) }
         override fun onIsPlayingChanged(on: Boolean) { if (this === deck) listener?.changed() }
-        override fun onPlayerError(e: PlaybackException) { if (this !== deck) return; val t = now?.track ?: return; if (now?.let(::otherwise) == true) return; val net = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { (it as? HttpError)?.code }; broke = positionMs; now = null; listener?.failed(t, when { net != null -> "YouTube stopped sending this song"; e.errorCode in 2000..2999 -> "The connection broke off"; else -> "This phone can't read this sound" }) }
+        override fun onPlayerError(e: PlaybackException) { if (this !== deck) return; val t = now?.track ?: return; if (now?.let(::otherwise) == true) return; val net = generateSequence<Throwable>(e) { it.cause }.firstNotNullOfOrNull { (it as? HttpError)?.code }; AppLog.error("playback", "${t.title} (${t.id}): player error ${e.errorCode}" + (net?.let { ", HTTP $it" } ?: "") + " at ${positionMs / 1000}s"); broke = positionMs; now = null; listener?.failed(t, when { net != null -> "YouTube stopped sending this song"; e.errorCode in 2000..2999 -> "The connection broke off"; else -> "This phone can't read this sound" }) }
         fun close() { exo.removeListener(this); exo.release() }
     }
     private fun item(p: Playable) = MediaItem.Builder().setUri(uri(p)).setMediaId(p.track.id).apply { if (p.stream.hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()

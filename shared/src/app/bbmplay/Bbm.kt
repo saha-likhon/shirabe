@@ -99,7 +99,8 @@ interface Platform {
 /** The app's parts, once per process. */
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
-    init { Net.cacheDir = platform.cache; Stats.appVersion = platform.version; Stats.osVersion = platform.osVersion }
+    val logs = LogBook(File(platform.dir, "logs.txt"))
+    init { AppLog.book = logs; Net.cacheDir = platform.cache; Stats.appVersion = platform.version; Stats.osVersion = platform.osVersion; AppLog.info("app", "Shirabe ${platform.version} started") }
     /** Only what lies behind is painted more simply: from the start on a weak device, later on when pictures are seen to come too late. */ var light by mutableStateOf(platform.weak)
     val library = Library(platform.dir, scope)
     private var serverFor: Triple<String, String, String>? = null; private var serverNow: Server? = null
@@ -523,6 +524,7 @@ class Downloads(private val app: Bbm) {
             429 -> "Too many requests. Try again later."
             else -> if (status != null) "Download failed ($status)" else e.message ?: "Download failed"
         }
+        AppLog.error("download", "${t.title} (${t.id}): $message")
         set(t.id) { it.copy(at = At.Failed, why = message, speed = 0, got = 0, total = 0) }
         if (jobs.none { it.open }) app.say("Check Downloads for unfinished songs")
         run()
@@ -571,7 +573,7 @@ class Updates(private val app: Bbm) {
                 ready = null
                 card = false
             }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet && !stale()) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.warn("update", "Update check failed: ${e.message}"); if (!quiet && !stale()) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
     }
     private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
     private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
@@ -617,7 +619,7 @@ class Updates(private val app: Bbm) {
                     f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
                 }
                 ready = f; if (hand && app.platform.front) install() else offer()
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "The update didn't arrive: ${plain(e)}. Touch Download to try again" }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("update", "Update download failed: ${plain(e)}"); note = "The update didn't arrive: ${plain(e)}. Touch Download to try again" }
             progress = null; speed = 0; if (app.downloads.jobs.isEmpty()) app.platform.loading(null)
         }
     }

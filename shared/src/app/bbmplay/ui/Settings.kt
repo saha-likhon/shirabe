@@ -66,6 +66,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
+        "Logs" -> "What went wrong, to send for help"
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
@@ -78,13 +79,14 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
+        "Logs" -> "log logs error errors crash bug problem report copy share clear playback connection"
         else -> "install background download check"
     }
     val group get() = when (id) {
         "Look", "Player", "Lyrics" -> "Appearance and player"
         "Car", "Sound" -> "Playback"
         "Music", "Downloads" -> "Music and library"
-        "Network", "Backup" -> "Network and privacy"
+        "Network", "Backup", "Logs" -> "Network and privacy"
         else -> "App updates"
     }
     fun matches(terms: List<String>): Boolean {
@@ -133,7 +135,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country).let { r -> if (r == "IN") "BD" else r } }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
-        Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
+        Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("Logs", "Logs", Icons.Rounded.Description), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
     @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
@@ -243,6 +245,21 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
             }
             if (part == "Backup") {
                 item { Group("Your data") { Go("Clear listening history", "Reset recommendations and statistics. Keep likes and playlists", Icons.Rounded.History) { menu(Menu.Quick("Forget my listening?", "Likes and playlists stay", acts = listOf(QuickAct(Icons.Rounded.Close, "Keep it") { }, QuickAct(Icons.Rounded.DeleteOutline, "Forget it all") { app.library.clearHistory(); app.say("Forgotten") }))) }; if (form != Form.Tv) { Go("Save a backup", "Likes, playlists, listening and settings in one file", Icons.Rounded.Save) { app.platform.saveText("Shirabe backup.json", app.library.export()) { ok -> app.say(if (ok) "Backup saved" else "The backup wasn't saved") } }; Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) { app.platform.pickText { t -> runCatching { app.library.import(t) }.onSuccess { app.say("Done: $it added") }.onFailure { app.say("This isn't a Shirabe backup") } } } }  } }
+            }
+            if (part == "Logs") {
+                item { var tick by remember { mutableIntStateOf(0) }; val entries = remember(tick) { app.logs.entries().asReversed() }
+                    Group("Logs", "The last ${entries.size} notes the app kept about playback, downloads and updates. Nothing private is written here. Copy or share them when something goes wrong.") {
+                        Go("Copy logs", "Put every log line on the clipboard", Icons.Rounded.Description) { app.platform.copy(app.logs.text()); app.say("Logs copied") }
+                        Go("Share logs", "Send the logs to whoever is helping you", Icons.Rounded.IosShare) { app.platform.share("Shirabe logs", app.logs.text()) }
+                        Go("Clear logs", "Forget every log line kept so far", Icons.Rounded.DeleteOutline) { app.logs.clear(); tick++; app.say("Logs cleared") }
+                    }
+                    Group("Recent") {
+                        if (entries.isEmpty()) T("Nothing logged yet. When a song, download or update goes wrong, it will be written here.", Type.small, Modifier.padding(horizontal = 20.dp, vertical = 16.dp), p.soft, lines = 4)
+                        else Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { entries.take(100).forEach { e ->
+                            T(e.shown(), Type.small, Modifier.padding(vertical = 3.dp), if (e.level == "error") p.accent else p.soft, lines = 4)
+                        } }
+                    }
+                }
             }
             if (part == "App") {
                 item { val u = app.updates; Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth()) { if (u.found != null) UpdateRow(Modifier.padding(horizontal = side(), vertical = 8.dp))

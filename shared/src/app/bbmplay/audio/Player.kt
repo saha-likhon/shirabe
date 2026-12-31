@@ -68,6 +68,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private var loading: Job? = null; private var preparing: Job? = null; private var growing: Job? = null; private var sleeping: Job? = null
     private var prepared: Pair<String, Stream>? = null
     private var retried: String? = null
+    private var retries = 0
     private var retryPoint = 0L
     @Volatile private var generation = 0L
     private var stalled = 0; private var lastPosition = -1L
@@ -103,7 +104,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 queue.value.current?.let { failed(it, "Playback stalled. Press play to reconnect.") }
                 continue
             }
-            if (engine.playing && !engine.waiting && !stuck) { sponsorSkip(at); heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) retried = null; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+            if (engine.playing && !engine.waiting && !stuck) { sponsorSkip(at); heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) { retried = null; retries = 0 }; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
     }
 
     // ---- starting
@@ -112,14 +113,14 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         this.station = station; stationSeed = null; growing?.cancel()
         order = tracks
         val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
-        leave(); retried = null; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, if (once) Repeat.Off else _queue.value.repeat, once)
+        leave(); retried = null; retries = 0; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, if (once) Repeat.Off else _queue.value.repeat, once)
         start(0)
     }
     /** One song, and a station of songs like it behind. */
     fun playRadio(t: Track, from: String = "Station") {
         play(listOf(t), 0, from); if (t.source == Source.YouTube) grow()
     }
-    private fun start(at: Long, play: Boolean = true) {
+    private fun start(at: Long, play: Boolean = true, again: Boolean = false) {
         val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at
         generation++; stalled = 0; lastPosition = -1L; rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
         // The old song stops at once: the tap has an answer before the network has.
@@ -127,7 +128,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         _state.update { it.copy(waiting = play, error = null, stream = null, playing = play) }
         loading = scope.launch {
             try {
-                val s = prepared?.takeIf { it.first == t.id }?.second ?: withTimeoutOrNull(45_000L) { streams(t, retried == t.id) } ?: throw java.io.IOException("The connection timed out")
+                val s = prepared?.takeIf { it.first == t.id }?.second ?: withTimeoutOrNull(45_000L) { streams(t, again || (retried == t.id && retries > 0)) } ?: throw java.io.IOException("The connection timed out")
                 currentCoroutineContext().ensureActive()
                 prepared = null
                 engine.level(t, library.loudness(t.id))
@@ -141,7 +142,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
 
     // ---- controls
     fun toggle() = if (_state.value.playing) pause() else resume()
-    fun resume() { if (rest) start(resting) else if (_state.value.error != null) start(positionMs) else if (coming == null) { engine.play(); sync() } }
+    fun resume() { val failedBefore = _state.value.error != null; if (failedBefore) { retries = 0; retried = null }; if (rest) start(resting, again = failedBefore) else if (failedBefore) start(positionMs, again = true) else if (coming == null) { engine.play(); sync() } }
     fun pause() { loading?.takeIf { it.isActive }?.let { it.cancel(); rest = true; resting = coming ?: 0; coming = null }; engine.pause(); _state.update { it.copy(playing = false, waiting = false) }; remember() }
     fun seek(ms: Long) { if (queue.value.current?.live == true) return; lastPosition = ms; if (coming != null) coming = ms else if (rest) resting = ms else engine.seek(ms.coerceIn(0, durationMs.coerceAtLeast(0))) }
     fun next(byHand: Boolean = true) {
@@ -255,7 +256,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (token != generation || coming != null || rest || prepared == null || prepared?.first != following()?.id) return@launch // the user was faster and chose for himself
         finish(); val q = _queue.value
         val i = when { q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; else -> 0 }
-        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; stalled = 0; lastPosition = -1L
+        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; retries = 0; stalled = 0; lastPosition = -1L
         _state.update { it.copy(stream = prepared?.second, error = null) }; prepared = null; preparing = null; sync(); remember()
     } }
     override fun ended() { val token = generation; scope.launch {
@@ -279,9 +280,12 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             preparing?.cancel()
             preparing = null
             prepared = null
-            if (_state.value.playing && retried != track.id) {
+            AppLog.error("playback", "${track.title} (${track.id}) at ${at / 1000}s: $message")
+            if (_state.value.playing && retries < 3) {
                 retryPoint = at
                 retried = track.id
+                retries++
+                AppLog.info("playback", "Retrying ${track.title} (${track.id}), attempt $retries of 3, with a different stream")
                 start(at)
                 return@launch
             }

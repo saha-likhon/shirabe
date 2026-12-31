@@ -65,6 +65,12 @@ class WalkTest {
         rule.runOnUiThread { app.nav.part = ""; app.nav.go(Page.SettingsPage) }; pass(900); snap("settings-add-widget")
         runCatching { rule.onNode(hasScrollAction()).performScrollToNode(hasText("Add widget")) }; pass(600)
         rule.onNodeWithText("Add widget", useUnmergedTree = true).assertExists()
+        runCatching { rule.onNode(hasScrollAction()).performScrollToNode(hasText("Logs")) }; pass(600)
+        rule.onNodeWithText("Logs", useUnmergedTree = true).assertExists()
+        rule.runOnUiThread { app.nav.part = "Logs" }; pass(900); snap("settings-logs")
+        rule.onNodeWithText("Copy logs", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Share logs", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Clear logs", useUnmergedTree = true).assertExists()
     }
 
     // The simulator can't blur, and must meet its native side on this thread first; a TV has no touch.

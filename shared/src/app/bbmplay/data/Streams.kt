@@ -27,6 +27,8 @@ class Streams(private val library: Library, private val cache: SongCache, privat
     }
     private val found = object : LinkedHashMap<String, Pair<Long, List<Stream>>>(32, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, List<Stream>>>?) = size > 60 }
     @Volatile private var ready = false
+    /** The stream last handed to the player for each song, so a retry can walk away from it. */
+    private val lastChosen = HashMap<String, String>()
 
     /** Looks at the disk, so never on the screen's thread. */
     suspend fun of(t: Track, again: Boolean = false): Stream = withContext(Dispatchers.IO) { find(t, again) }
@@ -42,7 +44,21 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         }
         val s = library.data.value.settings; val q = if (metered()) s.mobile else s.quality
         if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("${t.id}:$k")?.let { return Stream(it.path, KEPT, size = it.length()) } }
-        return choose(options(t.id, again), q)
+        val list = options(t.id, again)
+        if (!again) return choose(list, q).also { synchronized(lastChosen) { lastChosen[t.id] = it.url } }
+        // A retry must not walk back into the same broken stream: pick another
+        // version of the sound, and if YouTube only offers that one, ask the
+        // second reader before giving the same link another chance.
+        val tried = synchronized(lastChosen) { lastChosen[t.id] }
+        var rest = list.filter { it.url != tried }
+        if (rest.isEmpty()) {
+            AppLog.warn("stream", "${t.title} (${t.id}): only the failed stream offered, asking the second reader")
+            rest = runCatching { second?.invoke(t.id).orEmpty() }.getOrDefault(emptyList()).filter { it.url != tried }
+        }
+        val next = if (rest.isEmpty()) choose(list, q) else choose(rest, q)
+        AppLog.info("stream", "${t.title} (${t.id}): retry with ${next.codec} ${next.kbps}kbps" + if (next.url == tried) " (no other stream available)" else " (different stream)")
+        synchronized(lastChosen) { lastChosen[t.id] = next.url }
+        return next
     }
 
     /** Every version of the sound that YouTube has. */
@@ -51,9 +67,9 @@ class Streams(private val library: Library, private val cache: SongCache, privat
     suspend fun options(id: String, again: Boolean = false): List<Stream> {
         if (!again) synchronized(found) { found[id] }?.let { (at, l) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return l }
         var first: Exception? = null
-        val l = try { newPipe(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { first = e; emptyList() }
-            .ifEmpty { try { second?.invoke(id).orEmpty() } catch (e: CancellationException) { throw e } catch (e: Exception) { throw java.io.IOException(plain(first ?: e)) } }
-        if (l.isEmpty()) throw java.io.IOException(plain(first))
+        val l = try { newPipe(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { first = e; AppLog.warn("stream", "First reader failed for $id: ${plain(e)}"); emptyList() }
+            .ifEmpty { try { second?.invoke(id).orEmpty().also { if (it.isNotEmpty()) AppLog.info("stream", "Second reader found ${it.size} streams for $id") } } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("stream", "Both readers failed for $id: ${plain(first ?: e)}"); throw java.io.IOException(plain(first ?: e)) } }
+        if (l.isEmpty()) { AppLog.error("stream", "No stream found for $id: ${plain(first)}"); throw java.io.IOException(plain(first)) }
         synchronized(found) { found[id] = System.currentTimeMillis() to l }
         return l
     }
