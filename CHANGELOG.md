@@ -4,6 +4,17 @@ All notable changes to Shirabe are documented here.
 Download builds from [GitHub Releases](https://github.com/saha-likhon/shirabe/releases)
 or the [website](https://getshirabe.asf.run).
 
+## v1.3.1 — 2026-12-31
+
+- Library now has an **All songs** list: songs on your device,
+  songs downloaded by Shirabe, and online songs you have played
+  or liked, together in one playable list.
+- Settings now has an **Add widget** option, and the home-screen
+  widget loading is fixed.
+- Fixed back navigation: Library → Settings → Back now returns
+  to Library instead of Home, and Library no longer reopens
+  Settings by itself.
+
 ## v1.2.1 — 2026-12-30
 
 - Visualizer stays above navigation buttons, off by default.
