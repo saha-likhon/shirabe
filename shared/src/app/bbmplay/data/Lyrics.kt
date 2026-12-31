@@ -184,7 +184,7 @@ object LyricsFinder {
     /** Timed words of a version as long as this one, the closest first. */
     private fun best(l: kotlin.collections.Collection<kotlinx.serialization.json.JsonElement>, long: Int?): Lyrics? { fun off(e: kotlinx.serialization.json.JsonElement) = if (long == null) 0 else kotlin.math.abs((e["duration"].str?.toDoubleOrNull()?.toInt() ?: -99) - long)
         return l.filter { (it["syncedLyrics"].str != null || it["lyricsfile"].str != null) && off(it) <= 4 }.sortedWith(compareByDescending<kotlinx.serialization.json.JsonElement> { it["hasWordSync"].str == "true" }.thenBy { off(it) }).firstNotNullOfOrNull { e -> read(e)?.takeIf { it.synced } } }
-    private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK }
+    private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK }
     private fun parts(s: String) = clean(s).split(Regex("\\s+[-\\u2013\\u2014|]\\s+|\\s*\\|\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
     /** The same song by one of the same people. A video often carries the singer in its title and its channel as the singer. */
     private fun same(t: Track, e: kotlinx.serialization.json.JsonElement): Boolean { val mine = (listOf(clean(t.title)) + parts(t.title)).map(::plain).filter { it.isNotEmpty() }; val its = plain(clean(e["trackName"].str.orEmpty())); val by = plain(e["artistName"].str.orEmpty()); if (its.isEmpty() || by.isEmpty() || its !in mine) return false
