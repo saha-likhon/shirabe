@@ -152,3 +152,25 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
 }
+
+// Temporary CI diagnostic: surface test/lint failures as annotations.
+val ciDiag = tasks.register("ciDiag") {
+    doLast {
+        val out = StringBuilder()
+        fileTree(layout.buildDirectory.dir("test-results")) { include("**/TEST-*.xml") }.forEach { f ->
+            val text = f.readText()
+            Regex("""<testcase name="([^"]+)" classname="([^"]+)"[^>]*>(.*?)</testcase>""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(text).forEach { m ->
+                    if ("<failure" in m.groupValues[3] || "<error" in m.groupValues[3])
+                        out.append("TEST FAIL ${m.groupValues[2]}.${m.groupValues[1]} :: ")
+                            .append(Regex("""message="([^"]{0,300})""").find(m.groupValues[3])?.groupValues?.get(1).orEmpty()).append("\n")
+                }
+        }
+        fileTree(layout.buildDirectory) { include("**/lint-results*.txt") }.forEach { f ->
+            out.append("LINT ${f.name}:\n").append(f.readText().take(3000)).append("\n")
+        }
+        if (out.isEmpty()) out.append("no test xml / lint txt found")
+        println("::error title=ciDiag::" + out.toString().replace("%", "%25").replace("\n", "%0A").take(8000))
+    }
+}
+tasks.matching { it.name == "testDebugUnitTest" || it.name == "lintRelease" }.configureEach { finalizedBy(ciDiag) }
