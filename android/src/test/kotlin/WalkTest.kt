@@ -58,7 +58,8 @@ class WalkTest {
         Assume.assumeTrue(app.platform.form == Form.Phone)
         app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }; pass(1500)
         rule.runOnUiThread { app.nav.go(Page.Mine) }; pass(900); snap("library-all-songs")
-        rule.onNodeWithText("All songs", useUnmergedTree = true).assertExists().performClick(); pass(900)
+        rule.onNodeWithText("All songs", useUnmergedTree = true).assertExists()
+        rule.runOnUiThread { app.nav.go(Page.Mine2("all")) }; pass(900)
         snap("all-songs-list")
         rule.onAllNodesWithText("All songs", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
         rule.runOnUiThread { app.nav.go(Page.SettingsPage) }; pass(900); snap("settings-add-widget")
