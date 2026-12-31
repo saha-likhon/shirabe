@@ -21,7 +21,7 @@ class CarTest {
         val s = Robolectric.buildService(PlayService::class.java).create().get(); val session = PlayService::class.java.getDeclaredField("session").apply { isAccessible = true }.get(s) as MediaLibraryService.MediaLibrarySession
         val b = MediaBrowser.Builder(s, session.token).buildAsync().now()
         fun kids(id: String): List<MediaItem> { val r = b.getChildren(id, 0, 100, null).now(); assertEquals(LibraryResult.RESULT_SUCCESS, r.resultCode); return r.value!! }; fun names(x: List<MediaItem>) = x.map { it.mediaMetadata.title.toString() }
-        assertEquals("1-wave", b.getLibraryRoot(null).now().value!!.mediaMetadata.title.toString()); assertEquals(listOf("Home", "Library", "Sound"), names(kids("root")))
+        assertEquals("Shirabe", b.getLibraryRoot(null).now().value!!.mediaMetadata.title.toString()); assertEquals(listOf("Home", "Library", "Sound"), names(kids("root")))
         val home = kids("home"); assertTrue(names(home).containsAll(listOf("Resume playback", "Shuffle liked songs", "Song 5", "Road"))); val lists = kids("lists"); assertTrue(names(lists).containsAll(listOf("Liked songs", "Downloads", "Road")))
         val liked = kids("liked"); assertEquals("Shuffle all", names(liked).first()); assertEquals(6, liked.size); assertTrue(liked.all { it.mediaMetadata.isPlayable == true }); assertEquals("Singer 5", liked[1].mediaMetadata.artist.toString()); assertEquals(6, kids(lists.first { it.mediaMetadata.title == "Road" }.mediaId).size)
         // A touch on a sound changes the studio and not the song.

@@ -13,11 +13,13 @@ import org.junit.runner.RunWith
 import org.robolectric.*
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.nio.*
 
 /** Closed on a television, the music ends and keeps its place; a phone plays on. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
 @Suppress("DEPRECATION")
 class LeaveTest {

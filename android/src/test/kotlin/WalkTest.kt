@@ -11,10 +11,12 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** The app on a phone or a television: every page opens, Back leads home, and a remote reaches everything. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
 class WalkTest {
     @Test fun homeReturnsToRootAcrossTabsAndOverlays() {
