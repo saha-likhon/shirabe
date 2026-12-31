@@ -119,8 +119,8 @@ def patch_website():
     html = re.sub(r"screenshots/shirabe-(\d\d)\.jpg", r"posters/poster-\1.jpg", html)
     html = html.replace("screenshots/library.png", "posters/poster-07.jpg")
     html = html.replace("screenshots/equalizer.png", "posters/poster-08.jpg")
-    html = re.sub(r"Credits: Metrolist[^<]*", CREDITS, html)
-    if "id=\"terms\"" not in html:
+    html = re.sub(r" Credits: Metrolist[^<]*", "", html)
+    if (html := re.sub(r"<section id='terms'.*?</section>\s*<section id='credits'.*?</section>", "", html, flags=re.S)    ) is not None:
         cards = "".join(f"<article class='term-card'><h3>{t}</h3><p>{b}</p></article>" for t, b in TERMS)
         section = ("<section id='terms' class='terms wrap'><h2>Terms &amp; Conditions</h2>"
                    f"<div class='terms-grid'>{cards}</div></section>"
