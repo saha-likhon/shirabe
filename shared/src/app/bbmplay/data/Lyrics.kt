@@ -73,7 +73,9 @@ object LyricsFinder {
         }
         usable?.let { return it }
         currentCoroutineContext().ensureActive()
-        return withTimeoutOrNull(8000L) { alternate(t) } ?: failure?.let { throw it }
+        val spare = withTimeoutOrNull(8000L) { alternate(t) }
+        if (spare == null) AppLog.warn("lyrics", "No lyrics for ${t.title} (${t.id})" + (failure?.let { ": LRCLIB failed (${it.message ?: it.javaClass.simpleName}), spare sources empty" } ?: ": not in LRCLIB or spare sources"))
+        return spare ?: failure?.let { throw it }
     }
     /** When the library has nothing or doesn't answer: the words that YouTube Music shows, without times. */
     private suspend fun spare(t: Track): Lyrics? {
@@ -168,7 +170,7 @@ object LyricsFinder {
             names.take(3).forEach { add("track_name=${Net.enc(title)}&artist_name=${Net.enc(it)}") }
             val labels = parts(t.title)
             if (labels.size > 1) add("q=${Net.enc(labels.take(2).joinToString(" "))}")
-            add("q=${Net.enc("$title $artist".trim())}")
+            add("q=${Net.enc("$title $artist".trim())}"); add("track_name=${Net.enc(title)}")
         }.distinct()
         for (w in ways) {
             currentCoroutineContext().ensureActive()

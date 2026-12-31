@@ -94,7 +94,46 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
             T(if (m.p == null) "New playlist" else "Rename", Type.head, Modifier.padding(vertical = 10.dp)); Field(n, "Name", icon = null, focus = fr, action = ImeAction.Done, onDone = ::ok) { n = it }; Spacer(Modifier.height(18.dp)); Pill(if (m.p == null) "Create" else "Save", filled = true, big = true, modifier = Modifier.fillMaxWidth(), onClick = ::ok) }
         is Menu.Ask -> Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp, top = 8.dp)) { T(m.title, Type.head, lines = 3); Spacer(Modifier.height(8.dp)); T(m.text, Type.body, color = p.soft, lines = 12); Spacer(Modifier.height(22.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Pill("Cancel", big = true, modifier = Modifier.weight(1f), onClick = close); Pill(m.yes, filled = true, big = true, modifier = Modifier.weight(1f)) { close(); m.run() } } }
         is Menu.Pick -> Column(sc.padding(bottom = 14.dp)) { T(m.title, Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); m.options.forEachIndexed { i, o -> Act(if (i == m.chosen) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, o, if (i == m.chosen) p.accent else p.text) { close(); m.run(i) } } }
-        is Menu.Poster -> { var chosen by remember(m.t.id, m.style) { mutableStateOf(m.lines.indices.take(8).toSet()) }; Column(sc.padding(bottom = 14.dp)) { T("Choose up to 8 lines", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); T("${chosen.size} of 8 selected", Type.body, Modifier.padding(horizontal = 24.dp)); Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) { m.lines.forEachIndexed { i, line -> Act(if (i in chosen) Icons.Rounded.Check else Icons.Rounded.Lyrics, (if (i in chosen) "✓ " else "○ ") + line) { chosen = if (i in chosen) chosen - i else if (chosen.size < 8) chosen + i else chosen } } }; T("Preview", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) { chosen.sorted().forEach { T(m.lines[it], Type.body) }; T("${m.t.title} — ${m.t.artist}", Type.body, Modifier.padding(top = 8.dp)) }; Act(Icons.Rounded.IosShare, "Share poster", sub = if (chosen.isEmpty()) "Choose at least one line" else "${chosen.size} lines") { if (chosen.isNotEmpty()) { app.platform.sharePoster(m.t.title, m.t.artist, m.t.art, chosen.sorted().map { m.lines[it] }, m.style); close() } } } }
+        is Menu.Poster -> { var chosen by remember(m.t.id, m.style) { mutableStateOf(m.lines.indices.take(8).toSet()) }
+            val (bg, fg, dim) = when (m.style) {
+                "VermilionSerif" -> Triple(Color(0xFFBE3A22), Color(0xFFFFFBF5), Color(0xFFFFD9C4))
+                "MarigoldTicket" -> Triple(Color(0xFFFFC02E), Color(0xFF17130A), Color(0xFF5C4A12))
+                else -> Triple(Color(0xFFEEF1F6), Color(0xFF141A2E), Color(0xFF5B6B82))
+            }
+            Column(sc.padding(bottom = 14.dp)) {
+                T("Choose up to 8 lines", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                T("${chosen.size} of 8 selected", Type.body, Modifier.padding(horizontal = 24.dp), p.soft)
+                Spacer(Modifier.height(8.dp))
+                m.lines.forEachIndexed { i, line ->
+                    val on = i in chosen
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp).tap(RoundedCornerShape(16.dp), sink = 0.98f, role = Role.Checkbox) { chosen = if (on) chosen - i else if (chosen.size < 8) chosen + i else chosen }
+                        .semantics { selected = on }
+                        .then(if (on) Modifier.pane(RoundedCornerShape(16.dp), 0.7f) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(26.dp).clip(CircleShape).background(if (on) p.accent else p.text.copy(0.10f)), contentAlignment = Alignment.Center) {
+                            if (on) Ic(Icons.Rounded.Check, 16.dp, p.ground)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        T(line, Type.item.copy(fontSize = 15.5.sp, fontFamily = bengaliFont(line), lineHeight = 21.sp), Modifier.weight(1f), color = if (on) p.text else p.soft, lines = 3)
+                    }
+                }
+                T("Preview", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
+                Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(bg).padding(horizontal = 22.dp, vertical = 20.dp)) {
+                    T("Shirabe", Type.item.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = dim)
+                    Spacer(Modifier.height(14.dp))
+                    if (chosen.isEmpty()) T("Choose at least one line", Type.body, color = dim, lines = 2)
+                    chosen.sorted().forEach { T(m.lines[it], Type.title.copy(fontSize = 19.sp, lineHeight = 26.sp, fontFamily = bengaliFont(m.lines[it])), Modifier.padding(vertical = 2.dp), color = fg, lines = 4) }
+                    Spacer(Modifier.height(16.dp))
+                    T(m.t.title, Type.item.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = bengaliFont(m.t.title)), color = fg, lines = 2)
+                    T(m.t.artist, Type.small.copy(fontFamily = bengaliFont(m.t.artist)), color = dim, lines = 2)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.padding(horizontal = 20.dp)) {
+                    Pill("Share poster", Icons.Rounded.IosShare, filled = true, big = true, modifier = Modifier.fillMaxWidth()) {
+                        if (chosen.isNotEmpty()) { app.platform.sharePoster(m.t.title, m.t.artist, m.t.art, chosen.sorted().map { m.lines[it] }, m.style); close() }
+                    }
+                }
+            } }
         Menu.Sleep -> { val s by app.player.state.collectAsState(); Column(sc.padding(bottom = 14.dp)) { T("Sleep timer", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); s.sleepAt?.let { T("Stops in ${((it - System.currentTimeMillis()) / 60_000 + 1)} minutes. The music fades out gently.", Type.body, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), p.accent, 2) }
             for (n in listOf(10, 20, 30, 45, 60, 90)) Act(Icons.Rounded.Bedtime, "$n minutes") { app.player.sleep(n); close() }; Act(Icons.AutoMirrored.Rounded.LastPage, "When this song ends") { app.player.sleepAfterSong(); close() }; if (s.sleepAt != null || s.sleepAfterSong) Act(Icons.Rounded.Close, "Turn off", p.accent) { app.player.sleep(null); close() } } }
         Menu.Controls -> Controls(sc, close)

@@ -38,7 +38,7 @@ internal fun shareLyricsPoster(
     scope.launch {
         val uri = withContext(Dispatchers.IO) {
             runCatching {
-                val bmp = drawPoster(title, artist, fetchArt(art), lines, style)
+                val bmp = drawPoster(c, title, artist, fetchArt(art), lines, style)
                 savePoster(c, bmp)
             }.getOrNull()
         }
@@ -87,7 +87,7 @@ private fun palette(style: String): Palette = when (style) {
 }
 
 private fun drawPoster(
-    title: String, artist: String, art: Bitmap?, lines: List<String>, style: String,
+    c: Context, title: String, artist: String, art: Bitmap?, lines: List<String>, style: String,
 ): Bitmap {
     val p = palette(style)
     val vermilion = style == "VermilionSerif"
@@ -101,10 +101,15 @@ private fun drawPoster(
         cv.drawRect(0f, h - footerH, w.toFloat(), h.toFloat(), Paint().apply { color = it })
     }
 
+    // Bengali words in Hind Siliguri, bundled with the app; English keeps
+    // the poster's own face.
+    val bengali = (lines + title + artist).any { t -> t.any { it.code in 0x0980..0x09FF } }
+    val hind = if (bengali) runCatching { androidx.core.content.res.ResourcesCompat.getFont(c, R.font.hind_siliguri_medium) }.getOrNull() else null
     fun paint(color: Int, size: Float, bold: Boolean = false, serif: Boolean = false) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color; textSize = size
             typeface = when {
+                hind != null -> if (bold) Typeface.create(hind, Typeface.BOLD) else hind
                 serif -> Typeface.create(Typeface.SERIF, if (bold) Typeface.BOLD_ITALIC else Typeface.ITALIC)
                 bold -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 else -> Typeface.SANS_SERIF
