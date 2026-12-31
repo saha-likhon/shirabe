@@ -123,6 +123,18 @@ class WalkTest {
         if (tv) key(KeyEvent.KEYCODE_DPAD_CENTER) else rule.onAllNodesWithText("Install", useUnmergedTree = true).onFirst().performClick()
         val t0 = System.nanoTime(); while (born.isEmpty() && System.nanoTime() - t0 < 8_000_000_000L) { pass(100); Thread.sleep(20) }; assertEquals("one session with Android's installer: ${app.updates.note}", 1, born.size)
         rule.runOnUiThread { app.updates.over(null) }; pass(900); rule.runOnUiThread { app.updates.found = null; app.updates.ready = null; app.updates.card = false } }
+    /** Touching Download must always answer — progress or a reason, never
+     *  silence. A real phone showed a bare download icon that did nothing. */
+    @Test fun updateDownloadButtonAnswers() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true, updates = false) }; pass(1500)
+        // Nothing found: the touch still gets a reason, not silence.
+        rule.runOnUiThread { app.updates.found = null; app.updates.ready = null; app.updates.note = null; app.updates.fetch() }; pass(300)
+        assertTrue("a reason when nothing is found: ${app.updates.note}", app.updates.note != null)
+        // A version is found but not downloaded: the sheet shows a labelled
+        // Download button, and touching it starts progress (or explains).
+        rule.runOnUiThread { app.updates.found = Updates.Release("9.0.0", "- Line", "new.apk", "https://127.0.0.1:9/new.apk", 1_000_000, "0".repeat(64)); app.updates.ready = null; app.updates.got = 0; app.updates.note = null; app.updates.card = true }; pass(1600); snap("version-download")
+        rule.onAllNodesWithText("Download", useUnmergedTree = true).onFirst().assertExists().performClick(); pass(900)
+        assertTrue("progress or a reason after Download: progress=${app.updates.progress} note=${app.updates.note}", app.updates.progress != null || app.updates.note != null)
+        rule.runOnUiThread { app.updates.stop(); app.updates.found = null; app.updates.ready = null; app.updates.card = false; app.updates.note = null }; pass(600) }
     /** The small window drawn large again shows the player, not the page behind it; the page is as it was left. A second touch on a tab leads to its top. */
     @Test fun theSmallWindowOpensThePlayer() { Assume.assumeTrue(app.platform.form == Form.Phone); app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }; pass(1200)
         org.robolectric.Shadows.shadowOf(rule.activity.application).declareComponentUnbindable(android.content.ComponentName(rule.activity, PlayService::class.java)); val songs = (1..40).map { Track("id$it", "Song $it", listOf(Ref("Singer $it")), seconds = 200) }

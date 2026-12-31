@@ -356,7 +356,13 @@ class Droid(private val c: Context) : Platform, CarOptions {
         for (abi in Build.SUPPORTED_ABIS) phone.firstOrNull { abi in it.lowercase() }?.let { return it }
         return phone.firstOrNull { n -> listOf("arm64", "armeabi", "x86").none { it in n.lowercase() } }
     }
-    override fun install(file: File) { Lookout.quiet(c); val app = (c as BbmApplication).bbm; app.scope.launch { if (withContext(Dispatchers.IO) { runCatching { Installer.start(c, file) } }.isFailure) { app.updates.over(null); if (!Installer.window(c, file)) app.updates.over("Android's installer didn't open") } } }
+    override fun install(file: File) { Lookout.quiet(c); val app = (c as BbmApplication).bbm
+        // Without the install permission Android refuses quietly; send the
+        // user to the one settings page that grants it, and say why.
+        if (Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls()) {
+            val opened = runCatching { (activity ?: c).startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}")).addFlags(if (activity == null) Intent.FLAG_ACTIVITY_NEW_TASK else 0)) }.isSuccess
+            app.updates.over(if (opened) "Allow Shirabe to install updates there, then touch Install again" else "Allow Shirabe to install unknown apps in Android Settings, then touch Install again"); return }
+        app.scope.launch { if (withContext(Dispatchers.IO) { runCatching { Installer.start(c, file) } }.isFailure) { app.updates.over(null); if (!Installer.window(c, file)) app.updates.over("Android's installer didn't open — touch Install to try again") } } }
     override val front get() = activity?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true
     override fun updateReady(version: String) = Lookout.tell(c, "Shirabe $version is ready", "Downloaded and checked. Touch to install", true)
     override fun licences() = runCatching { c.assets.open("LICENCES.txt").use { it.readBytes().decodeToString() } }.getOrDefault("")

@@ -591,10 +591,16 @@ class Updates(private val app: Bbm) {
     val left: Int? get() = found?.let { if (speed > 0) ((it.size - got).coerceAtLeast(0) / speed).toInt() else null }
     /** Holds the download; what is here stays, and the next start goes on from there. */
     fun stop() { revision++; job?.cancel(); job = null; progress = null; speed = 0; note = null; if (app.downloads.jobs.isEmpty()) app.platform.loading(null) }
-    fun install() { val f = ready ?: return; if (!f.exists()) { ready = null; fetch(); return }; installing = true; note = null; app.platform.install(f); app.scope.launch { delay(60_000); installing = false } }
-    /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked. */
+    fun install() { val f = ready; if (f == null) { note = "The update is not downloaded yet"; fetch(); return }; if (!f.exists()) { ready = null; note = "The downloaded file is gone — downloading again"; fetch(); return }; installing = true; note = null; app.platform.install(f); app.scope.launch { delay(60_000); installing = false } }
+    /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked.
+     *  A touch on Download must always answer: progress, the installer, or a
+     *  reason in [note]. No silent return — that is what stranded a real user. */
     fun fetch(byHand: Boolean = true) { if (byHand) hand = true
-        val r = found ?: return; if (job?.isActive == true || installing || ready != null) return; revision++; hand = byHand; progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null
+        val r = found ?: run { if (byHand) note = "No update is ready to download yet — check again in Settings"; return }
+        if (ready != null) { if (byHand) install(); return }
+        if (installing) { if (byHand) note = "Installing ${r.version}…"; return }
+        if (job?.isActive == true) { if (byHand) { hand = true; if (progress == null) progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null }; return }
+        revision++; hand = byHand; progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null
         if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "Shirabe ${r.version}", progress ?: 0f, 0L, false, update = true))
         job = app.scope.launch {
             try {
@@ -611,7 +617,7 @@ class Updates(private val app: Bbm) {
                     f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
                 }
                 ready = f; if (hand && app.platform.front) install() else offer()
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (hand) note = "The update didn't arrive: ${plain(e)}" }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "The update didn't arrive: ${plain(e)}. Touch Download to try again" }
             progress = null; speed = 0; if (app.downloads.jobs.isEmpty()) app.platform.loading(null)
         }
     }

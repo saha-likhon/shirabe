@@ -49,9 +49,19 @@ import kotlinx.coroutines.*
 private fun Updates.head() = found?.let { if (installing) "Installing ${it.version}" else if (ready != null) "${it.version} is ready" else if (progress != null) "${it.version} is downloading" else "${it.version} is available" }.orEmpty()
 private fun Updates.line() = note ?: if (installing) "Installing the verified update…" else if (ready != null) "Verified · Ready to install" else progress?.let { x -> listOfNotNull("${(x * 100).toInt()}% · ${Downloads.mb(got)}", if (speed > 0) "${Downloads.mb(speed)}/s" else null, left?.let { if (it < 60) "$it s" else "${it / 60 + 1} min" }).joinToString(" • ") } ?: found?.let { "${Downloads.mb(it.size)} • keep your library" }.orEmpty()
 
-/** The one thing to do next, in the same place all the way: fetch, pause, install. */
-@Composable internal fun NextStep(modifier: Modifier = Modifier, big: Boolean = false) { val u = LocalApp.current.updates
-    if (u.installing) Box(modifier.height(if (big) 48.dp else 38.dp), contentAlignment = Alignment.Center) { LoadMark(22.dp, paint.accent) } else if (u.progress != null) Pill("Pause", Icons.Rounded.Pause, big = big, modifier = modifier) { u.stop() } else if (u.ready != null) Pill("Install", if (big) Icons.Rounded.Check else null, true, big, modifier) { u.install() } else Pill(if (u.got > 0) "Resume" else "Download", if (big) Icons.Rounded.SystemUpdateAlt else null, true, big, modifier) { u.fetch() } }
+/** The one thing to do next, in the same place all the way: fetch, pause, install.
+ *  Download and Install are a plain, always-visible accent button with its own
+ *  click handler: on a real phone the filled Pill rendered as a bare icon with
+ *  no label and its touch did nothing, so this step must not depend on Pill. */
+@Composable internal fun NextStep(modifier: Modifier = Modifier, big: Boolean = false) { val u = LocalApp.current.updates; val p = paint
+    if (u.installing) Box(modifier.height(if (big) 48.dp else 38.dp), contentAlignment = Alignment.Center) { LoadMark(22.dp, p.accent) }
+    else if (u.progress != null) Pill("Pause", Icons.Rounded.Pause, big = big, modifier = modifier) { u.stop() }
+    else { val install = u.ready != null; val label = if (install) "Install" else if (u.got > 0) "Resume" else "Download"
+        Row(modifier.height(if (big) 48.dp else 40.dp).clip(CircleShape).background(p.accent).clickable { if (install) u.install() else u.fetch() }
+            .semantics { contentDescription = label; role = Role.Button }.padding(horizontal = if (big) 22.dp else 15.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Ic(if (install) Icons.Rounded.Check else Icons.Rounded.SystemUpdateAlt, if (big) 22.dp else 18.dp, p.onAccent)
+            Spacer(Modifier.width(8.dp)); T(label, Type.item.copy(fontSize = if (big) 15.sp else 13.5.sp), color = p.onAccent) } } }
 
 /** A new version at the head of the settings. */
 @Composable fun UpdateRow(modifier: Modifier = Modifier, slim: Boolean = false) { val u = LocalApp.current.updates; val p = paint; val menu = LocalMenu.current; val sh = RoundedCornerShape(24.dp)
