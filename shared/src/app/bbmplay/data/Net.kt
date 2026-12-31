@@ -103,6 +103,6 @@ object Net {
     suspend fun json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, tries: Int = 3) = /* Never on the screen's thread: the answers are large. */ withContext(Dispatchers.Default) { json.parseToJsonElement(text(url, headers, body, tries)) }
     /** The address that a short link leads to. */
     suspend fun where(url: String): String = runInterruptible(Dispatchers.IO) { client.newCall(request(url, mapOf("User-Agent" to BROWSER))).execute().use { it.request.url.toString() } }
-    suspend fun size(url: String): Long = runInterruptible(Dispatchers.IO) { client.newCall(request(url, mapOf("User-Agent" to BROWSER)).head().build()).execute().use { if (!it.isSuccessful) throw HttpError(it.code, url); it.header("Content-Length")?.toLongOrNull() ?: it.body.contentLength() } }
+    suspend fun size(url: String): Long = runInterruptible(Dispatchers.IO) { client.newCall(request(url, mapOf("User-Agent" to BROWSER)).newBuilder().head().build()).execute().use { if (!it.isSuccessful) throw HttpError(it.code, url); it.header("Content-Length")?.toLongOrNull() ?: it.body.contentLength() } }
 fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }
