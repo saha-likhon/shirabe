@@ -152,7 +152,7 @@ private fun Pages(app: Bbm, modifier: Modifier = Modifier) {
 }
 
 private class Tab(val page: Page, val name: String, val icon: ImageVector)
-private val tabs = listOf(Tab(Page.Home, "Home", Icons.Rounded.Home), Tab(Page.Explore, "Explore", Icons.Rounded.Explore), Tab(Page.Mine, "Library", Icons.Rounded.LibraryMusic))
+private val tabs = listOf(Tab(Page.Home, "Home", Icons.Rounded.Home), Tab(Page.Explore, "Discover", Icons.Rounded.Explore), Tab(Page.Mine, "Library", Icons.Rounded.LibraryMusic))
 
 /** How far the floating bar is drawn together: it follows the hand while a page is scrolled and settles on one side when it rests. */
 private class Fold(private val reach: Float, private val fixed: Boolean = false) : NestedScrollConnection { var goal by mutableFloatStateOf(0f); var down = false
@@ -221,7 +221,7 @@ private fun TabBar(app: Bbm, m: State<Float>, l: List<Tab>, names: Boolean, join
 /** What a longer press on a tab offers. */
 private fun more(app: Bbm, i: Int, menu: (Menu?) -> Unit): Menu { val d = app.library.data.value; fun go(p: Page): () -> Unit = { app.nav.go(p) }
     return when (i) { 0 -> Menu.Quick("Start something", acts = listOfNotNull(if (d.recent.isEmpty() && app.player.queue.value.current == null) null else QuickAct(Icons.Rounded.PlayArrow, "Resume playback") { app.continueListening() }, if (d.liked.isEmpty()) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle liked songs", "${d.liked.size} songs") { app.player.play(d.liked, 0, "Liked songs", shuffle = true) }, if (d.downloads.isEmpty()) null else QuickAct(Icons.Rounded.Download, "Shuffle downloads", "Plays without a network") { app.player.play(d.downloads.values.map { it.track }, 0, "Downloads", shuffle = true) }, QuickAct(Icons.Rounded.Insights, "In numbers", null, go = go(Page.Rotation))))
-        1 -> Menu.Quick("Explore", acts = listOf(QuickAct(Icons.Rounded.Radio, "Radio", "Live from everywhere", go = go(Page.RadioPage)), QuickAct(Icons.Rounded.Stadium, "Lossless concerts", "Whole shows in FLAC", go = go(Page.ConcertsPage)), QuickAct(Icons.Rounded.Search, "Search") { app.nav.spot = true }))
+        1 -> Menu.Quick("Discover", acts = listOf(QuickAct(Icons.Rounded.Radio, "Radio", "Live from everywhere", go = go(Page.RadioPage)), QuickAct(Icons.Rounded.Stadium, "Lossless concerts", "Whole shows in FLAC", go = go(Page.ConcertsPage)), QuickAct(Icons.Rounded.Search, "Search") { app.nav.spot = true }))
         else -> Menu.Quick("Library", acts = listOf(QuickAct(Icons.Rounded.Favorite, "Liked songs", go = go(Page.Mine2("liked"))), QuickAct(Icons.Rounded.Download, "Downloads", go = go(Page.Mine2("downloads"))), QuickAct(Icons.Rounded.Folder, "On this device", go = go(Page.Mine2("own"))), QuickAct(Icons.Rounded.Add, "New playlist", stays = true) { menu(Menu.Name(null)) }, QuickAct(Icons.Rounded.FileDownload, "Bring playlists", "From Spotify, Apple Music, Deezer and others", go = go(Page.ImportPage())))) } }
 /** The song at the foot of the page. Sweep sideways for the next one, upwards for the player. */
 @Composable

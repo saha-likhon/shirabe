@@ -42,9 +42,17 @@ class Streams(private val library: Library, private val cache: SongCache, privat
             Source.Server -> return Stream((server() ?: throw java.io.IOException("Your music server isn't set up")).stream(t.id), t.quality.orEmpty())
             Source.YouTube -> Unit
         }
+        // A song imported before it could be matched keeps its names; the
+        // match is tried again here, when it is actually played.
+        val realId = if (t.id.startsWith("wanted:")) {
+            val m = YtMusic.match(t.title, t.artist, t.seconds)
+                ?: throw java.io.IOException("This song can't be found yet. It stays in the playlist and will be tried again")
+            AppLog.info("stream", "${t.title}: matched at play time")
+            m.id
+        } else t.id
         val s = library.data.value.settings; val q = if (metered()) s.mobile else s.quality
-        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("${t.id}:$k")?.let { return Stream(it.path, KEPT, size = it.length()) } }
-        val list = options(t.id, again)
+        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k")?.let { return Stream(it.path, KEPT, size = it.length()) } }
+        val list = options(realId, again)
         if (!again) return choose(list, q).also { synchronized(lastChosen) { lastChosen[t.id] = it.url } }
         // A retry must not walk back into the same broken stream: pick another
         // version of the sound, and if YouTube only offers that one, ask the
@@ -53,7 +61,7 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         var rest = list.filter { it.url != tried }
         if (rest.isEmpty()) {
             AppLog.warn("stream", "${t.title} (${t.id}): only the failed stream offered, asking the second reader")
-            rest = runCatching { second?.invoke(t.id).orEmpty() }.getOrDefault(emptyList()).filter { it.url != tried }
+            rest = runCatching { second?.invoke(realId).orEmpty() }.getOrDefault(emptyList()).filter { it.url != tried }
         }
         val next = if (rest.isEmpty()) choose(list, q) else choose(rest, q)
         AppLog.info("stream", "${t.title} (${t.id}): retry with ${next.codec} ${next.kbps}kbps" + if (next.url == tried) " (no other stream available)" else " (different stream)")

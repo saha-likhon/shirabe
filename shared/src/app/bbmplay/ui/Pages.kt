@@ -445,7 +445,7 @@ fun ExplorePage() {
 private fun ExploreFeed(market: String) {
     val app = LocalApp.current; val ex = load("explore:$market") { YtMusic.explore() }; val ch = load("charts:$market") { YtMusic.charts() }; val moods = load("moods:$market", 24 * 60) { YtMusic.moods() }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item { PageTop("Explore", false) { RoundB(Icons.Rounded.Refresh, "Refresh Explore") { ex.again(); ch.again(); moods.again() }; if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
+        item { PageTop("Discover", false) { RoundB(Icons.Rounded.Refresh, "Refresh Discover") { ex.again(); ch.again(); moods.again() }; if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
         item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio, Quad("Studio (Optional)", "Simple equaliser", Icons.Rounded.GraphicEq) to Page.StudioOptional)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } } } }; repeat(n - r.size) { Spacer(Modifier.weight(1f)) } } } }
@@ -860,10 +860,12 @@ fun ImportView(link: String) {
                         note = "Checked $end of ${unique.size} distinct songs"
                     }
                     missed = wanted.filter { matches[it] == null }
-                    tracks = wanted.mapNotNull { matches[it] }
+                    // Songs not matched yet stay in the playlist under their
+                    // own names and are matched when played: no Missing list.
+                    tracks = if (onlyFlac) wanted.mapNotNull { matches[it] }
+                        else wanted.map { w -> matches[w] ?: Track("wanted:" + w.title + "|" + w.artist, w.title, listOf(Ref(w.artist)), seconds = w.seconds) }
                 }
-                note = (if (tracks.isEmpty()) "No matches. Try another link or file." else name + " · " + tracks.size + " matched") +
-                    (if (missed.isEmpty()) "" else " · " + missed.size + " unmatched") + "\n" + extra
+                note = (if (tracks.isEmpty()) "No songs found. Try another link or file." else name + " · " + tracks.size + " songs") + "\n" + extra
             } catch (e: CancellationException) { reset(); note = "Import cancelled"; throw e }
             catch (e: Exception) { note = plain(e) }
             finally { done = -1f; job = null }
@@ -895,13 +897,6 @@ fun ImportView(link: String) {
                         app.nav.go(Page.OwnList(pl.id))
                     }
                 }
-                if (missed.isNotEmpty()) Pill("Export unmatched", Icons.Rounded.FileDownload) {
-                    val pending = missed
-                    sc.launch {
-                        val csv = withContext(Dispatchers.Default) { PlaylistFiles.csv(pending.map { PlaylistFiles.Item(it.title, it.artist, it.seconds, it.video) }) }
-                        app.platform.saveText("unmatched.csv", csv) { if (it) app.say("Saved") }
-                    }
-                }
             }
         }
         items(choices.size) { i ->
@@ -910,7 +905,6 @@ fun ImportView(link: String) {
                 Pill(choice.name + " · " + choice.wanted.size, Icons.AutoMirrored.Rounded.QueueMusic) { go("", choice) }
             }
         }
-        items(missed.size) { i -> T("Missing · " + missed[i].title + "  " + missed[i].artist, Type.small, Modifier.padding(horizontal = side(), vertical = 6.dp), color = p.soft) }
         items(tracks.size) { i -> T((i+1).toString() + "   " + tracks[i].title + " · " + tracks[i].artist, Type.body, Modifier.padding(horizontal = side(), vertical = 8.dp), lines = 2) }
     }
 }

@@ -255,21 +255,59 @@ object YtMusic {
     suspend fun sure(t: Track): Track? { val x = flat(t.title); if (x.length < 2 || t.seconds < 20) return null; val a = flat(t.artists.firstOrNull()?.name.orEmpty()); val f = match(t.title, t.artist, t.seconds) ?: return null; val b = flat(f.artist); val off = kotlin.math.abs(f.seconds - t.seconds)
         return f.takeIf { flat(it.title) == x && if (a.isEmpty()) off <= 1 && x.length > 6 else off <= 3 && b.isNotEmpty() && (a in b || b in a) } }
 
-    /** The best match for a song known only by its names, as in a playlist from elsewhere. */
+    /** How alike two names are, 0 to 1: exact, one inside the other, shared
+     *  words, or a few letters apart (romaji spellings wander). */
+    internal fun alike(a: String, b: String): Double {
+        val x = flat(a); val y = flat(b)
+        if (x.isEmpty() || y.isEmpty()) return 0.0
+        if (x == y) return 1.0
+        if (minOf(x.length, y.length) >= 3 && (x in y || y in x)) return 0.85
+        val words = { v: String -> v.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 }.toSet() }
+        val wx = words(a.lowercase()); val wy = words(b.lowercase())
+        val shared = if (wx.isEmpty() || wy.isEmpty()) 0.0 else wx.intersect(wy).size.toDouble() / maxOf(wx.size, wy.size)
+        // Levenshtein distance, capped: close spellings still count.
+        var prev = IntArray(y.length + 1) { it }
+        for (i in 1..x.length) {
+            val cur = IntArray(y.length + 1); cur[0] = i
+            for (j in 1..y.length) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (x[i - 1] == y[j - 1]) 0 else 1)
+            prev = cur
+        }
+        val near = 1.0 - prev[y.length].toDouble() / maxOf(x.length, y.length)
+        return maxOf(shared, near)
+    }
+    /** A candidate's score for a wanted song. Title carries most, the singer
+     *  next, the length last; a wrong singer no longer vetoes an exact title
+     *  of the right length (topic channels and romaji names differ). */
+    internal fun matchScore(title: String, artist: String, seconds: Int, f: Track): Double {
+        val t = alike(title, f.title); if (t < 0.45) return 0.0
+        var p = t * 3.0
+        val a = alike(artist.substringBefore(','), f.artist)
+        p += a * 2.0
+        if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; in 13..30 -> -0.3; else -> -1.0 }
+        return p
+    }
+
+    /** The best match for a song known only by its names, as in a playlist from elsewhere.
+     *  One search is not enough: Japanese and romaji titles hide under other
+     *  spellings, so several searches are tried until one answers well. */
     suspend fun match(title: String, artist: String, seconds: Int): Track? {
-        val found = search("$title $artist", SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track }.take(8)
-        val t = flat(title); val a = flat(artist.substringBefore(','))
-        return found.map { f ->
-            val ft = flat(f.title); val fa = flat(f.artist)
-            var p = 0.0
-            if (t.isEmpty() || ft.isEmpty()) return@map f to 0.0
-            if (ft == t) p += 3 else if (minOf(t.length, ft.length) >= 3 && (t in ft || ft in t)) p += 1.6 else return@map f to 0.0
-            if (a.isNotEmpty() && fa.isNotEmpty()) {
-                if (a in fa || fa in a) p += 2 else return@map f to 0.0
+        val tries = listOf(
+            "$title $artist" to SearchKind.Songs,
+            "$artist $title" to SearchKind.Songs,
+            "$title $artist" to SearchKind.All,
+            title to SearchKind.Songs,
+        ).distinct()
+        val seen = HashSet<String>(); var best: Track? = null; var bestScore = 0.0
+        for ((q, kind) in tries) {
+            val found = runCatching { search(q, kind).entries.filterIsInstance<Song>().map { it.track } }.getOrDefault(emptyList())
+            for (f in found.take(12)) {
+                if (!seen.add(f.id)) continue
+                val p = matchScore(title, artist, seconds, f)
+                if (p > bestScore) { bestScore = p; best = f }
             }
-            if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; else -> -1.0 }
-            f to p
-        }.maxByOrNull { it.second }?.takeIf { it.second >= 3.0 }?.first
+            if (bestScore >= 5.0) break
+        }
+        return best?.takeIf { bestScore >= 3.2 }
     }
 
     // ---- opened pages
