@@ -19,6 +19,8 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
     private fun name(key: String) = java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
     /** The finished song under [key], if it is here. */
     fun finished(key: String): File? = File(dir, name(key)).takeIf { it.length() > 0 }?.also { it.setLastModified(System.currentTimeMillis()) }
+    /** Drop a finished/part entry so a retry cannot replay stale bytes. */
+    fun forget(key: String) { synchronized(open) { open.remove(key)?.close() }; File(dir, name(key)).delete(); File(dir, name(key) + ".part").delete() }
     val size: Long get() = dir.listFiles()?.sumOf { it.length() } ?: 0
     /** What is being heard or downloaded right now stays. */
     fun clear() { val kept = synchronized(open) { open.values.filter { !it.held }.forEach { it.close(); open.remove(it.key) }; open.keys.mapTo(HashSet()) { name(it) } }; dir.listFiles()?.forEach { if (it.name.removeSuffix(".part") !in kept) it.delete() } }

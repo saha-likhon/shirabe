@@ -446,7 +446,7 @@ private fun ExploreFeed(market: String) {
     val app = LocalApp.current; val ex = load("explore:$market") { YtMusic.explore() }; val ch = load("charts:$market") { YtMusic.charts() }; val moods = load("moods:$market", 24 * 60) { YtMusic.moods() }
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item { PageTop("Discover", false) { RoundB(Icons.Rounded.Refresh, "Refresh Discover") { ex.again(); ch.again(); moods.again() }; if (LocalForm.current == Form.Phone && !LocalWide.current) GearB() } }
-        item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Radio", "50,000 stations", Icons.Rounded.Radio) to Page.RadioPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio, Quad("Studio (Optional)", "Simple equaliser", Icons.Rounded.GraphicEq) to Page.StudioOptional)
+        item { val l = listOf(Quad("New releases", "Albums and singles", Icons.Rounded.NewReleases) to Page.Listing("New releases", More("FEmusic_new_releases")), Quad("Lossless concerts", "FLAC, up to 24-bit", Icons.Rounded.Stadium) to Page.ConcertsPage, Quad("Studio", "Shape your sound", Icons.Rounded.Tune) to Page.Studio, Quad("Studio (Optional)", "Simple equaliser", Icons.Rounded.GraphicEq) to Page.StudioOptional)
             BoxWithConstraints(Modifier.padding(horizontal = side())) { val n = if (maxWidth > 760.dp) 4 else 2; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(n).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { (q, to) -> val sh = RoundedCornerShape(24.dp)
                 Column(Modifier.weight(1f).height(if (LocalLow.current) 104.dp else 112.dp).tap(sh, grow = 1.03f) { app.nav.go(to) }.clip(sh).background(paint.panel.part(if (paint.dark) 0.72f else 0.92f)).border(1.dp, paint.line, sh).padding(15.dp)) { Lens(q.icon, 35.dp); Spacer(Modifier.weight(1f)); T(q.title, Type.item); T(q.sub, Type.small, color = paint.soft) } }; repeat(n - r.size) { Spacer(Modifier.weight(1f)) } } } } } }
         (ch.state.value as? Load.Done)?.v?.shelves?.mapNotNull { it.withoutPodcasts() }?.forEach { s -> item { ShelfView(s.copy(strap = s.strap ?: "CHARTS")) } }
@@ -674,7 +674,7 @@ fun MineList(what: String) { if (what == "own" || what == "all") { DeviceLibrary
             Chips(listOf("All · " + l.size, "Lossless · " + remember(l) { l.count { it.lossless } }, "FLAC · " + remember(l) { l.count { it.flac } }), format) { format = it }
             if (shown.isEmpty()) T("No matching songs", Type.small, Modifier.padding(horizontal = side(), vertical = 10.dp), p.soft)
         }
-        if (shown.isNotEmpty()) BigPlay(shown, title, Modifier.padding(horizontal = side(), vertical = 10.dp)); if (l.size > 12 && LocalForm.current != Form.Tv) Field(q, "Find", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp)) { q = it }; Segments(listOf("Newest", "Title", "Artist", "Album"), sort, Modifier.padding(horizontal = side(), vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth()) { sort = it } } }
+        if (shown.isNotEmpty()) BigPlay(shown, title, Modifier.padding(horizontal = side(), vertical = 10.dp)); if (l.size > 12 && LocalForm.current != Form.Tv) Field(q, "Find", Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = side(), vertical = 6.dp)) { q = it }; Segments(listOf("Recent", "Title", "Artist", "Album"), sort, Modifier.padding(horizontal = side(), vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth()) { sort = it } } }
         if (what == "downloads") { val j = app.downloads.jobs; if (j.isNotEmpty()) { item { LoadHead(Modifier.widthIn(max = 900.dp).padding(horizontal = side(), vertical = 10.dp)) }; items(j.size, { "job:" + j[it].track.id }) { i -> Box(Modifier.animateItem().widthIn(max = 900.dp)) { LoadRow(j[i], side() - 8.dp, i == 0) } } }; item { PlaceRow(Modifier.widthIn(max = 900.dp).padding(horizontal = side() - 8.dp, vertical = 10.dp)) } }
         if (l.isEmpty() && app.downloads.jobs.isEmpty()) item { Sorry(when (what) { "liked" -> "Touch the heart on a song you love"; "downloads" -> "Songs you download play without a network"; else -> "No music files found on this device" }, Icons.Rounded.MusicOff, null) }
         items(shown.size) { i -> val x = if (what == "downloads") d.downloads[shown[i].id] else null; if (x != null) KeptRow(x, side()) { app.player.play(shown, i, title) } else SongRow(shown[i]) { app.player.play(shown, i, title) } } } }
@@ -865,7 +865,7 @@ fun ImportView(link: String) {
                     tracks = if (onlyFlac) wanted.mapNotNull { matches[it] }
                         else wanted.map { w -> matches[w] ?: Track("wanted:" + w.title + "|" + w.artist, w.title, listOf(Ref(w.artist)), seconds = w.seconds) }
                 }
-                note = (if (tracks.isEmpty()) "No songs found. Try another link or file." else name + " · " + tracks.size + " songs") + "\n" + extra
+                note = (if (tracks.isEmpty()) "No songs found. Try another link or file." else name + " · " + tracks.size + " songs" + if (missed.isNotEmpty()) " · " + missed.size + " not matched yet (kept, matched when played)" else "") + "\n" + extra
             } catch (e: CancellationException) { reset(); note = "Import cancelled"; throw e }
             catch (e: Exception) { note = plain(e) }
             finally { done = -1f; job = null }
@@ -1204,7 +1204,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     val app = LocalApp.current
     val library by app.library.data.collectAsState()
     val menu = LocalMenu.current
-    val libraryData = app.library.data.value; val all = (app.own.orEmpty() + libraryData.downloads.values.map { it.track } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks }).distinctBy { it.title.trim().lowercase() + "|" + it.artist.trim().lowercase() }
+    val libraryData = app.library.data.value; val all = (if (allSongs) app.own.orEmpty() + libraryData.downloads.values.map { it.track } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks } else app.own.orEmpty()).distinctBy { it.id + "|" + it.seconds }
     val tv = LocalForm.current == Form.Tv
     LaunchedEffect(Unit) { app.readOwn() }
     var tab by rememberSaveable { mutableIntStateOf(0) }

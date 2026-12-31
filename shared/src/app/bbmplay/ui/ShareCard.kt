@@ -9,7 +9,7 @@ enum class ShareCardStyle(val label: String) {
 
 /** The card as shareable text in the picked style; the platform share sheet carries it. */
 fun lyricsShareCard(t: Track, lines: List<String>, style: ShareCardStyle): String {
-    val body = lines.filter { it.isNotBlank() }.take(6).joinToString("\n")
+    val body = lines.filter { it.isNotBlank() }.take(8).joinToString("\n")
     return when (style) {
         ShareCardStyle.CobaltSheet -> "🎵 ${t.title} — ${t.artist}\n\n$body\n\n— via Shirabe"
         ShareCardStyle.VermilionSerif -> "❝$body❞\n\n${t.title} · ${t.artist}\nShirabe"

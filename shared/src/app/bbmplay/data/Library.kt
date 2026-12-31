@@ -137,6 +137,8 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun playlist(id: String, f: (Playlist) -> Playlist) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) f(it) else it }) }
     fun addTo(id: String, t: List<Track>) = playlist(id) { p -> val have = p.tracks.mapTo(HashSet()) { it.id }; p.copy(tracks = p.tracks + t.filter { it.id !in have }) }
     fun delete(id: String) = change { d -> d.copy(playlists = d.playlists.filter { it.id != id }) }
+    /** Save a matched imported song back into every playlist, so it is not searched again. */
+    fun replaceTrack(oldId: String, t: Track) = change { d -> d.copy(playlists = d.playlists.map { p -> p.copy(tracks = p.tracks.map { if (it.id == oldId) t else it }) }, liked = d.liked.map { if (it.id == oldId) t else it }) }
     fun downloaded(d: Downloaded) = change { it.copy(downloads = it.downloads + (d.track.id to d)) }
     fun waiting(l: List<Track>) = change { it.copy(waiting = l) }
     fun forgetDownload(id: String) = change { it.copy(downloads = it.downloads - id) }

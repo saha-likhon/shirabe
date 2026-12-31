@@ -123,7 +123,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp, navig
  *  keeps the app's own font. */
 @Composable fun bengaliFont(text: String): androidx.compose.ui.text.font.FontFamily? {
     val app = LocalApp.current
-    return if (text.any { it.code in 0x0980..0x09FF }) androidx.compose.ui.text.font.FontFamily(app.platform.interFont()) else null
+    return if (text.any { it.code in 0x0980..0x09FF }) androidx.compose.ui.text.font.FontFamily(app.platform.bengaliFont()) else null
 }
 @Composable fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color = paint.text, lines: Int = 1, weight: FontWeight? = null, align: androidx.compose.ui.text.style.TextAlign? = null) =
     Text(text, modifier, color = color, fontFamily = style.fontFamily ?: LocalAppFont.current, style = LocalTextStyle.current.merge(style), maxLines = lines, overflow = TextOverflow.Ellipsis, fontWeight = weight ?: style.fontWeight, textAlign = align)

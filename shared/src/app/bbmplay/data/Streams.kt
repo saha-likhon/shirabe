@@ -52,10 +52,12 @@ class Streams(private val library: Library, private val cache: SongCache, privat
             val m = YtMusic.match(t.title, t.artist, t.seconds)
                 ?: throw java.io.IOException("This song can't be found yet. It stays in the playlist and will be tried again")
             AppLog.info("stream", "${t.title}: matched at play time")
+            library.replaceTrack(t.id, m)
             m.id
         } else t.id
         val s = library.data.value.settings; val q = if (metered()) s.mobile else s.quality
         if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k")?.let { return Stream(it.path, KEPT, size = it.length()) } }
+        else Quality.entries.forEach { k -> cache.forget("$realId:$k") } // retry: never replay the cached format that just failed
         val list = options(realId, again)
         if (!again) return choose(list, q).also { synchronized(triedFormats) { triedFormats[realId] = mutableSetOf(formatOf(it)) } }
         // A retry must not walk back into the same broken format: pick a
@@ -75,6 +77,8 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         return next
     }
 
+    /** Real YouTube id for a track, resolving an imported wanted: song. */
+    suspend fun resolveId(t: Track): String = if (t.id.startsWith("wanted:")) (YtMusic.match(t.title, t.artist, t.seconds)?.id ?: throw java.io.IOException("This song can't be found yet. Play it once to match it, then download")) else t.id
     /** Every version of the sound that YouTube has. */
     internal fun forgetOptions(id: String) { synchronized(found) { found.remove(id) } }
 

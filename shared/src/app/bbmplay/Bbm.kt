@@ -40,13 +40,15 @@ interface Platform {
     fun settled(b: androidx.compose.ui.graphics.ImageBitmap) = b
     fun font(weight: FontWeight): Font
     fun interFont(): Font = font(FontWeight.Normal)
+    /** Bengali words; platforms without Hind Siliguri fall back to Inter. */
+    fun bengaliFont(): Font = interFont()
     fun engine(cache: SongCache, key: (Track) -> String): Engine
     fun metered(): Boolean = false
     fun open(url: String)
     fun share(title: String, text: String)
     /** Lyrics poster picture; platforms without one share the words. */
     fun sharePoster(title: String, artist: String, art: String?, lines: List<String>, style: String) =
-        share(title, "$title — $artist\n\n" + lines.take(6).joinToString("\n") + "\n\n— via Shirabe")
+        share(title, "$title — $artist\n\n" + lines.take(8).joinToString("\n") + "\n\n— via Shirabe")
     fun copy(text: String)
     fun pickText(done: (String) -> Unit)
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)
@@ -476,16 +478,16 @@ class Downloads(private val app: Bbm) {
         // A cached googlevideo link can be dead (403) while a fresh one works:
         // on 401/403/404/410 forget it, resolve again and try the other options,
         // as the normal version does, instead of failing the download at once.
-        var attempt = 0; var lastError: Exception? = null; var f: File? = null; var s: Stream? = null
+        var attempt = 0; var lastError: Exception? = null; var f: File? = null; var s: Stream? = null; val triedDl = mutableSetOf<String>()
         while (f == null) {
             attempt++
             try {
                 s = if (t.source == Source.YouTube) {
-                    val options = app.streams.options(t.id, again = attempt > 1).filterNot { it.hls }
+                    val realId = app.streams.resolveId(t)
+                    val options = app.streams.options(realId, again = attempt > 1).filterNot { it.hls }
                     if (options.isEmpty()) throw java.io.IOException("Only streaming is available for this track")
-                    val sorted = options.sortedByDescending { it.kbps }
-                    if (attempt == 1) Streams.choose(options, app.library.data.value.settings.downloads)
-                    else sorted.getOrElse(attempt - 2) { sorted.last() }
+                    val fresh = options.filter { (it.codec + " " + it.kbps) !in triedDl }.ifEmpty { options }
+                    Streams.choose(fresh, app.library.data.value.settings.downloads).also { triedDl += it.codec + " " + it.kbps }
                 } else app.streams.of(t, again = attempt > 1)
                 val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
                 val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L

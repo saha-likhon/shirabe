@@ -282,6 +282,7 @@ object YtMusic {
         val t = alike(title, f.title); if (t < 0.45) return 0.0
         var p = t * 3.0
         val a = alike(artist.substringBefore(','), f.artist)
+        if (artist.isNotBlank() && f.artist.isNotBlank() && a < 0.25 && t < 0.98) return 0.0 // different singer: exact title alone is not enough
         p += a * 2.0
         if (seconds > 0 && f.seconds > 0) p += when (kotlin.math.abs(seconds - f.seconds)) { in 0..3 -> 1.5; in 4..12 -> 0.6; in 13..30 -> -0.3; else -> -1.0 }
         return p

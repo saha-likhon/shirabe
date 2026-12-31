@@ -30,7 +30,7 @@ class BarTest {
         suspend fun run(n: Int) = repeat(n) { t += 16_666_667; sc.render(t).close(); delay(3) }
         run(30)
         suspend fun hit(k: androidx.compose.ui.input.key.Key, ctrl: Boolean = true) { for (y in listOf(androidx.compose.ui.input.key.KeyEventType.KeyDown, androidx.compose.ui.input.key.KeyEventType.KeyUp)) androidx.compose.ui.input.key.KeyEvent(k, y, isCtrlPressed = ctrl).let { e -> if (!sc.sendKeyEvent(e)) app.nav.keys?.invoke(e) }; run(4) }
-        val K = androidx.compose.ui.input.key.Key; for ((k, p) in listOf(K.Two to Page.Explore, K.Three to Page.Mine, K.Four to Page.RadioPage, K.Five to Page.Studio, K.Six to Page.SettingsPage, K.One to Page.Home)) { hit(k); assertEquals("$k", p, app.nav.current.page) }
+        val K = androidx.compose.ui.input.key.Key; for ((k, p) in listOf(K.Two to Page.Explore, K.Three to Page.Mine, K.Four to Page.Studio, K.Five to Page.SettingsPage, K.One to Page.Home)) { hit(k); assertEquals("$k", p, app.nav.current.page) }
         hit(K.Two, false); assertEquals(Page.Home, app.nav.current.page); hit(K.S); assertTrue(app.player.queue.value.shuffled); hit(K.S); hit(K.S, false); assertFalse(app.player.queue.value.shuffled); hit(K.R); assertEquals(Repeat.All, app.player.queue.value.repeat); hit(K.R, false); assertEquals(Repeat.All, app.player.queue.value.repeat)
         sc.close(); app.scope.cancel(); d.deleteRecursively(); Unit }
     @Test fun phone() = on(734, 1600, 2f, Form.Phone) { app, press -> press(app.nav.thumb!!.center); assertTrue("the picture", app.nav.open); app.nav.close(); press(Offset(app.nav.thumb!!.right + 90, app.nav.bar!!.center.y)); assertTrue("the title", app.nav.open) }

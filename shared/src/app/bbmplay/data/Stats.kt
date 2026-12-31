@@ -23,7 +23,7 @@ object Stats {
             runCatching {
                 var installId = library.data.value.settings.statsInstallId
                 if (installId.isBlank()) { installId = UUID.randomUUID().toString(); library.settings { it.copy(statsInstallId = installId) } }
-                val country = (library.data.value.settings.region ?: Locale.getDefault().country.ifBlank { "BD" }).let { if (it == "IN") "BD" else it }
+                val country = (library.data.value.settings.region ?: Locale.getDefault().country.ifBlank { "ZZ" }).let { if (it == "IN") "BD" else it }
                 val body = buildJsonObject {
                     put("installId", installId); put("appVersion", appVersion)
                     put("androidVersion", osVersion); put("country", country)

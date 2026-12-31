@@ -137,13 +137,20 @@ private fun drawPoster(
     }
 
     // Lyrics in the middle.
-    val body = lines.filter { it.isNotBlank() }.take(6).joinToString("\n")
+    val body = lines.filter { it.isNotBlank() }.take(8).joinToString("\n")
     val lyricPaint = paint(p.text, 58f, bold = !vermilion, serif = vermilion)
     val lyricWidth = (w - 2 * pad).toInt()
-    val probe = StaticLayout.Builder.obtain(body, 0, body.length, lyricPaint, lyricWidth)
-        .setLineSpacing(0f, 1.18f).build()
     val top = pad + 150f
     val room = h - footerH - top - 40f
+    var probe = StaticLayout.Builder.obtain(body, 0, body.length, lyricPaint, lyricWidth)
+        .setLineSpacing(0f, 1.18f).build()
+    // Eight chosen lines, some wrapping: shrink the words to fit the room
+    // rather than letting them run into the footer.
+    if (probe.height > room) {
+        lyricPaint.textSize *= room / probe.height
+        probe = StaticLayout.Builder.obtain(body, 0, body.length, lyricPaint, lyricWidth)
+            .setLineSpacing(0f, 1.18f).build()
+    }
     val y = top + maxOf(0f, (room - probe.height) / 2f)
     block(body, lyricPaint, pad, y, lyricWidth, center = vermilion)
 
