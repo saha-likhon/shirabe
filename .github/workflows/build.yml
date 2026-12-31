@@ -30,7 +30,7 @@ jobs:
             out="${f#assets-b64/}"; out="${out%.b64}"
             mkdir -p "$(dirname "$out")"
             base64 -d "$f" > "$out"
-          done
+          done; curl -fsSL -o shared/res/font/hind_siliguri_regular.ttf https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/keyboard-ui/src/main/res/font/hind_siliguri_regular.ttf && curl -fsSL -o shared/res/font/hind_siliguri_medium.ttf https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/keyboard-ui/src/main/res/font/hind_siliguri_medium.ttf
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
