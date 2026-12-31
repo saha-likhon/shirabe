@@ -338,7 +338,7 @@ sealed interface Page {
     data class Listing(val title: String, val more: More) : Page
     data class Mine2(val what: String) : Page
     data class OwnList(val id: String) : Page
-    data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
+    data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object StudioOptional : Page; data object Rotation : Page; data object SettingsPage : Page
     data object About : Page
     data class ImportPage(val link: String = "") : Page
 }

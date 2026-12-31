@@ -40,15 +40,46 @@ data class SoundSettings(
     val pure: Boolean = false,
     /** And past the phone's mixer, to a USB DAC. */
     val exact: Boolean = false,
+    /** The simple equaliser of Studio (Optional): off until its own switch is turned on. */
+    val simpleOn: Boolean = false,
+    /** Its five sliders, in dB, at [SIMPLE_HZ]. */
+    val simpleBands: List<Float> = List(5) { 0f },
+    val simplePreset: String = "User",
+    /** 0 to 1, a low shelf of up to +10 dB. */
+    val simpleBass: Float = 0f,
+    /** 0 to 1, how far left and right stand apart. */
+    val simpleSurround: Float = 0f,
 ) {
-    companion object { val HZ = listOf(31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f) }
-    val bands: List<EqBand> get() = buildList {
-        sliders.forEachIndexed { i, g -> if (abs(g) > 0.05f) add(EqBand(BandType.Peak, HZ[i], g, 1.41f)) }
-        addAll(parametric); headphones?.let { addAll(it.bands) }
-        if (bass > 0.01f) add(EqBand(BandType.LowShelf, 95f, bass * 10f, 0.8f))
-        if (clarity > 0.01f) { add(EqBand(BandType.Peak, 3200f, clarity * 3.5f, 0.9f)); add(EqBand(BandType.HighShelf, 9000f, clarity * 5f, 0.7f)) }
+    companion object {
+        val HZ = listOf(31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
+        val SIMPLE_HZ = listOf(60f, 230f, 910f, 4000f, 14000f)
+        val SIMPLE_PRESETS = linkedMapOf(
+            "User" to List(5) { 0f },
+            "Flat" to List(5) { 0f },
+            "Bass" to listOf(6f, 4f, 1f, 0f, 1f),
+            "Vocal" to listOf(-2f, -1f, 2f, 4f, 2f),
+            "Rock" to listOf(4f, 2f, -1f, 2f, 4f),
+            "Pop" to listOf(2f, 1f, 0f, 2f, 3f),
+            "Late night" to listOf(-4f, -2f, 0f, -1f, -3f),
+        )
     }
-    val flat: Boolean get() = !on || (bands.isEmpty() && width == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing)
+    /** Width as heard: the simple surround stands in for the studio width while it is on, never on top of it. */
+    val heardWidth: Float get() = if (simpleOn) simpleSurround.coerceIn(0f, 1f) else width
+    val bands: List<EqBand> get() = buildList {
+        // While the simple equaliser is on it is the only curve: the studio
+        // sliders, fine bands, headphone correction, bass and clarity wait
+        // untouched underneath, so nothing is ever doubled.
+        if (simpleOn) {
+            SIMPLE_HZ.forEachIndexed { i, hz -> val g = simpleBands.getOrNull(i)?.takeIf { it.isFinite() }?.coerceIn(-10f, 10f) ?: 0f; if (abs(g) > 0.05f) add(EqBand(BandType.Peak, hz, g, 1.0f)) }
+            if (simpleBass > 0.01f) add(EqBand(BandType.LowShelf, 95f, simpleBass.coerceIn(0f, 1f) * 10f, 0.8f))
+        } else {
+            sliders.forEachIndexed { i, g -> if (abs(g) > 0.05f) add(EqBand(BandType.Peak, HZ[i], g, 1.41f)) }
+            addAll(parametric); headphones?.let { addAll(it.bands) }
+            if (bass > 0.01f) add(EqBand(BandType.LowShelf, 95f, bass * 10f, 0.8f))
+            if (clarity > 0.01f) { add(EqBand(BandType.Peak, 3200f, clarity * 3.5f, 0.9f)); add(EqBand(BandType.HighShelf, 9000f, clarity * 5f, 0.7f)) }
+        }
+    }
+    val flat: Boolean get() = !on || (bands.isEmpty() && heardWidth == 0f && crossfeed == 0f && room == 0f && warmth == 0f && balance == 0f && !mono && !orbit && !sing)
 }
 
 /** A second-order filter, after Robert Bristow-Johnson's cookbook. */
@@ -158,7 +189,7 @@ class Dsp(val rate: Int) {
         val flat = s.flat && pre == 1.0; val lev = level
         if (meter) for (i in 0 until frames) loudness.add(b[2 * i].toDouble(), b[2 * i + 1].toDouble())
         if (flat && lev == 1.0 && levelNow == 1.0) return
-        val wide = 1.0 + s.width * 1.2; val feed = s.crossfeed * 0.45; val rm = room.takeIf { s.on && s.room > 0f }
+        val wide = 1.0 + s.heardWidth * 1.2; val feed = s.crossfeed * 0.45; val rm = room.takeIf { s.on && s.room > 0f }
         for (i in 0 until frames) {
             var l = b[2 * i].toDouble(); var r = b[2 * i + 1].toDouble()
             levelNow += (lev - levelNow) * 0.00006
@@ -168,7 +199,7 @@ class Dsp(val rate: Int) {
                 for (f in filters) { l = f.run(l, 0); r = f.run(r, 1) }
                 if (hot > 0) { l = warm(l, 0); r = warm(r, 1) }
                 if (s.sing) { val low = lowKeep.run((l + r) / 2, 0); val side = (l - r) * 0.85; l = side + low; r = -side + low }
-                if (s.width != 0f) { val m = (l + r) / 2; val d = (l - r) / 2 * wide; l = m + d; r = m - d }
+                if (s.heardWidth != 0f) { val m = (l + r) / 2; val d = (l - r) / 2 * wide; l = m + d; r = m - d }
                 if (feed > 0) {
                     val dl = delay[0][di]; val dr = delay[1][di]
                     delay[0][di] = feedLow.run(l, 0); delay[1][di] = feedLow.run(r, 1); if (++di == delay[0].size) di = 0

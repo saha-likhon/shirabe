@@ -73,6 +73,26 @@ class WalkTest {
         rule.onNodeWithText("Clear logs", useUnmergedTree = true).assertExists()
     }
 
+    @Test fun studioOptionalIsOnExploreAndOpens() {
+        Assume.assumeTrue(app.platform.form == Form.Phone)
+        app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true) }
+        app.library.sound { it.copy(simpleOn = false) }; pass(1500)
+        rule.runOnUiThread { app.nav.go(Page.Explore) }; pass(1200); snap("explore-studio-optional")
+        runCatching { rule.onNode(hasScrollAction()).performScrollToNode(hasText("Studio (Optional)")) }; pass(600)
+        rule.onNodeWithText("Studio (Optional)", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Studio (Optional)", useUnmergedTree = true).performClick(); pass(900); snap("studio-optional")
+        rule.onNodeWithText("Equalizer", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("60 Hz", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("14 kHz", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Bass boost", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Surround sound", useUnmergedTree = true).assertExists()
+        assertFalse("off by default", app.library.data.value.sound.simpleOn)
+        rule.onNodeWithText("Equalizer", useUnmergedTree = true).performClick(); pass(600)
+        assertTrue("the switch turns it on", app.library.data.value.sound.simpleOn)
+        rule.onNodeWithText("Equalizer", useUnmergedTree = true).performClick(); pass(600)
+        assertFalse(app.library.data.value.sound.simpleOn)
+    }
+
     // The simulator can't blur, and must meet its native side on this thread first; a TV has no touch.
     init { Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(16)); androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!BuildConfig.TV) }
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
