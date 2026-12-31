@@ -54,19 +54,21 @@ Download **Shirabe v1.3** from the [Releases page](https://github.com/saha-likho
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/android-home-2015.jpg" alt="Shirabe home" width="24%">
-  <img src="docs/images/android-player-2015.jpg" alt="Shirabe player" width="24%">
-  <img src="docs/images/android-search-2015.jpg" alt="Shirabe search" width="24%">
-  <img src="docs/images/android-lyrics-203.jpg" alt="Shirabe synced lyrics" width="24%">
+<img src="docs/screenshots/shirabe-01.jpg" alt="Shirabe screenshot 1" width="180">
+<img src="docs/screenshots/shirabe-02.jpg" alt="Shirabe screenshot 2" width="180">
+<img src="docs/screenshots/shirabe-03.jpg" alt="Shirabe screenshot 3" width="180">
+<img src="docs/screenshots/shirabe-04.jpg" alt="Shirabe screenshot 4" width="180">
+<img src="docs/screenshots/shirabe-05.jpg" alt="Shirabe screenshot 5" width="180">
+<img src="docs/screenshots/shirabe-06.jpg" alt="Shirabe screenshot 6" width="180">
+<img src="docs/screenshots/shirabe-07.jpg" alt="Shirabe screenshot 7" width="180">
+<img src="docs/screenshots/shirabe-08.jpg" alt="Shirabe screenshot 8" width="180">
+<img src="docs/screenshots/shirabe-09.jpg" alt="Shirabe screenshot 9" width="180">
+<img src="docs/screenshots/shirabe-10.jpg" alt="Shirabe screenshot 10" width="180">
+<img src="docs/screenshots/shirabe-11.jpg" alt="Shirabe screenshot 11" width="180">
+<img src="docs/screenshots/shirabe-12.jpg" alt="Shirabe screenshot 12" width="180">
+<img src="docs/screenshots/shirabe-13.jpg" alt="Shirabe screenshot 13" width="180">
 </p>
 
-<p align="center"><sub>Home · Player · Search · Synced lyrics</sub></p>
-
-<p align="center">
-  <img src="docs/images/desktop-home-2016.png" alt="Shirabe on the big screen" width="100%">
-</p>
-
-<p align="center"><sub>Shirabe on Android TV and desktop</sub></p>
 
 ## Credits
 
