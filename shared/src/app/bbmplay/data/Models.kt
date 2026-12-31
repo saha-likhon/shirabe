@@ -93,6 +93,8 @@ data class Track(
     val video: Boolean = false,
     val year: String? = null,
     @kotlinx.serialization.Transient val localFolder: String? = null,
+    /** When the file arrived on this device (epoch millis), for a true Newest sort. 0 = unknown. */
+    @kotlinx.serialization.Transient val addedAt: Long = 0,
 ) {
     val artist: String get() = artists.joinToString(", ") { it.name }
     val lossless: Boolean get() = quality?.let(losslessToken::containsMatchIn) == true

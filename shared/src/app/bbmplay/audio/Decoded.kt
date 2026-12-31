@@ -105,7 +105,7 @@ class OwnFiles(private val cache: File, private val tool: Tool) {
             } }.awaitAll()
         }
         val now = files.zip(out).mapNotNull { (f, s) -> s?.let { f.id to it } }.toMap(); runCatching { cache.mkdirs(); notes.writeText(json.encodeToString(now)) }
-        now.values.sortedByDescending { it.at }.map { it.track }
+        now.values.sortedByDescending { it.at }.map { it.track.copy(addedAt = if (it.at in 1 until 100_000_000_000L) it.at * 1000 else it.at) }
     }
     fun one(f: Found): Track {
         val pic = File(cache, "covers/${Integer.toHexString(f.id.hashCode())}${f.at.toString(16)}.jpg")

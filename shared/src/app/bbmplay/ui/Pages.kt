@@ -1137,7 +1137,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     }
     if (tab != 0 && selected == null) return DeviceView(matches, groups.toList().sortedBy { it.first.lowercase() })
     val songs = if (selected == null) matches else groups[selected].orEmpty()
-    if (sort == 0) return DeviceView(songs, emptyList())
+    if (sort == 0) return DeviceView(songs.sortedByDescending { it.addedAt }, emptyList())
     val keys = songs.map { when (sort) { 1 -> it.title; 2 -> it.artist; else -> it.album?.name.orEmpty() }.lowercase() }
     val order = if (keys.size >= 256) platform.orderKeys(keys) else null
     val sorted = order?.map { songs[it] } ?: keys.indices.sortedBy { keys[it] }.map { songs[it] }
@@ -1204,7 +1204,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     val app = LocalApp.current
     val library by app.library.data.collectAsState()
     val menu = LocalMenu.current
-    val libraryData = app.library.data.value; val all = (if (allSongs) app.own.orEmpty() + libraryData.downloads.values.map { it.track } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks } else app.own.orEmpty()).distinctBy { it.id + "|" + it.seconds }
+    val libraryData = app.library.data.value; val all = (if (allSongs) app.own.orEmpty() + libraryData.downloads.values.map { it.track.copy(addedAt = it.at) } + libraryData.liked + libraryData.recent + libraryData.playlists.flatMap { it.tracks } else app.own.orEmpty()).distinctBy { it.id + "|" + it.seconds }
     val tv = LocalForm.current == Form.Tv
     LaunchedEffect(Unit) { app.readOwn() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
