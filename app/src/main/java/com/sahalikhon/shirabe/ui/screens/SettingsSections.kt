@@ -527,6 +527,16 @@ private fun SettingsHubList(
                 )
             }
         } else {
+        item {
+            ListItem(
+                headlineContent = { Text("Add widget") },
+                supportingContent = { Text("Add the Shirabe player to your home screen") },
+                leadingContent = { Icon(Icons.Filled.Widgets, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable { onOpen(SettingsSection.WIDGETS, null, null) },
+            )
+            HorizontalDivider()
+        }
         items(items, key = { it.section.name }) { item ->
             ListItem(
                 headlineContent = { Text(item.title) },

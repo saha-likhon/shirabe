@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.sahalikhon.shirabe.features.activeLyricIndex
 import com.sahalikhon.shirabe.features.LyricsShareDialog
 import com.sahalikhon.shirabe.features.LyricsTranslation
 import com.sahalikhon.shirabe.features.LyricsTranslationControls
@@ -240,7 +242,8 @@ fun LyricsScreen(vm: AppViewModel) {
             }
             current.synced && current.lines.isNotEmpty() -> {
                 val lines = current.lines
-                val currentIndex = lines.indexOfLast { it.timeMs <= displayMs }
+                val lineStarts = remember(lines) { LongArray(lines.size) { lines[it].timeMs } }
+    val currentIndex by remember(lines) { derivedStateOf { activeLyricIndex(lineStarts, displayMs) } }
                 LaunchedEffect(currentIndex) {
                     if (currentIndex >= 0 &&
                         System.currentTimeMillis() >= autoScrollPausedUntil

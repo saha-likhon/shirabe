@@ -164,6 +164,7 @@ import com.sahalikhon.shirabe.data.MusicSourceChoice
 import com.sahalikhon.shirabe.data.Shelf
 import com.sahalikhon.shirabe.data.Song
 import com.sahalikhon.shirabe.data.db.PlaylistEntity
+import com.sahalikhon.shirabe.features.mergeAllSongs
 import com.sahalikhon.shirabe.features.AdaptiveContent
 import com.sahalikhon.shirabe.features.AnimatedLikeButton
 import com.sahalikhon.shirabe.features.HomeNowPlayingCard
@@ -1963,7 +1964,7 @@ fun LibraryScreen(vm: AppViewModel) {
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
-    val allSongs = (deviceSongs + (liked + downloaded).map { it.toSong() }).distinctBy { it.id }
+    val allSongs = mergeAllSongs(deviceSongs, downloaded.map { it.toSong() }, history.map { it.toSong() }, liked.map { it.toSong() })
     val baseSongs = when (tab) {
         1 -> allSongs.filter { it.id in likedIds }
         2 -> history.filter { it.id.startsWith("local:") || it.downloadPath != null }.map { it.toSong() }.distinctBy { it.id }
@@ -2064,6 +2065,23 @@ fun LibraryScreen(vm: AppViewModel) {
                 }
             }
             item {
+            Card(
+                onClick = { tab = 0; Prefs.setLibraryTab(context, 0) },
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                colors = CardDefaults.cardColors(containerColor = if (tab == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("All songs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Device, downloads and online together", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("${allSongs.size}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
                 Row(
                     Modifier
                         .fillMaxWidth()
