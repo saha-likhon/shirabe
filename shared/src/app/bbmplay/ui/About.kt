@@ -72,13 +72,13 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
                     @Composable fun row(name: String, sub: String, i: androidx.compose.ui.graphics.vector.ImageVector, firstRow: Boolean = false, f: () -> Unit) = Row(Modifier.padding(horizontal = 7.dp).fillMaxWidth().then(if (firstRow) Modifier.focusRequester(first) else Modifier).tap(RoundedCornerShape(21.dp), sink = 0.985f, onClick = f).padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(i, 23.dp, p.accent); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); T(sub, Type.small, color = p.soft, lines = 2) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
                 @Composable fun appRow(name: String, sub: String, icon: String, url: String) = Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth().clickable { app.platform.open(url) }, verticalAlignment = Alignment.CenterVertically) { Art(icon, Modifier.size(44.dp), RoundedCornerShape(12.dp), icon = Icons.Rounded.MusicNote); Spacer(Modifier.width(16.dp)); Column { T(name, Type.title); T(sub, Type.small, color = paint.faint) } }
                 @Composable fun line() = Box(Modifier.padding(start = 59.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(p.line))
-                    row("Look for a new version", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt, firstRow = true) { sc.launch { u.look(false) } }
-                    line()
-                    row("GitHub", "github.com/saha-likhon/shirabe", Icons.Rounded.Link) { app.platform.open("https://github.com/saha-likhon/shirabe") }
-                    line()
-                    row("Telegram", "@saha807", Icons.Rounded.IosShare) { app.platform.open("https://t.me/saha807") }
-                    line()
-                    row("Email", "sahalikhon.official@gmail.com", Icons.Rounded.Description) { app.platform.open("mailto:sahalikhon.official@gmail.com") }; line(); T("Explore more apps by Saha", Type.head, Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp)); appRow("Nokshi Keyboard", "Bangla keyboard", "https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/assets/icon.png", "https://github.com/saha-likhon/Nokshi-Keyboard"); line(); appRow("Nabbo", "Video & audio downloader", "https://raw.githubusercontent.com/saha-likhon/Nabbo/main/favicon.png", "https://github.com/saha-likhon/Nabbo") } }
+                row("Look for a new version", u.note ?: "You have ${app.platform.version}", Icons.Rounded.SystemUpdateAlt, firstRow = true) { sc.launch { u.look(false) } }
+                line()
+                row("GitHub", "github.com/saha-likhon/shirabe", Icons.Rounded.Link) { app.platform.open("https://github.com/saha-likhon/shirabe") }
+                line()
+                row("Telegram", "@saha807", Icons.Rounded.IosShare) { app.platform.open("https://t.me/saha807") }
+                line()
+                row("Email", "sahalikhon.official@gmail.com", Icons.Rounded.Description) { app.platform.open("mailto:sahalikhon.official@gmail.com") }; line(); T("Explore more apps by Saha", Type.head, Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp)); appRow("Nokshi Keyboard", "Bangla keyboard", "https://raw.githubusercontent.com/saha-likhon/Nokshi-Keyboard/main/assets/icon.png", "https://github.com/saha-likhon/Nokshi-Keyboard"); line(); appRow("Nabbo", "Video & audio downloader", "https://raw.githubusercontent.com/saha-likhon/Nabbo/main/favicon.png", "https://github.com/saha-likhon/Nabbo") } }
             @Composable fun terms(outer: Modifier) { Column(outer.rises(3).glass(RoundedCornerShape(28.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     T("Terms & Conditions", Type.head)
                     val cards = listOf(

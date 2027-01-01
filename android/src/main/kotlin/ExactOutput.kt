@@ -15,16 +15,19 @@ import kotlin.math.roundToInt
 
 /** Whole samples from one shape into another that can hold every bit of it. */
 internal object Exact {
-    fun bytes(encoding: Int) = when (encoding) { AudioFormat.ENCODING_PCM_16BIT -> 2; AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3; else -> 4 }
+    // AudioFormat.ENCODING_PCM_24BIT_PACKED / _32BIT are API 31 fields; as plain
+    // ints they are safe on older phones, and they are only used on the API 34+ path.
+    private const val PCM_24 = 21; private const val PCM_32 = 22
+    fun bytes(encoding: Int) = when (encoding) { AudioFormat.ENCODING_PCM_16BIT -> 2; PCM_24 -> 3; else -> 4 }
     /** The shapes that lose nothing, best first. Float comes from files with up to 24 bits. */
     fun holds(from: Int) = when (from) {
-        AudioFormat.ENCODING_PCM_16BIT -> listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT)
-        AudioFormat.ENCODING_PCM_FLOAT -> listOf(AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT)
+        AudioFormat.ENCODING_PCM_16BIT -> listOf(AudioFormat.ENCODING_PCM_16BIT, PCM_24, PCM_32)
+        AudioFormat.ENCODING_PCM_FLOAT -> listOf(PCM_24, PCM_32, AudioFormat.ENCODING_PCM_FLOAT)
         else -> emptyList() }
     fun move(i: ByteBuffer, from: Int, o: ByteBuffer, to: Int, samples: Int) { i.order(ByteOrder.nativeOrder()); o.order(ByteOrder.nativeOrder())
         repeat(samples) {
             val v = if (from == AudioFormat.ENCODING_PCM_16BIT) i.short.toInt() shl 16 else (i.float * 8388608f).roundToInt().coerceIn(-8388608, 8388607) shl 8
-            when (to) { AudioFormat.ENCODING_PCM_16BIT -> o.putShort((v shr 16).toShort()); AudioFormat.ENCODING_PCM_32BIT -> o.putInt(v)
+            when (to) { AudioFormat.ENCODING_PCM_16BIT -> o.putShort((v shr 16).toShort()); PCM_32 -> o.putInt(v)
                 else -> { o.put((v shr 8).toByte()); o.put((v shr 16).toByte()); o.put((v shr 24).toByte()) } } } }
 }
 
@@ -72,6 +75,6 @@ class ExactOutput(c: Context) : DefaultAudioSink.AudioTrackProvider {
     }
 
     companion object {
-        fun usb(am: AudioManager) = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }
+        @RequiresApi(26) fun usb(am: AudioManager) = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }
     }
 }

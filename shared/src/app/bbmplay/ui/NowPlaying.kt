@@ -502,7 +502,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
     val app = LocalApp.current
     val menu = LocalMenu.current
     val data by app.library.data.collectAsState()
-        Row(Modifier.playerGlass().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.playerGlass().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         if (favourite) {
             Heart(t, 48.dp)
             Box(Modifier.width(1.dp).height(21.dp).background(Color.White.copy(.2f)))
