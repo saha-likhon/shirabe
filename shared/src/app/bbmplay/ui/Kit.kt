@@ -185,7 +185,7 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
 fun SongRow(t: Track, modifier: Modifier = Modifier, number: Int? = null, art: Boolean = true, sub: String? = null, pad: Dp = side(), trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current; val p = paint; val menu = LocalMenu.current
     // A row listens only to what concerns it, so that a list stays light while songs change.
-    val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(app.player.queue.value.current?.id == t.id); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(t.id in app.library.data.value.downloads)
+    val now by remember(t.id) { app.player.queue.map { it.current?.id == t.id }.distinctUntilChanged() }.collectAsState(false); val here by remember(t.id) { app.library.data.map { t.id in it.downloads }.distinctUntilChanged() }.collectAsState(false)
     val phone = LocalForm.current == Form.Phone
     val pic = if (phone) 56.dp else 50.dp
     val shape = RoundedCornerShape(22.dp)

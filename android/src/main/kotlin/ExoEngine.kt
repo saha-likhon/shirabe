@@ -220,7 +220,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     override fun level(track: Track, lufs: Double?) { if (lufs != null) levels[track.id] = lufs }
     /** The same song at the same place, on an output chosen anew. */
     private fun reopen() { val p = now ?: return; if (!deck.pure) return; val at = positionMs; val on = want; val n = after; stale = true; load(p, at, on); n?.let { next(it) } }
-    private val plugged = object : android.media.AudioDeviceCallback() { override fun onAudioDevicesAdded(d: Array<out android.media.AudioDeviceInfo>) { if (sound.exact && deck.pure && exact.to == null && d.any { x -> ExactOutput.usb(am).any { it.id == x.id } }) reopen() } }
+    private val plugged = object : android.media.AudioDeviceCallback() { override fun onAudioDevicesAdded(d: Array<out android.media.AudioDeviceInfo>) { if (android.os.Build.VERSION.SDK_INT >= 26 && sound.exact && deck.pure && exact.to == null && d.any { x -> ExactOutput.usb(am).any { it.id == x.id } }) reopen() } }
     init { if (android.os.Build.VERSION.SDK_INT >= 34) am.registerAudioDeviceCallback(plugged, main) }
     override fun release() { am.unregisterAudioDeviceCallback(plugged); main.removeCallbacks(beat); deck.close(); other?.close(); unfocus() }
 
@@ -235,8 +235,8 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     private val ask: AudioFocusRequest? = if (android.os.Build.VERSION.SDK_INT >= 26)
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener(focusChange, main).build()
         else null
-    private fun focus(): Boolean { if (has) return true; has = (if (ask != null) am.requestAudioFocus(ask) else @Suppress("DEPRECATION") am.requestAudioFocus(focusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
-    private fun unfocus() { if (has) { if (ask != null) am.abandonAudioFocusRequest(ask) else @Suppress("DEPRECATION") am.abandonAudioFocus(focusChange); has = false } }
+    private fun focus(): Boolean { if (has) return true; has = (if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.requestAudioFocus(ask) else @Suppress("DEPRECATION") am.requestAudioFocus(focusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
+    private fun unfocus() { if (has) { if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.abandonAudioFocusRequest(ask) else @Suppress("DEPRECATION") am.abandonAudioFocus(focusChange); has = false } }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (want) pause() } }
     init { androidx.core.content.ContextCompat.registerReceiver(c, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
 }

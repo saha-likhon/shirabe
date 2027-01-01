@@ -139,7 +139,7 @@ internal fun appTypeface(app: Bbm, family: AppFont): FontFamily = remember(app, 
 @Composable
 fun BbmTheme(app: Bbm, form: Form, wide: Boolean, tones: Tones?, still: Boolean = false, low: Boolean = false, large: Float = 1f, content: @Composable () -> Unit) {
     // Only the settings: the library itself changes every few seconds.
-    val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(app.library.data.value.settings)
+    val first = remember { app.library.data.value.settings }; val s by remember { app.library.data.map { it.settings }.distinctUntilChanged() }.collectAsState(first)
     val dark = when (s.look) { Look.System -> form == Form.Tv || isSystemInDarkTheme(); Look.Light -> false; else -> true }
     // Keep the chrome neutral. Cover colours stay in the artwork and full-screen stage.
     val black = s.look == Look.Black

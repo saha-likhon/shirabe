@@ -15,7 +15,7 @@ class Curtain(private val a: BbmApplication) {
         Intent.ACTION_DREAMING_STOPPED -> { dream = false; if (!seen) ask(3000) }
         Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> if (i.getStringExtra("reason") == "homekey") fall() } } }
     @Suppress("DEPRECATION") fun start() { if (!BuildConfig.TV) return; val f = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED); addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS) }
-        if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(ear, f, Context.RECEIVER_NOT_EXPORTED) else a.registerReceiver(ear, f) }
+        androidx.core.content.ContextCompat.registerReceiver(a, ear, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
     private fun ask(ms: Long) { main.removeCallbacks(late); main.postDelayed(late, ms) }
     fun open() { dream = false; rise() }
     /** Somebody has the remote in the app. */
