@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/saha-likhon/shirabe/releases/tag/v1.3.1"><img alt="Release v1.3.1" src="https://img.shields.io/badge/release-v1.3.1-8b5cf6?style=for-the-badge"></a>
+  <a href="https://github.com/saha-likhon/shirabe/releases/tag/v1.3.2"><img alt="Release v1.3.2" src="https://img.shields.io/badge/release-v1.3.2-8b5cf6?style=for-the-badge"></a>
   <img alt="Android 7+" src="https://img.shields.io/badge/Android-7%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Phone and TV" src="https://img.shields.io/badge/phone-%2B%20TV-3a86ff?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-2563eb?style=for-the-badge"></a>
@@ -31,7 +31,7 @@
 
 ## Download
 
-Download **Shirabe v1.3.1** from the [Releases page](https://github.com/saha-likhon/shirabe/releases/tag/v1.3.1), or visit the [website](https://getshirabe.asf.run/).
+Download **Shirabe v1.3.2** from the [Releases page](https://github.com/saha-likhon/shirabe/releases/tag/v1.3.2), or visit the [website](https://getshirabe.asf.run/).
 
 | Device | APK | Notes |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Download **Shirabe v1.3.1** from the [Releases page](https://github.com/saha-lik
 | Older phones (32-bit) | `shirabe-armeabi-v7a-release.apk` | For older and entry-level devices |
 | Android TV | `shirabe-universal-tv.apk` | Works on both 32-bit and 64-bit TVs, with full D-pad navigation |
 
-> **Requires Android 7 or newer.** Shirabe v1.3.1 installs over v1.3 — your songs, playlists and settings stay as they are.
+> **Requires Android 7 or newer.** Shirabe v1.3.2 installs over v1.3.1 — your songs, playlists and settings stay as they are.
 
 ## Features
 

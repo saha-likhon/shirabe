@@ -4,6 +4,24 @@ All notable changes to Shirabe are documented here.
 Download builds from [GitHub Releases](https://github.com/saha-likhon/shirabe/releases)
 or the [website](https://getshirabe.asf.run).
 
+## v1.3.2 — 2027-01-01
+
+A big update: YouTube Music sign-in, radio back in Discover,
+better lyrics, and a lot of fixes.
+
+- Sign in to YouTube Music from Settings → Account, with sign out
+- Radio is back, now in Discover
+- Studio (Optional): a simple equalizer, off by default
+- Explore is now Discover
+- Lyrics match Bangla songs filed in Banglish, with poster
+  preview in all styles and Bengali lyrics in Hind Siliguri
+- Playlist import matches harder and keeps unmatched songs
+- Playback retries with a different stream and resumes in place
+- Earbuds cannot wake a closed app unless you allow it in Settings
+- A playing song keeps playing when you swipe the app away
+- Settings → Logs you can copy and share
+- Library Newest sort and download resume
+
 ## v1.3.1 — 2026-12-31
 
 - Library now has an **All songs** list: songs on your device,
