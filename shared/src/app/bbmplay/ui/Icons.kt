@@ -36,6 +36,7 @@ object Icons {
         val Stadium by line("Stadium", false, false, "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3")
         val Settings by line("Settings", false, false, "M9.93 4.27L10.39 1.83L13.61 1.83L14.07 4.27L16.00 5.07L18.05 3.67L20.33 5.95L18.93 8.00L19.73 9.93L22.17 10.39L22.17 13.61L19.73 14.07L18.93 16.00L20.33 18.05L18.05 20.33L16.00 18.93L14.07 19.73L13.61 22.17L10.39 22.17L9.93 19.73L8.00 18.93L5.95 20.33L3.67 18.05L5.07 16.00L4.27 14.07L1.83 13.61L1.83 10.39L4.27 9.93L5.07 8.00L3.67 5.95L5.95 3.67L8.00 5.07ZM8.35 12a3.65 3.65 0 1 0 7.3 0a3.65 3.65 0 1 0 -7.3 0Z")
         val Person by line("Person", false, false, "M7 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM20 21a8 8 0 0 0-16 0")
+        val Logout by line("Logout", false, false, "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17L21 12L16 7M21 12L9 12")
         val Insights by line("Insights", false, false, "M5 21v-6M12 21V9M19 21V3")
         val Album by line("Album", false, false, "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM6 12c0-1.7.7-3.2 1.8-4.2M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM18 12c0 1.7-.7 3.2-1.8 4.2")
         val SystemUpdateAlt by line("SystemUpdateAlt", false, false, "M12 13V7M15 10l-3 3-3-3M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2zM12 17v4M8 21h8")
