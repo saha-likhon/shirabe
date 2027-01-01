@@ -63,6 +63,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Sound" -> "Volume, quality and Studio"
         "Car" -> "Android Auto and playback"
         "Music" -> "Region, discovery and servers"
+        "Account" -> "Your server and playlists"
         "Network" -> "DNS and hostname privacy"
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
@@ -75,6 +76,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Lyrics" -> "Bangla Bengali Banglish script sync words notification font delay"
         "Sound" -> "app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
+        "Account" -> "account sign in login server navidrome subsonic playlists import"
         "Music" -> "country recommendations region charts explicit covers playlists import spotify navidrome subsonic"
         "Network" -> "dns resolver https doh private device connection internet " + DnsMode.entries.joinToString(" ") { it.label }
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
@@ -85,7 +87,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
     val group get() = when (id) {
         "Look", "Player", "Lyrics" -> "Appearance and player"
         "Car", "Sound" -> "Playback"
-        "Music", "Downloads" -> "Music and library"
+        "Music", "Account", "Downloads" -> "Music and library"
         "Network", "Backup", "Logs" -> "Network and privacy"
         else -> "App updates"
     }
@@ -133,7 +135,7 @@ fun SettingsView() {
 private fun SettingsContent() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val s = d.settings; val p = paint; val menu = LocalMenu.current; val form = LocalForm.current; val still = LocalStill.current; fun set(f: (Settings) -> Settings) = app.library.settings(f)
     val sc = rememberCoroutineScope(); val both = LocalWide.current
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
-        if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country).let { r -> if (r == "IN") "BD" else r } }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
+        if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country).let { r -> if (r == "IN") "BD" else r } }?.second.orEmpty()), Subject("Account", "Account", Icons.Rounded.Person, if (s.serverHost.isEmpty()) "" else s.serverHost.substringAfter("://")), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("Logs", "Logs", Icons.Rounded.Description), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
@@ -229,6 +231,9 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
             }
             if (part == "Music") {
                 item { Group("Your music") { val r = (s.region ?: app.platform.country).let { if (it == "IN") "BD" else it }; Choice("Country", Regions.map { it.second }, Regions.indexOfFirst { it.first == r }.coerceAtLeast(0), "For charts and new releases") { i -> YtMusic.region = Regions[i].first; forgetPages(); set { it.copy(region = Regions[i].first) } }; Toggle("Find missing covers", "Looks up the title of your own file when it has no picture or no singer", s.findCovers) { set { it.copy(findCovers = !it.findCovers) } }; Toggle("Learn what I love", "From what you play, finish, repeat, like and leave. It never leaves this device", s.learns) { set { it.copy(learns = !it.learns) } }; Toggle("Leave out explicit songs", "Filter explicit songs from recommendations", s.hideExplicit) { set { it.copy(hideExplicit = !it.hideExplicit) } }; Go("Your music server", if (s.serverHost.isEmpty()) "Navidrome and other Subsonic servers, lossless" else s.serverHost.substringAfter("://"), Icons.Rounded.Dns) { menu(Menu.ServerMenu) }; if (form != Form.Tv) Go("Bring playlists", "From Spotify, Apple Music, Deezer, Tidal, JioSaavn or a file", Icons.Rounded.FileDownload) { app.nav.go(Page.ImportPage()) } } }
+            }
+            if (part == "Account") {
+                item { Group("Account") { Go("Your music server", if (s.serverHost.isEmpty()) "Navidrome and other Subsonic servers, lossless" else s.serverHost.substringAfter("://"), Icons.Rounded.Dns) { menu(Menu.ServerMenu) }; if (form != Form.Tv) Go("Bring playlists", "From Spotify, Apple Music, Deezer, Tidal, JioSaavn or a file", Icons.Rounded.FileDownload) { app.nav.go(Page.ImportPage()) } } }
             }
             if (part == "Downloads") {
                 item { Group("Storage and quality") { Choice("Quality of downloads", Quality.entries.map { it.label }, s.downloads.ordinal) { i -> set { it.copy(downloads = Quality.entries[i]) } }; if (form == Form.Phone) Toggle("Only on Wi-Fi", "", s.downloadWifi) { set { it.copy(downloadWifi = !it.downloadWifi) } }; run { val menu = LocalMenu.current; val now by produceState("", s.downloadPlace) { value = withContext(Dispatchers.IO) { app.platform.placed(s.downloadPlace).name } }; Go("Download location", now, Icons.Rounded.Folder) { menu(Menu.Where) } }; Choice("Simultaneous downloads", listOf("1", "2", "3", "4"), s.downloadMany - 1, "More is quicker on a fast line") { i -> set { it.copy(downloadMany = i + 1) } }; val sizes = listOf(256, 512, 1024, 2048, 5120, 10240); Choice("Playback cache size", sizes.map { if (it < 1024) "$it MB" else "${it / 1024} GB" }, sizes.indexOf(s.cacheMb), "Songs you heard play again without the network") { i -> set { it.copy(cacheMb = sizes[i]) } }; var used by remember { mutableStateOf<Long?>(null) }; LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { app.songs.size } }; Go("Clear playback cache", used?.let { "${it shr 20} MB in use" }, Icons.Rounded.CleaningServices) { app.songs.clear(); used = 0; app.say("Emptied") } } }
