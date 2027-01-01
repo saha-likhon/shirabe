@@ -62,7 +62,7 @@ object LyricsFinder {
         var usable = saved
         var failure: Exception? = null
         try {
-            val result = withTimeoutOrNull(if (saved == null) 7000L else 1800L) {
+            val result = withTimeoutOrNull(if (saved == null) 12000L else 1800L) {
                 search(t, request) { usable = it }
             }
             if (result != null) return result
@@ -79,23 +79,40 @@ object LyricsFinder {
     }
     /** When the library has nothing or doesn't answer: the words that YouTube Music shows, without times. */
     private suspend fun spare(t: Track): Lyrics? {
-        if (t.source != Source.YouTube) return null
-        val native = withTimeoutOrNull(4400L) {
-            try { YtMusic.lyrics(t.id) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
+        if (t.source == Source.YouTube) {
+            val native = withTimeoutOrNull(4400L) {
+                try { YtMusic.lyrics(t.id) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            }
+            textLyrics(native, "YouTube Music")?.let { return it }
         }
-        textLyrics(native, "YouTube Music")?.let { return it }
         // Only public track metadata, never a file path, server URL or listening history.
-        val artist = t.artists.firstOrNull()?.name?.removeSuffix(" - Topic")?.trim().orEmpty()
-        val song = clean(t.title)
-        if (artist.isEmpty() || song.isBlank()) return null
+        // A video title often carries the singer and the film after the song name,
+        // and a Bangla title is filed in Banglish: try the bare song name both ways.
+        val artists = t.artists.flatMap { variants(it.name.removeSuffix(" - Topic").trim()) }.filter { it.isNotBlank() }.distinct().take(2)
+        val songs = (parts(t.title).take(1) + clean(t.title)).flatMap { variants(it) }.filter { it.isNotBlank() }.distinct().take(3)
+        if (artists.isEmpty() || songs.isEmpty()) return null
         fun segment(value: String) = Net.enc(value).replace("+", "%20")
-        return try {
-            val result = ask("https://api.lyrics.ovh/v1/${segment(artist)}/${segment(song)}")
-            textLyrics(result["lyrics"].str, "Lyrics.ovh")
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        val attempts = listOfNotNull(
+            artists.getOrNull(0)?.let { a -> songs.getOrNull(0)?.let { a to it } },
+            artists.getOrNull(1)?.let { a -> songs.getOrNull(1)?.let { a to it } },
+            artists.getOrNull(0)?.let { a -> songs.getOrNull(1)?.let { a to it } },
+            artists.getOrNull(1)?.let { a -> songs.getOrNull(0)?.let { a to it } }).distinct()
+        for ((artist, song) in attempts) {
+            currentCoroutineContext().ensureActive()
+            val found = try {
+                val result = ask("https://api.lyrics.ovh/v1/${segment(artist)}/${segment(song)}")
+                textLyrics(result["lyrics"].str, "Lyrics.ovh")
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (found != null) return found
+        }
+        return null
     }
+
+    /** The name as written, and in Latin letters where it is not: LRCLIB files a Bangla song in Banglish as often as in Bangla. */
+    private fun variants(name: String): List<String> =
+        if (name.isBlank() || !Latin.reads(name)) listOf(name) else listOf(name, Latin.of(name)).distinct()
 
     internal fun textLyrics(value: String?, source: String): Lyrics? {
         val text = value?.trim()?.removePrefix("\uFEFF")?.takeIf {
@@ -153,24 +170,33 @@ object LyricsFinder {
 
     private suspend fun search(t: Track, request: suspend (String) -> JsonElement?, found: (Lyrics) -> Unit): Lyrics? {
         val title = clean(t.title)
-        val names = t.artists.flatMap { val credit = it.name.removeSuffix(" - Topic").trim(); listOf(credit) + credit.split(", ") }.filter { it.isNotBlank() }.distinct()
+        val credits = t.artists.flatMap { val credit = it.name.removeSuffix(" - Topic").trim(); listOf(credit) + credit.split(Regex(", | & | x | and ")) }.filter { it.isNotBlank() }.distinct()
+        val names = credits.flatMap { variants(it) }.distinct()
         val artist = names.firstOrNull().orEmpty()
         val seconds = t.seconds.takeIf { it in 1..3600 }
         if (title.isBlank()) return null
-        val exact = if (artist.isEmpty()) null else request(
-            "$HOST/get?artist_name=${Net.enc(artist)}&track_name=${Net.enc(title)}" +
-                (t.album?.name?.takeIf { it.isNotBlank() }?.let { "&album_name=${Net.enc(it)}" } ?: "") +
-                (seconds?.let { "&duration=$it" } ?: "")
-        )
-        best(listOfNotNull(exact), seconds)?.let { return it }
+        // The bare song name first where the title carries more, each as written and in Banglish.
+        val titles = (parts(t.title).take(1) + title).flatMap { variants(it) }.distinct()
         fun asPlain(l: Lyrics) = if (!l.synced) l else Lyrics(l.lines.map { Line(0, 0, it.text) }, false, false, l.source)
-        var plain = read(exact)?.let(::asPlain)
-        plain?.let(found)
+        var plain: Lyrics? = null
+        // As written first, then the same pair in Banglish: crossed scripts match nothing.
+        val pairs = if (artist.isEmpty()) emptyList() else listOfNotNull(titles.firstOrNull()?.let { it to artist },
+            titles.getOrNull(1)?.let { it to (names.getOrNull(1) ?: artist) }).distinct()
+        for ((name, who) in pairs) {
+            val exact = request(
+                "$HOST/get?artist_name=${Net.enc(who)}&track_name=${Net.enc(name)}" +
+                    (t.album?.name?.takeIf { it.isNotBlank() }?.let { "&album_name=${Net.enc(it)}" } ?: "") +
+                    (seconds?.let { "&duration=$it" } ?: "")
+            )
+            best(listOfNotNull(exact), seconds)?.let { return it }
+            if (plain == null) { plain = read(exact)?.let(::asPlain); plain?.let(found) }
+        }
         val ways = buildList {
-            names.take(3).forEach { add("track_name=${Net.enc(title)}&artist_name=${Net.enc(it)}") }
+            pairs.forEach { (name, who) -> add("track_name=${Net.enc(name)}&artist_name=${Net.enc(who)}") }
             val labels = parts(t.title)
             if (labels.size > 1) add("q=${Net.enc(labels.take(2).joinToString(" "))}")
-            add("q=${Net.enc("$title $artist".trim())}"); add("track_name=${Net.enc(title)}")
+            titles.forEach { name -> add("q=${Net.enc("$name $artist".trim())}") }
+            titles.forEach { add("track_name=${Net.enc(it)}") }
         }.distinct()
         for (w in ways) {
             currentCoroutineContext().ensureActive()
@@ -184,13 +210,21 @@ object LyricsFinder {
         return plain
     }
     /** Timed words of a version as long as this one, the closest first. */
-    private fun best(l: kotlin.collections.Collection<kotlinx.serialization.json.JsonElement>, long: Int?): Lyrics? { fun off(e: kotlinx.serialization.json.JsonElement) = if (long == null) 0 else kotlin.math.abs((e["duration"].str?.toDoubleOrNull()?.toInt() ?: -99) - long)
+    private fun best(l: kotlin.collections.Collection<kotlinx.serialization.json.JsonElement>, long: Int?): Lyrics? { fun off(e: kotlinx.serialization.json.JsonElement): Int { val d = e["duration"].str?.toDoubleOrNull()?.toInt(); return if (long == null || d == null) 2 else kotlin.math.abs(d - long) }
         return l.filter { (it["syncedLyrics"].str != null || it["lyricsfile"].str != null) && off(it) <= 4 }.sortedWith(compareByDescending<kotlinx.serialization.json.JsonElement> { it["hasWordSync"].str == "true" }.thenBy { off(it) }).firstNotNullOfOrNull { e -> read(e)?.takeIf { it.synced } } }
     private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK }
     private fun parts(s: String) = clean(s).split(Regex("\\s+[-\\u2013\\u2014|]\\s+|\\s*\\|\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
     /** The same song by one of the same people. A video often carries the singer in its title and its channel as the singer. */
-    private fun same(t: Track, e: kotlinx.serialization.json.JsonElement): Boolean { val mine = (listOf(clean(t.title)) + parts(t.title)).map(::plain).filter { it.isNotEmpty() }; val its = plain(clean(e["trackName"].str.orEmpty())); val by = plain(e["artistName"].str.orEmpty()); if (its.isEmpty() || by.isEmpty() || its !in mine) return false
-        val all = plain(t.title); return t.artists.any { val a = plain(it.name.removeSuffix(" - Topic")); a.isNotEmpty() && (a in by || by in a) } || by in all && all != its }
+    /** Banglish spelling wanders (Bhalobasha/Valobasa, Singh/Sing): fold it before comparing. */
+    private fun fold(s: String) = Latin.of(s).lowercase().split(Regex("[^\\p{L}\\p{N}]+")).joinToString("") { w ->
+        // অ opens a word as "o" here and "a" in the spelling people file (Orijit/Arijit).
+        (if (w.startsWith("o")) "a" + w.drop(1) else w)
+            .replace("chh", "ch").replace("sh", "s").replace("bh", "b").replace("ph", "f")
+            .replace("gh", "g").replace("jh", "j").replace("kh", "k").replace("dh", "d").replace("th", "t")
+            .replace("ee", "i").replace("oo", "u").replace("aa", "a").replace('v', 'b').replace('y', 'j')
+            .filter { it.isLetterOrDigit() } }
+    private fun same(t: Track, e: kotlinx.serialization.json.JsonElement): Boolean { val mine = (listOf(clean(t.title)) + parts(t.title)).map(::fold).filter { it.isNotEmpty() }; val its = fold(clean(e["trackName"].str.orEmpty())); val by = fold(e["artistName"].str.orEmpty()); if (its.isEmpty() || by.isEmpty() || its !in mine) return false
+        val all = fold(t.title); return t.artists.any { val a = fold(it.name.removeSuffix(" - Topic")); a.isNotEmpty() && (a in by || by in a) } || by in all && all != its }
 
     /** "Song (Official Video)" is still "Song". */
     fun clean(title: String): String = title
