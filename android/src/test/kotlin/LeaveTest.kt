@@ -76,11 +76,15 @@ class LeaveTest {
     @Test fun anotherAppEndsTheMusic() { Assume.assumeTrue(tv); val s = play(); to(Lifecycle.State.CREATED); pass(1200); quiet(s) }
 
     @Test fun sweptAway() { val s = play(); if (tv) { s.onTaskRemoved(null); pass(50); return quiet(s) }
-        // Allowed in Settings: swept away while playing, the song plays on.
-        rule.runOnUiThread { app.library.settings { it.copy(earbudsAfterClose = true) } }; s.onTaskRemoved(null); pass(50)
-        assertTrue(app.player.state.value.playing); assertNotNull(session(s))
-        // Default (off): swept away ends the song and the service, playing or not, so earbuds cannot wake it.
-        rule.runOnUiThread { app.library.settings { it.copy(earbudsAfterClose = false) } }; s.onTaskRemoved(null); pass(50); quiet(s); app.markOpen() }
+        // Default (off): swept away while playing, the song plays on and the session stays.
+        rule.runOnUiThread { app.library.settings { it.copy(earbudsAfterClose = false) } }; s.onTaskRemoved(null); pass(50)
+        assertTrue("swipe while playing keeps playing", app.player.state.value.playing); assertNotNull(session(s))
+        assertFalse("but earbuds cannot restart it once stopped", app.outsideCanStart())
+        // Paused, then swept away with the setting off: song and service end, earbuds cannot wake it.
+        rule.runOnUiThread { app.player.pause() }; pass(50); s.onTaskRemoved(null); pass(50); quiet(s); assertFalse(app.outsideCanStart())
+        // Setting on: earbuds may start it again after closing.
+        rule.runOnUiThread { app.library.settings { it.copy(earbudsAfterClose = true) } }; assertTrue(app.outsideCanStart())
+        rule.runOnUiThread { app.library.settings { it.copy(earbudsAfterClose = false) } }; app.markOpen() }
 
     /** A download that ends before its service stands is not stopped from outside: Android would end the app for it. */
     @Test fun aVeryShortDownload() { LoadService.show(a, Loading(1, "Song", 0f, 0, false)); LoadService.show(a, null); assertNull(shadowOf(a).nextStoppedService)

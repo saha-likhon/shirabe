@@ -90,7 +90,7 @@ class PlayService : MediaLibraryService() {
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { begin(); val r = super.onStartCommand(i, f, id); return if (BuildConfig.TV) START_NOT_STICKY else r }
     /** Taken out first, the session's notification goes with it and can't come back. */
     fun end() { buttons?.cancel(); if (carHosts.isNotEmpty()) { carHosts.clear(); (application as BbmApplication).car.controller(false) }; session?.let { session = null; if (isSessionAdded(it)) removeSession(it); it.player.release(); it.release() } }
-    override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else { app.markClosed(); if (!app.library.data.value.settings.earbudsAfterClose) { app.player.close(); a.hush() } else if (!app.player.state.value.playing) a.hush() }; app.library.save() }
+    override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else { app.markClosed(); if (!app.player.state.value.playing) { if (!app.library.data.value.settings.earbudsAfterClose) app.player.close(); a.hush() } }; app.library.save() }
     override fun onDestroy() { end(); (application as BbmApplication).let { if (it.service === this) it.service = null }; super.onDestroy() }
 
     /** What a car's screen can browse, and what a voice can ask for. */
@@ -163,8 +163,8 @@ class Widget : AppWidgetProvider() {
         val player = app.player
         when (i.action) {
             "play" -> if (player.state.value.playing) player.pause() else if (app.outsideCanStart()) { if (player.queue.value.current == null) app.continueListening() else player.toggle() }
-            "next" -> if (app.outsideCanStart()) player.next()
-            "prev" -> if (app.outsideCanStart()) player.previous()
+            "next" -> if (player.state.value.playing || app.outsideCanStart()) player.next()
+            "prev" -> if (player.state.value.playing || app.outsideCanStart()) player.previous()
             "back", "ahead" -> if (player.queue.value.current?.live == false)
                 jumpTarget(player.positionMs, player.durationMs, i.action == "ahead")?.let { player.seek(it) }
             "like" -> player.queue.value.current?.takeIf { !it.live }?.let { app.like(it) }
