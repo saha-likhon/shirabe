@@ -1,0 +1,5 @@
+# Scripts and encoded assets must stay LF on Windows checkouts too:
+# CRLF breaks base64 -d in the desktop workflow and bash shebangs.
+*.sh text eol=lf
+gradlew text eol=lf
+*.b64 text eol=lf
