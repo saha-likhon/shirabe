@@ -1,4 +1,4 @@
-1-wave is free software under the GNU General Public License, version 3. Its source code is at https://github.com/xskysharma/1-wave
+Shirabe is free software under the GNU General Public License, version 3, based on One Wave (GPL-3.0). Its source code is at https://github.com/saha-likhon/shirabe
 
 It is built with these components. Their licences follow below.
 

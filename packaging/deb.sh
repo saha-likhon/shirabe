@@ -18,7 +18,7 @@ Replaces: bbm-play
 Conflicts: bbm-play
 Section: sound
 Priority: optional
-Homepage: https://github.com/xskysharma/1-wave
+Homepage: https://getshirabe.asf.run
 Description: Music from YouTube, radio and your own files
  1-wave needs no account and shows no ads. It has synchronised lyrics, an
  equaliser with measured headphone corrections, lossless concerts and radio.

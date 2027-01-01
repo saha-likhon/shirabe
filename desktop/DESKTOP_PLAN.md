@@ -4,7 +4,7 @@ Separate build from the Android APK. Nothing in `desktop/` is included in
 the phone app, and the Android build/CI does not depend on this folder.
 
 ## Approach (research summary)
-- **1-wave** (github.com/xskysharma/1-wave, GPL-3.0) uses Kotlin +
+- **One Wave** (GPL-3.0) uses Kotlin +
   JetBrains Compose Multiplatform with shared UI code for Android/Desktop
   (Skia rendering) and Haze frosted glass. We follow the same stack:
   Compose Desktop (JVM), not Flutter/Electron.

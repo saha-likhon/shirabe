@@ -4,8 +4,8 @@ AppId={{B5E0B6E4-7C1D-4F43-9A35-5D0C6E1B91A7}
 AppName=1-wave
 AppVersion={#Version}
 AppVerName=1-wave {#Version}
-AppPublisher=xskysharma
-AppPublisherURL=https://github.com/xskysharma/1-wave
+AppPublisher=Rakesh Saha Likhon
+AppPublisherURL=https://getshirabe.asf.run
 VersionInfoVersion={#Version}
 DefaultDirName={autopf}\1-wave
 DisableProgramGroupPage=yes
@@ -42,8 +42,8 @@ Type: filesandordirs; Name: "{app}\runtime"
 Source: "{#App}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "xskysharma.1wave"
-Name: "{autodesktop}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "xskysharma.1wave"; Tasks: desktopicon
+Name: "{autoprograms}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "com.sahalikhon.shirabe"
+Name: "{autodesktop}\1-wave"; Filename: "{app}\1-wave.exe"; AppUserModelID: "com.sahalikhon.shirabe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\1-wave.exe"; Description: "Open 1-wave"; Flags: nowait postinstall skipifsilent
