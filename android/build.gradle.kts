@@ -106,7 +106,15 @@ androidComponents {
 
 // Tests run in CI on JDK 17, so Robolectric is pinned to SDK 35 (SDK 36 needs JDK 21).
 // Never disable these to go green; fix the root cause instead.
-tasks.withType<Test>().configureEach { enabled = true }
+tasks.withType<Test>().configureEach {
+    enabled = true
+    // Robolectric otherwise downloads its android-all and native-runtime jars
+    // from Maven Central while tests run (slow, and HTTP 429 killed CI #373).
+    // Fetch them through Gradle instead and point Robolectric at the local copy.
+    dependsOn(robolectricDeps)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
+}
 
 // The small FFmpeg that the app runs, built from source (about several minutes).
 val natives = listOf("arm64" to "arm64-v8a", "arm" to "armeabi-v7a").map { (arch, abi) ->
@@ -151,5 +159,6 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
     robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
+    robolectricAndroidAll("org.robolectric:nativeruntime-dist-compat:1.0.20")
 }
 
