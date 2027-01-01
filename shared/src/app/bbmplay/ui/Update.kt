@@ -46,7 +46,7 @@ import kotlinx.coroutines.*
 
 /** The app's mark with a ring that fills while the new version comes in. */
 @Composable private fun Coming(size: Dp) { val u = LocalApp.current.updates; val p = paint; val pr = u.progress; if (pr != null) Ring(pr, size, p.accent, thick = 3.dp) { Logo(size * 0.62f) } else Box(Modifier.size(size), contentAlignment = Alignment.Center) { Logo(size * 0.92f); if (u.ready != null) Box(Modifier.align(Alignment.BottomEnd).size(size * 0.38f).clip(CircleShape).background(p.accent).border(1.5.dp, if (p.dark) Color(0xFF24252B) else Color.White, CircleShape), contentAlignment = Alignment.Center) { Tick(size * 0.24f, p.onAccent) } } }
-private fun Updates.head() = found?.let { if (installing) "Installing ${it.version}" else if (ready != null) "${it.version} is ready" else if (progress != null) "${it.version} is downloading" else "${it.version} is available" }.orEmpty()
+private fun Updates.head() = found?.let { if (installing) "Installing ${it.version}" else if (ready != null) "Shirabe ${it.version} is ready" else if (progress != null) "${it.version} is downloading" else "${it.version} is available" }.orEmpty()
 private fun Updates.line() = note ?: if (installing) "Installing the verified update…" else if (ready != null) "Verified · Ready to install" else progress?.let { x -> listOfNotNull("${(x * 100).toInt()}% · ${Downloads.mb(got)}", if (speed > 0) "${Downloads.mb(speed)}/s" else null, left?.let { if (it < 60) "$it s" else "${it / 60 + 1} min" }).joinToString(" • ") } ?: found?.let { "${Downloads.mb(it.size)} • keep your library" }.orEmpty()
 
 /** The one thing to do next, in the same place all the way: fetch, pause, install.

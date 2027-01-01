@@ -129,11 +129,11 @@ class WalkTest {
             app.nav.go(Page.Mine2("liked"))
         }
         pass(900)
-        rule.onNodeWithContentDescription("Newest").assertIsSelected()
+        rule.onNodeWithContentDescription("Recent").assertIsSelected()
         page(true, 0.55f)
         rule.onNodeWithContentDescription("Title").assertIsSelected()
         page(false, 0.55f)
-        rule.onNodeWithContentDescription("Newest").assertIsSelected()
+        rule.onNodeWithContentDescription("Recent").assertIsSelected()
         page(false, 0.55f)
         assertEquals(Page.Home, app.nav.current.page)
         rule.runOnUiThread { app.nav.go(Page.Studio) }; pass(900); val was = app.nav.studio; page(true, 0.25f); assertEquals(was + 1, app.nav.studio); page(false, 0.09f); assertEquals(was, app.nav.studio) }
@@ -145,7 +145,7 @@ class WalkTest {
     /** A new version floats over the page on phones; on a television its window has the remote on the next step. Android's own installer gets the very file. */
     @Test fun aNewVersionIsInstalled() { app.library.settings { it.copy(glass = false, navigationGlass = false, welcomed = true, updates = false) }; pass(1500); val tv = app.platform.form == Form.Tv; val f = java.io.File(rule.activity.cacheDir, "update/new.apk").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(70_000) { it.toByte() }) }
         rule.runOnUiThread { app.updates.found = Updates.Release("9.0.0", "### New\n" + (1..30).joinToString("\n") { "- Line $it of what is new" }, "new.apk", "", f.length(), ""); app.updates.ready = f; app.updates.card = true }; pass(2600); snap("version")
-        if (tv) { assertEquals("Install", focused()); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_DOWN, 3); snap("version-news"); key(KeyEvent.KEYCODE_DPAD_DOWN, 25); key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("Install", focused()) } else { rule.onNodeWithText("1-wave 9.0.0 is ready", useUnmergedTree = true).assertExists(); rule.onNodeWithText("What's new", useUnmergedTree = true).performClick(); pass(900); snap("version-news"); rule.runOnUiThread { app.nav.back() }; pass(900) }
+        if (tv) { assertEquals("Install", focused()); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_DOWN, 3); snap("version-news"); key(KeyEvent.KEYCODE_DPAD_DOWN, 25); key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("Install", focused()) } else { rule.onNodeWithText("Shirabe 9.0.0 is ready", useUnmergedTree = true).assertExists(); rule.onNodeWithText("What's new", useUnmergedTree = true).performClick(); pass(900); snap("version-news"); rule.runOnUiThread { app.nav.back() }; pass(900) }
         // The system here answers at once and closes the session, so its birth is what counts.
         val i = rule.activity.packageManager.packageInstaller; val born = java.util.concurrent.CopyOnWriteArrayList<Int>(); i.registerSessionCallback(object : android.content.pm.PackageInstaller.SessionCallback() { override fun onCreated(id: Int) { born += id }; override fun onBadgingChanged(id: Int) {}; override fun onActiveChanged(id: Int, on: Boolean) {}; override fun onProgressChanged(id: Int, x: Float) {}; override fun onFinished(id: Int, ok: Boolean) {} }, android.os.Handler(android.os.Looper.getMainLooper()))
         if (tv) key(KeyEvent.KEYCODE_DPAD_CENTER) else rule.onAllNodesWithText("Install", useUnmergedTree = true).onFirst().performClick()
