@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Shirabe
+GenericName=Music player
+Comment=Music from YouTube, radio and your own files
+Exec=shirabe %u
+Icon=shirabe
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;youtube;radio;flac;lyrics;
+StartupWMClass=shirabe

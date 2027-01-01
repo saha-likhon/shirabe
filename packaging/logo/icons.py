@@ -1,4 +1,4 @@
-"""Draws the 1-wave logo from its outline and writes every icon the apps use: python3 packaging/logo/icons.py"""
+"""Draws the Shirabe logo from its outline and writes every icon the apps use: python3 packaging/logo/icons.py"""
 import os, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -101,12 +101,12 @@ if __name__ == '__main__':
         t, _ = word('Premium', 600, h * .605, cx, cy + h * .213, tight=h * .006)
         return d, R(cx-w/2+w*.03, cy-h/2+h*.16, w*.94, h, f'fill="#3a1d66" opacity="{sh}" filter="url(#s)"') + R(cx-w/2, cy-h/2, w, h, f'fill="url(#p)" stroke="{edge}" stroke-width="{h*.032:.1f}"') + R(cx-w/2+h*.09, cy-h/2+h*.06, w-h*.18, h*.44, 'fill="url(#l)"') + t % ink
     def sign(dark, ground=None):
-        d, q = pill(627, 1094, 438, 108, dark); n, wide = word('1-wave', 800, 163, 631, 992, tight=-1.5)
+        d, q = pill(627, 1094, 438, 108, dark); n, wide = word('Shirabe', 800, 163, 631, 992, tight=-1.5)
         back = f'<rect x="0" y="0" width="1254" height="1254" fill="{ground}"/>' if ground else ''
         return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{"0 0 1254 1254" if ground else "227 100 800 1090"}"><defs>{defs}{d}</defs>{back}{mark(dark)}{n % ("#fff" if dark else "#000")}{q}</svg>\n'
     O = P + 'packaging/logo/'
-    open(O + '1-wave.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="283 126.5 688 688"><defs>{defs}</defs>{mark(False)}</svg>\n')
-    open(O + '1-wave-premium.svg', 'w').write(sign(False)); open(O + '1-wave-premium-dark.svg', 'w').write(sign(True)); open(O + '1-wave-premium-light-ground.svg', 'w').write(sign(False, '#edf2fa')); open(O + '1-wave-premium-dark-ground.svg', 'w').write(sign(True, '#08060d'))
+    open(O + 'Shirabe.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="283 126.5 688 688"><defs>{defs}</defs>{mark(False)}</svg>\n')
+    open(O + 'Shirabe-premium.svg', 'w').write(sign(False)); open(O + 'Shirabe-premium-dark.svg', 'w').write(sign(True)); open(O + 'Shirabe-premium-light-ground.svg', 'w').write(sign(False, '#edf2fa')); open(O + 'Shirabe-premium-dark-ground.svg', 'w').write(sign(True, '#08060d'))
     # The television's banner, 640 x 360
-    d, q = pill(948, 456, 330, 84, True); n, _ = word('1-wave', 800, 172, 590, 366, False, -1.5)
+    d, q = pill(948, 456, 330, 84, True); n, _ = word('Shirabe', 800, 172, 590, 366, False, -1.5)
     open(O + 'banner.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs>{defs}{d}<radialGradient id="a" cx=".25" cy=".5" r=".55"><stop offset="0" stop-color="#5a2391"/><stop offset="1" stop-color="#08060d"/></radialGradient></defs><rect width="1280" height="720" fill="url(#a)"/><g transform="translate(90 140) scale({440/682:.5f}) translate(-286 -129.5)">{mark(True)}</g>{n % "#fff"}<g transform="translate(-193 0)">{q}</g></svg>\n')

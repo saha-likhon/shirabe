@@ -101,8 +101,8 @@ private var instanceLock: java.nio.channels.FileLock? = null
 internal var main: Desk? = null
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 fun main(args: Array<String>) {
-    System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ /* A chip without memory of its own takes it from the computer: half on a small one. */ val ram = if (Desk.windows) runCatching { com.sun.jna.platform.win32.WinBase.MEMORYSTATUSEX().also { com.sun.jna.platform.win32.Kernel32.INSTANCE.GlobalMemoryStatusEx(it) }.ullTotalPhys.toLong() }.getOrDefault(0L) else 0L; System.setProperty("skiko.gpu.resourceCacheLimit", "${(if (ram in 1..(10L shl 30)) 256L else 512L) shl 20}"); System.setProperty("awt.application.name", "1-wave"); System.setProperty("sun.awt.X11.XWMClass", "1-wave")
-    runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "1-wave") }
+    System.setProperty("skiko.vsync.enabled", "true"); /* Room for a whole page of covers on the graphics chip: with less it lets go of pictures that are still in sight and sends them again and again. */ /* A chip without memory of its own takes it from the computer: half on a small one. */ val ram = if (Desk.windows) runCatching { com.sun.jna.platform.win32.WinBase.MEMORYSTATUSEX().also { com.sun.jna.platform.win32.Kernel32.INSTANCE.GlobalMemoryStatusEx(it) }.ullTotalPhys.toLong() }.getOrDefault(0L) else 0L; System.setProperty("skiko.gpu.resourceCacheLimit", "${(if (ram in 1..(10L shl 30)) 256L else 512L) shl 20}"); System.setProperty("awt.application.name", "Shirabe"); System.setProperty("sun.awt.X11.XWMClass", "Shirabe")
+    runCatching { val f = Class.forName("sun.awt.X11.XToolkit").getDeclaredField("awtAppClassName"); f.isAccessible = true; f.set(null, "Shirabe") }
     val desk = Desk(); desk.dir.mkdirs(); val word = File(desk.dir, "open.txt")
     // A second start hands its link over and leaves.
     Thread.setDefaultUncaughtExceptionHandler { _, e -> fault(desk, e) }
@@ -127,11 +127,11 @@ fun main(args: Array<String>) {
     }
     // The guard below sees only what goes wrong inside a window. Anything beside it would end the pictures and leave the rest running unseen, so that a click on the icon does nothing: then the windows are opened anew.
     var ends = 0; while (true) try { application(exitProcessOnExit = false) {
-        val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val playing by remember(app) {
+        val box = remember { java.util.prefs.Preferences.userRoot().node("Shirabe") }; val st = rememberWindowState(width = box.getInt("mw", 1320).coerceIn(560, 4000).dp, height = box.getInt("mh", 860).coerceIn(560, 3000).dp, position = WindowPosition(Alignment.Center)); var shown by remember { mutableStateOf(true) }; var small by desk::small; val q by app.player.queue.collectAsState(); val playing by remember(app) {
             app.player.state.map { it.playing }.distinctUntilChanged()
         }.collectAsState(app.player.state.value.playing)
         val tray = rememberTrayState()
-        val title = q.current?.takeIf { playing }?.let { "${it.title} • ${it.artist}" } ?: "1-wave"; var life by remember { mutableIntStateOf(0) }; val falls = remember { ArrayDeque<Long>() }
+        val title = q.current?.takeIf { playing }?.let { "${it.title} • ${it.artist}" } ?: "Shirabe"; var life by remember { mutableIntStateOf(0) }; val falls = remember { ArrayDeque<Long>() }
         fun quit() { runCatching { app.player.pause() }; runCatching { app.library.save() }; exitApplication() }; fun front() { shown = true; small = false; st.isMinimized = false; desk.window?.toFront() }
         LaunchedEffect(Unit) { desk.notes = { a, b -> tray.sendNotification(Notification(a, b)) }; snapshotFlow { st.size to st.placement }.collectLatest { (z, p) -> delay(600); if (p == WindowPlacement.Floating && z.isSpecified) { box.putInt("mw", z.width.value.toInt()); box.putInt("mh", z.height.value.toInt()) } } }
         // The large window makes room for the small one, and waits in the taskbar.
@@ -181,7 +181,7 @@ private suspend fun pace(to: File, w: androidx.compose.ui.awt.ComposeWindow, app
     val mid = lit.sorted()[lit.size / 2]; to.appendText("\nplayer opened ${lit.size} times, light points: middle $mid, fewest ${lit.min()}, torn: ${lit.count { it < mid * 0.8 }}\ndone"); runCatching { javax.imageio.ImageIO.write(worst, "png", File(to.parentFile, "worst.png")) } }
 
 /** The small player's own window: always on top, any size, taken by any edge. It clings to the rims of the screen and remembers its place, size and pin. */
-@Composable private fun Floating(app: Bbm, title: String, close: () -> Unit, large: () -> Unit) { val box = remember { java.util.prefs.Preferences.userRoot().node("1-wave") }; val shapes = listOf(DpSize(380.dp, 84.dp), DpSize(440.dp, 96.dp), DpSize(470.dp, 206.dp), DpSize(340.dp, 340.dp), DpSize(360.dp, 680.dp)); var pin by remember { mutableStateOf(box.getBoolean("pin", true)) }
+@Composable private fun Floating(app: Bbm, title: String, close: () -> Unit, large: () -> Unit) { val box = remember { java.util.prefs.Preferences.userRoot().node("Shirabe") }; val shapes = listOf(DpSize(380.dp, 84.dp), DpSize(440.dp, 96.dp), DpSize(470.dp, 206.dp), DpSize(340.dp, 340.dp), DpSize(360.dp, 680.dp)); var pin by remember { mutableStateOf(box.getBoolean("pin", true)) }
     val st = rememberWindowState(size = DpSize(box.getInt("w", 380).coerceIn(200, 1600).dp, box.getInt("h", 84).coerceIn(80, 1400).dp), position = box.getInt("x", Int.MIN_VALUE).let { if (it == Int.MIN_VALUE) WindowPosition(Alignment.TopCenter) else WindowPosition(it.dp, box.getInt("y", 0).dp) })
     Window(close, st, title = title, icon = Mark, undecorated = true, transparent = true, alwaysOnTop = pin, resizable = true, onPreviewKeyEvent = { keys(app, it, close, large) }) {
         fun bounds(): java.awt.Rectangle { val g = window.graphicsConfiguration; val i = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(g); return g.bounds.let { java.awt.Rectangle(it.x + i.left, it.y + i.top, it.width - i.left - i.right, it.height - i.top - i.bottom) } }

@@ -22,8 +22,8 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
         private val user = System.getProperty("user.home")
         /** What the app kept under its first name comes along. */
         private fun moved(to: File, old: String): File { val was = File(to.parentFile, old); if (!to.exists() && was.isDirectory) { to.parentFile.mkdirs(); was.renameTo(to) }; return to }
-        fun home() = if (windows) File(System.getenv("APPDATA") ?: user, "1-wave").let { moved(it, "BBM-play") } else File(System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share", "1-wave").let { moved(it, "bbm-play") }
-        fun cacheHome() = if (windows) File(System.getenv("LOCALAPPDATA") ?: user, "1-wave/cache") else File(System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "$user/.cache", "1-wave")
+        fun home() = if (windows) File(System.getenv("APPDATA") ?: user, "Shirabe").let { moved(moved(it, "1-wave"), "BBM-play") } else File(System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share", "Shirabe").let { moved(moved(it, "1-wave"), "bbm-play") }
+        fun cacheHome() = if (windows) File(System.getenv("LOCALAPPDATA") ?: user, "Shirabe/cache") else File(System.getenv("XDG_CACHE_HOME")?.ifEmpty { null } ?: "$user/.cache", "Shirabe")
         /** Files that travel with the app. */
         val parts: File? = System.getProperty("bbmplay.parts")?.let(::File)?.takeIf { it.isDirectory }
         val ffmpeg: String = parts?.let { File(it, if (windows) "ffmpeg.exe" else "ffmpeg") }?.takeIf { it.exists() }?.path ?: "ffmpeg"
@@ -65,10 +65,10 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     private fun found(f: File) = OwnFiles.Found(f.path, f.name, f.lastModified(), { f.path }, beside.getOrPut(f.parent) { f.parentFile.listFiles { x -> x.extension.lowercase() in listOf("jpg", "jpeg", "png") }?.minByOrNull { if (Regex("cover|folder|front", RegexOption.IGNORE_CASE).containsMatchIn(it.name)) 0 else 1 }?.toURI()?.toString().orEmpty() }.ifEmpty { null })
     internal fun read(f: File): Track = files.one(found(f))
 
-    private fun place(id: String) = if (id.isEmpty()) File(music(), "1-wave") else File(id)
-    override fun places(): List<Place> { val l = mutableListOf(Place("", "Music/1-wave", place("").path, room(place("")))); File(user, "Downloads").takeIf { it.isDirectory }?.let { val f = File(it, "1-wave"); l += Place(f.path, "Downloads/1-wave", f.path, room(f)) }
+    private fun place(id: String) = if (id.isEmpty()) File(music(), "Shirabe") else File(id)
+    override fun places(): List<Place> { val l = mutableListOf(Place("", "Music/Shirabe", place("").path, room(place("")))); File(user, "Downloads").takeIf { it.isDirectory }?.let { val f = File(it, "Shirabe"); l += Place(f.path, "Downloads/Shirabe", f.path, room(f)) }
         val drives = if (windows) File.listRoots().filter { !it.path.startsWith(System.getenv("SystemDrive") ?: "C:", true) } else listOf("/media/${System.getProperty("user.name")}", "/run/media/${System.getProperty("user.name")}").flatMap { File(it).listFiles()?.toList().orEmpty() }
-        drives.filter { it.isDirectory && it.totalSpace > 0 && it.canWrite() }.forEach { val f = File(it, "1-wave"); l += Place(f.path, if (windows) "Drive ${it.path.take(2)}" else it.name, f.path, it.usableSpace) }; return l }
+        drives.filter { it.isDirectory && it.totalSpace > 0 && it.canWrite() }.forEach { val f = File(it, "Shirabe"); l += Place(f.path, if (windows) "Drive ${it.path.take(2)}" else it.name, f.path, it.usableSpace) }; return l }
     private fun room(f: File): Long { var x: File? = f; while (x != null && !x.exists()) x = x.parentFile; return x?.usableSpace ?: -1 }
     override fun placed(id: String) = places().firstOrNull { it.id == id } ?: File(id).let { Place(id, it.name.ifEmpty { id }, it.path, room(it)) }
     override val picksPlace get() = true; override val reveals get() = true
@@ -78,7 +78,7 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
     var dock: ((Loading?) -> Unit)? = null; var notes: ((String, String) -> Unit)? = null; private val bar by lazy { runCatching { java.awt.Taskbar.getTaskbar().takeIf { it.isSupported(java.awt.Taskbar.Feature.PROGRESS_VALUE_WINDOW) } }.getOrNull() }
     override fun loading(l: Loading?) { val w = window; if (w != null) bar?.let { b -> runCatching { if (l == null || l.left == 0 && !l.paused) b.setWindowProgressState(w, java.awt.Taskbar.State.OFF) else { b.setWindowProgressState(w, if (l.paused) java.awt.Taskbar.State.PAUSED else java.awt.Taskbar.State.NORMAL); b.setWindowProgressValue(w, (l.share * 100).toInt().coerceIn(0, 100)) } } }; dock?.invoke(l) }
     override fun loaded(last: Track, count: Int) { if (window?.isActive == true) return; val s = if (count > 1) "$count songs are on this computer" else "“${last.title}” is on this computer"
-        if (windows) notes?.invoke("Downloads", s) else Thread { runCatching { ProcessBuilder("notify-send", "-a", "1-wave", "-i", "1-wave", "Downloads", s).start() } }.start() }
+        if (windows) notes?.invoke("Downloads", s) else Thread { runCatching { ProcessBuilder("notify-send", "-a", "Shirabe", "-i", "shirabe", "Downloads", s).start() } }.start() }
 
     override suspend fun store(song: File, t: Track, codec: String, place: String): String {
         val lyrics = withTimeoutOrNull(8000) { runCatching { LyricsFinder.find(t) }.getOrNull() }
@@ -124,7 +124,7 @@ class Desk(override val dir: File = home(), override val cache: File = cacheHome
         when {
             windows -> { ProcessBuilder(file.path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1").start(); kotlin.system.exitProcess(0) }
             image != null -> { val t = File(image); val n = File("$image.new"); file.copyTo(n, true); n.setExecutable(true); if (n.renameTo(t)) { ProcessBuilder(t.path).start(); kotlin.system.exitProcess(0) } }
-            else -> Thread({ val ok = runCatching { ProcessBuilder("pkexec", "apt-get", "install", "-y", file.path).inheritIO().start().waitFor() == 0 }.getOrDefault(false); if (ok) { ProcessBuilder("/opt/1-wave/bin/1-wave").start(); kotlin.system.exitProcess(0) } else open(file.parent) }, "update").start()
+            else -> Thread({ val ok = runCatching { ProcessBuilder("pkexec", "apt-get", "install", "-y", file.path).inheritIO().start().waitFor() == 0 }.getOrDefault(false); if (ok) { ProcessBuilder("/opt/Shirabe/bin/Shirabe").start(); kotlin.system.exitProcess(0) } else open(file.parent) }, "update").start()
         }
     }
     override fun licences() = (parts?.let { File(it, "LICENCES.txt") }?.takeIf { it.exists() } ?: File("licences/LICENCES.txt")).let { runCatching { it.readText() }.getOrDefault("The texts are in the folder of the app.") }
