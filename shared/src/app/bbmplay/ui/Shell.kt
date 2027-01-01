@@ -128,7 +128,7 @@ private fun shortcut(app: Bbm, form: Form, e: KeyEvent): Boolean {
         Key.P -> if (cmd) app.player.toggle() else return false
         Key.S -> if (cmd) { app.player.toggleShuffle(); app.say(if (app.player.queue.value.shuffled) "Shuffle on" else "Shuffle off") } else return false
         Key.R -> if (cmd) { app.player.cycleRepeat(); app.say(when (app.player.queue.value.repeat) { Repeat.Off -> "Repeat off"; Repeat.All -> "Repeat all"; Repeat.One -> "Repeat this song" }) } else return false
-        Key.One, Key.Two, Key.Three, Key.Four, Key.Five -> if (cmd && !e.isAltPressed) app.nav.go(when (e.key) { Key.One -> Page.Home; Key.Two -> Page.Explore; Key.Three -> Page.Mine; Key.Four -> Page.Studio; else -> Page.SettingsPage }) else return false
+        Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six -> if (cmd && !e.isAltPressed) app.nav.go(when (e.key) { Key.One -> Page.Home; Key.Two -> Page.Explore; Key.Three -> Page.Mine; Key.Four -> Page.RadioPage; Key.Five -> Page.Studio; else -> Page.SettingsPage }) else return false
         Key.ChannelUp, Key.ChannelDown -> if (form == Form.Tv && (app.nav.open || app.nav.current.page != Page.Studio)) { if (e.key == Key.ChannelUp) app.player.next() else app.player.previous() } else return false
         else -> return false
     }
@@ -212,7 +212,8 @@ private fun TabBar(app: Bbm, m: State<Float>, l: List<Tab>, names: Boolean, join
         else Box(Modifier.fillMaxSize().graphicsLayer { alpha = (m.value * 2f - 1f).coerceIn(0f, 1f) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Enter && e.changes.first().type == PointerType.Mouse) open() } } }.tap(CircleShape, sink = 0.9f, label = "Pages") { app.platform.tick()
             if (low || app.nav.current.page == Page.SettingsPage) {
                 // When there is room for only one button, show every destination.
-                val destinations = tabs + listOf(Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings))
+                val destinations = tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio),
+                    Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings))
                 menu(Menu.Quick("Pages", acts = destinations.map { tab ->
                     QuickAct(tab.icon, tab.name, on = tab.page == app.nav.current.page) { app.nav.go(tab.page) }
                 }))
@@ -220,7 +221,7 @@ private fun TabBar(app: Bbm, m: State<Float>, l: List<Tab>, names: Boolean, join
 /** What a longer press on a tab offers. */
 private fun more(app: Bbm, i: Int, menu: (Menu?) -> Unit): Menu { val d = app.library.data.value; fun go(p: Page): () -> Unit = { app.nav.go(p) }
     return when (i) { 0 -> Menu.Quick("Start something", acts = listOfNotNull(if (d.recent.isEmpty() && app.player.queue.value.current == null) null else QuickAct(Icons.Rounded.PlayArrow, "Resume playback") { app.continueListening() }, if (d.liked.isEmpty()) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle liked songs", "${d.liked.size} songs") { app.player.play(d.liked, 0, "Liked songs", shuffle = true) }, if (d.downloads.isEmpty()) null else QuickAct(Icons.Rounded.Download, "Shuffle downloads", "Plays without a network") { app.player.play(d.downloads.values.map { it.track }, 0, "Downloads", shuffle = true) }, QuickAct(Icons.Rounded.Insights, "In numbers", null, go = go(Page.Rotation))))
-        1 -> Menu.Quick("Discover", acts = listOf(QuickAct(Icons.Rounded.Stadium, "Lossless concerts", "Whole shows in FLAC", go = go(Page.ConcertsPage)), QuickAct(Icons.Rounded.Search, "Search") { app.nav.spot = true }))
+        1 -> Menu.Quick("Discover", acts = listOf(QuickAct(Icons.Rounded.Radio, "Radio", "Live from everywhere", go = go(Page.RadioPage)), QuickAct(Icons.Rounded.Stadium, "Lossless concerts", "Whole shows in FLAC", go = go(Page.ConcertsPage)), QuickAct(Icons.Rounded.Search, "Search") { app.nav.spot = true }))
         else -> Menu.Quick("Library", acts = listOf(QuickAct(Icons.Rounded.Favorite, "Liked songs", go = go(Page.Mine2("liked"))), QuickAct(Icons.Rounded.Download, "Downloads", go = go(Page.Mine2("downloads"))), QuickAct(Icons.Rounded.Folder, "On this device", go = go(Page.Mine2("own"))), QuickAct(Icons.Rounded.Add, "New playlist", stays = true) { menu(Menu.Name(null)) }, QuickAct(Icons.Rounded.FileDownload, "Bring playlists", "From Spotify, Apple Music, Deezer and others", go = go(Page.ImportPage())))) } }
 /** The song at the foot of the page. Sweep sideways for the next one, upwards for the player. */
 @Composable
@@ -260,7 +261,7 @@ private fun WideShell(app: Bbm) {
     val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp
     val dir = LocalLayoutDirection.current; val cut = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues(); val l = cut.calculateLeftPadding(dir); val r = cut.calculateRightPadding(dir)
     BoxWithConstraints(Modifier.fillMaxSize()) { val side = app.nav.side.takeIf { it != "cover" }; val room = maxWidth >= 1180.dp && side != null && q.current != null; val rail = LocalForm.current == Form.Desk && maxWidth >= 980.dp && !low; val flat = rail || low || maxWidth >= 1180.dp; val m = if (low) 8.dp else 14.dp; val tall = if (low) 58.dp else 78.dp
-        val list = if (low) tabs else tabs + listOf(Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val lift = foot + m + if (rail && q.current == null) 0.dp else if (flat || q.current == null) tall else tall * 2 + 9.dp
+        val list = if (low) tabs else tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val lift = foot + m + if (rail && q.current == null) 0.dp else if (flat || q.current == null) tall else tall * 2 + 9.dp
         val listeningWidth = (maxWidth * .22f).coerceIn(250.dp, 320.dp)
         val showListening = rail && maxWidth >= 1180.dp && side == null && q.current != null
         Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora()
@@ -333,7 +334,7 @@ private fun PlayerBar(app: Bbm, w: Dp, panel: Boolean) {
 private fun TvShell(app: Bbm) {
     val menu = LocalMenu.current
     val q by app.player.queue.collectAsState(); val p = paint; var open by remember { mutableStateOf(false) }; val still = LocalStill.current; val w by animateDpAsState(if (open) 243.dp else 107.dp, if (still) snap() else spring(0.9f, 480f), label = "rail"); val nav = app.nav
-    val list = tabs + listOf(Tab(Page.Mine2("downloads"), "Downloads", Icons.Rounded.Download), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val keys = remember { List(list.size + 1) { FocusRequester() } }
+    val list = tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), Tab(Page.Mine2("downloads"), "Downloads", Icons.Rounded.Download), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val keys = remember { List(list.size + 1) { FocusRequester() } }
     val at = list.indexOfFirst { it.page == nav.current.page }.let { if (it >= 0) it else list.indexOfFirst { t -> t.page == nav.tab } }; val now by rememberUpdatedState(at); var foc by remember { mutableIntStateOf(at.coerceAtLeast(0)) }; val s = rememberStretch((if (open && foc >= 0) foc else at.coerceAtLeast(0)).toFloat()); val row = 50.dp; 
     DisposableEffect(Unit) { nav.rail = { runCatching { keys[now.coerceIn(0, list.lastIndex)].requestFocus() }.getOrDefault(false) }; onDispose { nav.rail = null } }
     // The remote is never nowhere: when what it was on goes away, the page takes it again.
@@ -425,6 +426,7 @@ private fun DesktopLibrary(app: Bbm, modifier: Modifier) {
     val titles = remember(visibleLists) { playlistTitles(visibleLists) }
     val menu = LocalMenu.current
     val navigation = tabs + listOf(
+        Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio),
         Tab(Page.Mine2("liked"), "Liked songs", Icons.Rounded.Favorite),
         Tab(Page.Mine2("queued"), "Queued songs", Icons.AutoMirrored.Rounded.QueueMusic),
         Tab(Page.Mine2("own"), "Local files", Icons.Rounded.Folder),
