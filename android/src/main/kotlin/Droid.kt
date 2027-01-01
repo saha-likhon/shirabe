@@ -43,6 +43,8 @@ class BbmApplication : Application() {
     override fun onCreate() { super.onCreate(); if (packageName != getProcessName2()) return
         // The service comes to life with the first song, and the widget follows along.
         bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().filter { it }.collect { if (curtain.down) launch(Dispatchers.Main) { if (curtain.down) bbm.player.close() } else { runCatching { startService(Intent(this@BbmApplication, PlayService::class.java)) }; link() } } }
+        // Paused is not forever: after half an hour silent, the service and session go. Earbuds can still resume while the app was not closed.
+        if (!BuildConfig.TV) bbm.scope.launch { bbm.player.state.map { it.playing }.distinctUntilChanged().collect { playing -> if (!playing) { delay(30 * 60 * 1000L); if (!bbm.player.state.value.playing) hush() } } }
         app.bbmplay.ui.pictures(bbm.platform, null); car.start(bbm); runCatching { Lookout.plan(this) }; curtain.start(); if (!BuildConfig.TV) runCatching { LockActivity.watch(this) }; if (!BuildConfig.TV) bbm.scope.launch(Dispatchers.IO) { runCatching { shortcuts() } }
         if (!BuildConfig.TV) bbm.scope.launch { combine(bbm.player.queue, bbm.player.state, bbm.library.data.map { it.liked }.distinctUntilChanged()) { q, s, likes -> Triple(q.current, s.playing, likes.any { it.id == q.current?.id }) }.distinctUntilChanged().collectLatest { Widget.draw(this@BbmApplication, bbm) } }
     }
@@ -139,7 +141,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        super.onCreate(b); droid.activity = this; val curtain = (application as BbmApplication).curtain; curtain.rise()
+        super.onCreate(b); droid.activity = this; app.markOpen(); val curtain = (application as BbmApplication).curtain; curtain.rise()
         // The last Back closes the app on a television; the pages register later and come first.
         if (BuildConfig.TV) onBackPressedDispatcher.addCallback(this) { if (!app.nav.back()) { curtain.fall(); finishAndRemoveTask() } }
         // The mark of the start picture grows towards the eye and the app stands behind it.
@@ -172,7 +174,7 @@ class MainActivity : ComponentActivity() {
         if (i.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) { val q = i.getStringExtra(SearchManagerQuery).orEmpty(); app.scope.launch { runCatching { if (q.isBlank()) app.continueListening() else YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().firstOrNull()?.let { app.player.playRadio(it.track, "Search: $q") } } } } }
     override fun onStart() { super.onStart(); (application as BbmApplication).curtain.open() }
     override fun onUserInteraction() { super.onUserInteraction(); (application as BbmApplication).curtain.rise() }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).curtain.let { if (isFinishing) it.fall() else it.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as BbmApplication).let { a -> if (isFinishing) { a.curtain.fall(); if (!BuildConfig.TV) { app.markClosed(); if (!app.library.data.value.settings.earbudsAfterClose) { app.player.close(); a.hush() } } } else a.curtain.gone() }; app.scope.launch(Dispatchers.IO) { app.library.save() } }
     override fun onDestroy() { if (droid.activity === this) droid.activity = null; super.onDestroy() }
     fun open(f: (String) -> Unit) { textDone = f; runCatching { pick.launch(arrayOf("*/*")) }.onFailure { app.say("No file picker on this device") } }
     fun write(name: String, text: String, f: (Boolean) -> Unit) { saving = text to f; runCatching { val type = when (name.substringAfterLast(".")) { "csv" -> "text/csv"; "txt" -> "text/plain"; else -> "application/json" }; save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,name)) }.onFailure { app.say("No file picker on this device") } }

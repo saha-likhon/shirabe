@@ -99,6 +99,9 @@ interface Platform {
 }
 
 /** The app's parts, once per process. */
+/** Outside the app (earbuds, widget, car, resumption) may start a song only while the app was not closed, unless the user allowed it after closing. */
+fun earbudsCanStart(closed: Boolean, allowedAfterClose: Boolean): Boolean = !closed || allowedAfterClose
+
 class Bbm(val platform: Platform) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace() })
     val logs = LogBook(File(platform.dir, "logs.txt"))
@@ -120,6 +123,13 @@ class Bbm(val platform: Platform) {
     /** Where the cover of the player stands on the screen: the floating window grows out of it. */
     var coverAt by mutableStateOf<IntArray?>(null)
     var opened = false; var leaving by mutableStateOf(false)
+    /** The user closed the app (swiped it away or backed out). Kept in a file so a headset touch in a fresh process still knows. Opening the app clears it. */
+    private val closedMark = File(platform.dir, "closed")
+    var closed by mutableStateOf(closedMark.exists()); private set
+    fun markClosed() { closed = true; runCatching { closedMark.parentFile?.mkdirs(); closedMark.writeText("1") } }
+    fun markOpen() { closed = false; runCatching { closedMark.delete() } }
+    /** May something outside the app start a song right now? Pause-then-resume while the app is alive always may. */
+    fun outsideCanStart(): Boolean = earbudsCanStart(closed, library.data.value.settings.earbudsAfterClose)
     val updates = Updates(this)
     /** How often the little face has thrown a kiss, and from where. */
     var kissHeld = false; var kisses by mutableIntStateOf(0); var kissFrom: androidx.compose.ui.geometry.Offset? = null
@@ -425,7 +435,7 @@ fun Bbm.sound(name: String, s: SoundSettings): SoundSettings = library.data.valu
 fun Bbm.soundNow(): String? { val d = library.data.value; val s = d.sound; if (!s.on) return "Flat"; return d.sounds.firstOrNull { it.sound.copy(on = true) == s }?.name ?: Presets.equaliser.entries.firstOrNull { it.value == s.sliders }?.key }
 /** The car has come or gone: its sound comes and goes with it. */
 fun Bbm.inCar(on: Boolean) { car = on; val d = library.data.value; val x = d.settings
-    if (on) { if (x.carSound.isNotEmpty() && x.homeSound == null) { val was = d.sound; library.settings { it.copy(homeSound = was) }; library.sound { sound(x.carSound, it) } }; if (x.carPlay && player.queue.value.current != null && !player.state.value.playing) player.resume() }
+    if (on) { if (x.carSound.isNotEmpty() && x.homeSound == null) { val was = d.sound; library.settings { it.copy(homeSound = was) }; library.sound { sound(x.carSound, it) } }; if (x.carPlay && outsideCanStart() && player.queue.value.current != null && !player.state.value.playing) player.resume() }
     else x.homeSound?.let { was -> library.sound { was }; library.settings { it.copy(homeSound = null) } } }
 
 /** Songs to keep: a few side by side, each with its size, speed and time left; every one can be stopped and taken up again. */

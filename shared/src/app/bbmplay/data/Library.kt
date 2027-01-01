@@ -34,6 +34,8 @@ data class Settings(
     val carSound: String = "", val carPlay: Boolean = false, val homeSound: SoundSettings? = null, val learns: Boolean = true, val kiss: Boolean = true,
     val appFont: AppFont = AppFont.Wave,
     val dns: DnsMode = DnsMode.System, val anonymousStats: Boolean = true, val statsInstallId: String = "", val sponsorBlock: Boolean = true,
+    /** Earbuds, widget and car may start a song again after the app was closed. Off: closing stops playback and the service. */
+    val earbudsAfterClose: Boolean = false,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)

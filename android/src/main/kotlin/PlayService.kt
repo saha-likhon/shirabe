@@ -39,7 +39,7 @@ class SessionPlayer(private val app: Bbm, private val select: (List<MediaItem>) 
             .setCurrentMediaItemIndex(i).setPlaybackState(if (s.waiting) STATE_BUFFERING else STATE_READY).setContentPositionMs(PositionSupplier { app.player.positionMs }).setContentBufferedPositionMs(PositionSupplier { app.player.bufferedMs }).build()
     }
     private fun done(f: () -> Unit): ListenableFuture<*> { f(); return Futures.immediateVoidFuture() }
-    override fun handleSetPlayWhenReady(on: Boolean) = done { if (on) app.player.resume() else app.player.pause() }
+    override fun handleSetPlayWhenReady(on: Boolean) = done { if (on) { if (app.outsideCanStart()) app.player.resume() } else app.player.pause() }
     override fun handleSetMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) = done {
         val item = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: return@done
         if (item.mediaId == app.player.queue.value.current?.id && item.requestMetadata.searchQuery == null) {
@@ -90,7 +90,7 @@ class PlayService : MediaLibraryService() {
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { begin(); val r = super.onStartCommand(i, f, id); return if (BuildConfig.TV) START_NOT_STICKY else r }
     /** Taken out first, the session's notification goes with it and can't come back. */
     fun end() { buttons?.cancel(); if (carHosts.isNotEmpty()) { carHosts.clear(); (application as BbmApplication).car.controller(false) }; session?.let { session = null; if (isSessionAdded(it)) removeSession(it); it.player.release(); it.release() } }
-    override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else if (!app.player.state.value.playing) a.hush(); app.library.save() }
+    override fun onTaskRemoved(i: Intent?) { val a = application as BbmApplication; if (BuildConfig.TV) a.curtain.fall() else { app.markClosed(); if (!app.library.data.value.settings.earbudsAfterClose) { app.player.close(); a.hush() } else if (!app.player.state.value.playing) a.hush() }; app.library.save() }
     override fun onDestroy() { end(); (application as BbmApplication).let { if (it.service === this) it.service = null }; super.onDestroy() }
 
     /** What a car's screen can browse, and what a voice can ask for. */
@@ -139,11 +139,11 @@ class PlayService : MediaLibraryService() {
         // The app's own player takes the songs; the session only mirrors it.
         override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(l)
         override fun onSetMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>, i: Int, ms: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(l, i, ms))
-        fun start(l: List<MediaItem>) { val f = l.firstOrNull() ?: return; val q = f.requestMetadata.searchQuery; app.scope.launch { runCatching { if (q != null) { if (q.isBlank()) app.continueListening() else songs("find:$q").firstOrNull()?.let { app.player.playRadio(it, "Search: $q") } } else { val from = f.mediaId.substringBefore('\n'); val id = f.mediaId.substringAfter('\n')
+        fun start(l: List<MediaItem>) { if (!app.outsideCanStart()) return; val f = l.firstOrNull() ?: return; val q = f.requestMetadata.searchQuery; app.scope.launch { runCatching { if (q != null) { if (q.isBlank()) app.continueListening() else songs("find:$q").firstOrNull()?.let { app.player.playRadio(it, "Search: $q") } } else { val from = f.mediaId.substringBefore('\n'); val id = f.mediaId.substringAfter('\n')
             when (from) { "sound" -> { app.library.sound { app.sound(id, it) }; session?.notifyChildrenChanged("sound", app.sounds().size, null); return@runCatching }
                 "do" -> { if (id == "resume" || id == "station") app.continueListening() else songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, if (id == "liked") "Liked songs" else "Downloads", shuffle = true) }; return@runCatching }; "mix" -> { songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, "Shirabe", shuffle = true) }; return@runCatching } }
             val t = if (from == id) app.player.queue.value.tracks else songs(from); val index = t.indexOfFirst { it.id == id }; if (index >= 0) app.player.play(t, index, "Shirabe") } } } }
-        override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> { val q = app.player.queue.value; val t = q.current ?: return Futures.immediateFailedFuture(UnsupportedOperationException()); app.player.resume(); return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(SessionPlayer.item(app, t)), 0, app.player.positionMs)) }
+        override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> { if (!app.outsideCanStart()) return Futures.immediateFailedFuture(UnsupportedOperationException()); val q = app.player.queue.value; val t = q.current ?: return Futures.immediateFailedFuture(UnsupportedOperationException()); app.player.resume(); return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(SessionPlayer.item(app, t)), 0, app.player.positionMs)) }
     }
     companion object { val LIKE = SessionCommand("app.bbmplay.LIKE", Bundle.EMPTY); val STATION = SessionCommand("app.bbmplay.STATION", Bundle.EMPTY); val MIX = SessionCommand("app.bbmplay.MIX", Bundle.EMPTY); val AGAIN = SessionCommand("app.bbmplay.AGAIN", Bundle.EMPTY); val SOUND = SessionCommand("app.bbmplay.SOUND", Bundle.EMPTY) }
 }
@@ -162,9 +162,9 @@ class Widget : AppWidgetProvider() {
         val app = (c.applicationContext as BbmApplication).bbm
         val player = app.player
         when (i.action) {
-            "play" -> if (player.queue.value.current == null) app.continueListening() else player.toggle()
-            "next" -> player.next()
-            "prev" -> player.previous()
+            "play" -> if (player.state.value.playing) player.pause() else if (app.outsideCanStart()) { if (player.queue.value.current == null) app.continueListening() else player.toggle() }
+            "next" -> if (app.outsideCanStart()) player.next()
+            "prev" -> if (app.outsideCanStart()) player.previous()
             "back", "ahead" -> if (player.queue.value.current?.live == false)
                 jumpTarget(player.positionMs, player.durationMs, i.action == "ahead")?.let { player.seek(it) }
             "like" -> player.queue.value.current?.takeIf { !it.live }?.let { app.like(it) }
@@ -239,4 +239,4 @@ class Widget : AppWidgetProvider() {
     }
 }
 /** Play on a headset wakes the app only when there is a song: a service called to the front that stays silent takes the app down. */
-@OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() { override fun shouldStartForegroundService(c: Context, i: Intent) = (c.applicationContext as BbmApplication).bbm.player.queue.value.current != null }
+@OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() { override fun shouldStartForegroundService(c: Context, i: Intent): Boolean { val app = (c.applicationContext as BbmApplication).bbm; return app.outsideCanStart() && app.player.queue.value.current != null } }
