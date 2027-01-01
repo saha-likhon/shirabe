@@ -210,6 +210,10 @@ class Droid(private val c: Context) : Platform, CarOptions {
     }
     var activity: MainActivity? = null
     override val form = if (BuildConfig.TV) Form.Tv else Form.Phone
+    override val canSignIn = !BuildConfig.TV
+    override fun signIn(done: (String?) -> Unit) { val a = activity; if (a == null) { done(null); return }
+        SignInActivity.waiting = done; runCatching { a.startActivity(Intent(a, SignInActivity::class.java)) }.onFailure { SignInActivity.waiting = null; done(null) } }
+    override fun clearWebSignIn() = SignInActivity.clearCookies()
     override val version: String = BuildConfig.VERSION_NAME
     override val osVersion: String get() = Build.VERSION.RELEASE.orEmpty()
     override val dir = File(c.filesDir, "library"); override val cache: File = c.cacheDir

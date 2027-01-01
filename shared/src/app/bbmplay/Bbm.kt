@@ -73,6 +73,11 @@ interface Platform {
     suspend fun second(id: String): List<Stream> = emptyList()
     fun secret(key: String): String?
     fun secret(key: String, value: String?)
+    /** YouTube Music sign-in in the platform's own web view; the cookie comes back here and nowhere else. */
+    val canSignIn: Boolean get() = false
+    fun signIn(done: (String?) -> Unit) { done(null) }
+    /** Forget the web view's own cookies too, so signing out cannot undo itself. */
+    fun clearWebSignIn() {}
     /** Installs or opens a new version that has been fetched and checked. */
     fun install(file: File) {}
     /** Whether the app is in sight, and what to do when a new version is ready while it is not. */
@@ -273,9 +278,16 @@ class Bbm(val platform: Platform) {
             } finally { lookupProgress = null }
         }
     }
+    /** Signed in to YouTube Music: the cookie lives in the platform secret store, never in settings, backups or logs. */
+    var ytSignedIn by mutableStateOf(false); private set
+    fun ytSignIn() { if (!platform.canSignIn) { say("Sign-in isn't available here"); return }
+        platform.signIn { cookie -> if (cookie.isNullOrBlank() || "SAPISID=" !in cookie) say("Sign-in didn't finish") else {
+            platform.secret("yt", cookie); YtMusic.cookie = cookie; ytSignedIn = true; app.bbmplay.ui.forgetPages(); say("Signed in to YouTube Music") } } }
+    fun ytSignOut() { platform.secret("yt", null); YtMusic.cookie = null; ytSignedIn = false; platform.clearWebSignIn(); app.bbmplay.ui.forgetPages(); say("Signed out of YouTube Music") }
     val verse = Verse(this)
 
     init {
+        platform.secret("yt")?.takeIf { "SAPISID=" in it }?.let { YtMusic.cookie = it; ytSignedIn = true }
         library.data.value.settings.let { YtMusic.region = (it.region ?: "BD").let { r -> if (r == "IN") "BD" else r }; YtMusic.language = it.language ?: platform.language }
         scope.launch { delay(3000); downloads.resume() }
         scope.launch {

@@ -7,17 +7,23 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 
-/** YouTube Music's catalogue, read without an account. */
+/** YouTube Music's catalogue; signed in only when the user chose to sign in. */
 object YtMusic {
     @Volatile var language = "en"
     @Volatile var region = "US"; set(v) { if (v != field) visit = null; field = v }
     /** Ties the parts of one page together. It lives until the app closes and is stored nowhere. */
     @Volatile private var visit: String? = null
+    /** The sign-in cookie, held in memory here and in the platform secret store; sent only to music.youtube.com. */
+    @Volatile var cookie: String? = null; set(v) { field = v; visit = null }
+    internal fun authHeaders(c: String? = cookie, ts: Long = System.currentTimeMillis() / 1000): Map<String, String> { val c = c?.takeIf { it.isNotBlank() } ?: return emptyMap()
+        val sapisid = c.split(';').map { it.trim() }.firstOrNull { it.startsWith("SAPISID=") }?.substringAfter('=') ?: return emptyMap()
+        val hex = java.security.MessageDigest.getInstance("SHA-1").digest("$ts $sapisid $HOST".toByteArray()).joinToString("") { "%02x".format(it) }
+        return mapOf("Cookie" to c, "Authorization" to "SAPISIDHASH ${ts}_$hex", "X-Goog-AuthUser" to "0") }
     private const val HOST = "https://music.youtube.com"
 
     private suspend fun ask(endpoint: String, query: String = "", market: String? = null, body: JsonObjectBuilder.() -> Unit): JsonElement = Net.json(
         "$HOST/youtubei/v1/$endpoint?prettyPrint=false$query",
-        mapOf("User-Agent" to Net.BROWSER, "Origin" to HOST, "Referer" to "$HOST/"),
+        mapOf("User-Agent" to Net.BROWSER, "Origin" to HOST, "Referer" to "$HOST/") + if (market == null) authHeaders() else emptyMap(),
         buildJsonObject {
             putJsonObject("context") { putJsonObject("client") {
                 put("clientName", "WEB_REMIX"); put("clientVersion", "1.20261215.01.00"); put("hl", language); put("gl", market ?: region)
