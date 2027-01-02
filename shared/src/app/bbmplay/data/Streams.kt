@@ -85,8 +85,12 @@ class Streams(private val library: Library, private val cache: SongCache, privat
     suspend fun options(id: String, again: Boolean = false): List<Stream> {
         if (!again) synchronized(found) { found[id] }?.let { (at, l) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return l }
         var first: Exception? = null
+        // NewPipe -> InnerTube player chain -> yt-dlp. A bot check from one
+        // reader must move to the next client/reader, never dead-end: the
+        // chain rotates the visitor on LOGIN_REQUIRED and walks clients.
         val l = try { newPipe(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { first = e; AppLog.warn("stream", "First reader (NewPipe) failed for $id: ${plain(e)}"); emptyList() }
-            .ifEmpty { try { second?.invoke(id).orEmpty().also { if (it.isNotEmpty()) AppLog.info("stream", "Second reader found ${it.size} streams for $id: ${it.map { s -> s.codec + " " + s.kbps + "kbps" }}") } } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("stream", "Both readers failed for $id: ${plain(first ?: e)}"); throw java.io.IOException(plain(first ?: e)) } }
+            .ifEmpty { try { PlayerChain.streams(id).also { if (it.isNotEmpty()) AppLog.info("stream", "Player chain found ${it.size} streams for $id") } } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.warn("stream", "Player chain failed for $id: ${e.javaClass.simpleName}"); emptyList() } }
+            .ifEmpty { try { second?.invoke(id).orEmpty().also { if (it.isNotEmpty()) AppLog.info("stream", "Second reader found ${it.size} streams for $id: ${it.map { s -> s.codec + " " + s.kbps + "kbps" }}") else AppLog.warn("stream", "Second reader found nothing for $id") } } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.error("stream", "All readers failed for $id: first=${plain(first)} second=${e.message?.take(120)}"); throw java.io.IOException(plain(first ?: e)) } }
         if (l.isEmpty()) { AppLog.error("stream", "No stream found for $id: ${plain(first)}"); throw java.io.IOException(plain(first)) }
         synchronized(found) { found[id] = System.currentTimeMillis() to l }
         return l

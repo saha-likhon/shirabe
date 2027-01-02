@@ -245,51 +245,6 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override fun badge() = android.graphics.BitmapFactory.decodeResource(c.resources, R.raw.badge).apply { setHasMipMap(true) }.asImageBitmap()
     override fun hasArt(t: Track): Boolean { val a = t.art ?: return false; if (!a.startsWith("content:")) return true; return runCatching { if (Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(Uri.parse(a), android.util.Size(64, 64), null).recycle() else c.contentResolver.openInputStream(Uri.parse(a))!!.close() }.isSuccess }
     override fun listen(done: (String) -> Unit) { activity?.hear(done) }
-    override val canEarprint get() = !BuildConfig.TV
-    /** Earprint: permission is asked only here, after the tap. Twelve seconds at
-     *  44.1 kHz mono, handed back as 16 kHz PCM; the level is the real microphone. */
-    override suspend fun earprint(level: (Float) -> Unit): ByteArray? {
-        val a = activity ?: return null
-        if (BuildConfig.TV) return null
-        if (!a.allow(Manifest.permission.RECORD_AUDIO)) return null
-        if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
-        return withContext(Dispatchers.IO) {
-            val rate = 44100
-            val min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
-            if (min <= 0) return@withContext null
-            val rec = try {
-                android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, rate,
-                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate))
-            } catch (_: SecurityException) { return@withContext null }
-            try {
-                if (rec.state != android.media.AudioRecord.STATE_INITIALIZED) return@withContext null
-                val want = rate * 12
-                val pcm = ShortArray(want); var got = 0
-                rec.startRecording()
-                while (got < want) {
-                    ensureActive()
-                    val n = rec.read(pcm, got, minOf(rate / 10, want - got))
-                    if (n <= 0) break
-                    var sum = 0.0
-                    for (i in got until got + n) { val v = pcm[i] / 32768.0; sum += v * v }
-                    val rms = kotlin.math.sqrt(sum / n).toFloat()
-                    withContext(Dispatchers.Main) { level((rms * 4f).coerceIn(0f, 1f)) }
-                    got += n
-                }
-                if (got < rate * 3) return@withContext null
-                // 44.1 kHz -> 16 kHz, plain linear interpolation (as Audile/Metrolist do).
-                val out = ShortArray((got * 16000.0 / rate).toInt())
-                for (i in out.indices) {
-                    val src = i * rate / 16000.0; val base = src.toInt().coerceIn(0, got - 1)
-                    val next = (base + 1).coerceAtMost(got - 1); val f = src - base
-                    out[i] = (pcm[base] * (1.0 - f) + pcm[next] * f).toInt().toShort()
-                }
-                ByteArray(out.size * 2) { i -> ((out[i / 2].toInt() ushr (if (i % 2 == 0) 0 else 8)) and 0xff).toByte() }
-            } finally {
-                runCatching { rec.stop() }; rec.release()
-            }
-        }
-    }
     override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
         android.appwidget.AppWidgetManager.getInstance(c)?.isRequestPinAppWidgetSupported == true
     override fun addWidget(): Boolean {
@@ -347,8 +302,17 @@ class Droid(private val c: Context) : Platform, CarOptions {
     private suspend fun ready() { if (BuildConfig.TV) return; once.withLock { if (!ready) { withContext(Dispatchers.IO) { YoutubeDL.init(c) }; ready = true } } }
     override suspend fun second(id: String): List<Stream> { if (BuildConfig.TV) return emptyList(); ready(); val p = c.getSharedPreferences("reader", 0)
         if (System.currentTimeMillis() - p.getLong("at", 0) > 3 * 86_400_000L) withTimeoutOrNull(40_000) { withContext(Dispatchers.IO) { runCatching { YoutubeDL.updateYoutubeDL(c, YoutubeDL.UpdateChannel.STABLE) }.onSuccess { p.edit().putLong("at", System.currentTimeMillis()).apply() } } }
-        val run = java.util.UUID.randomUUID().toString()
-        return try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings"), run, null).out) } } finally { YoutubeDL.destroyProcessById(run) } }
+        // Walk player clients: the default web client is the one YouTube
+        // bot-checks first, so a refusal must move to the next client.
+        for (client in listOf("visionos", "android_vr", "ios", "tv", "web_safari", "mweb")) {
+            val run = java.util.UUID.randomUUID().toString()
+            val found = try { runInterruptible(Dispatchers.IO) { parseReader(YoutubeDL.execute(YoutubeDLRequest("https://www.youtube.com/watch?v=$id").addOption("--dump-single-json").addOption("--no-playlist").addOption("--no-warnings").addOption("--extractor-args", "youtube:player_client=$client"), run, null).out) } }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { AppLog.warn("stream", "yt-dlp $client failed for $id: ${e.message?.take(120)}"); emptyList() }
+                finally { YoutubeDL.destroyProcessById(run) }
+            if (found.isNotEmpty()) { AppLog.info("stream", "yt-dlp $client found ${found.size} streams for $id"); return found }
+        }
+        return emptyList() }
     private fun start(a: List<String>, joined: Boolean = false): java.lang.Process { val p = ProcessBuilder(listOf(File(c.applicationInfo.nativeLibraryDir, "libffmpeg.so").path, "-nostdin") + a).redirectErrorStream(joined); p.environment()["TMPDIR"] = c.cacheDir.path; return p.start() }
     private fun ffmpeg(a: List<String>): Boolean {
         val x = start(a, true); val done = java.util.concurrent.atomic.AtomicBoolean(false); val late = java.util.concurrent.atomic.AtomicBoolean(false)

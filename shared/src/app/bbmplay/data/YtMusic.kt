@@ -13,6 +13,8 @@ object YtMusic {
     @Volatile var region = "US"; set(v) { if (v != field) visit = null; field = v }
     /** Ties the parts of one page together. It lives until the app closes and is stored nowhere. */
     @Volatile private var visit: String? = null
+    /** Shared with the player chain: one visitor identity for catalogue and streams. */
+    internal var visitor: String? get() = visit; set(v) { visit = v }
     /** The sign-in cookie, held in memory here and in the platform secret store; sent only to music.youtube.com. */
     @Volatile var cookie: String? = null; set(v) { field = v; visit = null }
     internal fun authHeaders(c: String? = cookie, ts: Long = System.currentTimeMillis() / 1000): Map<String, String> { val c = c?.takeIf { it.isNotBlank() } ?: return emptyMap()
