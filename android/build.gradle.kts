@@ -1,4 +1,6 @@
 import java.util.Properties
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 plugins {
     alias(libs.plugins.android.application)
@@ -135,7 +137,7 @@ tasks.withType<Test>().configureEach {
         showStackTraces = true
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
-    val testStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    val testStartedAt = ConcurrentHashMap<String, Long>()
     val perTestLimitMs = 10 * 60_000L
     addTestListener(object : org.gradle.api.tasks.testing.TestListener {
         override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {}
@@ -171,7 +173,7 @@ tasks.withType<Test>().configureEach {
                         println("TEST TIMEOUT after ${secs}s (limit ${perTestLimitMs / 1000}s): $name - dumping test worker stacks and killing workers")
                         ProcessHandle.current().children().forEach { child ->
                             runCatching {
-                                val jstack = java.io.File(System.getProperty("java.home"), "bin/jstack").absolutePath
+                                val jstack = File(System.getProperty("java.home"), "bin/jstack").absolutePath
                                 val dump = ProcessBuilder(jstack, child.pid().toString()).redirectErrorStream(true).start()
                                 println(dump.inputStream.bufferedReader().readText())
                                 dump.waitFor()
