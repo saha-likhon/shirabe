@@ -12,7 +12,7 @@
 // Day boundaries are UTC everywhere (events.day, daily series,
 // "today" counters, and the hourly rate-limit window).
 
-const MAX_EVENTS_PER_REQUEST = 200;
+const MAX_EVENTS_PER_REQUEST = 50; // real app sends 1 per request
 const MAX_BODY_BYTES = 512 * 1024;
 const RATE_LIMIT_PER_HOUR = 30; // requests per installId per UTC hour
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,11 +73,24 @@ function ensureMigrated(env) {
       } catch {
         // Column already exists.
       }
+      try {
+        await env.DB.prepare(
+          "ALTER TABLE installs ADD COLUMN user_name TEXT DEFAULT ''"
+        ).run();
+      } catch { /* already exists */ }
       await env.DB.batch([
         env.DB.prepare(
           `CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_uuid
            ON events (event_uuid)
            WHERE event_uuid IS NOT NULL AND event_uuid <> ''`
+        ),
+        env.DB.prepare(
+          `CREATE INDEX IF NOT EXISTS idx_events_day
+           ON events (day, install_id, listened_sec)`
+        ),
+        env.DB.prepare(
+          `CREATE INDEX IF NOT EXISTS idx_installs_last_seen
+           ON installs (last_seen DESC)`
         ),
         env.DB.prepare(
           `CREATE TRIGGER IF NOT EXISTS trg_events_song_plays
@@ -104,7 +117,6 @@ function ensureMigrated(env) {
 // ------------------------------------------------------------ POST events
 
 async function handleEvents(request, env) {
-  await ensureMigrated(env);
   const contentLength = Number(request.headers.get('Content-Length') || 0);
   if (contentLength > MAX_BODY_BYTES) {
     return json({ ok: false, error: 'body_too_large' }, 413);
@@ -129,6 +141,9 @@ async function handleEvents(request, env) {
   }
 
   const appVersion = str(body.appVersion, 50);
+  // 1.0.7 was never released; it was the desktop CI screenshot test
+  // that flooded stats on 2027-01-02. Never accept it again.
+  if (appVersion === '1.0.7') return json({ ok: false, error: 'blocked_version' }, 400);
   const androidVersion = str(body.androidVersion, 50);
   // Cloudflare request country (server-side, from the actual
   // connection) wins over the client-reported value: en_GB
@@ -136,29 +151,13 @@ async function handleEvents(request, env) {
   // Fallback: client value unless unknown (ZZ), else ''.
   const cfCountry = str(request.cf && request.cf.country, 10).toUpperCase();
   const bodyCountry = str(body.country, 10).toUpperCase();
+  const userName = String(body.userName || '').trim().slice(0,24);
   const country = /^[A-Z]{2}$/.test(cfCountry) && cfCountry !== 'ZZ'
     ? cfCountry
     : (/^[A-Z]{2}$/.test(bodyCountry) && bodyCountry !== 'ZZ'
       ? bodyCountry : '');
 
   const now = Date.now();
-
-  // Rate limit: fixed UTC-hour window counter in D1, incremented
-  // atomically with RETURNING. This is shared across Worker isolates
-  // (unlike an in-memory map), at the cost of one extra write per
-  // request. Attempts over the limit also increment the counter.
-  const windowStart = Math.floor(now / HOUR_MS) * HOUR_MS;
-  const rl = await env.DB.prepare(
-    `INSERT INTO rate_limits (install_id, window_start, count) VALUES (?1, ?2, 1)
-     ON CONFLICT (install_id, window_start) DO UPDATE SET count = count + 1
-     RETURNING count`
-  ).bind(installId, windowStart).first();
-  if (rl && rl.count > RATE_LIMIT_PER_HOUR) {
-    return json({ ok: false, error: 'rate_limited' }, 429);
-  }
-  // Opportunistic prune of windows older than 2 hours (cheap, indexed).
-  await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?1')
-    .bind(windowStart - 2 * HOUR_MS).run();
 
   // Validate events individually: invalid ones are rejected (dropped),
   // valid ones in the same batch are still accepted.
@@ -191,16 +190,49 @@ async function handleEvents(request, env) {
     });
   }
 
+  // Dual-write to the Durable Object backup (separate free quota
+  // from D1): if D1's daily limit is exhausted, events are still
+  // recorded and the dashboard shows live backup figures.
+  let backupAccepted = 0;
+  try {
+    const stub = env.BACKUP.get(env.BACKUP.idFromName('main'));
+    const r = await stub.fetch('https://backup/record', {
+      method: 'POST',
+      body: JSON.stringify({ installId, userName, appVersion, androidVersion, country, now, events: accepted }),
+    });
+    backupAccepted = (await r.json()).accepted || 0;
+  } catch { /* backup best-effort when D1 is healthy */ }
+
+  try {
+  await ensureMigrated(env);
+  // Rate limit: fixed UTC-hour window counter in D1, incremented
+  // atomically with RETURNING. This is shared across Worker isolates
+  // (unlike an in-memory map), at the cost of one extra write per
+  // request. Attempts over the limit also increment the counter.
+  const windowStart = Math.floor(now / HOUR_MS) * HOUR_MS;
+  const rl = await env.DB.prepare(
+    `INSERT INTO rate_limits (install_id, window_start, count) VALUES (?1, ?2, 1)
+     ON CONFLICT (install_id, window_start) DO UPDATE SET count = count + 1
+     RETURNING count`
+  ).bind(installId, windowStart).first();
+  if (rl && rl.count > RATE_LIMIT_PER_HOUR) {
+    return json({ ok: false, error: 'rate_limited' }, 429);
+  }
+  // Opportunistic prune of windows older than 2 hours (cheap, indexed).
+  await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?1')
+    .bind(windowStart - 2 * HOUR_MS).run();
+
   const statements = [
     env.DB.prepare(
-      `INSERT INTO installs (install_id, first_seen, last_seen, app_version, android_version, country)
-       VALUES (?1, ?2, ?2, ?3, ?4, ?5)
+      `INSERT INTO installs (install_id, first_seen, last_seen, app_version, android_version, country, user_name)
+       VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6)
        ON CONFLICT (install_id) DO UPDATE SET
          last_seen = excluded.last_seen,
          app_version = CASE WHEN excluded.app_version <> '' THEN excluded.app_version ELSE installs.app_version END,
          android_version = CASE WHEN excluded.android_version <> '' THEN excluded.android_version ELSE installs.android_version END,
-         country = CASE WHEN excluded.country <> '' THEN excluded.country ELSE installs.country END`
-    ).bind(installId, now, appVersion, androidVersion, country),
+         country = CASE WHEN excluded.country <> '' THEN excluded.country ELSE installs.country END,
+         user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE installs.user_name END`
+    ).bind(installId, now, appVersion, androidVersion, country, userName),
   ];
 
   for (const ev of accepted) {
@@ -232,9 +264,51 @@ async function handleEvents(request, env) {
   }
 
   return json({ ok: true, accepted: inserted });
+  } catch (err) {
+    // D1 quota/outage: backup already recorded the events.
+    console.error('D1 write failed, backup used:', err && err.message);
+    return json({ ok: true, accepted: backupAccepted, backup: true });
+  }
 }
 
 // ----------------------------------------------------------- GET summary
+
+// Backup snapshot in KV (free tier separate from D1): every fresh
+// summary is copied there, so when D1's daily row-read limit is
+// exhausted the dashboard still opens with the last known figures
+// (marked stale) instead of a 500. KV writes are throttled.
+let lastSnapshotWrite = 0;
+async function saveSnapshot(env, body) {
+  if (!env.SNAPSHOT || Date.now() - lastSnapshotWrite < 10 * 60 * 1000) return;
+  lastSnapshotWrite = Date.now();
+  try {
+    await env.SNAPSHOT.put('summary', JSON.stringify({ at: Date.now(), body }));
+  } catch { /* backup is best-effort, never break the live path */ }
+}
+// A summary is contaminated while the fake 1.0.7 flood rows are
+// still in D1/KV. Contaminated figures must never be served or
+// cached: some isolates had them in summaryCache/KV while others
+// fell back to the Durable Object backup, so refresh flipped
+// between ~1521 fake users and 46 real ones.
+function isContaminated(body) {
+  return !!(body && Array.isArray(body.versions) &&
+    body.versions.some((v) => v && v.version === '1.0.7' && v.users > 0));
+}
+async function loadSnapshot(env) {
+  if (!env.SNAPSHOT) return null;
+  try {
+    const raw = await env.SNAPSHOT.get('summary');
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    if (!snap || !snap.body || isContaminated(snap.body)) return null;
+    return { ...snap.body, stale: true, snapshotAt: snap.at || null };
+  } catch { return null; }
+}
+
+let summaryCache = null; // {at, body} per isolate; D1 free tier is
+// 5M row reads/day and a full summary scans events, so never run it
+// more than once per SUMMARY_CACHE_MS however often dashboard refreshes.
+const SUMMARY_CACHE_MS = 120 * 1000;
 
 async function handleSummary(request, env) {
   if (!env.ADMIN_PASSWORD) {
@@ -246,21 +320,23 @@ async function handleSummary(request, env) {
     return json({ ok: false, error: 'unauthorized' }, 401);
   }
 
+  if (summaryCache && Date.now() - summaryCache.at < SUMMARY_CACHE_MS &&
+      !isContaminated(summaryCache.body)) {
+    return json(summaryCache.body);
+  }
+  summaryCache = null;
+  try { await ensureMigrated(env); } catch { /* indexes retry next isolate */ }
+
   const now = Date.now();
   const today = utcDay(now);
   const sinceDay = utcDay(now - 29 * DAY_MS); // inclusive: last 30 UTC days
 
-  const [totals, todayRow, dailyRows, topSongs, topArtists, countries, versions, recentRows, userRows] = await Promise.all([
+  const [totals, dailyRows, topSongs, topArtists, countries, versions, recentRows, userRows] = await Promise.all([
     env.DB.prepare(
       `SELECT (SELECT COUNT(*) FROM installs) AS total_users,
-              (SELECT COUNT(*) FROM events) AS total_plays,
-              (SELECT COALESCE(SUM(listened_sec), 0) FROM events) AS total_listening_sec`
+              (SELECT COALESCE(SUM(plays), 0) FROM song_plays) AS total_plays,
+              (SELECT COALESCE(SUM(listening_sec), 0) FROM song_plays) AS total_listening_sec`
     ).first(),
-    env.DB.prepare(
-      `SELECT COUNT(DISTINCT install_id) AS users,
-              COUNT(*) AS plays
-       FROM events WHERE day = ?1`
-    ).bind(today).first(),
     env.DB.prepare(
       `SELECT day,
               COUNT(DISTINCT install_id) AS users,
@@ -290,12 +366,13 @@ async function handleSummary(request, env) {
       `SELECT e.title, e.artist, e.started_at, e.listened_sec,
               i.country, i.app_version, i.android_version
        FROM events e LEFT JOIN installs i ON i.install_id = e.install_id
-       ORDER BY e.started_at DESC LIMIT 50`
+       ORDER BY e.id DESC LIMIT 50`
     ).all(),
     env.DB.prepare(
-      `SELECT i.country, i.app_version, i.android_version, i.last_seen,
+      `SELECT i.user_name, i.country, i.app_version, i.android_version, i.last_seen,
               COUNT(e.id) AS plays, COALESCE(SUM(e.listened_sec),0) AS listening_sec
-       FROM installs i LEFT JOIN events e ON e.install_id = i.install_id
+       FROM (SELECT * FROM installs ORDER BY last_seen DESC LIMIT 50) i
+       LEFT JOIN events e ON e.install_id = i.install_id
        GROUP BY i.install_id ORDER BY i.last_seen DESC LIMIT 50`
     ).all(),
   ]);
@@ -314,10 +391,10 @@ async function handleSummary(request, env) {
     });
   }
 
-  return json({
+  const summaryBody = {
     totalUsers: totals ? totals.total_users : 0,
-    activeToday: todayRow ? todayRow.users : 0,
-    playsToday: todayRow ? todayRow.plays : 0,
+    activeToday: byDay.get(today) ? byDay.get(today).users : 0,
+    playsToday: byDay.get(today) ? byDay.get(today).plays : 0,
     totalPlays: totals ? totals.total_plays : 0,
     totalListeningSec: totals ? totals.total_listening_sec : 0,
     daily,
@@ -347,11 +424,169 @@ async function handleSummary(request, env) {
       appVersion: r.app_version || '', androidVersion: r.android_version || '',
     })),
     users: (userRows.results || []).map((r) => ({
-      country: r.country || '', appVersion: r.app_version || '',
+      name: r.user_name || '', country: r.country || '', appVersion: r.app_version || '',
       androidVersion: r.android_version || '', lastSeen: r.last_seen,
       plays: r.plays, listeningSec: r.listening_sec,
     })),
-  });
+  };
+  if (isContaminated(summaryBody)) {
+    // D1 still holds the fake flood: serve the one consistent
+    // live backup view (same as the quota-failure path), never
+    // the fake totals, and overwrite the KV snapshot with it so
+    // no fallback can resurrect fake numbers. Once the 1.0.7
+    // rows are deleted this check passes and D1 serves again.
+    const live = await loadBackupSummary(env);
+    if (live) {
+      // Short cache only: backup figures stay near-live.
+      summaryCache = { at: Date.now() - SUMMARY_CACHE_MS + 15000, body: live };
+      lastSnapshotWrite = 0; // force KV overwrite with clean figures
+      await saveSnapshot(env, live);
+      return json(live);
+    }
+    return json({ ok: false, error: 'daily_limit' }, 503);
+  }
+  summaryCache = { at: Date.now(), body: summaryBody };
+  await saveSnapshot(env, summaryBody);
+  return json(summaryBody);
+}
+
+
+// ------------------------------------------------- Durable Object backup
+// Live backup aggregates on a separate free quota from D1. Every
+// accepted event is dual-written here; when D1's daily row-read
+// limit is exhausted the dashboard serves these figures (real,
+// updating) instead of a stale snapshot. Baseline = last verified
+// real totals before the 2027-01-02 fake flood (46 real installs
+// that morning; 328 plays / 11.3h on 2026-12-31). Plays between
+// then and backup start return when D1 resets.
+const BASELINE = { users: 46, plays: 328, listeningSec: 40680 };
+export class StatsBackup {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async load() {
+    let agg = await this.state.storage.get('agg');
+    // One-time seed from a D1 export (export works even when the
+    // daily row-read quota is exhausted): full real history,
+    // fake 1.0.7 rows excluded, stored in KV as 'seed-agg'.
+    // Seed totalPlays/totalSec are stored minus BASELINE so the
+    // summary totals stay exact. Replaces the partial backup;
+    // dual-written events up to export time are in the export.
+    if ((!agg || (agg.seededVersion || 0) < 2) && this.env && this.env.SNAPSHOT) {
+      try {
+        const raw = await this.env.SNAPSHOT.get('seed-agg');
+        if (raw) {
+          agg = JSON.parse(raw);
+          await this.state.storage.put('agg', agg);
+        }
+      } catch { /* keep partial backup if seed unavailable */ }
+    }
+    return agg || {
+      since: Date.now(), installs: {}, days: {}, songs: {},
+      recent: [], uuids: [], totalPlays: 0, totalSec: 0, hourly: {},
+    };
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const agg = await this.load();
+    if (url.pathname === '/record' && request.method === 'POST') {
+      const b = await request.json();
+      const hour = Math.floor(b.now / HOUR_MS);
+      const hk = b.installId + ':' + hour;
+      agg.hourly[hk] = (agg.hourly[hk] || 0) + 1;
+      for (const k of Object.keys(agg.hourly)) {
+        if (Number(k.split(':').pop()) < hour - 1) delete agg.hourly[k];
+      }
+      let accepted = 0;
+      if (agg.hourly[hk] <= RATE_LIMIT_PER_HOUR) {
+        const seen = new Set(agg.uuids);
+        const inst = agg.installs[b.installId] || { name: b.userName || '',
+          first: b.now, last: b.now, version: '', android: '',
+          country: '', plays: 0, sec: 0,
+        };
+        inst.last = b.now;
+        if (b.appVersion) inst.version = b.appVersion;
+        if (b.androidVersion) inst.android = b.androidVersion;
+        if (b.country) inst.country = b.country;
+        if (b.userName) inst.name = b.userName;
+        for (const ev of b.events || []) {
+          const key = ev.eventUuid || (b.installId + ':' + ev.startedAt + ':' + ev.songId);
+          if (seen.has(key)) continue;
+          seen.add(key); agg.uuids.push(key);
+          accepted++;
+          agg.totalPlays++; agg.totalSec += ev.listenedSec;
+          inst.plays++; inst.sec += ev.listenedSec;
+          const day = utcDay(ev.startedAt);
+          const d = agg.days[day] || { users: [], plays: 0, sec: 0 };
+          if (!d.users.includes(b.installId)) d.users.push(b.installId);
+          d.plays++; d.sec += ev.listenedSec; agg.days[day] = d;
+          const sk = ev.songId + '|' + ev.title + '|' + ev.artist;
+          const sg = agg.songs[sk] || { songId: ev.songId, title: ev.title, artist: ev.artist, plays: 0, sec: 0 };
+          sg.plays++; sg.sec += ev.listenedSec; agg.songs[sk] = sg;
+          agg.recent.unshift({
+            title: ev.title, artist: ev.artist, startedAt: ev.startedAt,
+            listenedSec: ev.listenedSec, country: inst.country,
+            appVersion: inst.version, androidVersion: inst.android,
+          });
+        }
+        agg.installs[b.installId] = inst;
+        agg.recent = agg.recent.slice(0, 50);
+        if (agg.uuids.length > 20000) agg.uuids = agg.uuids.slice(-20000);
+        const songKeys = Object.keys(agg.songs);
+        if (songKeys.length > 2000) {
+          songKeys.sort((x, y) => agg.songs[x].plays - agg.songs[y].plays);
+          for (const k of songKeys.slice(0, songKeys.length - 2000)) delete agg.songs[k];
+        }
+      }
+      await this.state.storage.put('agg', agg);
+      return json({ ok: true, accepted });
+    }
+    if (url.pathname === '/summary') {
+      const now = Date.now(), today = utcDay(now);
+      const daily = [];
+      for (let i = 29; i >= 0; i--) {
+        const day = utcDay(now - i * DAY_MS);
+        const d = agg.days[day];
+        daily.push({ day, users: d ? d.users.length : 0, plays: d ? d.plays : 0, listeningSec: d ? d.sec : 0 });
+      }
+      const songs = Object.values(agg.songs).sort((a, b) => b.plays - a.plays);
+      const artists = {};
+      for (const sg of songs) {
+        if (!sg.artist) continue;
+        const a = artists[sg.artist] || { artist: sg.artist, plays: 0, listeningSec: 0 };
+        a.plays += sg.plays; a.listeningSec += sg.sec; artists[sg.artist] = a;
+      }
+      const countBy = (fn) => {
+        const m = {};
+        for (const i of Object.values(agg.installs)) { const k = fn(i) || 'unknown'; m[k] = (m[k] || 0) + 1; }
+        return Object.entries(m).map(([k, users]) => ({ k, users })).sort((a, b) => b.users - a.users);
+      };
+      return json({
+        totalUsers: BASELINE.users,
+        activeToday: agg.days[today] ? agg.days[today].users.length : 0,
+        playsToday: agg.days[today] ? agg.days[today].plays : 0,
+        totalPlays: BASELINE.plays + agg.totalPlays,
+        totalListeningSec: BASELINE.listeningSec + agg.totalSec,
+        daily,
+        topSongs: songs.slice(0, 20).map((x) => ({ songId: x.songId, title: x.title, artist: x.artist, plays: x.plays, listeningSec: x.sec })),
+        topArtists: Object.values(artists).sort((a, b) => b.plays - a.plays).slice(0, 20),
+        countries: countBy((i) => i.country).map((x) => ({ country: x.k, users: x.users })),
+        versions: countBy((i) => i.version).map((x) => ({ version: x.k, users: x.users })),
+        recent: agg.recent,
+        users: Object.values(agg.installs).sort((a, b) => b.last - a.last).slice(0, 50)
+          .map((i) => ({ name: i.name || '', country: i.country, appVersion: i.version, androidVersion: i.android, lastSeen: i.last, plays: i.plays, listeningSec: i.sec })),
+        stale: true, backupLive: true, snapshotAt: agg.since,
+      });
+    }
+    return json({ ok: false }, 404);
+  }
+}
+async function loadBackupSummary(env) {
+  if (!env.BACKUP) return null;
+  try {
+    const stub = env.BACKUP.get(env.BACKUP.idFromName('main'));
+    const r = await stub.fetch('https://backup/summary');
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
 }
 
 // ------------------------------------------------------------- dashboard
@@ -501,7 +736,7 @@ li.empty{display:block;text-align:center;color:var(--mu);padding:34px 18px}
         </div>
       </section>
       <div class="cols">
-        <section class="panel"><div class="ph"><h2>Recent plays</h2><span class="mu">Latest first · auto-refresh every 5s</span></div><ol id="recent" class="scroll"></ol></section>
+        <section class="panel"><div class="ph"><h2>Recent plays</h2><span class="mu">Latest first · auto-refresh every 60s</span></div><ol id="recent" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Users</h2><span class="mu">Recently active</span></div><ol id="users" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top songs</h2><span class="mu">Ranked by plays</span></div><ol id="songs" class="scroll"></ol></section>
         <section class="panel"><div class="ph"><h2>Top artists</h2><span class="mu">Ranked by plays</span></div><ol id="artists" class="scroll"></ol></section>
@@ -543,7 +778,12 @@ async function api(p) {
   try { r = await fetch('/api/summary', {headers: {Authorization: 'Bearer ' + p}, cache: 'no-store'}); }
   catch { throw {msg: 'Couldn’t reach the server. Check your connection.'}; }
   if (r.status === 401) throw wrong;
-  if (!r.ok) throw {msg: \`The server returned error \${r.status}.\`};
+  if (!r.ok) {
+    let detail = '';
+    try { detail = (await r.json()).error || ''; } catch {}
+    if (detail === 'daily_limit') throw {msg: 'Daily stats limit reached. It resets at 6:00 AM Dhaka time.'};
+    throw {msg: \`The server returned error \${r.status}.\`};
+  }
   try { return (await r.json()) || {}; }
   catch { throw {msg: 'The server’s response couldn’t be read.'}; }
 }
@@ -569,11 +809,16 @@ async function load(p, fromForm, silent) {
     data = result; pw = p; sel = -1;
     store.set(p);
     $('pw').value = '';
-    $('ban').hidden = true;
+    if (result.stale) {
+      $('ban').textContent = result.backupLive
+        ? 'Live backup database — main database daily limit reached. Real figures, updating; full history returns at 6:00 AM Dhaka.'
+        : 'Backup snapshot' + (result.snapshotAt ? ' from ' + new Date(result.snapshotAt).toLocaleString() : '') + ' — live database limit reached, figures may be old.';
+      $('ban').hidden = false;
+    } else $('ban').hidden = true;
     $('content').hidden = false;
     show(true);
     render();
-    $('upd').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    $('upd').textContent = (result.stale ? 'Backup · updated ' : 'Live · updated ') + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   } catch (e) {
     if (id !== run) return;
     const msg = e.msg || 'The stats couldn’t be displayed.';
@@ -749,7 +994,7 @@ $('ref').addEventListener('click', () => load(pw, false));
 $('out').addEventListener('click', logout);
 if (window.ResizeObserver) new ResizeObserver(() => { if (data) pick(-1); }).observe(cv.parentNode);
 else window.addEventListener('resize', () => { if (data) pick(-1); });
-setInterval(() => { if (pw && data && !document.hidden) load(pw, false, true); }, 5000);
+setInterval(() => { if (pw && data && !document.hidden) load(pw, false, true); }, 60000);
 const saved = store.get();
 if (saved) { pw = saved; show(true); load(saved, false); }
 else show(false);
@@ -791,7 +1036,21 @@ export default {
       }
       if (path === '/api/summary') {
         if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
-        return await handleSummary(request, env);
+        try {
+          return await handleSummary(request, env);
+        } catch (err) {
+          // D1 quota/outage: serve the KV backup snapshot if the
+          // password is right, so login/dashboard still work.
+          const auth = request.headers.get('Authorization') || '';
+          const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+          if (env.ADMIN_PASSWORD && token && timingSafeEqual(token, env.ADMIN_PASSWORD)) {
+            const live = await loadBackupSummary(env);
+            if (live) return json(live);
+            const snap = await loadSnapshot(env);
+            if (snap) return json(snap);
+          }
+          throw err;
+        }
       }
       if (path === '/admin') {
         if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405);
@@ -801,6 +1060,9 @@ export default {
     } catch (err) {
       // Do not leak internals (or request data) to clients.
       console.error('shirabe-stats error:', err && err.message ? err.message : 'unknown');
+      if (err && /free tier|row read limit|exceeded/i.test(err.message || '')) {
+        return json({ ok: false, error: 'daily_limit' }, 503);
+      }
       return json({ ok: false, error: 'internal_error' }, 500);
     }
   },

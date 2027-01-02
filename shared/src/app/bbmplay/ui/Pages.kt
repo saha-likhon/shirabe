@@ -155,6 +155,20 @@ private fun HomeFeed(regionKey: String) {
             Column(Modifier.fillMaxWidth().padding(horizontal = side())) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (tall) { Crest(tall = 48.dp); Spacer(Modifier.weight(1f)) } else hello(Modifier.weight(1f)); if (form == Form.Tv || LocalWide.current && !LocalLow.current) Crest(tall = 46.dp)
                 
                 HomeUpdates(); if (form == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 23.dp) { app.nav.go(Page.Rotation) }; GearB() } }; if (tall) hello(Modifier.padding(top = 14.dp)) } }
+        if (!d.settings.nameAsked && d.settings.partyName.isBlank()) item("name-ask") {
+            var who by rememberSaveable { mutableStateOf("") }
+            Column(Modifier.padding(horizontal = side()).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("Welcome to Shirabe", Type.head)
+                T("What may we call you?", Type.small, color = paint.soft, lines = 2)
+                Field(who, "Your name", Modifier.fillMaxWidth(), icon = Icons.Rounded.Person, action = androidx.compose.ui.text.input.ImeAction.Done,
+                    onDone = { app.library.settings { it.copy(partyName = who.trim().take(24), nameAsked = true) } }) { who = it.take(24) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Pill("Skip") { app.library.settings { it.copy(nameAsked = true) } }
+                    Pill("Continue", filled = true) { app.library.settings { it.copy(partyName = who.trim().take(24), nameAsked = true) } }
+                }
+            }
+        }
         if (choosing) item("artist-picker") {
             val shelves = (home.state.value as? Load.Done)?.v?.shelves.orEmpty()
             val options = remember(shelves, lately) {

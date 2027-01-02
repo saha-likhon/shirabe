@@ -37,7 +37,7 @@ data class Settings(
     /** Earbuds, widget and car may start a song again after the app was closed. Off: closing stops playback and the service. */
     val earbudsAfterClose: Boolean = false,
     /** The name friends see in a Listen Together party. */
-    val partyName: String = "",
+    val partyName: String = "", val nameAsked: Boolean = false,
 )
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
@@ -372,7 +372,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
                 cacheMb = o.settings.cacheMb.coerceIn(64, 65536), downloadMany = o.settings.downloadMany.coerceIn(1, 8),
                 lyricsSize = o.settings.lyricsSize.inside(0.7f, 1.5f, 1f), lyricsOffset = o.settings.lyricsOffset.coerceIn(-1500, 1500),
                 scale = o.settings.scale.inside(0.5f, 2f, 1f), floatShape = o.settings.floatShape.coerceIn(0, 2),
-                volume = o.settings.volume.inside(0f, 1f, 1f), partyName = o.settings.partyName.take(24),
+                volume = o.settings.volume.inside(0f, 1f, 1f), partyName = o.settings.partyName.take(24), nameAsked = o.settings.nameAsked,
                 homeSound = o.settings.homeSound?.inside(),
                 region = o.settings.region?.trim()?.uppercase()?.takeIf { it.length == 2 }?.let { if (it == "IN") "BD" else it },
                 language = o.settings.language?.take(10),

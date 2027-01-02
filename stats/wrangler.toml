@@ -10,3 +10,17 @@ database_id = "b1365991-82db-4521-ba5b-35ba08f8fb00"
 
 # The admin password is NOT set here. Set it as a secret:
 #   wrangler secret put ADMIN_PASSWORD
+
+# Backup summary snapshot (dashboard fallback when D1 daily limit ends)
+[[kv_namespaces]]
+binding = "SNAPSHOT"
+id = "1a359892ee7a4ecbad05e1e14f5374d6"
+
+# Live backup aggregates (separate free quota from D1)
+[[durable_objects.bindings]]
+name = "BACKUP"
+class_name = "StatsBackup"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StatsBackup"]

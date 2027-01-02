@@ -19,16 +19,15 @@ val ffmpegOnPath = System.getenv("PATH").orEmpty().split(File.pathSeparator)
     .any { File(it, if (File.separator == "\\") "ffmpeg.exe" else "ffmpeg").isFile }
 val fetchFfmpeg by tasks.registering {
     val out = ffmpegDir.get().asFile
-    outputs.dir(out)
     onlyIf { !ffmpegOnPath }
     doLast {
         val windows = File.separator == "\\"
         val name = if (windows) "ffmpeg-master-latest-win64-gpl" else "ffmpeg-master-latest-linux64-gpl"
         val ext = if (windows) "zip" else "tar.xz"
         val archive = File(out, "$name.$ext"); out.mkdirs()
-        if (!archive.exists()) java.net.URI("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.$ext").toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+        if (!archive.exists()) { var last: Exception? = null; repeat(3) { try { java.net.URI("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.$ext").toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }; last = null } catch (e: Exception) { last = e; archive.delete(); Thread.sleep(3000) } }; last?.let { throw it } }
         val extract = if (windows) listOf("tar", "-xf", archive.absolutePath, "-C", out.absolutePath)
-            else listOf("tar", "-xJf", archive.absolutePath, "-C", out.absolutePath)
+            else listOf("tar", "-xf", archive.absolutePath, "-C", out.absolutePath)
         val proc = ProcessBuilder(extract).redirectErrorStream(true).start()
         val log = proc.inputStream.bufferedReader().readText()
         check(proc.waitFor() == 0) { "ffmpeg extract failed: $log" }
