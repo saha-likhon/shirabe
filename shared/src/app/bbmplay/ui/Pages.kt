@@ -490,7 +490,7 @@ private fun CollectionPage(c: Card, tracks: List<Track>, facts: String, about: S
     val app = LocalApp.current; val d by app.library.data.collectAsState(); val p = paint; val menu = LocalMenu.current; val art = c.art ?: tracks.firstOrNull()?.art; var find by remember { mutableStateOf("") }; var finding by remember { mutableStateOf(false) }; OnBack(finding) { finding = false; find = "" }; var full by remember { mutableStateOf(false) }
     val picks = remember(c.id) { SongPicks() }
     OnBack(picks.active) { picks.clear() }
-    BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { it.title.contains(find, true) || it.artist.contains(find, true) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
+    BoxWithConstraints { val wide = maxWidth > 700.dp; val shown = if (find.isBlank()) tracks else tracks.filter { Find.track(find, it) }; val size = if (wide) 240.dp else (maxWidth * 0.58f).coerceAtMost(280.dp)
         Rows(Modifier.fillMaxSize(), st, pads()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = side(), vertical = 4.dp)) { if (LocalForm.current != Form.Tv) RoundB(Icons.AutoMirrored.Rounded.ArrowBack, "Back", 44.dp, 23.dp, fill = p.high.part(0.8f)) { app.nav.back() }; Spacer(Modifier.weight(1f)); if (tracks.size > 8 && LocalForm.current != Form.Tv) RoundB(Icons.Rounded.Search, "Find in this list", 44.dp, 22.dp, fill = p.high.part(0.8f)) { finding = !finding; find = "" } }
@@ -611,7 +611,7 @@ fun RadioView() {
             }
             Spacer(Modifier.height(10.dp))
         }
-        if (pick == 0) { val s = d.stations.filter { it.title.contains(q.trim(), true) || it.artist.contains(q.trim(), true) }; items(s.size) { i -> SongRow(s[i], sub = s[i].quality) { app.player.play(listOf(s[i]), 0, "Radio") } }; if (s.isEmpty()) item { Sorry("Stations you keep appear here. Hold a station to keep it", Icons.Rounded.Radio, null) } }
+        if (pick == 0) { val s = d.stations.filter { Find.track(q, it) }; items(s.size) { i -> SongRow(s[i], sub = s[i].quality) { app.player.play(listOf(s[i]), 0, "Radio") } }; if (s.isEmpty()) item { Sorry("Stations you keep appear here. Hold a station to keep it", Icons.Rounded.Radio, null) } }
         else when (val s = l.state.value) { Load.Busy -> item { Busy() }; is Load.Failed -> item { Sorry(s.why) { l.again() } }; is Load.Done -> { items(s.v.size) { i -> val t = s.v[i]; SongRow(t, sub = listOfNotNull(t.quality?.takeIf { !t.lossless }, t.artist.ifEmpty { null }).joinToString(" • "), trailing = if (LocalForm.current == Form.Tv) null else ({ val on = d.stations.any { it.id == t.id }; RoundB(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from your stations" else "Keep this station", 42.dp, 21.dp, if (on) Color(0xFFFF4D6D) else paint.soft) { app.library.station(t) } })) { app.player.play(listOf(t), 0, "Radio") } }; if (s.v.isEmpty()) item { Sorry("No stations found", Icons.Rounded.Radio, null) } } } } }
 @Composable
 fun ConcertsView() { var q by rememberSaveable { mutableStateOf("") }; var ask by remember { mutableStateOf(q) }; LaunchedEffect(q) { delay(500); ask = q.trim() }
@@ -663,7 +663,7 @@ fun MineList(what: String) { if (what == "own" || what == "all") { DeviceLibrary
         2 -> l.filter { it.flac }
         else -> l
     } }
-    val shown = remember(filtered, sort, q) { (if (q.isBlank()) filtered else filtered.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.name.orEmpty().contains(q, true) }).let { x -> when (sort) { 1 -> x.sortedBy { it.title.lowercase() }; 2 -> x.sortedBy { it.artist.lowercase() }; 3 -> x.sortedBy { it.album?.name.orEmpty().lowercase() }; else -> x } } }
+    val shown = remember(filtered, sort, q) { (if (q.isBlank()) filtered else filtered.filter { Find.track(q, it) }).let { x -> when (sort) { 1 -> x.sortedBy { it.title.lowercase() }; 2 -> x.sortedBy { it.artist.lowercase() }; 3 -> x.sortedBy { it.album?.name.orEmpty().lowercase() }; else -> x } } }
     Rows(Modifier.fillMaxSize().sweep { step ->
         val next = sort + step
         if (next in 0..3 && l.isNotEmpty()) { sort = next; true }
@@ -928,7 +928,7 @@ internal fun folderContents(library: List<Track>, path: String, search: String):
         } else "Other files"
         val location = folder.trimEnd('/')
         if (location != path && !location.startsWith(prefix)) continue
-        if (search.isNotBlank() && !location.contains(search, true) && !t.title.contains(search, true) && !t.artist.contains(search, true)) continue
+        if (search.isNotBlank() && !Find.matches(search, location, t.title, t.artist, t.album?.name)) continue
         if (location == path) direct.add(t)
         else groups.getOrPut(location.substring(prefix.length).substringBefore('/')) { ArrayList() }.add(t)
     }
@@ -1050,7 +1050,7 @@ private fun ArtistPicker(saved: List<Card>, options: List<Card>, region: String,
         (names + listOf("The Weeknd", "SZA", "Billie Eilish", "Coldplay", "Adele", "Kendrick Lamar", "Taylor Swift", "BTS", "Dua Lipa", "Bad Bunny", "Rihanna", "Bruno Mars")).map { Card(Kind.Artist, "", it) }
     }
     val found = (results?.state?.value as? Load.Done)?.v
-    val choices = (if (term.isEmpty()) saved + options + defaults else found.orEmpty() + (picks + options + defaults).filter { it.title.contains(term, true) })
+    val choices = (if (term.isEmpty()) saved + options + defaults else found.orEmpty() + (picks + options + defaults).filter { Find.matches(term, it.title) })
         .filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }.take(24)
     Column(Modifier.padding(horizontal = side()).fillMaxWidth().raisedCard(RoundedCornerShape(30.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1127,7 +1127,7 @@ internal fun deviceView(platform: Platform, all: List<Track>, tab: Int, selected
     val term = query.trim()
     val matches = all.filter { t ->
         (format == 0 || (format == 1 && t.lossless) || (format == 2 && t.flac) || (format == 3 && t.highResolution)) &&
-            (term.isEmpty() || t.title.contains(term, true) || t.artist.contains(term, true) || t.album?.name.orEmpty().contains(term, true))
+            (term.isEmpty() || Find.track(term, t))
     }
     val groups = linkedMapOf<String, MutableList<Track>>()
     if (tab != 0) for (t in matches) {
