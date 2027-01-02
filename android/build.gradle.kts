@@ -109,6 +109,9 @@ androidComponents {
 // Never disable these to go green; fix the root cause instead.
 tasks.withType<Test>().configureEach {
     enabled = true
+    // Robolectric native graphics + Compose in WalkTest OOMs on Gradle's
+    // small default test heap (512m); the CI runner has 16 GB.
+    maxHeapSize = "3g"
     // Robolectric otherwise downloads its android-all and native-runtime jars
     // from Maven Central while tests run (slow, and HTTP 429 killed CI #373).
     // Fetch them through Gradle instead and point Robolectric at the local copy.

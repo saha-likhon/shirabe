@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -25,7 +27,7 @@ val fetchFfmpeg by tasks.registering {
         val name = if (windows) "ffmpeg-master-latest-win64-gpl" else "ffmpeg-master-latest-linux64-gpl"
         val ext = if (windows) "zip" else "tar.xz"
         val archive = File(out, "$name.$ext"); out.mkdirs()
-        if (!archive.exists()) { var last: Exception? = null; repeat(3) { try { java.net.URI("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.$ext").toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }; last = null } catch (e: Exception) { last = e; archive.delete(); Thread.sleep(3000) } }; last?.let { throw it } }
+        if (!archive.exists()) { var last: Exception? = null; repeat(3) { try { URI("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.$ext").toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }; last = null } catch (e: Exception) { last = e; archive.delete(); Thread.sleep(3000) } }; last?.let { throw it } }
         val extract = if (windows) listOf("tar", "-xf", archive.absolutePath, "-C", out.absolutePath)
             else listOf("tar", "-xf", archive.absolutePath, "-C", out.absolutePath)
         val proc = ProcessBuilder(extract).redirectErrorStream(true).start()
