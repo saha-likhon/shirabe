@@ -8,7 +8,7 @@ package app.bbmplay.data
  *  Singh/Sing), so both sides are folded the way lyrics matching folds them. */
 object Find {
     private fun fold(w: String) = (if (w.startsWith("o")) "a" + w.drop(1) else w)
-        .replace("chh", "ch").replace("sh", "s").replace("bh", "b").replace("ph", "f")
+        .replace("chchh", "cch").replace("chch", "cch").replace("chh", "ch").replace("sh", "s").replace("bh", "b").replace("ph", "f")
         .replace("gh", "g").replace("jh", "j").replace("kh", "k").replace("dh", "d").replace("th", "t")
         .replace("ee", "i").replace("oo", "u").replace("aa", "a").replace('v', 'b').replace('y', 'j')
 
