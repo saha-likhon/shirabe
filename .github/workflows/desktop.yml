@@ -21,6 +21,7 @@ jobs:
   linux:
     name: Linux (.deb + AppImage)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -77,6 +78,7 @@ jobs:
   windows:
     name: Windows installer (.exe)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
