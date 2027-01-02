@@ -42,7 +42,7 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         when (t.source) {
             Source.File -> return Stream(t.id, t.quality ?: "File")
             Source.Radio -> return Stream(t.id, t.quality ?: "Radio", hls = ".m3u8" in t.id)
-            Source.Archive -> return cache.finished(t.id)?.let { Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty())
+            Source.Archive -> return cache.finished(t.id, holdMs(t))?.let { Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty())
             Source.Server -> return Stream((server() ?: throw java.io.IOException("Your music server isn't set up")).stream(t.id), t.quality.orEmpty())
             Source.YouTube -> Unit
         }
@@ -56,7 +56,7 @@ class Streams(private val library: Library, private val cache: SongCache, privat
             m.id
         } else t.id
         val s = library.data.value.settings; val q = if (metered()) s.mobile else s.quality
-        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k")?.let { return Stream(it.path, KEPT, size = it.length()) } }
+        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k", holdMs(t))?.let { return Stream(it.path, KEPT, size = it.length()) } }
         else Quality.entries.forEach { k -> cache.forget("$realId:$k") } // retry: never replay the cached format that just failed
         val list = options(realId, again)
         if (!again) return choose(list, q).also { synchronized(triedFormats) { triedFormats[realId] = mutableSetOf(formatOf(it)) } }
@@ -123,6 +123,8 @@ class Streams(private val library: Library, private val cache: SongCache, privat
                 else -> "This song can't be played right now"
             } }
     }
+    /** How long a finished file is held against clear/trim while it plays. */
+    private fun holdMs(t: Track) = (t.seconds * 1000L + 600_000L).coerceIn(1_800_000L, 12 * 3_600_000L)
     fun key(t: Track): String = when (t.source) { Source.YouTube -> "${t.id}:${library.data.value.settings.let { if (metered()) it.mobile else it.quality }}"; Source.Server -> "server:${t.id}"; else -> t.id }
 }
 

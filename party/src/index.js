@@ -220,8 +220,8 @@ export class PartyRoom {
     }
   }
 
-  broadcastState(by) {
-    this.broadcast({ type: "state", state: this.publicState(), serverNow: Date.now(), by });
+  broadcastState(by, action = null) {
+    this.broadcast({ type: "state", state: this.publicState(), serverNow: Date.now(), by, action });
   }
 
   broadcastMembers() {
@@ -432,7 +432,10 @@ export class PartyRoom {
         return null;
       }
       case "pause": {
-        p.positionMs = this.computedPosition(now);
+        // The sender paused at its own position; freezing at the computed
+        // position instead adds the network delay and makes every phone
+        // (sender included) jump forward to meet it.
+        p.positionMs = msg.positionMs === undefined ? this.computedPosition(now) : this.clampPosition(msg.positionMs, now);
         p.anchorMs = now;
         p.playing = false;
         return null;
@@ -440,18 +443,28 @@ export class PartyRoom {
       case "seek": {
         if (!p.track) return "no track";
         p.positionMs = this.clampPosition(msg.positionMs, now);
-        p.anchorMs = now + ANCHOR_LEAD_MS;
+        // The lead-in only makes sense while playing; a paused seek lands now.
+        p.anchorMs = p.playing ? now + ANCHOR_LEAD_MS : now;
         return null;
       }
       case "track": {
         const track = cleanTrack(msg.track);
         if (!track) return "invalid track";
+        const queue = cleanQueue(msg.queue);
+        // Both phones auto-advance to the same next song and both announce
+        // it; the second announcement must not restart it for everyone.
+        if (p.track && p.track.id === track.id &&
+            p.queue.map((t) => t.id).join(",") === queue.map((t) => t.id).join(",")) return "__noop";
         this.pushHistory(p.track);
         p.track = track;
-        p.queue = cleanQueue(msg.queue);
-        p.positionMs = 0;
-        p.anchorMs = now + ANCHOR_LEAD_MS;
-        p.playing = true;
+        p.queue = queue;
+        // Position and playing ride along, so a song picked mid-way or while
+        // paused lands there instead of starting at 0 playing.
+        const durationMs = track.seconds > 0 ? track.seconds * 1000 : Infinity;
+        const wanted = Number.isFinite(Number(msg.positionMs)) ? Number(msg.positionMs) : 0;
+        p.positionMs = Math.max(0, Math.min(Math.round(wanted), durationMs));
+        p.playing = msg.playing !== false;
+        p.anchorMs = p.playing ? now + ANCHOR_LEAD_MS : now;
         return null;
       }
       case "queue": {
@@ -533,13 +546,14 @@ export class PartyRoom {
     }
     if (msg.type === "control") {
       const error = this.applyControl(member, msg, now);
+      if (error === "__noop") return; // duplicate announcement; no seq bump, no restart
       if (error) {
         this.send(ws, { type: "error", error });
         return;
       }
       this.party.playback.seq += 1;
       await this.save();
-      this.broadcastState(member.id);
+      this.broadcastState(member.id, msg.action);
       if (msg.action === "hostOnly") this.broadcastMembers();
       return;
     }
@@ -577,7 +591,7 @@ export class PartyRoom {
     const now = Date.now();
     if (!(await this.cleanupExpired(now))) return; // party ended and deleted
     if (this.state.getWebSockets().length > 0) {
-      this.broadcast({ type: "state", state: this.publicState(), serverNow: now, by: null });
+      this.broadcast({ type: "state", state: this.publicState(), serverNow: now, by: null, action: null });
     }
     await this.state.storage.setAlarm(now + HEARTBEAT_MS);
   }

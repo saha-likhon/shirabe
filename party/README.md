@@ -28,8 +28,10 @@ Server → client (JSON):
 
 - `{type:"welcome", you, memberId, hostId, hostOnly, members, state, serverNow}`
   (`you` and `memberId` are both your member id)
-- `{type:"state", state, serverNow, by}` — after every control action, and
-  as a heartbeat every 5s while sockets are connected (`by: null` then)
+- `{type:"state", state, serverNow, by, action}` — after every control
+  action, and as a heartbeat every 5s while sockets are connected
+  (`by: null`, `action: null` then). `action` names the control that caused
+  the state, so `queue`/`hostOnly` states do not re-sync playback.
 - `{type:"members", members, hostId, hostOnly, serverNow}`
 - `{type:"pong", t0, serverNow}`
 - `{type:"error", error}` — sent only to the socket that caused it
@@ -64,13 +66,18 @@ Client → server (JSON):
 
 ## Control semantics
 
-- `play` / `seek` / `track` / `next` / `prev` anchor at `serverNow + 350ms`
-  with the target position, so every client can start together.
+- `play` / `next` / `prev`, and `seek` / `track` while playing, anchor at
+  `serverNow + 350ms` with the target position, so every client can start
+  together. Paused `seek`/`track` anchor at `serverNow`.
   `play` uses `positionMs` if given, otherwise the current computed position.
   `seek` keeps the current playing/paused state.
-- `pause` freezes at the computed position now (`anchorMs = serverNow`).
-- `track` sets the track plus the upcoming `queue`, starts at 0 playing, and
-  pushes the previous track onto history.
+- `pause` freezes at `positionMs` if given (the sender's own pause point),
+  otherwise at the computed position now (`anchorMs = serverNow`).
+- `track` sets the track plus the upcoming `queue`, starts at `positionMs`
+  (default 0) playing unless `playing: false`, and pushes the previous track
+  onto history. Re-announcing the current track with the same queue is a
+  no-op (no `seq` bump), so two phones auto-advancing together do not
+  restart the song.
 - `next` pushes the current track to history and shifts the queue; with an
   empty queue it pauses at the end of the current track.
 - `prev` pops history and unshifts the current track back onto the queue;

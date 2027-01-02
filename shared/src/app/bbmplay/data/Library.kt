@@ -241,10 +241,17 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
                 lyricsSize = o.settings.lyricsSize.inside(0.7f, 1.5f, 1f), lyricsOffset = o.settings.lyricsOffset.coerceIn(-1500, 1500),
                 scale = o.settings.scale.inside(0.5f, 2f, 1f), floatShape = o.settings.floatShape.coerceIn(0, 2),
                 region = o.settings.region?.trim()?.uppercase()?.takeIf { it.length == 2 }?.let { if (it == "IN") "BD" else it },
-                language = o.settings.language?.take(10), serverHost = o.settings.serverHost.take(500), serverUser = o.settings.serverUser.take(200),
+                language = o.settings.language?.take(10),
+                // The server address only moves with its sealed password: a plain backup
+                // must never point this device's stored password at another host, where
+                // Home would send its Subsonic token. No sealed server login, no move.
+                serverHost = if (!login?.server.isNullOrBlank()) o.settings.serverHost.take(500) else d.settings.serverHost,
+                serverUser = if (!login?.server.isNullOrBlank()) o.settings.serverUser.take(200) else d.settings.serverUser,
                 carSound = o.settings.carSound.take(200), favouriteArtists = o.settings.favouriteArtists.take(200).map { it.inside() },
                 musicFolders = d.settings.musicFolders, chosenFoldersOnly = d.settings.chosenFoldersOnly, downloadPlace = d.settings.downloadPlace,
-                volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns, statsInstallId = d.settings.statsInstallId),
+                volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns, statsInstallId = d.settings.statsInstallId,
+                // This device's own choices: a backup never turns stats or earbuds wake back on.
+                anonymousStats = d.settings.anonymousStats, earbudsAfterClose = d.settings.earbudsAfterClose),
             hidden = (d.hidden + o.hidden.take(20_000)).take(20_000).toSet()) }
         // Importing a backup never opts this device into a third-party resolver.
         Net.configureDns(_data.value.settings)

@@ -206,6 +206,13 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     /** Puts back what was cleared a moment ago. */
     fun bring(l: List<Track>) { val q = _queue.value; if (q.index < 0 || l.isEmpty()) return; order = order + l; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l + q.upNext.filter { t -> l.none { it.id == t.id } }); again() }
 
+    /** Swaps what is up next without touching the song that is playing. */
+    fun replaceUpNext(queue: List<Track>) {
+        val q = _queue.value; if (q.index < 0) return
+        _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + queue)
+        if (!q.shuffled) order = _queue.value.tracks
+        again(); remember()
+    }
     /** The next song changed: whatever was made ready no longer counts. */
     private fun again() { preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
     private fun following(): Track? { val q = _queue.value; return when { q.repeat == Repeat.One -> q.current; q.index < q.tracks.lastIndex -> q.tracks[q.index + 1]; q.repeat == Repeat.All -> q.tracks.firstOrNull(); else -> null } }

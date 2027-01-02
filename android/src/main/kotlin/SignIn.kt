@@ -26,6 +26,14 @@ import app.bbmplay.data.Look
 import app.bbmplay.ui.Icons
 import kotlinx.coroutines.delay
 
+/** Only Google/YouTube's own hosts may load in the sign-in page: the domain
+ *  itself or a subdomain of it, never a lookalike such as evilgoogle.com. */
+internal fun signInHostAllowed(host: String): Boolean {
+    val h = host.lowercase().trimEnd('.')
+    return listOf("google.com", "youtube.com", "gstatic.com", "googleusercontent.com")
+        .any { h == it || h.endsWith(".$it") }
+}
+
 /**
  * YouTube Music sign-in in Google's own page. Shirabe never sees the
  * password: when music.youtube.com holds a SAPISID cookie the cookie string
@@ -51,9 +59,15 @@ class SignInActivity : ComponentActivity() {
                 var loading by remember { mutableStateOf(true) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var web by remember { mutableStateOf<WebView?>(null) }
+                // A SAPISID left over from an earlier sign-in must not be captured
+                // as this one: only a cookie that changed during this flow, or one
+                // confirmed by music.youtube.com itself finishing, is handed back.
+                var initialCookies by remember { mutableStateOf<String?>(null) }
+                var musicFinished by remember { mutableStateOf(false) }
                 fun check() {
                     val cookies = runCatching { CookieManager.getInstance().getCookie("https://music.youtube.com") }.getOrNull()
-                    if (!cookies.isNullOrBlank() && cookies.split(';').any { it.trim().startsWith("SAPISID=") }) finishWith(cookies)
+                    if (!cookies.isNullOrBlank() && cookies.split(';').any { it.trim().startsWith("SAPISID=") } &&
+                        (musicFinished || cookies != initialCookies)) finishWith(cookies)
                 }
                 // Some flows finish without another page load here.
                 LaunchedEffect(Unit) { while (true) { delay(1500); check() } }
@@ -98,6 +112,12 @@ class SignInActivity : ComponentActivity() {
                                     web = this
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    @Suppress("DEPRECATION") settings.allowFileAccessFromFileURLs = false
+                                    @Suppress("DEPRECATION") settings.allowUniversalAccessFromFileURLs = false
+                                    settings.javaScriptCanOpenWindowsAutomatically = false
+                                    settings.setSupportMultipleWindows(false)
                                     // A regular mobile Chrome UA; Google blocks bare WebView UAs.
                                     settings.userAgentString =
                                         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
@@ -107,12 +127,15 @@ class SignInActivity : ComponentActivity() {
                                     webViewClient = object : WebViewClient() {
                                         // Only Google/YouTube pages may load here.
                                         override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?): Boolean {
-                                            val host = r?.url?.host.orEmpty()
-                                            return !(host.endsWith("google.com") || host.endsWith("youtube.com") ||
-                                                host.endsWith("gstatic.com") || host.endsWith("googleusercontent.com"))
+                                            val u = r?.url ?: return true
+                                            return !(u.scheme == "https" && signInHostAllowed(u.host.orEmpty()))
                                         }
                                         override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) { loading = true }
-                                        override fun onPageFinished(v: WebView?, url: String?) { loading = false; check() }
+                                        override fun onPageFinished(v: WebView?, url: String?) {
+                                            loading = false
+                                            if (runCatching { java.net.URI(url).host }.getOrNull() == "music.youtube.com") musicFinished = true
+                                            check()
+                                        }
                                         override fun onReceivedError(v: WebView?, r: WebResourceRequest?, e: WebResourceError?) {
                                             if (r?.isForMainFrame == true) {
                                                 loading = false
@@ -120,6 +143,7 @@ class SignInActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                    initialCookies = runCatching { CookieManager.getInstance().getCookie("https://music.youtube.com") }.getOrNull()
                                     loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F")
                                 }
                             },

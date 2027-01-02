@@ -17,43 +17,82 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
     init { dir.mkdirs() } // .part files stay: an interrupted download resumes from its saved pieces
 
     private fun name(key: String) = java.security.MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
-    /** The finished song under [key], if it is here. */
-    fun finished(key: String): File? = File(dir, name(key)).takeIf { it.length() > 0 }?.also { it.setLastModified(System.currentTimeMillis()) }
-    /** Drop a finished/part entry so a retry cannot replay stale bytes. */
-    fun forget(key: String) { synchronized(open) { open.remove(key)?.close() }; File(dir, name(key)).delete(); File(dir, name(key) + ".part").delete(); File(dir, name(key) + ".have").delete() }
+    private fun filesOf(key: String) = listOf(File(dir, name(key)), File(dir, name(key) + ".part"), File(dir, name(key) + ".have"))
+    /** Caller holds [open]. A retired entry's files go only once its last reader
+     *  has dropped it; until then it stays the one live entry for its key, so no
+     *  second entry ever opens the same .part beside a reader. */
+    private fun completeRetirement(e: Entry): Boolean {
+        if (!e.finishDelete()) return false
+        if (open[e.key] === e) open.remove(e.key)
+        return true
+    }
+    /** The finished song under [key], if it is here. The caller plays the file
+     *  itself, outside an entry, so the entry is held for [holdMs] (the song's
+     *  length, from the caller): clear, trim and forget cannot delete the file
+     *  from under the player, and a forget during the hold deletes it at the end. */
+    fun finished(key: String, holdMs: Long = 2 * 3_600_000L): File? = synchronized(open) {
+        val f = File(dir, name(key)).takeIf { it.length() > 0 } ?: return@synchronized null
+        val e = open[key] ?: Entry(key, "", emptyMap()).also { open[key] = it }
+        if (e.retired || !e.complete) return@synchronized null
+        e.hold(); e.touched = System.currentTimeMillis()
+        scope.launch { delay(holdMs.coerceIn(0, 12 * 3_600_000L)); e.drop() }
+        f.also { it.setLastModified(System.currentTimeMillis()) }
+    }
+    /** Drop a finished/part entry so a retry cannot replay stale bytes. A held
+     *  entry is retired, not deleted: its files go when the last reader drops it. */
+    fun forget(key: String) { synchronized(open) {
+        val e = open[key]
+        if (e == null) filesOf(key).forEach { it.delete() }
+        else { e.retire(); completeRetirement(e) }
+    } }
     val size: Long get() = dir.listFiles()?.sumOf { it.length() } ?: 0
-    /** What is being heard or downloaded right now stays. */
-    fun clear() { val kept = synchronized(open) { open.values.filter { !it.held }.forEach { it.close(); open.remove(it.key) }; open.keys.mapTo(HashSet()) { name(it) } }; dir.listFiles()?.forEach { if (it.name.removeSuffix(".part").removeSuffix(".have") !in kept) it.delete() } }
-    private fun trim() {
-        val files = dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedBy { it.lastModified() } ?: return
-        var over = files.sumOf { it.length() } - limit()
+    /** What is being heard or downloaded right now stays; the rest is retired. */
+    fun clear() { val kept = synchronized(open) {
+        open.values.toList().forEach { e -> if (!e.held) { e.retire(); completeRetirement(e) } }
+        open.keys.mapTo(HashSet()) { name(it) }
+    }; dir.listFiles()?.forEach { if (it.name.removeSuffix(".part").removeSuffix(".have") !in kept) it.delete() } }
+    internal fun trim() {
+        val all = dir.listFiles() ?: return
+        // Only finished songs are ever trimmed; a .part/.have belongs to a fetch
+        // still arriving (or one that will resume) and is never taken here.
+        val files = all.filter { !it.name.endsWith(".part") && !it.name.endsWith(".have") }.sortedBy { it.lastModified() }
+        var over = all.sumOf { it.length() } - limit()
         if (over <= 0) return
         synchronized(open) {
             val active = open.values.associateBy { name(it.key) }
             for (f in files.dropLast(3)) {
                 if (over <= 0) break
                 val entry = active[f.name]
-                if (entry != null) {
-                    if (entry.held || !entry.complete) continue
-                    entry.close()
-                    open.remove(entry.key)
-                }
                 val bytes = f.length()
-                if (f.delete()) over -= bytes
+                if (entry != null) {
+                    if (entry.held || !entry.complete || entry.retired) continue
+                    entry.retire()
+                    if (completeRetirement(entry)) over -= bytes
+                } else if (f.delete()) over -= bytes
             }
         }
     }
 
     fun get(key: String, url: String, headers: Map<String, String> = emptyMap()): Entry = synchronized(open) {
-        open.values.filter { it.idle }.sortedBy { it.touched }.dropLast(4).forEach { it.close(); open.remove(it.key) }
-        open[key]?.let { old -> if (!old.usable && !old.held) { old.close(); open.remove(key) } }
-        open[key]?.takeIf { it.usable }?.also { it.touched = System.currentTimeMillis() } ?: Entry(key, url, headers).also { open[key] = it }
+        open.values.filter { it.idle && !it.retired }.sortedBy { it.touched }.dropLast(4).forEach { it.close(); open.remove(it.key) }
+        val old = open[key]
+        if (old != null) {
+            // Held — even retired or failed — it is the only live entry for this
+            // key; a fresh one would open the same .part beside its reader.
+            if (old.held) return@synchronized old.also { it.touched = System.currentTimeMillis() }
+            if (old.retired) completeRetirement(old)
+            else if (old.usable) return@synchronized old.also { it.touched = System.currentTimeMillis() }
+            else { old.close(); open.remove(key) }
+        }
+        Entry(key, url, headers).also { open[key] = it }
     }
 
     inner class Entry(val key: String, private val url: String, private val headers: Map<String, String>) {
         private val done = File(dir, name(key)); private val part = File(dir, name(key) + ".part"); private val sidecar = File(dir, name(key) + ".have")
         private val lock = Object(); private val have = BitSet()
         private var file: RandomAccessFile? = null; private var pieces = -1; private var want = 0; private var readers = 0; private var closed = false
+        @Volatile var retired = false; private set
+        private var deleted = false
         @Volatile var length = -1L; private set
         @Volatile var error: IOException? = null; private set
         @Volatile var touched = System.currentTimeMillis()
@@ -170,7 +209,19 @@ class SongCache(private val dir: File, private val scope: CoroutineScope, privat
             }
         }
         fun hold() = synchronized(lock) { readers++; touched = System.currentTimeMillis() }
-        fun drop() = synchronized(lock) { readers--; touched = System.currentTimeMillis() }
+        fun drop() {
+            val last = synchronized(lock) { if (readers > 0) readers--; touched = System.currentTimeMillis(); retired && readers == 0 }
+            // Outside [lock]: retirement takes [open] first, as everywhere else.
+            if (last) synchronized(open) { completeRetirement(this) }
+        }
+        /** No more fetching or reading; the files go when the last reader drops. */
+        fun retire() { job.cancel(); synchronized(lock) { retired = true; closed = true; lock.notifyAll() } }
+        /** Deletes the files if retired and unread. Caller holds [open]. */
+        fun finishDelete(): Boolean = synchronized(lock) {
+            if (!retired || readers > 0 || deleted) return@synchronized false
+            deleted = true; closed = true; runCatching { file?.close() }; file = null
+            done.delete(); part.delete(); sidecar.delete(); lock.notifyAll(); true
+        }
         /** Waits for the whole song. */
         suspend fun whole(progress: (Float) -> Unit): File { while (!complete || !done.exists()) { if (synchronized(lock) { closed }) throw IOException("Download closed"); error?.let { throw it }; progress(synchronized(lock) { if (pieces <= 0) 0f else have.cardinality().toFloat() / pieces }); delay(200) }; return done }
         fun close() { job.cancel(); synchronized(lock) { if (closed) return; closed = true; saveSidecar(); runCatching { file?.close() }; lock.notifyAll() } } // part + sidecar stay, so the next try resumes
