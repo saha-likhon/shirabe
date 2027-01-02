@@ -54,6 +54,10 @@ interface Platform {
     fun saveText(name: String, text: String, done: (Boolean) -> Unit)
     fun pickFolder(done: (String) -> Unit) {}
     fun listen(done: (String) -> Unit) {}
+    /** Earprint: twelve seconds of microphone as 16 kHz mono PCM, level 0..1 as it goes.
+     *  Null when there is no microphone or the user said no. Nothing is saved. */
+    val canEarprint: Boolean get() = false
+    suspend fun earprint(level: (Float) -> Unit): ByteArray? = null
     /** The music files on this device. */
     suspend fun ownMusic(folders: List<String>): List<Track>
     suspend fun scanMusic(folders: List<String>, includeDefault: Boolean): List<Track> = ownMusic(folders)
@@ -363,7 +367,7 @@ sealed interface Page {
     data class Listing(val title: String, val more: More) : Page
     data class Mine2(val what: String) : Page
     data class OwnList(val id: String) : Page
-    data object PartyPage : Page; data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object StudioOptional : Page; data object Rotation : Page; data object SettingsPage : Page
+    data object PartyPage : Page; data object EarprintPage : Page; data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object StudioOptional : Page; data object Rotation : Page; data object SettingsPage : Page
     data object About : Page
     data class ImportPage(val link: String = "") : Page
 }
