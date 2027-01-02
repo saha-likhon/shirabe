@@ -198,7 +198,7 @@ class Widget : AppWidgetProvider() {
             fun act(a: String) = PendingIntent.getBroadcast(c, a.hashCode(), Intent(c, Widget::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
             v.setTextViewText(R.id.w_title, t?.title ?: "Shirabe")
             v.setTextViewText(R.id.w_artist, t?.artist ?: "Press play")
-            v.setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+            v.setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_pause_dark else R.drawable.ic_play_dark)
             v.setContentDescription(R.id.w_play, if (playing) "Pause" else "Play")
             val liked = app.library.data.value.liked.any { it.id == t?.id }
             v.setImageViewResource(R.id.w_like, if (liked) R.drawable.widget_liked else R.drawable.ic_heart)

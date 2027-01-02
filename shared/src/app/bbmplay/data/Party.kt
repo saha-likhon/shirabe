@@ -34,12 +34,13 @@ data class PartyUi(
 
 /** Where the song should be at server time [serverNow], given an anchored state. */
 internal fun partyPosition(positionMs: Long, anchorMs: Long, playing: Boolean, serverNow: Long, seconds: Int): Long {
-    val at = if (playing) positionMs + (serverNow - anchorMs) else positionMs
+    val at = if (playing && serverNow > anchorMs) positionMs + (serverNow - anchorMs) else positionMs
     val end = if (seconds > 0) seconds * 1000L else Long.MAX_VALUE
     return at.coerceIn(0, end)
 }
 internal fun partyDrift(expected: Long, local: Long): Long = expected - local
-internal const val PARTY_DRIFT_LIMIT_MS = 1500L
+internal const val PARTY_DRIFT_LIMIT_MS = 1200L
+internal const val PARTY_FRESH_LIMIT_MS = 350L
 internal const val PARTY_LEAD_MS = 350L
 
 private fun Track.shareable() = source == Source.YouTube || source == Source.Archive
@@ -72,6 +73,8 @@ class Party(private val player: Player, private val library: Library, private va
     private var watcher: Job? = null
     private var pinger: Job? = null
     private var leadJob: Job? = null
+    private var alignJob: Job? = null
+    private var driftStrikes = 0
     private var lastSentTrack = ""
     private var lastSentQueue = ""
     private var lastSentPlaying: Boolean? = null
@@ -149,7 +152,7 @@ class Party(private val player: Player, private val library: Library, private va
         stopJobs()
         _ui.value = PartyUi()
     }
-    private fun stopJobs() { watcher?.cancel(); pinger?.cancel(); leadJob?.cancel(); watcher = null; pinger = null }
+    private fun stopJobs() { watcher?.cancel(); pinger?.cancel(); leadJob?.cancel(); alignJob?.cancel(); watcher = null; pinger = null }
 
     fun setHostOnly(on: Boolean) { if (_ui.value.isHost) sendControl("hostOnly") { put("hostOnly", on) } }
 
@@ -193,9 +196,20 @@ class Party(private val player: Player, private val library: Library, private va
 
     private fun startJobs() {
         if (pinger?.isActive != true) pinger = scope.launch {
-            while (isActive) { ws?.send(buildJsonObject { put("type", "ping"); put("t0", System.currentTimeMillis()) }.toString()); delay(10_000) }
+            var n = 0
+            while (isActive) {
+                ws?.send(buildJsonObject { put("type", "ping"); put("t0", System.currentTimeMillis()) }.toString())
+                n++
+                // Quick burst first so the clock offset settles before the first song,
+                // then every 5s; forget the best RTT now and then so the offset can move.
+                if (n % 12 == 0) bestRtt = Long.MAX_VALUE
+                delay(if (n < 5) 400 else 5_000)
+            }
         }
-        if (watcher?.isActive != true) watcher = scope.launch { while (isActive) { delay(400); watchLocal() } }
+        if (watcher?.isActive != true) watcher = scope.launch {
+            var tick = 0
+            while (isActive) { delay(120); watchLocal(); if (++tick % 6 == 0) driftCheck() }
+        }
     }
 
     /** The host's current song becomes the party's song when a party starts. */
@@ -227,7 +241,11 @@ class Party(private val player: Player, private val library: Library, private va
             t.id != lastSentTrack && t.shareable() -> {
                 lastSentTrack = t.id; lastSentQueue = queueKey(q.upNext); lastSentPlaying = playing
                 sendControl("track") { put("track", t.partyJson()); put("queue", queueJson(q.upNext)) }
-                if (!playing) scope.launch { delay(450); sendControl("pause") { put("positionMs", player.positionMs) } }
+                // Anchor the real position too: the song may already be seconds in
+                // by the time this is noticed, and guests must land there, not at 0.
+                scope.launch { delay(600); if (_ui.value.inParty) {
+                    if (player.state.value.playing) sendControl("seek") { put("positionMs", player.positionMs) }
+                    else sendControl("pause") { put("positionMs", player.positionMs) } } }
             }
             t.id != lastSentTrack -> { lastSentTrack = t.id; say("This song can't be shared with the party") }
             lastSentPlaying != null && playing != lastSentPlaying -> {
@@ -254,6 +272,21 @@ class Party(private val player: Player, private val library: Library, private va
         expectedPos = player.positionMs; expectedAt = System.currentTimeMillis()
     }
 
+    /** Every ~700ms, compare with the party anchor; correct only after two strikes. */
+    private fun driftCheck() {
+        val state = remote ?: return
+        if (_ui.value.status != PartyStatus.In) return
+        if (System.currentTimeMillis() < suppressUntil) return
+        val track = state["track"].partyTrack() ?: return
+        if (player.queue.value.current?.id != track.id) return
+        val playing = (state["playing"] as? JsonPrimitive)?.booleanOrNull ?: false
+        if (!playing || !player.state.value.playing || player.state.value.waiting) { driftStrikes = 0; return }
+        val target = partyPosition(state["positionMs"].long ?: 0, state["anchorMs"].long ?: serverNow(), true, serverNow(), track.seconds)
+        if (kotlin.math.abs(partyDrift(target, player.positionMs)) > PARTY_DRIFT_LIMIT_MS) {
+            if (++driftStrikes >= 2) { driftStrikes = 0; suppressUntil = System.currentTimeMillis() + 2000; player.seek(target); rememberLocal() }
+        } else driftStrikes = 0
+    }
+
     private fun applyState(state: JsonObject, force: Boolean) {
         val seq = state["seq"].long ?: 0
         if (!force && seq < lastSeq) return
@@ -271,24 +304,45 @@ class Party(private val player: Player, private val library: Library, private va
         leadJob?.cancel()
         if (local?.id != track.id || queueKey(player.queue.value.upNext) != queue.joinToString(",") { it.id }) {
             player.play(listOf(track) + queue, 0, "Listen Together")
-            scope.launch {
-                delay(600)
-                suppressUntil = System.currentTimeMillis() + 2500
-                player.seek(target)
-                if (!playing) player.pause()
-                rememberLocal()
+            if (!playing) scope.launch { delay(600); player.seek(target); player.pause(); rememberLocal() }
+            else {
+                // Buffering takes a different time on every phone, so keep landing
+                // on the live anchor until this phone is really playing in step.
+                alignJob?.cancel()
+                alignJob = scope.launch {
+                    repeat(20) {
+                        delay(700)
+                        val st = remote ?: return@launch
+                        if (st["track"].partyTrack()?.id != track.id) return@launch
+                        if (!((st["playing"] as? JsonPrimitive)?.booleanOrNull ?: false)) return@launch
+                        if (player.queue.value.current?.id != track.id) return@launch
+                        if (player.state.value.waiting || !player.state.value.playing) return@repeat
+                        val live = partyPosition(st["positionMs"].long ?: 0, st["anchorMs"].long ?: serverNow(), true, serverNow(), track.seconds)
+                        if (kotlin.math.abs(partyDrift(live, player.positionMs)) > 400) {
+                            suppressUntil = System.currentTimeMillis() + 2000
+                            player.seek(live); rememberLocal()
+                        }
+                    }
+                }
             }
         } else if (fresh) {
             val drift = partyDrift(target, player.positionMs)
-            if (playing && anchor > now) {
-                // Everyone starts at the same future moment.
-                player.seek(position); player.pause()
-                val wait = anchor - now
-                leadJob = scope.launch { delay(wait); suppressUntil = System.currentTimeMillis() + 1500; player.resume(); rememberLocal() }
-            } else {
-                if (kotlin.math.abs(drift) > PARTY_DRIFT_LIMIT_MS) player.seek(target)
-                if (playing && !player.state.value.playing) player.resume()
-                if (!playing && player.state.value.playing) player.pause()
+            when {
+                !playing -> {
+                    // Pause at exactly the party position on every phone, sender too.
+                    if (kotlin.math.abs(drift) > 120) player.seek(target)
+                    player.pause()
+                }
+                anchor > now && (kotlin.math.abs(drift) > PARTY_FRESH_LIMIT_MS || !player.state.value.playing) -> {
+                    // Everyone starts at the same future moment (sender included).
+                    player.seek(position); player.pause()
+                    val wait = anchor - now
+                    leadJob = scope.launch { delay(wait); suppressUntil = System.currentTimeMillis() + 1500; player.resume(); rememberLocal() }
+                }
+                else -> {
+                    if (kotlin.math.abs(drift) > PARTY_FRESH_LIMIT_MS) player.seek(target)
+                    if (!player.state.value.playing) player.resume()
+                }
             }
             rememberLocal()
         } else {

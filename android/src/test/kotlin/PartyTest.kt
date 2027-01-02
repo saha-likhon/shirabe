@@ -13,7 +13,8 @@ class PartyTest {
     }
     @Test fun futureAnchorHoldsPosition() {
         // Play is anchored 350ms ahead so every phone starts together.
-        assertEquals(0L, partyPosition(0, 1_000_350, true, 1_000_000, 240).coerceAtLeast(0))
+        assertEquals(0L, partyPosition(0, 1_000_350, true, 1_000_000, 240))
+        assertEquals(5_000L, partyPosition(5_000, 1_000_350, true, 1_000_000, 240))
     }
     @Test fun pausedStaysPut() {
         assertEquals(42_000L, partyPosition(42_000, 1_000_000, false, 1_060_000, 240))
