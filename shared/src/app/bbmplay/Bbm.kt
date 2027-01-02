@@ -124,6 +124,7 @@ class Bbm(val platform: Platform) {
     val engine = platform.engine(songs, streams::key)
     val player = Player(engine, scope, library, streams::of)
     val downloads = Downloads(this)
+    val party = Party(player, library, scope) { say(it) }
     /** The window has come in once; and it is on its way out. */
     /** Where the cover of the player stands on the screen: the floating window grows out of it. */
     var coverAt by mutableStateOf<IntArray?>(null)
@@ -362,7 +363,7 @@ sealed interface Page {
     data class Listing(val title: String, val more: More) : Page
     data class Mine2(val what: String) : Page
     data class OwnList(val id: String) : Page
-    data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object StudioOptional : Page; data object Rotation : Page; data object SettingsPage : Page
+    data object PartyPage : Page; data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object StudioOptional : Page; data object Rotation : Page; data object SettingsPage : Page
     data object About : Page
     data class ImportPage(val link: String = "") : Page
 }
