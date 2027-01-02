@@ -67,7 +67,7 @@ object Radio {
     private fun station(s: kotlinx.serialization.json.JsonElement): Track? {
         val url = s["url_resolved"].str?.takeIf { it.startsWith("http") } ?: return null
         val codec = s["codec"].str?.takeIf { it.isNotBlank() && it != "UNKNOWN" }; val rate = s["bitrate"].long ?: 0
-        val q = when { codec == null -> null; codec.equals("FLAC", true) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
+        val q = when { codec == null -> null; codec.contains("FLAC", true) -> "FLAC lossless"; rate > 0 -> "$codec $rate kbps"; else -> codec }
         val place = listOfNotNull(s["country"].str?.takeIf { it.isNotBlank() }, s["language"].str?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }, s["tags"].str?.split(',')?.firstOrNull { it.isNotBlank() }?.replaceFirstChar { it.uppercase() })
         return Track(url, s["name"].str?.trim()?.ifEmpty { null } ?: return null, listOf(Ref(place.joinToString(" • ").ifEmpty { "Radio" })), art = s["favicon"].str?.takeIf { it.startsWith("https") }, source = Source.Radio, quality = q)
     }

@@ -48,6 +48,9 @@ import androidx.compose.ui.input.nestedscroll.*
 /** The whole app, in the shape that fits the screen: a closed flip phone, a passport-shaped one, an open fold, a tablet, a window, a television. */
 @Composable
 fun BbmApp(app: Bbm, form: Form = app.platform.form, still: Boolean = false, start: Menu? = null) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Covers are configured before the first picture is asked for, so the
+    // singleton loader always carries the Covers interceptor.
+    remember(app) { pictures(app.platform, null); true }
     val low = maxHeight < 560.dp && form != Form.Tv; val wide = form == Form.Tv || maxWidth >= 600.dp && maxHeight >= 330.dp
     CompositionLocalProvider(LocalApp provides app) {
         val q by app.player.queue.collectAsState(); val playing = rememberTones(q.current?.art); val page = app.nav.current.page

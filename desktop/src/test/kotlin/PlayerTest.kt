@@ -39,6 +39,9 @@ class PlayerTest {
         p.play(listOf(a, b)); settle(); open(); settle()
         e.at = 41_000; e.on = false; p.ended(); settle(); open(); settle()
         assertEquals("a" to 41_000L, e.got.last())
+        // The player retries a premature end three times with a fresh
+        // stream before it waits for the user.
+        repeat(2) { e.at = 41_100; e.on = false; p.ended(); settle(); open(); settle() }
         e.at = 41_100; e.on = false; p.ended(); settle()
         assertEquals(0, p.queue.value.index)
         assertEquals(41_100L, p.positionMs)

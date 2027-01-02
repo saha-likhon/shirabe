@@ -52,6 +52,8 @@ class PlaybackReadTest {
         assertTrue(p.state.value.playing)
         p.failed(first, "offline")
         p.ended()
+        // Three retries with a fresh stream, then it waits for the user.
+        p.failed(first, "offline")
         assertEquals(first, p.queue.value.current)
         assertEquals("offline", p.state.value.error)
         assertFalse(p.state.value.playing)

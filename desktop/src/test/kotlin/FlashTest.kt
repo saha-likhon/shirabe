@@ -17,7 +17,7 @@ class FlashTest {
         val out = File(System.getenv("SHOTS") ?: "build/shots").apply { mkdirs() }; val d = File("build/flash-${ProcessHandle.current().pid()}").apply { deleteRecursively(); mkdirs() }; val bad = ArrayList<String>()
         for (look in listOf(Look.Light, Look.Dark).filter { System.getenv("LOOK") in listOf(null, it.name) }) {
             val app = Bbm(Shots.Fake(Form.Desk, File(d, look.name))); val l = Shots.cachedSongs("coldplay"); val l2 = Shots.cachedSongs("ap dhillon")
-            l.take(12).forEach { app.library.like(it) }; app.library.create("Road trip", l.take(9)); app.library.settings { it.copy(welcomed = true, look = look) }; app.player.play(l, 0, "Road trip")
+            l.take(12).forEach { app.library.like(it) }; app.library.create("Road trip", l.take(9)); app.library.settings { it.copy(welcomed = true, look = look, nameAsked = true, partyName = "Test") }; app.player.play(l, 0, "Road trip")
             val sc = ImageComposeScene(1320, 860, Density(1f), coroutineContext = Dispatchers.Main) { BbmApp(app, Form.Desk) }
             var t = 0L; val small = Bitmap().apply { allocPixels(ImageInfo.makeN32Premul(66, 43)) }; val can = Canvas(small)
             suspend fun frame(): Pair<FloatArray, Image> { t += 16_666_667; val i = sc.render(t); can.drawImageRect(i, Rect.makeWH(1320f, 860f), Rect.makeWH(66f, 43f), SamplingMode.LINEAR, null, true); val a = FloatArray(66 * 43); for (y in 0 until 43) for (x in 0 until 66) { val c = small.getColor(x, y); a[y * 66 + x] = (Color.getR(c) * 0.3f + Color.getG(c) * 0.59f + Color.getB(c) * 0.11f) }; delay(4); return a to i }

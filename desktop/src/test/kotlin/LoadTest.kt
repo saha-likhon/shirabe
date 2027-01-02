@@ -204,7 +204,7 @@ class LoadTest {
         run(30); val before = a.library.data.value.settings; assertTrue(a.nav.part.isEmpty() || a.nav.part == "Look")
         seen.clear(); for (k in 0 until 14) { carry(900f, 640f, 0f, -420f); val was = places(); run(3); if (k == 0) assertNotEquals("it glides on after the hand", was, places()); run(40) }
         assertEquals("nothing was pressed on the way", before, a.library.data.value.settings); assertFalse(a.nav.menu); assertEquals(Page.SettingsPage, a.nav.current.page)
-        println("sections passed: $seen"); assertEquals("App", a.nav.part); assertTrue("one after the other: $seen", seen.size >= 6 && seen == seen.distinct())
+        println("sections passed: $seen"); assertEquals("Fuel", a.nav.part); assertTrue("one after the other: $seen", seen.size >= 6 && seen == seen.distinct())
         // A press on the list at the side leads there and stays there.
         val m = find("Music").minBy { it.left }.center; held = true; send(androidx.compose.ui.input.pointer.PointerEventType.Press, m.x, m.y); run(2); held = false; send(androidx.compose.ui.input.pointer.PointerEventType.Release, m.x, m.y); run(150); assertEquals("Music", a.nav.part); assertTrue("the section is at the top: ${find("Your music")}", find("Your music").any { it.top in 0f..260f })
         sc.close(); a.scope.cancel(); d.deleteRecursively() })() }

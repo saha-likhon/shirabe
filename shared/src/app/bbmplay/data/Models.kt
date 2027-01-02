@@ -69,7 +69,7 @@ internal fun serverFlacDetails(input: java.io.InputStream): String? {
     } catch (_: java.io.EOFException) { null }
 }
 
-private val losslessToken = Regex("""(?i)\b(?:flac|alac|wav|wave|aiff|lossless|ape|tta|tak|shorten|truehd|mlp|dts-hd ma|dsd\d*)\b""")
+private val losslessToken = Regex("""(?i)\b(?:flac|alac|wav|wave|aiff|lossless|ape|wavpack|tta|tak|shorten|truehd|mlp|dts-hd ma|dsd\d*)\b""")
 private val highDepth = Regex("""(?i)\b(?:24|32)[ -]bit\b""")
 
 @Serializable data class Ref(val name: String, val id: String? = null)

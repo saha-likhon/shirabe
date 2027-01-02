@@ -424,11 +424,15 @@ class Nav {
     private fun dropSettings() { stacks.values.forEach { st -> st.removeAll { it.page == Page.SettingsPage } }; part = "" }
     fun go(p: Page) {
         if (p == Page.Home) {
+            // Reloading Home (rise) is for a touch on the tab one is already
+            // on. Coming back to Home from elsewhere must show the page that
+            // was there, not blank it while it loads again.
+            val alreadyHome = tab == Page.Home && stack.size == 1 && !open && !spot
             barred = false; open = false; spot = false; side = null; ask = ""
             dropSettings()
             before.clear(); forward = false; tab = Page.Home
             while (stack.size > 1) stack.removeAt(stack.lastIndex)
-            rise++
+            if (alreadyHome) rise++
             return
         }
         if (p in Tabs && p != tab) dropSettings()

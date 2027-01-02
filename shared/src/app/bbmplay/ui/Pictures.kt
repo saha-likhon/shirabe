@@ -19,16 +19,28 @@ import okio.Path.Companion.toOkioPath
 import java.io.File
 
 /** Where covers are held. On the disk they stay after a restart, so that a page is there at once; in memory they have a fixed place that they never outgrow. [memory] in bytes, or a share that suits the device. */
-fun pictures(p: Platform, memory: Long?) = SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(Covers(p)) }
-    .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.22) }.build() }
-    .diskCache { DiskCache.Builder().directory(File(p.cache, "covers").toOkioPath()).maxSizeBytes((if (p.weak) 256L else 512L) shl 20).build() }.build() }
+private var picturesSet = false
+/** Set once, before any cover is asked for: Coil's singleton cannot be
+ *  replaced after the first picture, and asking again must not throw. */
+fun pictures(p: Platform, memory: Long?) {
+    synchronized(PicturesLock) {
+        if (picturesSet) return
+        picturesSet = true
+        runCatching {
+            SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(Covers(p)) }
+                .memoryCache { MemoryCache.Builder().apply { if (memory != null) maxSizeBytes(memory) else if (p.weak) maxSizeBytes(24L shl 20) else maxSizePercent(c, 0.22) }.build() }
+                .diskCache { DiskCache.Builder().directory(File(p.cache, "covers").toOkioPath()).maxSizeBytes((if (p.weak) 256L else 512L) shl 20).build() }.build() }
+        }
+    }
+}
+private object PicturesLock
 /** Every cover comes in the size it is really shown at, on a watch-sized window as on an 8K screen, and the best one there is of it. What cannot be reached is replaced by the next best, and without a network by any copy that lies on the disk. */
 class Covers(private val p: Platform) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult { val url = chain.request.data as? String ?: return chain.proceed(); if (!url.startsWith("http")) return chain.proceed()
         val px = listOf(chain.size.width, chain.size.height).maxOf { (it as? Dimension.Pixels)?.px ?: 0 }; val step = if (px == 0) 1200 else step(px); val preferred = YtMusic.ways(url, step)
         // Some cover servers reject large sizes. Try a normal album cover before
         // falling back to a cached thumbnail. Do not upscale thumbnails on the wire.
-        val ways = if (step > 544 && preferred.size == 1) (preferred + YtMusic.ways(url, 544)).distinct() else preferred
+        val ways = if (step > 544 && preferred.size == 1) (preferred + Steps.filter { it < step }.reversed().flatMap { YtMusic.ways(url, it) }).distinct() else preferred
         var last: ImageResult? = null
         suspend fun ask(at: String, web: Boolean) = chain.withRequest(chain.request.newBuilder().data(at).apply { if (!web) networkCachePolicy(CachePolicy.DISABLED); if (YtMusic.square(at)) p.soft(this) }.build()).proceed()
         for (w in ways) { val until = gone[w]; if (until != null) { if (System.nanoTime() - until < 0L) continue; gone.remove(w, until) }; val r = ask(w, true); if (r is SuccessResult) { if (YtMusic.square(w)) bars(r, url); held[name(url)] = w; return r }; last = r; when (((r as? ErrorResult)?.throwable as? HttpException)?.response?.code) {
