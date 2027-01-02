@@ -22,9 +22,10 @@ fun PartyView() {
     val p = paint
     var name by remember { mutableStateOf(data.settings.partyName) }
     var code by remember { mutableStateOf("") }
+    val tv = LocalForm.current == Form.Tv
     Rows(Modifier.fillMaxSize(), contentPadding = pads(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { PageTop("Listen Together", sub = "Same song, same moment, up to 5 people") }
-        if (LocalForm.current == Form.Tv) {
+        if (tv) {
             item { Sorry("Listen Together is on the phone for now", Icons.Rounded.Group, null) }
         } else if (!ui.inParty) {
             item {
