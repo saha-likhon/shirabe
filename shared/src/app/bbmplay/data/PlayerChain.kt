@@ -214,7 +214,7 @@ object PlayerChain {
             val result: Result<String> = runCatching {
                 val payload = buildJsonObject { putJsonObject("context") { putJsonObject("client") {
                     put("clientName", "WEB"); put("clientVersion", WEB_SAFARI.version)
-                    put("hl", "en"); put("gl", YtMusic.region) } } } }
+                    put("hl", "en"); put("gl", YtMusic.region) } } }
                 val endpointText: String? = http.newCall(Request.Builder()
                     .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
                     .header("Content-Type", "application/json").header("User-Agent", WEB_SAFARI.ua)
