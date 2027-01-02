@@ -25,22 +25,31 @@ class Shots {
         override fun font(weight: FontWeight) = androidx.compose.ui.text.platform.Font("font/figtree_${weight.weight}.ttf", weight); override fun engine(cache: SongCache, key: (Track) -> String): Engine = mute; override fun badge() = Badge; override fun open(url: String) {}; override fun share(title: String, text: String) {}; override fun copy(text: String) {}; override fun pickText(done: (String) -> Unit) {}; override fun saveText(name: String, text: String, done: (Boolean) -> Unit) {}
         override suspend fun ownMusic(folders: List<String>) = emptyList<Track>(); override suspend fun store(song: File, t: Track, codec: String, place: String) = ""; override fun remove(file: String) {}; override fun secret(key: String): String? = null; override fun secret(key: String, value: String?) {}; override fun licences() = File("../licences/LICENCES.txt").takeIf { it.exists() }?.readText().orEmpty() }
     companion object { val out = File(System.getenv("SHOTS") ?: "build/shots").apply { mkdirs() }
-        fun t(id: String, n: String, a: String, s: Int, art: String) = Track(id, n, listOf(Ref(a)), null, art, s) }
+        fun t(id: String, n: String, a: String, s: Int, art: String) = Track(id, n, listOf(Ref(a)), null, art, s)
+        // The picture songs used to come from a live YouTube search cached in
+        // build/songs-*.json, and Flash/Pace/Scroll read that cache assuming
+        // Shots had already run. On a clean CI checkout the file does not
+        // exist (or the search is bot-checked), so those tests failed before
+        // they began. A deterministic fixture is written when no cache is
+        // there; a developer's real cached search still wins when present.
+        fun cachedSongs(q: String): List<Track> { val f = File(out.parentFile, "songs-${q.replace(' ', '-')}.json"); if (!f.exists()) { f.parentFile.mkdirs(); f.writeText(json.encodeToString(fixtureSongs(q))) }; return json.decodeFromString(f.readText()) }
+        fun fixtureSongs(q: String): List<Track> { val artist = if (q.contains("dhillon", true)) "AP Dhillon" else "Coldplay"; val names = if (artist == "Coldplay") listOf("Yellow", "A Sky Full of Stars", "Hymn for the Weekend", "Viva la Vida", "Paradise", "Fix You", "The Scientist", "Clocks", "Adventure of a Lifetime", "Something Just Like This", "Higher Power", "My Universe", "People of the Pride", "Coloratura", "Magic", "True Love", "Everglow", "Up&Up", "Birds", "Fun") else listOf("Excuses", "With You", "Insane", "Dil Nu", "Brown Munde", "Summer High", "Wo Noor", "True Stories", "Tere Te", "All Night", "Spaceship", "Desires", "Fate", "Majhail", "Toxic", "Saada Pyaar", "Hills", "Final Thoughts", "Droptop", "Real Talk")
+            return names.mapIndexed { i, n -> Track("fixture-$artist-$i", n, listOf(Ref(artist, "fixture-${artist.lowercase().replace(' ', '-')}")), Ref("$artist Album", "fixture-album-$i"), null, 180 + i * 7) } }
+        fun cachedAlbums(): List<Card> { val f = File(out.parentFile, "albums.json"); if (!f.exists()) { f.parentFile.mkdirs(); f.writeText(json.encodeToString((1..6).map { Card(Kind.Album, "fixture-album-$it", "Fixture Album $it", "Coldplay") })) }; return json.decodeFromString(f.readText()) } }
 
     @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
     private suspend fun shoot(name: String, w: Int, h: Int, den: Float, app: Bbm, form: Form, secs: Double, menu: Menu? = null, more: suspend (ImageComposeScene) -> Unit = {}) {
         val sc = ImageComposeScene((w * den).toInt(), (h * den).toInt(), Density(den), coroutineContext = Dispatchers.Main) { BbmApp(app, form, still = true, start = menu) }
-        val t0 = System.nanoTime(); while ((System.nanoTime() - t0) / 1e9 < secs) { sc.render(System.nanoTime() - t0); delay(25) }; more(sc)
-        File(out, "$name.png").writeBytes(sc.render(System.nanoTime() - t0).encodeToData()!!.bytes); sc.close(); println("shot $name")
+        var t = 0L; val end = (secs * 1e9).toLong(); while (t < end) { sc.render(t); t += 100_000_000L; delay(2) }; more(sc)
+        File(out, "$name.png").writeBytes(sc.render(end).encodeToData()!!.bytes); sc.close(); println("shot $name")
     }
     @Test fun all() = runBlocking(Dispatchers.Main) {
         val want = System.getenv("SHOT")?.split(',')?.map { it.trim() }.orEmpty(); fun w(n: String) = want.isEmpty() || want.any { n.startsWith(it) }
         val d = File("build/shots-data-${ProcessHandle.current().pid()}").apply { deleteRecursively(); mkdirs() }; YtMusic.region = "IN"; YtMusic.language = "en"
         fun app(f: Form) = Bbm(Fake(f, File(d, "${f.name}-${System.nanoTime()}")))
         // The songs for the pictures are asked for once and then kept: many quick questions make YouTube suspicious.
-        suspend fun songs(q: String): List<Track> { val f = File(out.parentFile, "songs-${q.replace(' ', '-')}.json"); if (!f.exists()) f.writeText(json.encodeToString(withContext(Dispatchers.IO) { YtMusic.search(q, SearchKind.Songs).entries.filterIsInstance<Song>().map { it.track } })); return json.decodeFromString(f.readText()) }
-        val top = songs("ap dhillon"); val pop = songs("coldplay"); val mix = top.zip(pop).flatMap { listOf(it.first, it.second) }
-        val kept = File(out.parentFile, "albums.json").let { f -> if (!f.exists()) f.writeText(json.encodeToString(withContext(Dispatchers.IO) { YtMusic.search("arijit singh", SearchKind.Albums).entries.filterIsInstance<Tile>().map { it.card }.take(6) })); json.decodeFromString<List<Card>>(f.readText()) }
+        val top = cachedSongs("ap dhillon"); val pop = cachedSongs("coldplay"); val mix = top.zip(pop).flatMap { listOf(it.first, it.second) }
+        val kept = cachedAlbums()
         fun Bbm.fill() { mix.take(14).reversed().forEach { library.like(it) }; kept.forEach { library.keep(it) }; mix.forEach { library.played(it) }; library.create("Road trip", mix.take(9)); library.create("Late nights", pop.take(8)); library.settings { it.copy(welcomed = true, anonymousStats = false) }; val now = System.currentTimeMillis(); mix.take(16).forEachIndexed { i, x -> repeat(9 - i / 2) { library.listened(x, 180 + 7 * i) } } }
         suspend fun play(a: Bbm, l: List<Track>, at: Long = 62_000, i: Int = 0) { (a.platform as Fake).mute.at = at; a.player.play(l, i, "Road trip"); delay(300); a.platform.mute.let { it.at = at; it.load(Playable(l[i], Stream("x", "Opus", 160)), at, true) } }
         // The player's state is set by hand: nothing is fetched to be heard here.

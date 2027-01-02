@@ -8,7 +8,44 @@ plugins {
 sourceSets["main"].kotlin.srcDir("../shared/src")
 sourceSets["main"].resources.srcDir("../shared/res")
 
-tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g"; systemProperty("shirabe.stats.disabled", "true") }
+// Engine/Formats/Start/WrongState tests run the real ffmpeg, but the
+// Windows CI runner has none and the workflow only fetched it AFTER the
+// test step, so every playback test died with "Cannot run program
+// ffmpeg". Fetch the same BtbN build the packaging step uses, before
+// tests, only when ffmpeg is not already on PATH, and put it on the
+// test JVM's PATH. No test is skipped or weakened.
+val ffmpegDir = layout.buildDirectory.dir("ffmpeg")
+val ffmpegOnPath = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+    .any { File(it, if (File.separator == "\\") "ffmpeg.exe" else "ffmpeg").isFile }
+val fetchFfmpeg by tasks.registering {
+    val out = ffmpegDir.get().asFile
+    outputs.dir(out)
+    onlyIf { !ffmpegOnPath }
+    doLast {
+        val windows = File.separator == "\\"
+        val name = if (windows) "ffmpeg-master-latest-win64-gpl" else "ffmpeg-master-latest-linux64-gpl"
+        val ext = if (windows) "zip" else "tar.xz"
+        val archive = File(out, "$name.$ext"); out.mkdirs()
+        if (!archive.exists()) java.net.URI("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.$ext").toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+        val extract = if (windows) listOf("tar", "-xf", archive.absolutePath, "-C", out.absolutePath)
+            else listOf("tar", "-xJf", archive.absolutePath, "-C", out.absolutePath)
+        val proc = ProcessBuilder(extract).redirectErrorStream(true).start()
+        val log = proc.inputStream.bufferedReader().readText()
+        check(proc.waitFor() == 0) { "ffmpeg extract failed: $log" }
+        val bin = File(out, "$name/bin/" + if (windows) "ffmpeg.exe" else "ffmpeg")
+        check(bin.exists()) { "ffmpeg not found after extract: $bin" }
+        bin.setExecutable(true)
+    }
+}
+tasks.withType<Test> {
+    dependsOn(fetchFfmpeg)
+    testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    maxHeapSize = "2g"; systemProperty("shirabe.stats.disabled", "true")
+    val sep = File.pathSeparator
+    val fetched = listOf("ffmpeg-master-latest-win64-gpl", "ffmpeg-master-latest-linux64-gpl")
+        .joinToString(sep) { ffmpegDir.get().asFile.resolve("$it/bin").absolutePath }
+    environment("PATH", fetched + sep + System.getenv("PATH").orEmpty())
+}
 
 kotlin {
     jvmToolchain(21)

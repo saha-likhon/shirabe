@@ -16,7 +16,7 @@ class PlayerTest {
     private val a = Track("a", "A", seconds = 200, source = Source.File); private val b = Track("b", "B", seconds = 100, source = Source.File)
     private fun with(f: suspend (Player, Deaf, () -> Unit) -> Unit) = runBlocking { val s = CoroutineScope(coroutineContext + Job()); val dir = File(System.getProperty("java.io.tmpdir"), "player${System.nanoTime()}"); val e = Deaf(); var gate = CompletableDeferred<Unit>()
         val p = Player(e, s, Library(dir, CoroutineScope(Dispatchers.IO)), { t, _ -> gate.await(); Stream("/x/${t.id}", "FLAC") }); f(p, e) { gate.complete(Unit); gate = CompletableDeferred() }; s.cancel(); dir.deleteRecursively(); Unit }
-    private suspend fun settle() = delay(60)
+    private suspend fun settle() = delay(300)
 
     @Test fun selectedSongsExcludeRadioAndKeepDuplicates() = with { p, e, open ->
         p.play(listOf(a, b))

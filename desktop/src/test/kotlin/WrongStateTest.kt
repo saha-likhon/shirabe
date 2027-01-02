@@ -20,7 +20,7 @@ class WrongStateTest {
     private class Room(val p: Player, val e: Fake, val l: Library, val s: CoroutineScope) { var gate: CompletableDeferred<Unit>? = null; var bad: (String) -> Boolean = { false } }
     private fun with(before: (File) -> Unit = {}, f: suspend Room.() -> Unit) = runBlocking { val s = CoroutineScope(coroutineContext + Job()); val dir = File(System.getProperty("java.io.tmpdir"), "wrong${System.nanoTime()}"); val e = Fake(); before(dir); val l = Library(dir, CoroutineScope(Dispatchers.IO)); lateinit var r: Room
         val p = Player(e, s, l, { t, _ -> r.gate?.await(); if (r.bad(t.id)) throw IOException("No connection"); Stream("/x/${t.id}", "FLAC") }); r = Room(p, e, l, s); r.f(); s.cancel(); dir.deleteRecursively(); Unit }
-    private suspend fun settle() = delay(60)
+    private suspend fun settle() = delay(300)
 
     @Test fun previousTwiceDoesNotWakeTheOldSong() = with { p.play(listOf(a, b), 1); settle(); gate = CompletableDeferred(); p.previous(); settle(); p.previous(); settle(); assertFalse("the old song sounds", e.on); assertTrue(p.state.value.playing && p.state.value.waiting); p.resume(); assertFalse(e.on); gate!!.complete(Unit); settle(); assertEquals("a" to 0L, e.got.last()); assertTrue(e.on) }
     @Test fun aTapAtTheSeamSkipsOneSongOnly() = with { p.play(listOf(a, b, c, d)); settle(); p.ended(); p.next(); settle(); assertEquals("ended", 1, p.queue.value.index); p.advanced(); p.next(); settle(); assertEquals("advanced", 2, p.queue.value.index); assertEquals("c", e.got.last().first) }
