@@ -210,26 +210,28 @@ object PlayerChain {
     /** Server-issued visitor via visitor_id, homepage scrape as fallback. */
     private suspend fun refreshVisitor(force: Boolean = false): String {
         if (!force && !YtMusic.visitor.isNullOrBlank()) return YtMusic.visitor!!
-        val fresh = runInterruptible(Dispatchers.IO) {
-            runCatching {
-                val body = buildJsonObject { putJsonObject("context") { putJsonObject("client") {
+        val fresh: String = runInterruptible(Dispatchers.IO) {
+            val result: Result<String> = runCatching {
+                val payload = buildJsonObject { putJsonObject("context") { putJsonObject("client") {
                     put("clientName", "WEB"); put("clientVersion", WEB_SAFARI.version)
                     put("hl", "en"); put("gl", YtMusic.region) } } } }
-                val fromEndpoint = http.newCall(Request.Builder()
+                val endpointText: String? = http.newCall(Request.Builder()
                     .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
                     .header("Content-Type", "application/json").header("User-Agent", WEB_SAFARI.ua)
-                    .post(body.toString().toRequestBody(JSON)).build()).execute().use { r ->
-                    if (!r.isSuccessful) null else r.body.string()
-                }?.let { json.parseToJsonElement(it).at("responseContext", "visitorData").str }
-                val vd = fromEndpoint?.takeIf { it.isNotBlank() } ?: run {
-                    val html = http.newCall(Request.Builder().url("https://music.youtube.com/")
-                        .header("User-Agent", WEB_REMIX.ua).build()).execute().use { r ->
-                        if (!r.isSuccessful) null else r.body.string()
-                    } ?: return@runCatching ""
-                    Regex(""""visitorData":"([^"]+)"""").find(html)?.groupValues?.get(1).orEmpty()
+                    .post(payload.toString().toRequestBody(JSON)).build()).execute().use { r ->
+                    if (r.isSuccessful) r.body.string() else null
                 }
-                java.net.URLDecoder.decode(vd, "UTF-8")
-            }.getOrDefault("")
+                var vd: String? = endpointText?.let { json.parseToJsonElement(it).at("responseContext", "visitorData").str }
+                if (vd.isNullOrBlank()) {
+                    val html: String? = http.newCall(Request.Builder().url("https://music.youtube.com/")
+                        .header("User-Agent", WEB_REMIX.ua).build()).execute().use { r ->
+                        if (r.isSuccessful) r.body.string() else null
+                    }
+                    vd = html?.let { Regex("\"visitorData\":\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+                }
+                java.net.URLDecoder.decode(vd.orEmpty(), "UTF-8")
+            }
+            result.getOrDefault("")
         }
         if (fresh.isNotBlank() && !force) YtMusic.visitor = fresh
         return fresh
