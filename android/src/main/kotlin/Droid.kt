@@ -248,6 +248,7 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override val canEarprint get() = !BuildConfig.TV
     /** Earprint: permission is asked only here, after the tap. Twelve seconds at
      *  44.1 kHz mono, handed back as 16 kHz PCM; the level is the real microphone. */
+    @android.annotation.SuppressLint("MissingPermission") // RECORD_AUDIO is asked and checked just below, before AudioRecord exists
     override suspend fun earprint(level: (Float) -> Unit): ByteArray? {
         val a = activity ?: return null
         if (BuildConfig.TV) return null
@@ -290,6 +291,7 @@ class Droid(private val c: Context) : Platform, CarOptions {
             }
         }
     }
+    override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
     override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
         android.appwidget.AppWidgetManager.getInstance(c)?.isRequestPinAppWidgetSupported == true
     override fun addWidget(): Boolean {
