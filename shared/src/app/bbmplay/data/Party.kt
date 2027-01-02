@@ -90,6 +90,7 @@ class Party(private val player: Player, private val library: Library, private va
     private var remote: JsonObject? = null // last state object from the server
     private var suppressUntil = 0L
     private var watcher: Job? = null
+    private var collectors: List<Job> = emptyList()
     private var pinger: Job? = null
     private var leadJob: Job? = null
     private var alignJob: Job? = null
@@ -213,13 +214,17 @@ class Party(private val player: Player, private val library: Library, private va
         stopJobs()
         _ui.value = PartyUi()
     }
-    private fun stopJobs() { watcher?.cancel(); pinger?.cancel(); leadJob?.cancel(); alignJob?.cancel(); watcher = null; pinger = null }
+    private fun stopJobs() { watcher?.cancel(); collectors.forEach { it.cancel() }; collectors = emptyList(); pinger?.cancel(); leadJob?.cancel(); alignJob?.cancel(); watcher = null; pinger = null }
 
     fun setHostOnly(on: Boolean) { if (_ui.value.isHost) sendControl("hostOnly") { put("hostOnly", on) } }
 
-    private fun sendControl(action: String, extra: JsonObjectBuilder.() -> Unit = {}) {
+    private fun sendControl(action: String, extra: JsonObjectBuilder.() -> Unit = {}): Boolean {
         if (action != "queue" && action != "hostOnly") pendingUntil = System.currentTimeMillis() + 1500
-        ws?.send(buildJsonObject { put("type", "control"); put("action", action); extra() }.toString())
+        val sent = ws?.send(buildJsonObject { put("type", "control"); put("action", action); extra() }.toString()) == true
+        // A dead socket must not leave the change marked sent: the caller
+        // rolls its last-sent marks back so the next tick tries again.
+        if (!sent) pendingUntil = 0
+        return sent
     }
 
     /** Before the first pong, the server's own timestamp beats a skewed phone clock. */
@@ -283,6 +288,16 @@ class Party(private val player: Player, private val library: Library, private va
             var tick = 0
             while (isActive) { delay(120); watchLocal(); if (++tick % 6 == 0) driftCheck() }
         }
+        // A tap must reach the party at once, not at the next 120ms poll:
+        // the queue and play state announce themselves the moment they change.
+        // The poll stays for seeks (position is in neither flow) and drift.
+        // drop(1): the first emission is where this phone already was when it
+        // joined, not a tap; sending it would hijack the party's song before
+        // the welcome state is applied.
+        if (collectors.none { it.isActive }) collectors = listOf(
+            scope.launch { player.queue.drop(1).collect { watchLocal() } },
+            scope.launch { player.state.drop(1).collect { watchLocal() } },
+        )
     }
 
     /** The host's current song becomes the party's song when a party starts. */
@@ -291,8 +306,8 @@ class Party(private val player: Player, private val library: Library, private va
         if (!t.shareable()) { say("This song can't be shared with the party"); return }
         lastSentTrack = t.id; lastSentQueue = queueKey(q.upNext); lastSentPlaying = player.state.value.playing
         pendingTrackId = t.id; pendingTrackPos = player.positionMs; pendingTrackPlaying = player.state.value.playing
-        sendControl("track") { put("track", t.partyJson()); put("queue", queueJson(q.upNext))
-            put("positionMs", pendingTrackPos); put("playing", pendingTrackPlaying) }
+        if (!sendControl("track") { put("track", t.partyJson()); put("queue", queueJson(q.upNext))
+            put("positionMs", pendingTrackPos); put("playing", pendingTrackPlaying) }) { lastSentTrack = ""; pendingTrackId = "" }
     }
     private fun queueKey(up: List<Track>) = up.filter { it.shareable() }.take(25).joinToString(",") { it.id }
     private fun queueJson(up: List<Track>) = buildJsonArray { up.filter { it.shareable() }.take(25).forEach { add(it.partyJson()) } }
@@ -311,17 +326,21 @@ class Party(private val player: Player, private val library: Library, private va
             val diverged = r != null && (t.id != r["track"].partyTrack()?.id ||
                 (playing != ((r["playing"] as? JsonPrimitive)?.booleanOrNull ?: playing) &&
                     (r["anchorMs"].long ?: 0) <= serverNow() && leadJob?.isActive != true && alignJob?.isActive != true))
-            if (!diverged || nowMs < suppressBypassAt) { rememberLocal(); return }
+            // Tick only: marking a diverged tap as sent here swallowed it for
+            // good (the host changed song, the party never heard). A seek in
+            // the window keeps its evidence too, so the poll can still send it.
+            if (!diverged || nowMs < suppressBypassAt) { if (!seekJump(t.id, playing)) rememberTick(); return }
             lastSentTrack = r?.get("track")?.partyTrack()?.id ?: ""
             lastSentPlaying = (r?.get("playing") as? JsonPrimitive)?.booleanOrNull
             lastTickTrack = ""
         }
         if (!_ui.value.canControl) {
             // A guest in a host-only party follows; undo a local change by re-applying the party state.
-            if (t.id != remote?.get("track")?.partyTrack()?.id || playing != ((remote?.get("playing") as? JsonPrimitive)?.booleanOrNull ?: playing)) {
+            val partyTrack = remote?.get("track")?.partyTrack()
+            if (partyTrack != null && (t.id != partyTrack.id || playing != ((remote?.get("playing") as? JsonPrimitive)?.booleanOrNull ?: playing))) {
                 remote?.let { applyState(it, force = true) }; say("Only the host controls this party")
             }
-            rememberLocal(); return
+            rememberTick(); return
         }
         when {
             t.id != lastSentTrack && t.shareable() -> {
@@ -330,20 +349,21 @@ class Party(private val player: Player, private val library: Library, private va
                 // seconds in, or paused, and guests must land exactly there
                 // instead of starting at 0 and being corrected afterwards.
                 pendingTrackId = t.id; pendingTrackPos = player.positionMs; pendingTrackPlaying = playing
-                sendControl("track") { put("track", t.partyJson()); put("queue", queueJson(q.upNext))
-                    put("positionMs", pendingTrackPos); put("playing", playing) }
+                if (!sendControl("track") { put("track", t.partyJson()); put("queue", queueJson(q.upNext))
+                    put("positionMs", pendingTrackPos); put("playing", playing) }) { lastSentTrack = ""; pendingTrackId = "" }
             }
             t.id != lastSentTrack -> { lastSentTrack = t.id; say("This song can't be shared with the party") }
             lastSentPlaying != null && playing != lastSentPlaying -> {
-                lastSentPlaying = playing
-                if (playing) sendControl("play") { put("positionMs", player.positionMs) }
-                else sendControl("pause") { put("positionMs", player.positionMs) }
+                val before = lastSentPlaying; lastSentPlaying = playing
+                val sent = if (playing) sendControl("play") { put("positionMs", player.positionMs) }
+                    else sendControl("pause") { put("positionMs", player.positionMs) }
+                if (!sent) lastSentPlaying = before
             }
             queueKey(q.upNext) != lastSentQueue -> {
-                lastSentQueue = queueKey(q.upNext)
-                sendControl("queue") { put("queue", queueJson(q.upNext)) }
+                val before = lastSentQueue; lastSentQueue = queueKey(q.upNext)
+                if (!sendControl("queue") { put("queue", queueJson(q.upNext)) }) lastSentQueue = before
             }
-            seekJump(t.id, playing) -> sendControl("seek") { put("positionMs", player.positionMs) }
+            seekJump(t.id, playing) -> if (!sendControl("seek") { put("positionMs", player.positionMs) }) return
         }
         rememberLocal()
     }
@@ -351,7 +371,11 @@ class Party(private val player: Player, private val library: Library, private va
         val q = player.queue.value
         if (q.current != null) { lastSentTrack = q.current!!.id; lastSentQueue = queueKey(q.upNext) }
         lastSentPlaying = player.state.value.playing
-        lastTickPos = player.positionMs; lastTickAt = System.currentTimeMillis(); lastTickTrack = q.current?.id ?: ""
+        rememberTick()
+    }
+    /** Position evidence for seek detection, without claiming anything was sent. */
+    private fun rememberTick() {
+        lastTickPos = player.positionMs; lastTickAt = System.currentTimeMillis(); lastTickTrack = player.queue.value.current?.id ?: ""
     }
 
     /** A seek is a jump between two watcher ticks, playing or paused. A
@@ -384,11 +408,88 @@ class Party(private val player: Player, private val library: Library, private va
             }
             return
         }
-        if (!player.state.value.playing || player.state.value.waiting) { driftStrikes = 0; return }
+        if (!player.state.value.playing || player.state.value.waiting) {
+            driftStrikes = 0
+            // The party is playing and this phone is not (missed frame, load
+            // finished paused): start at the live anchor now instead of
+            // waiting for a heartbeat that only corrected drift. A control of
+            // ours still on its way (pendingUntil) is never fought.
+            if (!player.state.value.playing && !player.state.value.waiting && player.state.value.error == null &&
+                System.currentTimeMillis() > pendingUntil && alignJob?.isActive != true && leadJob?.isActive != true) {
+                val anchor = state["anchorMs"].long ?: serverNow()
+                if (anchor > serverNow()) alignToParty(track)
+                else {
+                    val live = partyPosition(state["positionMs"].long ?: 0, anchor, true, serverNow(), track.seconds)
+                    suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550
+                    if (kotlin.math.abs(partyDrift(live, player.positionMs)) > PARTY_FRESH_LIMIT_MS) player.seek(live)
+                    player.resume(); rememberLocal()
+                }
+            }
+            return
+        }
         val target = partyPosition(state["positionMs"].long ?: 0, state["anchorMs"].long ?: serverNow(), true, serverNow(), track.seconds)
         if (kotlin.math.abs(partyDrift(target, player.positionMs)) > PARTY_DRIFT_LIMIT_MS) {
             if (++driftStrikes >= 2) { driftStrikes = 0; suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550; player.seek(target); rememberLocal() }
         } else driftStrikes = 0
+    }
+
+    /** Start this phone at the party anchor and keep landing on the live
+     *  anchor until it is really playing in step. Used for a new song on a
+     *  listener and for the sender's own echo alike, so nobody plays through
+     *  the lead and nobody waits for a heartbeat. A song still loading is
+     *  never paused: pause cancels the load, and resuming would fetch the
+     *  stream all over again, seconds late. It loads at once, and the moment
+     *  it can sound it is held to the anchor (paused at the position if the
+     *  anchor is still ahead, seeked to the live position if it has passed). */
+    private fun alignToParty(track: Track) {
+        alignJob?.cancel()
+        alignJob = scope.launch {
+            var aligned = 0
+            var waited = 0L
+            while (waited < 90_000) {
+                val st = remote ?: return@launch
+                if (st["track"].partyTrack()?.id != track.id) return@launch
+                if (!((st["playing"] as? JsonPrimitive)?.booleanOrNull ?: false)) return@launch
+                if (player.queue.value.current?.id != track.id) return@launch
+                if (player.state.value.error != null) return@launch
+                val anchor = st["anchorMs"].long ?: serverNow()
+                val position = st["positionMs"].long ?: 0
+                val now = serverNow()
+                when {
+                    anchor > now && !player.state.value.waiting && player.state.value.playing -> {
+                        // Loaded before the anchor: hold at the position and
+                        // start with everyone else, sender included.
+                        suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550
+                        if (kotlin.math.abs(partyDrift(position, player.positionMs)) > 120) player.seek(position)
+                        player.pause()
+                        val wait = (anchor - now).coerceAtLeast(0); delay(wait); waited += wait
+                        val again = remote ?: return@launch
+                        if (again["track"].partyTrack()?.id != track.id ||
+                            !((again["playing"] as? JsonPrimitive)?.booleanOrNull ?: false)) return@launch
+                        suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550
+                        player.resume(); rememberLocal()
+                    }
+                    anchor > now -> { delay(75); waited += 75 } // still loading: let it load
+                    player.state.value.waiting -> { aligned = 0; delay(150); waited += 150 }
+                    !player.state.value.playing -> {
+                        if (System.currentTimeMillis() <= pendingUntil) { delay(150); waited += 150; continue }
+                        val live = partyPosition(position, anchor, true, serverNow(), track.seconds)
+                        suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550
+                        if (kotlin.math.abs(partyDrift(live, player.positionMs)) > PARTY_FRESH_LIMIT_MS) player.seek(live)
+                        player.resume(); rememberLocal(); delay(250); waited += 250
+                    }
+                    else -> {
+                        val live = partyPosition(position, anchor, true, serverNow(), track.seconds)
+                        if (kotlin.math.abs(partyDrift(live, player.positionMs)) > PARTY_FRESH_LIMIT_MS) {
+                            aligned = 0
+                            suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550
+                            player.seek(live); rememberLocal()
+                        } else if (++aligned >= 2) return@launch
+                        delay(250); waited += 250
+                    }
+                }
+            }
+        }
     }
 
     private fun applyState(state: JsonObject, force: Boolean, action: String? = null) {
@@ -427,31 +528,7 @@ class Party(private val player: Player, private val library: Library, private va
             // song), and stay silent if the party is paused there.
             player.seek(target)
             if (!playing) { player.pause(); rememberLocal() }
-            else {
-                // Buffering takes a different time on every phone, so keep
-                // landing on the live anchor until this phone is really
-                // playing in step. Waiting ticks do not use up the budget.
-                alignJob = scope.launch {
-                    var aligned = 0
-                    var waited = 0L
-                    while (waited < 90_000) {
-                        delay(350); waited += 350
-                        val st = remote ?: return@launch
-                        if (st["track"].partyTrack()?.id != track.id) return@launch
-                        if (!((st["playing"] as? JsonPrimitive)?.booleanOrNull ?: false)) return@launch
-                        if (player.queue.value.current?.id != track.id) return@launch
-                        if (player.state.value.waiting || !player.state.value.playing) { aligned = 0; continue }
-                        val live = partyPosition(st["positionMs"].long ?: 0, st["anchorMs"].long ?: serverNow(), true, serverNow(), track.seconds)
-                        if (kotlin.math.abs(partyDrift(live, player.positionMs)) > PARTY_FRESH_LIMIT_MS) {
-                            aligned = 0
-                            suppressUntil = System.currentTimeMillis() + 900
-                            suppressBypassAt = suppressUntil - 550
-                            player.seek(live); rememberLocal()
-                        } else if (++aligned >= 2) return@launch
-                    }
-                }
-                rememberLocal()
-            }
+            else { alignToParty(track); rememberLocal() }
             return
         }
         // Same song: a queue-only change swaps what is up next in place.
@@ -467,6 +544,12 @@ class Party(private val player: Player, private val library: Library, private va
                     if (kotlin.math.abs(drift) > 120) player.seek(target)
                     player.pause()
                 }
+                anchor > now && player.state.value.waiting -> {
+                    // Still loading (the sender who just tapped this song, or a
+                    // listener whose stream is on its way): pausing would cancel
+                    // the load. Align at the anchor the moment it can sound.
+                    player.seek(position); alignToParty(track)
+                }
                 anchor > now -> {
                     // Everyone starts at the same future moment, sender
                     // included, even if this phone was already close: playing
@@ -475,6 +558,7 @@ class Party(private val player: Player, private val library: Library, private va
                     val wait = anchor - now
                     leadJob = scope.launch { delay(wait); suppressUntil = System.currentTimeMillis() + 900; suppressBypassAt = suppressUntil - 550; player.resume(); rememberLocal() }
                 }
+                player.state.value.waiting -> alignToParty(track)
                 else -> {
                     if (kotlin.math.abs(drift) > PARTY_FRESH_LIMIT_MS) player.seek(target)
                     if (!player.state.value.playing) player.resume()
@@ -493,6 +577,18 @@ class Party(private val player: Player, private val library: Library, private va
                 playing && player.state.value.playing && kotlin.math.abs(partyDrift(target, player.positionMs)) > PARTY_DRIFT_LIMIT_MS && !player.state.value.waiting -> {
                     suppressUntil = nowMs + 900; suppressBypassAt = nowMs + 350
                     player.seek(target); rememberLocal()
+                }
+                // A missed play frame: the heartbeat itself starts this phone
+                // at the anchor, instead of leaving it paused for good.
+                playing && !player.state.value.playing && !player.state.value.waiting &&
+                    player.state.value.error == null && nowMs > pendingUntil &&
+                    alignJob?.isActive != true && leadJob?.isActive != true -> {
+                    if (anchor > now) alignToParty(track)
+                    else {
+                        suppressUntil = nowMs + 900; suppressBypassAt = nowMs + 350
+                        if (kotlin.math.abs(partyDrift(target, player.positionMs)) > PARTY_FRESH_LIMIT_MS) player.seek(target)
+                        player.resume(); rememberLocal()
+                    }
                 }
             }
         }

@@ -283,7 +283,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                                     "Your YouTube Music and server sign-in go in the file, locked with this password. Anyone with the file and the password can sign in as you, so keep both private. You will need the password to restore.",
                                     "Save backup") { save(it) })
                             }
-                            Go("Restore a backup", "Adds to what is here and removes nothing", Icons.Rounded.SettingsBackupRestore) {
+                            Go("Restore a backup", "Adds your library; settings and sound are replaced", Icons.Rounded.SettingsBackupRestore) {
                                 app.platform.pickText { t ->
                                     lateinit var restore: (String?) -> Unit
                                     restore = { pass ->

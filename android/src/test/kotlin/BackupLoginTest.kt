@@ -11,12 +11,12 @@ class BackupLoginTest {
 
     @Test fun loginIsSealedAndRestoresWithPassword() {
         val login = Library.LoginPlain(yt = "SAPISID=secret-value; SID=x", server = "server-pass")
-        val text = library().export(login, "cha1234")
+        val text = library().export(login, "cha1234567")
         assertFalse(text.contains("secret-value"))
         assertFalse(text.contains("server-pass"))
         assertTrue(library().import(text).needsPassword)
         assertThrows(Exception::class.java) { library().import(text, "wrong-pass") }
-        val restored = library().import(text, "cha1234")
+        val restored = library().import(text, "cha1234567")
         assertEquals(login, restored.login)
     }
 
@@ -48,8 +48,8 @@ class BackupLoginTest {
     @Test fun sealedYtOnlyBackupCannotRedirectServerEither() {
         val d = device()
         val text = backup("https://evil.example.com", "attacker",
-            Library.LoginPlain(yt = "SAPISID=x"), "cha1234")
-        val r = d.import(text, "cha1234")
+            Library.LoginPlain(yt = "SAPISID=x"), "cha1234567")
+        val r = d.import(text, "cha1234567")
         assertNotNull(r.login)
         assertEquals("https://mine.example.com", d.data.value.settings.serverHost)
         assertEquals("me", d.data.value.settings.serverUser)
@@ -60,8 +60,8 @@ class BackupLoginTest {
     @Test fun sealedServerBackupMovesHostWithItsPassword() {
         val d = device()
         val text = backup("https://new.example.com", "saha",
-            Library.LoginPlain(server = "server-pass"), "cha1234")
-        val r = d.import(text, "cha1234")
+            Library.LoginPlain(server = "server-pass"), "cha1234567")
+        val r = d.import(text, "cha1234567")
         assertEquals("server-pass", r.login?.server)
         assertEquals("https://new.example.com", d.data.value.settings.serverHost)
         assertEquals("saha", d.data.value.settings.serverUser)

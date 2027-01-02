@@ -27,29 +27,74 @@ fun EarprintView() {
     var match by remember { mutableStateOf<EarprintMatch?>(null) }
     var track by remember { mutableStateOf<Track?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    // Why Play/Like/Download cannot act yet: null while the Shirabe copy is
+    // still being looked up, otherwise the real reason it will never arrive.
+    var finding by remember { mutableStateOf(false) }
+    var lookupWhy by remember { mutableStateOf<String?>(null) }
+    var failWhy by remember { mutableStateOf<String?>(null) }
+    var oweResume by remember { mutableStateOf(false) }
+    val gen = remember { intArrayOf(0) }
     val tv = LocalForm.current == Form.Tv
 
     fun listen() {
         job?.cancel()
+        val mine = ++gen[0]
         match = null; track = null; level = 0f; phase = "listening"
+        finding = false; lookupWhy = null; failWhy = null
+        // Shirabe's own song would drown the one around you (and Earprint
+        // would name itself): pause it for the twelve seconds, then put it
+        // back exactly as it was once the microphone closes.
+        val wasPlaying = app.player.state.value.playing || oweResume
+        oweResume = wasPlaying
+        if (app.player.state.value.playing) app.player.pause()
         job = scope.launch {
+            var resumed = false
+            fun resumeOwn() {
+                if (resumed || gen[0] != mine) return
+                resumed = true; oweResume = false
+                if (wasPlaying && !app.player.state.value.playing) app.player.resume()
+            }
             try {
                 val pcm = app.platform.earprint { level = it }
+                resumeOwn()
                 if (pcm == null) { phase = "denied"; return@launch }
                 phase = "thinking"
-                val m = withContext(Dispatchers.Default) { Earprint.recognize(pcm) }
+                val m = withTimeoutOrNull(30_000) {
+                    withContext(Dispatchers.Default) { Earprint.recognize(pcm) }
+                } ?: run {
+                    failWhy = "Naming the song took too long. Check the connection and try again."
+                    phase = "failed"; return@launch
+                }
                 match = m; phase = "found"
-                track = m.videoId?.let { Track(it, m.title, listOf(Ref(m.artist)), m.album?.let { a -> Ref(a) }, m.art) }
-                    ?: runCatching {
-                        val r = YtMusic.search("${m.title} ${m.artist}", SearchKind.Songs)
-                        (listOfNotNull(r.top) + r.entries).filterIsInstance<Song>().firstOrNull()?.track
-                    }.getOrNull()
+                val known = m.videoId?.let { Track(it, m.title, listOf(Ref(m.artist)), m.album?.let { a -> Ref(a) }, m.art) }
+                if (known != null) { track = known; return@launch }
+                finding = true
+                try {
+                    val r = withTimeoutOrNull(20_000) { YtMusic.search("${m.title} ${m.artist}", SearchKind.Songs) }
+                    when {
+                        r == null -> lookupWhy = "Finding this song in Shirabe took too long. Tap Again to retry."
+                        else -> {
+                            track = (listOfNotNull(r.top) + r.entries).filterIsInstance<Song>().firstOrNull()?.track
+                            if (track == null) lookupWhy = "This song is not in Shirabe's catalogue, so it cannot be played, liked or downloaded here."
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    lookupWhy = "Could not look this song up in Shirabe: ${plain(e)}"
+                } finally {
+                    finding = false
+                }
             } catch (e: CancellationException) {
+                resumeOwn()
                 throw e
             } catch (_: EarprintNoMatch) {
                 phase = "none"
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                failWhy = plain(e)
                 phase = "failed"
+            } finally {
+                resumeOwn()
             }
         }
     }
@@ -90,7 +135,7 @@ fun EarprintView() {
                         "listening" -> "Twelve seconds. Tap again to stop."
                         "none" -> "Try a clearer part of the song, a little closer."
                         "denied" -> "Allow the microphone for Shirabe in Android's settings, then try again."
-                        "failed" -> "Check the connection and try again."
+                        "failed" -> failWhy ?: "Check the connection and try again."
                         else -> "The recording stays on your phone. Only a fingerprint of the sound is sent to name the song; nothing is saved."
                     }, Type.small, color = p.soft, lines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
                     if (phase == "none" || phase == "failed" || phase == "denied") {
@@ -112,22 +157,24 @@ fun EarprintView() {
                                     .takeIf { it.isNotEmpty() }?.let { T(it, Type.small, color = p.faint, lines = 1) }
                             }
                         }
+                        if (finding) { Spacer(Modifier.height(12.dp)); T("Finding this song in Shirabe…", Type.small, color = p.soft, lines = 2) }
+                        lookupWhy?.let { Spacer(Modifier.height(12.dp)); T(it, Type.small, color = p.soft, lines = 3) }
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Pill("Play", Icons.Rounded.PlayArrow, filled = true) {
                                 track?.let { app.player.playRadio(it, "Earprint") }
-                                    ?: app.say("Still finding this song in Shirabe")
+                                    ?: app.say(if (finding) "Still finding this song in Shirabe" else lookupWhy ?: "This song could not be found in Shirabe")
                             }
                             Pill("Like", Icons.Rounded.FavoriteBorder) {
                                 track?.let { app.library.like(it); app.say("Liked") }
-                                    ?: app.say("Still finding this song in Shirabe")
+                                    ?: app.say(if (finding) "Still finding this song in Shirabe" else lookupWhy ?: "This song could not be found in Shirabe")
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Pill("Download", Icons.Rounded.Download) {
                                 track?.let { app.downloads.add(listOf(it)) }
-                                    ?: app.say("Still finding this song in Shirabe")
+                                    ?: app.say(if (finding) "Still finding this song in Shirabe" else lookupWhy ?: "This song could not be found in Shirabe")
                             }
                             Pill("Share", Icons.Rounded.IosShare) {
                                 app.platform.share("Earprint found a song",

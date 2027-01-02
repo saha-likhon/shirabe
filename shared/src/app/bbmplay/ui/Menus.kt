@@ -97,11 +97,20 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
         is Menu.Ask -> Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp, top = 8.dp)) { T(m.title, Type.head, lines = 3); Spacer(Modifier.height(8.dp)); T(m.text, Type.body, color = p.soft, lines = 12); Spacer(Modifier.height(22.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Pill("Cancel", big = true, modifier = Modifier.weight(1f), onClick = close); Pill(m.yes, filled = true, big = true, modifier = Modifier.weight(1f)) { close(); m.run() } } }
         is Menu.Pick -> Column(sc.padding(bottom = 14.dp)) { T(m.title, Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); m.options.forEachIndexed { i, o -> Act(if (i == m.chosen) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, o, if (i == m.chosen) p.accent else p.text) { close(); m.run(i) } } }
         is Menu.Poster -> { var chosen by remember(m.t.id, m.style) { mutableStateOf(m.lines.indices.take(8).toSet()) }
-            val (bg, fg, dim) = when (m.style) {
-                "VermilionSerif" -> Triple(Color(0xFFBE3A22), Color(0xFFFFFBF5), Color(0xFFFFD9C4))
-                "MarigoldTicket" -> Triple(Color(0xFFFFC02E), Color(0xFF17130A), Color(0xFF5C4A12))
-                else -> Triple(Color(0xFFEEF1F6), Color(0xFF141A2E), Color(0xFF5B6B82))
+            // The preview mirrors the PNG the platform draws (Poster.kt:
+            // 1080x1350, brand line, lyrics, footer band with the cover),
+            // scaled to the sheet width, so what is seen is what is shared.
+            // The PNG only fetches http(s) covers, so neither does this.
+            val vermilion = m.style == "VermilionSerif"
+            // CobaltSheet unless another style says otherwise.
+            var bg = Color(0xFFEEF1F6); var fg = Color(0xFF141A2E); var dim = Color(0xFF5B6B82); var brand = Color(0xFF2447D6)
+            var band: Color? = Color(0xFF2447D6); var footFg = Color.White; var footDim = Color(0xFFC7D8F5)
+            when (m.style) {
+                "VermilionSerif" -> { bg = Color(0xFFBE3A22); fg = Color(0xFFFFFBF5); dim = Color(0xFFFFD9C4); brand = Color(0xFFFFF3E0); band = null; footFg = fg; footDim = dim }
+                "MarigoldTicket" -> { bg = Color(0xFFFFC02E); fg = Color(0xFF17130A); dim = Color(0xFF5C4A12); brand = Color(0xFF17130A); band = Color(0xFF17130A); footFg = Color.White; footDim = Color(0xFFE8E2D4) }
             }
+            val serif = if (vermilion) androidx.compose.ui.text.font.FontFamily.Serif else null
+            val italic = if (vermilion) androidx.compose.ui.text.font.FontStyle.Italic else null
             Column(sc.padding(bottom = 14.dp)) {
                 T("Choose up to 8 lines", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 T("${chosen.size} of 8 selected", Type.body, Modifier.padding(horizontal = 24.dp), p.soft)
@@ -120,14 +129,48 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
                     }
                 }
                 T("Preview", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
-                Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(bg).padding(horizontal = 22.dp, vertical = 20.dp)) {
-                    T("Shirabe", Type.item.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = dim)
-                    Spacer(Modifier.height(14.dp))
-                    if (chosen.isEmpty()) T("Choose at least one line", Type.body, color = dim, lines = 2)
-                    chosen.sorted().forEach { T(m.lines[it], Type.title.copy(fontSize = 19.sp, lineHeight = 26.sp, fontFamily = bengaliFont(m.lines[it])), Modifier.padding(vertical = 2.dp), color = fg, lines = 4) }
-                    Spacer(Modifier.height(16.dp))
-                    T(m.t.title, Type.item.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = bengaliFont(m.t.title)), color = fg, lines = 2)
-                    T(m.t.artist, Type.small.copy(fontFamily = bengaliFont(m.t.artist)), color = dim, lines = 2)
+                BoxWithConstraints(Modifier.padding(horizontal = 20.dp).fillMaxWidth().aspectRatio(1080f / 1350f).clip(RoundedCornerShape(24.dp)).background(bg)) {
+                    val u = maxWidth.value / 1080f
+                    fun px(v: Float) = (v * u).dp
+                    fun fs(v: Float) = (v * u).sp
+                    val cover = m.t.art?.takeIf { it.startsWith("http") }
+                    T("Shirabe", Type.item.copy(fontSize = fs(44f), lineHeight = fs(52f), fontWeight = FontWeight.Bold, fontFamily = serif, fontStyle = italic),
+                        Modifier.align(if (vermilion) Alignment.TopCenter else Alignment.TopStart).padding(start = if (vermilion) 0.dp else px(84f), top = px(84f)), color = brand)
+                    // Lyrics sit in the room above the footer, shrunk when
+                    // wrapping would push them into it, as the PNG does.
+                    val picked = chosen.sorted().map { m.lines[it] }
+                    val wrapped = picked.sumOf { maxOf(1, (it.length + 29) / 30) }.coerceAtLeast(1)
+                    val lyricSize = 58f * minOf(1f, 12f / wrapped)
+                    Box(Modifier.fillMaxSize().padding(start = px(84f), end = px(84f), top = px(234f), bottom = px(290f)),
+                        contentAlignment = if (vermilion) Alignment.Center else Alignment.CenterStart) {
+                        if (picked.isEmpty()) T("Choose at least one line", Type.body.copy(fontSize = fs(40f), lineHeight = fs(48f)), color = dim, lines = 2)
+                        else T(picked.joinToString("\n"), Type.title.copy(fontSize = fs(lyricSize), lineHeight = fs(lyricSize * 1.18f),
+                            fontWeight = if (vermilion) FontWeight.Normal else FontWeight.Bold, fontFamily = bengaliFont(picked.joinToString()) ?: serif, fontStyle = italic),
+                            color = fg, lines = 24, align = if (vermilion) androidx.compose.ui.text.style.TextAlign.Center else null)
+                    }
+                    // Footer band with cover, title and artist.
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(px(250f)).then(if (band != null) Modifier.background(band) else Modifier)) {
+                        if (vermilion) {
+                            Column(Modifier.fillMaxWidth().padding(start = px(84f), end = px(84f), top = px(70f)), horizontalAlignment = Alignment.CenterHorizontally) {
+                                T(m.t.title, Type.item.copy(fontSize = fs(50f), lineHeight = fs(59f), fontWeight = FontWeight.Bold, fontFamily = bengaliFont(m.t.title) ?: serif, fontStyle = italic), color = footFg, lines = 1, align = androidx.compose.ui.text.style.TextAlign.Center)
+                                T(m.t.artist, Type.small.copy(fontSize = fs(42f), lineHeight = fs(50f), fontFamily = bengaliFont(m.t.artist) ?: serif, fontStyle = italic), Modifier.padding(top = px(16f)), color = footDim, lines = 1, align = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        } else {
+                            Row(Modifier.fillMaxSize().padding(start = px(84f), end = px(84f)), verticalAlignment = Alignment.CenterVertically) {
+                                if (cover != null) {
+                                    AsyncImage(cover, null, Modifier.size(px(150f)).clip(RoundedCornerShape(px(28f))), contentScale = ContentScale.FillBounds)
+                                    Spacer(Modifier.width(px(36f)))
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    T(m.t.title, Type.item.copy(fontSize = fs(50f), lineHeight = fs(59f), fontWeight = FontWeight.Bold, fontFamily = bengaliFont(m.t.title)), color = footFg, lines = 2)
+                                    T(m.t.artist, Type.small.copy(fontSize = fs(42f), lineHeight = fs(50f), fontFamily = bengaliFont(m.t.artist)), color = footDim, lines = 1)
+                                }
+                            }
+                        }
+                    }
+                    // Vermilion's cover is a disc straddling the footer's top edge.
+                    if (vermilion && cover != null) AsyncImage(cover, null,
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = px(205f)).size(px(150f)).clip(CircleShape), contentScale = ContentScale.FillBounds)
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.padding(horizontal = 20.dp)) {
@@ -142,7 +185,18 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
         Menu.StudioMenu -> StudioView(Modifier.weight(1f, false), PaddingValues(bottom = 24.dp), close)
         Menu.Headphones -> HeadphonePicker(close)
         Menu.Update -> UpdateView(close)
-        is Menu.BackupPass -> Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { var pw by remember { mutableStateOf("") }; T(m.title, Type.head, Modifier.padding(vertical = 8.dp), lines = 3); T(m.text, Type.body, color = p.soft, lines = 6); Spacer(Modifier.height(14.dp)); Field(pw, "Backup password", icon = Icons.Rounded.Key, secret = true, action = ImeAction.Done) { pw = it }; Spacer(Modifier.height(18.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Pill("Cancel", big = true, modifier = Modifier.weight(1f), onClick = close); Pill(m.yes, filled = true, big = true, modifier = Modifier.weight(1f)) { if (pw.length >= 4) { close(); m.run(pw) } else app.say("Use at least 4 characters") } } }
+        is Menu.BackupPass -> Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { var pw by remember { mutableStateOf("") }
+            // Making a backup sets a new password, so it must be a strong one;
+            // restoring accepts the password the backup was made with, even an
+            // older, shorter one.
+            val making = m.yes.contains("Save", true); val min = if (making) BACKUP_PASSWORD_MIN else 1
+            fun submit() { if (pw.length >= min) { close(); m.run(pw) } else app.say("Use at least $min characters") }
+            T(m.title, Type.head, Modifier.padding(vertical = 8.dp), lines = 3); T(m.text, Type.body, color = p.soft, lines = 6)
+            Spacer(Modifier.height(8.dp))
+            T(if (making) "Also included: settings, sound, queue and downloads. Songs travel inside the file up to 64 MB in total; the rest download again after restoring. Your server address, music folders and stats ID are locked with this password, never plain in the file. Anyone with the file can see your library and play the songs inside it."
+              else "Settings and sound replace this device's, except its stats and earbuds choices. Songs inside the file are restored; other downloads fetch again. The server address returns only with its password.",
+              Type.small, color = p.soft, lines = 8)
+            Spacer(Modifier.height(14.dp)); Field(pw, if (making) "Backup password (at least $min characters)" else "Backup password", icon = Icons.Rounded.Key, secret = true, action = ImeAction.Done, onDone = ::submit) { pw = it }; Spacer(Modifier.height(18.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Pill("Cancel", big = true, modifier = Modifier.weight(1f), onClick = close); Pill(m.yes, filled = true, big = true, modifier = Modifier.weight(1f), onClick = ::submit) } }
         Menu.ServerMenu -> { var h by remember { mutableStateOf(d.settings.serverHost) }; var u by remember { mutableStateOf(d.settings.serverUser) }; var pw by remember { mutableStateOf("") }; var say by remember { mutableStateOf<String?>(null) }; val s2 = rememberCoroutineScope(); Column(sc.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { T("Your music server", Type.head, Modifier.padding(vertical = 8.dp)); T("Navidrome, Gonic, Ampache and others that speak Subsonic. Files play as they are, lossless included. The password stays on this device.", Type.body, color = p.soft, lines = 5); Spacer(Modifier.height(14.dp)); Field(h, "Address, such as https://music.example.com", icon = Icons.Rounded.Dns, action = ImeAction.Next) { h = it }; Spacer(Modifier.height(10.dp)); Field(u, "User", icon = Icons.Rounded.Person, action = ImeAction.Next) { u = it }; Spacer(Modifier.height(10.dp)); Field(pw, "Password", icon = Icons.Rounded.Key, secret = true, action = ImeAction.Done) { pw = it }; say?.let { T(it, Type.small, Modifier.padding(top = 10.dp), p.accent, 3) }; Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (d.settings.serverHost.isNotEmpty()) Pill("Forget", big = true, modifier = Modifier.weight(1f)) { app.library.settings { it.copy(serverHost = "", serverUser = "") }; app.platform.secret("server", null); forgetPages(); close() }; Pill("Connect", filled = true, big = true, modifier = Modifier.weight(1f)) { val host = h.trim().let { if ("://" in it) it else "https://$it" }; say = "Connecting…"; s2.launch { try { Server(host, u.trim(), pw).ping(); app.platform.secret("server", pw); app.library.settings { it.copy(serverHost = host, serverUser = u.trim()) }; forgetPages(); app.say("Connected"); close() } catch (e: CancellationException) { throw e } catch (e: Exception) { say = plain(e) } } } } } }
     } }

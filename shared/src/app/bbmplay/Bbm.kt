@@ -510,9 +510,18 @@ class Downloads(private val app: Bbm) {
     fun pauseAll() { jobs.filter { it.open && it.at != At.Writing }.forEach { j -> work.remove(j.track.id)?.cancel(); parts[j.track.id]?.halted = true; set(j.track.id) { it.copy(at = At.Paused, speed = 0) } }; tell() }
     fun retry() { val failed = jobs.any { it.at == At.Failed }; jobs.toList().filter { if (failed) it.at == At.Failed else it.at == At.Paused }.forEach { j -> set(j.track.id) { it.copy(at = At.Waiting, why = null) } }; run() }
     private fun tell() = app.platform.loading(if (jobs.none { it.at != At.Failed }) null else { val j = jobs.firstOrNull { it.busy } ?: jobs.first { it.at != At.Failed }; Loading(left, j.track.title, share, speed, jobs.none { it.open }) })
+    /** Re-check while anything is open: the network can switch to mobile
+     *  (or Wi-Fi-only can be turned on) after a download has started. */
+    private fun watch() { later?.cancel(); later = if (jobs.any { it.open }) app.scope.launch { delay(3_000); run() } else null }
     private fun run() { tell(); val s = app.library.data.value.settings
-        if (s.downloadWifi && app.platform.metered()) { if (jobs.any { it.at == At.Waiting }) { if (!told) { told = true; app.say("Downloads wait for Wi-Fi") }; later?.cancel(); later = app.scope.launch { delay(15_000); run() } }; return }
-        told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) } }
+        if (s.downloadWifi && app.platform.metered()) {
+            // Not only Waiting jobs: ones already loading halt and go back to
+            // Waiting, so they resume by themselves on Wi-Fi. Writing is
+            // local and finishes. SongCache also stops between pieces.
+            jobs.filter { it.at == At.Finding || it.at == At.Loading }.forEach { j -> work.remove(j.track.id)?.cancel(); parts[j.track.id]?.halted = true; set(j.track.id) { it.copy(at = At.Waiting, speed = 0) } }
+            if (jobs.any { it.open } && !told) { told = true; app.say("Downloads wait for Wi-Fi") }
+            tell(); watch(); return }
+        told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) }; watch() }
     private fun start(t: Track) { work[t.id] = app.scope.launch { try {
         // A cached googlevideo link can be dead (403) while a fresh one works:
         // on 401/403/404/410 forget it, resolve again and try the other options,
@@ -528,9 +537,9 @@ class Downloads(private val app: Bbm) {
                     val fresh = options.filter { (it.codec + " " + it.kbps) !in triedDl }.ifEmpty { options }
                     Streams.choose(fresh, app.library.data.value.settings.downloads).also { triedDl += it.codec + " " + it.kbps }
                 } else app.streams.of(t, again = attempt > 1)
-                val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
+                val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = app.library.data.value.settings.downloadWifi && app.platform.metered() }
                 val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
-                f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
+                f = e?.whole { if (app.library.data.value.settings.downloadWifi && app.platform.metered()) e.halted = true; val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 lastError = e
                 val status = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpError>().firstOrNull()?.code

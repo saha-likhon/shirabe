@@ -452,17 +452,22 @@ export class PartyRoom {
         if (!track) return "invalid track";
         const queue = cleanQueue(msg.queue);
         // Both phones auto-advance to the same next song and both announce
-        // it; the second announcement must not restart it for everyone.
+        // it; the second announcement must not restart it for everyone. Only
+        // a true duplicate is dropped: re-tapping the same song to restart
+        // it (position far from where the party is, or play state flipped)
+        // is a real track change and must broadcast at once.
+        const wantedPos = Number.isFinite(Number(msg.positionMs)) ? Number(msg.positionMs) : 0;
         if (p.track && p.track.id === track.id &&
-            p.queue.map((t) => t.id).join(",") === queue.map((t) => t.id).join(",")) return "__noop";
+            p.queue.map((t) => t.id).join(",") === queue.map((t) => t.id).join(",") &&
+            p.playing === (msg.playing !== false) &&
+            Math.abs(wantedPos - this.computedPosition(now)) <= 2_000) return "__noop";
         this.pushHistory(p.track);
         p.track = track;
         p.queue = queue;
         // Position and playing ride along, so a song picked mid-way or while
         // paused lands there instead of starting at 0 playing.
         const durationMs = track.seconds > 0 ? track.seconds * 1000 : Infinity;
-        const wanted = Number.isFinite(Number(msg.positionMs)) ? Number(msg.positionMs) : 0;
-        p.positionMs = Math.max(0, Math.min(Math.round(wanted), durationMs));
+        p.positionMs = Math.max(0, Math.min(Math.round(wantedPos), durationMs));
         p.playing = msg.playing !== false;
         p.anchorMs = p.playing ? now + ANCHOR_LEAD_MS : now;
         return null;
@@ -552,9 +557,12 @@ export class PartyRoom {
         return;
       }
       this.party.playback.seq += 1;
-      await this.save();
+      // Broadcast first, persist after: listeners start loading the new
+      // song (or start at the anchor) without waiting on storage. The
+      // anchor is already fixed, so a late save changes nothing they hear.
       this.broadcastState(member.id, msg.action);
       if (msg.action === "hostOnly") this.broadcastMembers();
+      await this.save();
       return;
     }
     this.send(ws, { type: "error", error: "unknown message type" });

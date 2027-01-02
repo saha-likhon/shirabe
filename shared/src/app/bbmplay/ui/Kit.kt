@@ -166,7 +166,10 @@ fun Art(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCorne
         if (late && !there) BoxWithConstraints(contentAlignment = Alignment.Center) { Ic(icon, (maxWidth * 0.34f).coerceAtMost(64.dp), p.text.copy(alpha = 0.32f)) }
         // It is fetched as large as it is shown, and once more when the place grows. Without a line it is asked for again, less and less often.
         if (url != null) { val link = remember(app, url, px) { resolveArt(app, url, px) }; var n by remember(url) { mutableIntStateOf(0) }; var lost by remember(url) { mutableIntStateOf(0) }; var bars by remember(url) { mutableStateOf(false) }; val step = remember(url) { intArrayOf(0) }
-            if (lost > 0) LaunchedEffect(lost) { kotlinx.coroutines.delay(minOf(3000L shl minOf(lost, 5), 60_000L)); n++ }
+            // A few retries for a flaky line, then stop: a dead cover URL must
+            // not be re-asked forever (every minute, for as long as the row
+            // stays on screen). The placeholder stays; a new URL starts over.
+            if (lost in 1..4) LaunchedEffect(lost) { kotlinx.coroutines.delay(3000L shl lost); n++ }
             key(link, n) { val ask = remember(link, soft, px, ctx) { ImageRequest.Builder(ctx).data(link).placeholderMemoryCacheKey(Covers.held(link)).apply { if (soft) size(px) }.build() }
                 AsyncImage(ask, null, Modifier.fillMaxSize().onSizeChanged { if (!soft) { val s = Covers.step(maxOf(it.width, it.height)); if (step[0] == 0) step[0] = s else if (s > step[0]) { step[0] = s; n++ } } }.then(if (bars) Modifier.graphicsLayer { scaleX = 1.34f; scaleY = 1.34f } else Modifier), alignment = at, contentScale = ContentScale.Crop, onSuccess = { there = true; lost = 0; bars = Covers.barred(link) }, onError = { there = false; lost++ }) } }
     }

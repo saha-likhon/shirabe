@@ -33,17 +33,27 @@ class Streams(private val library: Library, private val cache: SongCache, privat
      *  chose the same Opus 162kbps again and again into the same HTTP 403. */
     private val triedFormats = HashMap<String, MutableSet<String>>()
     private fun formatOf(s: Stream) = s.codec + " " + s.kbps + "kbps"
+    /** Cache key of the copy last handed out per song, or null when the last
+     *  stream was remote/downloaded. A retry may only forget the copy that
+     *  actually failed; forgetting every quality after a remote failure
+     *  deleted a good offline copy and forced a re-download. */
+    private val handedCache = HashMap<String, String?>()
+    private fun handed(id: String, key: String?) { synchronized(handedCache) { if (handedCache.size > 500) handedCache.clear(); handedCache[id] = key } }
 
     /** Looks at the disk, so never on the screen's thread. */
     suspend fun of(t: Track, again: Boolean = false): Stream = withContext(Dispatchers.IO) { find(t, again) }
     private suspend fun find(t: Track, again: Boolean): Stream {
         // A file that would not play may have been deleted by another app: then the song comes from its source again.
-        library.data.value.downloads[t.id]?.takeIf { !again || t.source == Source.File }?.let { d -> if (File(d.file).exists() || d.file.startsWith("content:")) return Stream(d.file, d.codec, d.kbps, size = d.size) }
+        library.data.value.downloads[t.id]?.takeIf { !again || t.source == Source.File }?.let { d -> if (File(d.file).exists() || d.file.startsWith("content:")) { handed(t.id, null); return Stream(d.file, d.codec, d.kbps, size = d.size) } }
         when (t.source) {
-            Source.File -> return Stream(t.id, t.quality ?: "File")
-            Source.Radio -> return Stream(t.id, t.quality ?: "Radio", hls = ".m3u8" in t.id)
-            Source.Archive -> return cache.finished(t.id, holdMs(t))?.let { Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty())
-            Source.Server -> return Stream((server() ?: throw java.io.IOException("Your music server isn't set up")).stream(t.id), t.quality.orEmpty())
+            Source.File -> { handed(t.id, null); return Stream(t.id, t.quality ?: "File") }
+            Source.Radio -> { handed(t.id, null); return Stream(t.id, t.quality ?: "Radio", hls = ".m3u8" in t.id) }
+            Source.Archive -> {
+                // Only the archive copy that just failed is dropped.
+                if (again && synchronized(handedCache) { handedCache.remove(t.id) } == t.id) cache.forget(t.id)
+                return cache.finished(t.id, holdMs(t))?.let { handed(t.id, t.id); Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty()).also { handed(t.id, null) }
+            }
+            Source.Server -> { handed(t.id, null); return Stream((server() ?: throw java.io.IOException("Your music server isn't set up")).stream(t.id), t.quality.orEmpty()) }
             Source.YouTube -> Unit
         }
         // A song imported before it could be matched keeps its names; the
@@ -56,10 +66,17 @@ class Streams(private val library: Library, private val cache: SongCache, privat
             m.id
         } else t.id
         val s = library.data.value.settings; val q = if (metered()) s.mobile else s.quality
-        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k", holdMs(t))?.let { return Stream(it.path, KEPT, size = it.length()) } }
-        else Quality.entries.forEach { k -> cache.forget("$realId:$k") } // retry: never replay the cached format that just failed
+        if (!again) Quality.entries.filter { it <= q }.forEach { k -> cache.finished("$realId:$k", holdMs(t))?.let { handed(realId, "$realId:$k"); return Stream(it.path, KEPT, size = it.length()) } }
+        else {
+            // Retry: drop only the cached copy that just failed, if any. A
+            // remote failure keeps the offline copy — and plays it next,
+            // ahead of another network attempt. Other qualities stay too.
+            val bad = synchronized(handedCache) { handedCache.remove(realId) }
+            if (bad != null) cache.forget(bad)
+            Quality.entries.filter { "$realId:$it" != bad }.forEach { k -> cache.finished("$realId:$k", holdMs(t))?.let { handed(realId, "$realId:$k"); return Stream(it.path, KEPT, size = it.length()) } }
+        }
         val list = options(realId, again)
-        if (!again) return choose(list, q).also { synchronized(triedFormats) { triedFormats[realId] = mutableSetOf(formatOf(it)) } }
+        if (!again) return choose(list, q).also { handed(realId, null); synchronized(triedFormats) { triedFormats[realId] = mutableSetOf(formatOf(it)) } }
         // A retry must not walk back into the same broken format: pick a
         // different codec/bitrate from a fresh resolve, and if YouTube only
         // offers the tried ones, ask the second reader before giving the
@@ -74,6 +91,7 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         val next = if (rest.isEmpty()) choose(list, q) else choose(rest, q)
         AppLog.info("stream", "${t.title} (${t.id}): retry with ${formatOf(next)}" + if (formatOf(next) in tried) " (no other format available)" else " (different format, tried $tried)")
         synchronized(triedFormats) { triedFormats.getOrPut(realId) { mutableSetOf() } += formatOf(next) }
+        handed(realId, null)
         return next
     }
 

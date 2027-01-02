@@ -53,6 +53,36 @@ class SongCacheTest {
         eventually("deleted once the hold ends") { !f.exists() }
     }
 
+    private fun sidecar(d: File, key: String, total: Long, vararg pieces: Int) {
+        val have = java.util.BitSet().apply { pieces.forEach { set(it) } }
+        File(d, name(key) + ".have").writeBytes(
+            java.nio.ByteBuffer.allocate(8).putLong(total).array() + have.toByteArray())
+    }
+
+    @Test fun truncatedPartDoesNotClaimMissingPieces() {
+        val d = dir(); val c = cache(d)
+        // Sidecar claims both pieces, the .part was cut to 1000 bytes: the
+        // claimed pieces must be dropped, not renamed as zero-filled complete.
+        File(d, name("cut") + ".part").writeBytes(ByteArray(1000))
+        sidecar(d, "cut", SongCache.PIECE * 2L, 0, 1)
+        val e = c.get("cut", "http://127.0.0.1:1/x")
+        assertFalse(e.complete); assertEquals(0L, e.got)
+        assertNull(c.finished("cut"))
+        e.close()
+    }
+
+    @Test fun truncatedFinishedFileResumesFromPieces() {
+        val d = dir(); val c = cache(d)
+        File(d, name("half")).writeBytes(ByteArray(1000)) // interrupted copy
+        File(d, name("half") + ".part").writeBytes(ByteArray(5000) { 7 })
+        sidecar(d, "half", 5000, 0)
+        val first = c.finished("half")
+        assertTrue("truncated finished file is not handed out", first == null || first.length() == 5000L)
+        eventually("pieces renamed to a whole finished file") {
+            c.finished("half", holdMs = 100)?.length() == 5000L
+        }
+    }
+
     @Test fun trimSkipsHeldFinishedAndActivePartFiles() {
         val d = dir(); val c = cache(d, limit = 10_000)
         val old = System.currentTimeMillis() - 100_000

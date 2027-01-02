@@ -39,6 +39,9 @@ interface Engine {
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long
+    /** Milliseconds until a crossfade into the current song finishes (the
+     *  previous song is still fading out); 0 when no fade is running. */
+    val fadingMs: Long get() = 0
     /** "48 kHz • 24-bit" as it leaves the app. */
     val format: String?
     fun load(p: Playable?, startMs: Long, play: Boolean)
@@ -151,7 +154,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (i >= 0) jump(i, byHand) else if (byHand) grow { if (_queue.value.index < _queue.value.tracks.lastIndex) jump(_queue.value.index + 1) }
     }
     fun previous() { if (positionMs > 4000 && _queue.value.current?.live != true || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
-    fun jump(i: Int, byHand: Boolean = true) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; start(0) }
+    fun jump(i: Int, byHand: Boolean = true) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; retries = 0; retryPoint = 0; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
     fun stop() { generation++; leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 
@@ -284,7 +287,14 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             pause(); engine.volume(v()); _state.update { it.copy(sleepAt = null) }
         }
     }
-    fun sleepAfterSong() { sleep(null); preparing?.cancel(); preparing = null; prepared = null; _state.update { it.copy(sleepAfterSong = true) }; engine.next(null) }
+    fun sleepAfterSong() { sleep(null); preparing?.cancel(); preparing = null; prepared = null; _state.update { it.copy(sleepAfterSong = true) }; engine.next(null)
+        // Set during a crossfade, "this song" is the one fading out: the queue
+        // has already advanced, so ended() would only fire after the whole
+        // next song. Stop when the fade (and the old song) finishes instead,
+        // leaving the new song paused where the fade left it.
+        val left = engine.fadingMs
+        if (left > 0) { val token = generation; sleeping = scope.launch { delay(left)
+            if (token == generation && _state.value.sleepAfterSong && _state.value.playing) { _state.update { it.copy(sleepAfterSong = false) }; pause() } } } }
 
     // ---- what the engine says
     override fun advanced() { val token = generation; scope.launch {

@@ -91,8 +91,10 @@ private fun SimpleFaders(s: SoundSettings, change: (Int, Float) -> Unit, done: (
                 fun at(x: Float) = (x / size.width * n).toInt().coerceIn(0, n - 1)
                 fun gain(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad).coerceAtLeast(1f) * 10f).coerceIn(-10f, 10f).let { if (abs(it) < 0.5f) 0f else (it * 2).roundToInt() / 2f }
                 awaitEachGesture {
-                    val f = awaitFirstDown(); f.consume(); var i = at(f.position.x); hold = i; app.platform.tick(); set(i, gain(f.position.y))
-                    try { drag(f.id) { c -> c.consume(); val to = at(c.position.x); val g = gain(c.position.y); val w = if (to >= i) 1 else -1; while (i != to) { i += w; set(i, g) }; hold = i; set(i, g) } } finally { hold = -1; end() }
+                    // Locked to the band first touched, like the 10-band EQ:
+                    // drifting sideways must not rewrite the neighbours.
+                    val f = awaitFirstDown(); f.consume(); val i = at(f.position.x); hold = i; app.platform.tick(); set(i, gain(f.position.y))
+                    try { drag(f.id) { c -> c.consume(); set(i, gain(c.position.y)) } } finally { hold = -1; end() }
                 }
             })) {
             val cell = size.width / n; val w = min(cell * 0.44f, 34.dp.toPx()); val pad = 13.dp.toPx(); val mid = size.height / 2; val r = CornerRadius(w / 2)

@@ -157,6 +157,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     override val positionMs get() = if (now == null) broke else deck.exo.currentPosition.coerceAtLeast(0)
     override val durationMs get() = deck.exo.duration.takeIf { it != C.TIME_UNSET && now?.track?.live != true } ?: 0
     override val bufferedMs get() = deck.exo.bufferedPosition
+    override val fadingMs get() = if (fadeMs > 0) (fadeMs - (android.os.SystemClock.elapsedRealtime() - fadeFrom)).coerceAtLeast(0) else 0
     override val format: String? get() { val f = deck.exo.audioFormat ?: return null; val kind = f.sampleMimeType.orEmpty().substringAfter('/').removePrefix("x-").let { when { "mp4a" in it -> "AAC"; it == "mpeg" -> "MP3"; else -> it.uppercase() } }
         val out = if (deck.pure) exact.to?.let { "exact to $it" } ?: "untouched" else if (sound.flat) "flat" else "studio on"; return listOfNotNull(kind, "${f.sampleRate / 1000.0} kHz".replace(".0 ", " "), now?.track?.quality?.let { Regex("\\d+-bit").find(it)?.value }, out).joinToString(" • ") }
 
@@ -183,7 +184,13 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         val pure = p != null && sound.pure && p.track.lossless
         // Songs that fade into each other need the second player, all others follow without a gap in the first.
         if (p != null && pure != deck.pure && exact.to != null) { deck.follow(null); after = null; return } // it opens when this one has ended: the DAC takes one sound at a time
-        if (p != null && (fade > 0 && now?.track?.live != true || pure != deck.pure)) { deck.follow(null); val o = other?.takeIf { it.pure == pure } ?: run { other?.close(); Deck(pure).also { other = it } }; o.exo.volume = 0f; o.load(p, 0, false) } else deck.follow(if (now?.stream?.local == true && now?.track?.source == Source.File) p else null)
+        // Two local files follow gaplessly in this player. Anything streamed
+        // is instead readied in the second player and swapped in at the end
+        // (tick/ended): follow(null) left it to load from cold after ended(),
+        // which was the streaming gap, and follow(p) would let a truncated
+        // stream auto-advance past the interrupted-stream check.
+        val gapless = now?.stream?.local == true && p?.stream?.local == true
+        if (p != null && (fade > 0 && now?.track?.live != true || pure != deck.pure || !gapless && now?.track?.live != true)) { deck.follow(null); val o = other?.takeIf { it.pure == pure } ?: run { other?.close(); Deck(pure).also { other = it } }; o.exo.volume = 0f; o.load(p, 0, false) } else deck.follow(if (gapless) p else null)
     }
     private fun finishFade() {
         if (fadeMs == 0L) return
@@ -226,17 +233,20 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
 
     // ---- calls, navigation and other apps
     private var paused = false; private var has = false
+    // Ducking ends with the interruption, however it ends: a later LOSS (call)
+    // or abandoning focus may never be followed by GAIN, and a fresh grant
+    // does not deliver one either — duck stayed 0.3 for the rest of the song.
     private val focusChange = AudioManager.OnAudioFocusChangeListener { x -> when (x) {
         AudioManager.AUDIOFOCUS_GAIN -> { has = true; duck = 1f; volume(); if (paused) { paused = false; play() } }
-        AudioManager.AUDIOFOCUS_LOSS -> { has = false; if (want) pause() }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (want) { want = false; hold(); paused = true; listener?.changed() } else has = false
+        AudioManager.AUDIOFOCUS_LOSS -> { has = false; duck = 1f; volume(); if (want) pause() }
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { duck = 1f; volume(); if (want) { want = false; hold(); paused = true; listener?.changed() } else has = false }
         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.3f; volume() } } }
     // AudioFocusRequest is Android 8+; Android 7 phones use the older call.
     private val ask: AudioFocusRequest? = if (android.os.Build.VERSION.SDK_INT >= 26)
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setOnAudioFocusChangeListener(focusChange, main).build()
         else null
-    private fun focus(): Boolean { if (has) return true; has = (if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.requestAudioFocus(ask) else @Suppress("DEPRECATION") am.requestAudioFocus(focusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; return has }
-    private fun unfocus() { if (has) { if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.abandonAudioFocusRequest(ask) else @Suppress("DEPRECATION") am.abandonAudioFocus(focusChange); has = false } }
+    private fun focus(): Boolean { if (has) return true; has = (if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.requestAudioFocus(ask) else @Suppress("DEPRECATION") am.requestAudioFocus(focusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; if (has) { duck = 1f; volume() }; return has }
+    private fun unfocus() { duck = 1f; volume(); if (has) { if (android.os.Build.VERSION.SDK_INT >= 26 && ask != null) am.abandonAudioFocusRequest(ask) else @Suppress("DEPRECATION") am.abandonAudioFocus(focusChange); has = false } }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (want) pause() } }
     init { androidx.core.content.ContextCompat.registerReceiver(c, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
 }

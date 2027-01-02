@@ -97,8 +97,9 @@ androidComponents {
         }
     }
     onVariants(selector().withBuildType("tv")) { variant ->
-        // TV keeps its own version line; versionCode stays above the last TV build.
-        variant.outputs.forEach { it.versionName.set("1.1") }
+        // TV carries the same versionName as the phone (app.version), so a
+        // TV build can never claim to be an old release; versionCode is shared.
+        variant.outputs.forEach { it.versionName.set(version) }
         variant.packaging.jniLibs.excludes.addAll(listOf("**/libpython.zip.so", "**/libpython.so", "**/libqjs.so"))
         variant.packaging.resources.excludes.addAll(listOf("res/raw/ytdlp*", "raw/ytdlp*"))
     }

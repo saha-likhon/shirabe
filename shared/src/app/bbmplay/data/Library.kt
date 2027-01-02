@@ -61,6 +61,15 @@ data class LibraryData(
 /** One listening: short names, because there are many. */
 @Serializable data class Play(val t: Long, val s: Int, val i: String, val n: String, val a: String, val ai: String? = null, val p: String? = null, /** How long the song is. */ val l: Int = 0)
 
+/** Shortest password a new backup may be sealed with. Restoring an older
+ *  backup still accepts the shorter password it was made with. */
+internal const val BACKUP_PASSWORD_MIN = 10
+/** Downloaded songs embedded in one backup: per song and in total. Past the
+ *  guard a song travels as a record and downloads again after restoring, so
+ *  a huge library cannot make an unopenable multi-gigabyte backup file. */
+internal const val BACKUP_EMBED_FILE_BYTES = 32L * 1024 * 1024
+internal const val BACKUP_EMBED_TOTAL_BYTES = 64L * 1024 * 1024
+
 /** Everything that is the user's. It stays in plain files on this device. */
 internal enum class SongReaction { Like, Unlike, Hide }
 
@@ -182,26 +191,81 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     // ---- backup
     /** Login carried in a backup, sealed with a password the user sets: the file never holds it in plain text. */
     @Serializable data class LoginPlain(val yt: String? = null, val server: String? = null)
+    /** Fields that identify this device or point at its folders. They are
+     *  never plain in a backup file: sealed with the backup password when
+     *  one is set, left out entirely when there is none. */
+    @Serializable private data class PrivateSettings(val statsInstallId: String = "", val serverHost: String = "", val serverUser: String = "",
+        val musicFolders: List<String> = emptyList(), val downloadPlace: String = "")
+    @Serializable private data class SealedPayload(val login: LoginPlain? = null, val private: PrivateSettings? = null)
     @Serializable private data class SealedLogin(val salt: String, val iv: String, val data: String)
-    data class Imported(val added: Int, val login: LoginPlain? = null, val needsPassword: Boolean = false)
-    @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList(), val login: SealedLogin? = null)
+    /** A downloaded song carried inside the backup file itself. */
+    @Serializable private data class EmbeddedFile(val id: String, val name: String = "", val codec: String = "", val kbps: Int = 0,
+        val size: Long = 0, val sha256: String = "", val data: String = "")
+    data class Imported(val added: Int, val login: LoginPlain? = null, val needsPassword: Boolean = false,
+        val downloadsRestored: Int = 0, val downloadsQueued: Int = 0)
+    @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList(),
+        val login: SealedLogin? = null, val files: List<EmbeddedFile> = emptyList(), val loudness: Map<String, Double> = emptyMap())
     private fun loginKey(password: String, salt: ByteArray) = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         .generateSecret(javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, 120_000, 256))
         .let { javax.crypto.spec.SecretKeySpec(it.encoded, "AES") }
-    private fun seal(login: LoginPlain, password: String): SealedLogin {
+    private fun seal(payload: SealedPayload, password: String): SealedLogin {
         val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
         val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(javax.crypto.Cipher.ENCRYPT_MODE, loginKey(password, salt))
         val b64 = java.util.Base64.getEncoder()
-        return SealedLogin(b64.encodeToString(salt), b64.encodeToString(c.iv), b64.encodeToString(c.doFinal(json.encodeToString(login).toByteArray())))
+        return SealedLogin(b64.encodeToString(salt), b64.encodeToString(c.iv), b64.encodeToString(c.doFinal(json.encodeToString(payload).toByteArray())))
     }
-    private fun unseal(sealed: SealedLogin, password: String): LoginPlain {
+    private fun unseal(sealed: SealedLogin, password: String): SealedPayload {
         val b64 = java.util.Base64.getDecoder()
         val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         c.init(javax.crypto.Cipher.DECRYPT_MODE, loginKey(password, b64.decode(sealed.salt)), javax.crypto.spec.GCMParameterSpec(128, b64.decode(sealed.iv)))
-        return json.decodeFromString(String(c.doFinal(b64.decode(sealed.data))))
+        val text = String(c.doFinal(b64.decode(sealed.data)))
+        // Backups from before private fields were sealed hold the login alone.
+        val el = json.parseToJsonElement(text)
+        return if (el is kotlinx.serialization.json.JsonObject && ("login" in el || "private" in el))
+            json.decodeFromString<SealedPayload>(text) else SealedPayload(json.decodeFromString<LoginPlain>(text))
     }
-    fun export(login: LoginPlain? = null, password: String? = null): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value,
-        login?.takeIf { !it.yt.isNullOrBlank() || !it.server.isNullOrBlank() }?.let { seal(it, requireNotNull(password) { "A password is needed to back up a login" }) }))
+    private fun sha256(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** Everything, A to Z: likes, playlists, saved, stations, recent, searches,
+     *  hidden, details, passed, history, loudness, sound, curves, own sounds,
+     *  settings, queue, queued songs, waiting downloads and download records.
+     *  Downloaded songs travel inside the file when they are plain files that
+     *  fit the size guard; the rest stay as records and download again after
+     *  restoring (on Android most downloads live behind content:// addresses
+     *  this shared code cannot read, so those are record-only). Private fields
+     *  are sealed with the password or omitted, never plain, and download
+     *  records carry no file path. */
+    fun export(login: LoginPlain? = null, password: String? = null): String {
+        val d = data.value
+        val hasLogin = login?.takeIf { !it.yt.isNullOrBlank() || !it.server.isNullOrBlank() }
+        if (password != null) require(password.length >= BACKUP_PASSWORD_MIN) { "Use at least $BACKUP_PASSWORD_MIN characters for the backup password" }
+        if (hasLogin != null) requireNotNull(password) { "A password is needed to back up a login" }
+        val sealed = password?.let { seal(SealedPayload(hasLogin, PrivateSettings(
+            d.settings.statsInstallId, d.settings.serverHost, d.settings.serverUser,
+            d.settings.musicFolders, d.settings.downloadPlace)), it) }
+        var budget = BACKUP_EMBED_TOTAL_BYTES
+        val files = mutableListOf<EmbeddedFile>()
+        for ((id, rec) in d.downloads) {
+            if (budget <= 0) break
+            if (rec.file.startsWith("content:")) continue
+            val f = File(rec.file)
+            val len = runCatching { if (f.isFile) f.length() else 0L }.getOrDefault(0L)
+            if (len <= 0 || len > BACKUP_EMBED_FILE_BYTES || len > budget) continue
+            val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
+            if (bytes.size.toLong() != len) continue
+            files += EmbeddedFile(id, f.name.take(200), rec.codec.take(50), rec.kbps, len, sha256(bytes),
+                java.util.Base64.getEncoder().encodeToString(bytes))
+            budget -= len
+        }
+        val library = d.copy(
+            settings = d.settings.copy(statsInstallId = "", serverHost = "", serverUser = "",
+                musicFolders = emptyList(), downloadPlace = ""),
+            downloads = d.downloads.mapValues { it.value.copy(file = "") },
+            queuePosition = spot)
+        return json.encodeToString(Backup("1-wave", System.currentTimeMillis(), library, history.value, sealed, files,
+            levels.entries.filter { it.value.isFinite() }.take(12_000).associate { it.key to it.value }))
+    }
     // A backup is a file from elsewhere: every number and list in it is brought
     // back inside the ranges the app itself can produce, so a damaged or hostile
     // backup cannot crash the studio (sliders past the ten bands, a float too
@@ -221,43 +285,132 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     private fun Card.inside() = copy(title = title.take(500), subtitle = subtitle.take(500))
     private fun Playlist.inside() = copy(name = name.take(500), about = about.take(2000), tracks = tracks.take(10_000).map { it.inside() })
 
-    /** Adds what the backup has and this device lacks; nothing here is taken away. */
+    /** Songs carried inside the backup, written back to this device. Anything
+     *  oversized, corrupt or already here is skipped and left to download again. */
+    private fun restoreFiles(b: Backup, o: LibraryData): Map<String, Downloaded> {
+        val out = LinkedHashMap<String, Downloaded>()
+        var budget = BACKUP_EMBED_TOTAL_BYTES
+        val exts = setOf("mp3", "m4a", "aac", "opus", "ogg", "flac", "wav", "webm", "mka", "mp4")
+        for (e in b.files.take(2_000)) {
+            if (budget <= 0) break
+            val rec = o.downloads[e.id] ?: continue
+            if (e.id in data.value.downloads || e.id in out) continue
+            if (e.data.length > (BACKUP_EMBED_FILE_BYTES / 3 * 4 + 8)) continue
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(e.data) }.getOrNull() ?: continue
+            if (bytes.isEmpty() || bytes.size > BACKUP_EMBED_FILE_BYTES || bytes.size > budget) continue
+            val sum = sha256(bytes)
+            if (e.sha256.isNotBlank() && !sum.equals(e.sha256, true)) continue
+            val ext = e.name.substringAfterLast('.', "").lowercase().takeIf { it in exts }
+                ?: e.codec.lowercase().filter { it.isLetterOrDigit() }.takeIf { it in exts } ?: "m4a"
+            val restoredDir = File(dir, "downloads").apply { mkdirs() }
+            val name = sha256(e.id.toByteArray()).take(16) + "-" + sum.take(12) + "." + ext
+            val f = File(restoredDir, name)
+            val written = runCatching {
+                if (!(f.isFile && f.length() == bytes.size.toLong())) {
+                    val tmp = File(restoredDir, "$name.new"); tmp.writeBytes(bytes); tmp.renameTo(f)
+                }
+                f.isFile && f.length() == bytes.size.toLong()
+            }.getOrDefault(false)
+            if (!written) continue
+            budget -= bytes.size
+            out[e.id] = Downloaded(rec.track.inside(), f.path, bytes.size.toLong(),
+                rec.codec.take(50).ifBlank { e.codec.take(50) }, rec.kbps.coerceIn(0, 10_000), rec.at.coerceAtLeast(0))
+        }
+        return out
+    }
+
+    /** Adds what the backup has and this device lacks; nothing here is taken away.
+     *  Settings and sound are the exception: restoring replaces this device's,
+     *  except the stats and earbuds-after-close choices, which stay this
+     *  device's own, and private fields, which only return sealed. */
     fun import(text: String, password: String? = null): Imported {
         val b = json.decodeFromString<Backup>(text); val o = b.library
         // A sealed login is opened before anything changes: no password, or a wrong one, imports nothing.
-        val login = b.login?.let { if (password.isNullOrEmpty()) return Imported(0, needsPassword = true) else unseal(it, password) }
+        val payload = b.login?.let { if (password.isNullOrEmpty()) return Imported(0, needsPassword = true) else unseal(it, password) }
+        val login = payload?.login; val priv = payload?.private
+        val restored = restoreFiles(b, o)
+        val haveDownloads = data.value.downloads.keys + restored.keys
+        // Record-only downloads (content://, too large to embed, corrupt) are
+        // queued to download again instead of pretending the file is here.
+        val queued = o.downloads.values.take(10_000)
+            .filter { it.track.id !in haveDownloads && !it.track.live && it.track.source != Source.File }
+            .map { it.track.inside() }
         val before = data.value.let { it.liked.size + it.playlists.size + it.saved.size }
+        val queueRestored = data.value.queue.isEmpty() && o.queue.isNotEmpty()
         change { d -> d.copy(
             liked = (d.liked + o.liked.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
             saved = (d.saved + o.saved.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
             stations = (d.stations + o.stations.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
             recent = (d.recent + o.recent.take(200)).distinctBy { it.id }.take(200).map { it.inside() },
             playlists = (d.playlists.map { p -> o.playlists.take(1000).firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.take(1000).filter { q -> d.playlists.none { it.id == q.id } }).take(1000).map { it.inside() },
-            curves = (d.curves + o.curves.take(500)).distinctBy { it.name }.take(500).map { it.inside() },
-            sounds = (d.sounds + o.sounds.take(500)).distinctBy { it.name }.take(500).map { it.copy(name = it.name.take(200), sound = it.sound.inside()) },
+            // A restored curve or own sound wins over a same-named one here:
+            // keeping this device's silently was a restore that did not restore.
+            curves = (o.curves.take(500) + d.curves).distinctBy { it.name }.take(500).map { it.inside() },
+            sounds = (o.sounds.take(500) + d.sounds).distinctBy { it.name }.take(500).map { it.copy(name = it.name.take(200), sound = it.sound.inside()) },
             sound = o.sound.inside(),
+            searches = (o.searches.take(20) + d.searches).map { it.take(200) }.distinctBy { it.lowercase() }.take(20),
+            details = run {
+                val merged = LinkedHashMap(d.details)
+                for ((k, v) in o.details.entries.take(12_000)) merged[k.take(500)] = v.inside()
+                while (merged.size > 12_000) merged.remove(merged.keys.first())
+                merged
+            },
+            passed = (d.passed + o.passed.take(800)).map { it.copy(t = it.t.coerceAtLeast(0), i = it.i.take(500), a = it.a.take(500)) }
+                .distinctBy { it.t to it.i }.sortedBy { it.t }.takeLast(800),
+            queuedSongs = (d.queuedSongs + o.queuedSongs.take(1000)).distinctBy { it.id }.take(1000).map { it.inside() },
+            downloads = d.downloads + restored,
+            waiting = (d.waiting + o.waiting.take(1000).map { it.inside() } + queued)
+                .distinctBy { it.id }.filter { it.id !in haveDownloads && !it.live && it.source != Source.File }.take(1000),
+            queue = if (queueRestored) o.queue.take(240).map { it.inside() } else d.queue,
+            queueIndex = if (queueRestored) o.queueIndex.coerceIn(0, (minOf(o.queue.size, 240) - 1).coerceAtLeast(0)) else d.queueIndex,
+            queueFrom = if (queueRestored) o.queueFrom.take(200) else d.queueFrom,
+            queuePosition = if (queueRestored) o.queuePosition.coerceAtLeast(0) else d.queuePosition,
+            repeat = if (queueRestored) o.repeat else d.repeat,
+            queueOnce = if (queueRestored) o.queueOnce else d.queueOnce,
+            masterRestore = o.masterRestore?.let { it.copy(sound = it.sound.inside()) } ?: d.masterRestore,
             settings = o.settings.copy(
                 cacheMb = o.settings.cacheMb.coerceIn(64, 65536), downloadMany = o.settings.downloadMany.coerceIn(1, 8),
                 lyricsSize = o.settings.lyricsSize.inside(0.7f, 1.5f, 1f), lyricsOffset = o.settings.lyricsOffset.coerceIn(-1500, 1500),
                 scale = o.settings.scale.inside(0.5f, 2f, 1f), floatShape = o.settings.floatShape.coerceIn(0, 2),
+                volume = o.settings.volume.inside(0f, 1f, 1f), partyName = o.settings.partyName.take(24),
+                homeSound = o.settings.homeSound?.inside(),
                 region = o.settings.region?.trim()?.uppercase()?.takeIf { it.length == 2 }?.let { if (it == "IN") "BD" else it },
                 language = o.settings.language?.take(10),
                 // The server address only moves with its sealed password: a plain backup
                 // must never point this device's stored password at another host, where
                 // Home would send its Subsonic token. No sealed server login, no move.
-                serverHost = if (!login?.server.isNullOrBlank()) o.settings.serverHost.take(500) else d.settings.serverHost,
-                serverUser = if (!login?.server.isNullOrBlank()) o.settings.serverUser.take(200) else d.settings.serverUser,
+                // New backups carry the address sealed; old ones carried it plain.
+                serverHost = when {
+                    login?.server.isNullOrBlank() -> d.settings.serverHost
+                    !priv?.serverHost.isNullOrBlank() -> priv!!.serverHost.take(500)
+                    else -> o.settings.serverHost.take(500)
+                },
+                serverUser = when {
+                    login?.server.isNullOrBlank() -> d.settings.serverUser
+                    !priv?.serverUser.isNullOrBlank() -> priv!!.serverUser.take(200)
+                    else -> o.settings.serverUser.take(200)
+                },
                 carSound = o.settings.carSound.take(200), favouriteArtists = o.settings.favouriteArtists.take(200).map { it.inside() },
-                musicFolders = d.settings.musicFolders, chosenFoldersOnly = d.settings.chosenFoldersOnly, downloadPlace = d.settings.downloadPlace,
-                volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns, statsInstallId = d.settings.statsInstallId,
+                // Private fields return only from the sealed section; a plain
+                // backup (or an old one that held them plain) never sets them.
+                musicFolders = priv?.musicFolders?.take(100)?.map { it.take(1000) } ?: d.settings.musicFolders,
+                chosenFoldersOnly = if (priv != null) o.settings.chosenFoldersOnly else d.settings.chosenFoldersOnly,
+                downloadPlace = priv?.downloadPlace?.take(1000) ?: d.settings.downloadPlace,
+                statsInstallId = priv?.statsInstallId?.takeIf { it.isNotBlank() }?.take(100) ?: d.settings.statsInstallId,
                 // This device's own choices: a backup never turns stats or earbuds wake back on.
                 anonymousStats = d.settings.anonymousStats, earbudsAfterClose = d.settings.earbudsAfterClose),
             hidden = (d.hidden + o.hidden.take(20_000)).take(20_000).toSet()) }
-        // Importing a backup never opts this device into a third-party resolver.
+        if (queueRestored) spot = o.queuePosition.coerceAtLeast(0)
+        if (b.loudness.isNotEmpty()) {
+            for ((k, v) in b.loudness.entries.take(12_000)) if (v.isFinite()) levels[k.take(500)] = v.coerceIn(-60.0, 0.0)
+            dirty.trySend(Unit)
+        }
         Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.takeLast(60_000).filter { it.t !in have }.map { it.copy(s = it.s.coerceIn(0, 86_400), l = it.l.coerceIn(0, 604_800), n = it.n.take(500), a = it.a.take(500)) }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }.takeLast(60_000); scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
-        return Imported(data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before, login)
+        val queuedNow = data.value.waiting.count { w -> queued.any { it.id == w.id } }
+        return Imported(data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before, login,
+            downloadsRestored = restored.size, downloadsQueued = queuedNow)
     }
 }
 
