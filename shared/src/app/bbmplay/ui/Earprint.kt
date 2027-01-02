@@ -115,7 +115,7 @@ fun EarprintView() {
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Pill("Play", Icons.Rounded.PlayArrow, filled = true) {
-                                track?.let { app.player.play(listOf(it), 0, "Earprint") }
+                                track?.let { app.player.playRadio(it, "Earprint") }
                                     ?: app.say("Still finding this song in Shirabe")
                             }
                             Pill("Like", Icons.Rounded.FavoriteBorder) {

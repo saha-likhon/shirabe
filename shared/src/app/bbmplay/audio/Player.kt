@@ -118,7 +118,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     }
     /** One song, and a station of songs like it behind. */
     fun playRadio(t: Track, from: String = "Station") {
-        play(listOf(t), 0, from); if (t.source == Source.YouTube) grow()
+        play(listOf(t), 0, from); if (!t.live) grow()
     }
     private fun start(at: Long, play: Boolean = true, again: Boolean = false) {
         val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at
@@ -135,7 +135,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 engine.load(Playable(t, s), coming ?: ms, play); coming = null
                 _state.update { it.copy(stream = s) }
                 sync(); remember()
-                if (_queue.value.upNext.isEmpty() && library.data.value.settings.autoplay && t.source == Source.YouTube && _queue.value.repeat == Repeat.Off) grow()
+                if (_queue.value.upNext.isEmpty() && library.data.value.settings.autoplay && !t.live && _queue.value.repeat == Repeat.Off) grow()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { currentCoroutineContext().ensureActive(); failed(t, e.message ?: "This song can't be played") }
         }
     }
@@ -225,17 +225,45 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         }
         if (_queue.value.upNext.size < 4 && library.data.value.settings.autoplay && (station != null || stationSeed != null)) grow()
     }
-    /** Lets the station play on: more songs like these. */
+    /** Lets the station play on: more songs like these. A song from the
+     *  device has no station of its own, so it is first found by name; if
+     *  that fails (or there is no network) the user's own songs follow, so
+     *  Next never dead-ends on a one-song queue. */
     private fun grow(then: () -> Unit = {}) {
         if (_queue.value.once) return
         growing?.takeIf { it.isActive }?.let { g -> scope.launch { g.join(); if (!g.isCancelled) then() }; return }
-        val seed = _queue.value.tracks.lastOrNull { it.source == Source.YouTube } ?: return
+        val seed = _queue.value.tracks.lastOrNull { it.source == Source.YouTube }
+            ?: _queue.value.current?.takeIf { !it.live } ?: return
         growing = scope.launch {
-            val got = runCatching { withContext(Dispatchers.Default) { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
-            station = got.next
             val have = _queue.value.tracks.mapTo(HashSet()) { it.id }
-            val fresh = withContext(Dispatchers.Default) { library.taste().order(got.tracks.filter { it.id !in have }) }
+            val got = runCatching { withContext(Dispatchers.Default) {
+                station?.let { YtMusic.radioMore(it) }
+                    ?: YtMusic.radio(if (seed.source == Source.YouTube) seed.id
+                        else YtMusic.match(cleanName(seed).second, cleanName(seed).first, seed.seconds)?.id
+                            ?: throw java.io.IOException("No match")).also { stationSeed = seed.id }
+            } }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            val fresh = if (got != null) {
+                station = got.next
+                withContext(Dispatchers.Default) { library.taste().order(got.tracks.filter { it.id !in have }) }
+            } else {
+                // Offline or unmatched: downloads, liked and recent follow.
+                station = null; stationSeed = seed.id
+                val d = library.data.value
+                (d.downloads.values.map { it.track } + d.liked + d.recent + d.queuedSongs)
+                    .filter { !it.live && it.id !in have }.distinctBy { it.id }.take(25)
+            }
+            if (fresh.isEmpty()) { station = null; stationSeed = null; return@launch }
             _queue.update { it.copy(tracks = it.tracks + fresh) }; order = order + fresh; remember(); then(); ahead()
+        }
+    }
+    /** "Bagdhara_-_Proticchobi_(প্রতিচ্ছবি).mp3" -> artist to title, for matching. */
+    private fun cleanName(t: Track): Pair<String, String> {
+        val raw = t.title.replace('_', ' ').replace(Regex("\\.(mp3|m4a|opus|ogg|flac|wav|aac)$", RegexOption.IGNORE_CASE), "").trim()
+        val parts = raw.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+        return when {
+            t.artist.isNotBlank() -> t.artist to raw
+            parts.size >= 2 -> parts.first() to parts.drop(1).joinToString(" - ")
+            else -> "" to raw
         }
     }
 
@@ -270,7 +298,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         finish()
         if (_state.value.sleepAfterSong) { _state.update { it.copy(sleepAfterSong = false, playing = false, waiting = false) }; rest = true; resting = 0; next(false); pause(); return@launch }
         val q = _queue.value
-        if (following() != null) next(false) else { rest = true; resting = 0; _state.update { it.copy(playing = false, waiting = false) }; /* Without a station the song can still be played again. */ if (library.data.value.settings.autoplay && q.current?.source == Source.YouTube) grow { if (rest && _queue.value.index == q.index) next(false) } }
+        if (following() != null) next(false) else { rest = true; resting = 0; _state.update { it.copy(playing = false, waiting = false) }; /* Without a station the song can still be played again. */ if (library.data.value.settings.autoplay && q.current?.live == false) grow { if (rest && _queue.value.index == q.index) next(false) } }
     } }
     override fun failed(track: Track, message: String) {
         val token = generation
