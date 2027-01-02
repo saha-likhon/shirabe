@@ -68,6 +68,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Downloads" -> "Quality, folders and cache"
         "Backup" -> "Listening history and data"
         "Logs" -> "What went wrong, to send for help"
+        "Fuel" -> "Support the developer"
         else -> "Version and automatic updates"
     }
     private val keywords get() = when (id) {
@@ -82,6 +83,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Downloads" -> "offline storage folder location wifi wi-fi clear memory files"
         "Backup" -> "save import export restore forget clear"
         "Logs" -> "log logs error errors crash bug problem report copy share clear playback connection"
+        "Fuel" -> "support developer donate donation coffee cha tip help fund"
         else -> "install background download check"
     }
     val group get() = when (id) {
@@ -89,6 +91,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
         "Car", "Sound" -> "Playback"
         "Music", "Account", "Downloads" -> "Music and library"
         "Network", "Backup", "Logs" -> "Network and privacy"
+        "Fuel" -> "Support"
         else -> "App updates"
     }
     fun matches(terms: List<String>): Boolean {
@@ -137,7 +140,7 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
     val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country).let { r -> if (r == "IN") "BD" else r } }?.second.orEmpty()), Subject("Account", "Account", Icons.Rounded.Person, if (app.ytSignedIn) "YouTube Music" else if (s.serverHost.isEmpty()) "" else s.serverHost.substringAfter("://")), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
-        Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("Logs", "Logs", Icons.Rounded.Description), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version))
+        Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), Subject("Logs", "Logs", Icons.Rounded.Description), Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version), Subject("Fuel", "Fuel the next update", Icons.Rounded.Favorite))
     var open by app.nav::part; val here = subjects.firstOrNull { it.id == open } ?: if (both) subjects[0] else null
     @Composable fun Group(title: String, foot: String? = null, body: @Composable () -> Unit) { Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp)) { T(title, Type.small.copy(fontWeight = FontWeight.SemiBold), Modifier.padding(start = 18.dp, bottom = 8.dp).semantics { heading() }, p.soft); Grouped(Modifier, radius = 24.dp) { body() }; if (foot != null) T(foot, Type.small, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp), p.soft, 2) } }
     @Composable fun Go(name: String, about: String?, i: ImageVector, f: () -> Unit) = Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, onClick = f).padding(vertical = 14.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Lens(i, 36.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(name, Type.item); if (about != null) T(about, Type.small, color = p.soft, lines = 3) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22.dp, p.faint) }
@@ -276,6 +279,16 @@ private fun SettingsContent() { val app = LocalApp.current; val d by app.library
                         } }
                     }
                 }
+            }
+            if (part == "Fuel") {
+                item { Group("Fuel the next update", "Shirabe is free, with no ads. If it makes your day better, a small support helps the next update happen.") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Art("https://raw.githubusercontent.com/saha-likhon/shirabe/main/docs/images/1000779984_1_cf0o.jpg", Modifier.size(56.dp).border(2.dp, Color(0xFFB03AFB), CircleShape), CircleShape, icon = Icons.Rounded.Person, at = BiasAlignment(0f, -0.3f), px = 384)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) { T(MAKER, Type.item); T("The developer behind Shirabe", Type.small, color = p.soft, lines = 2) }
+                    }
+                    Go("Support on SupportKori", "Opens supportkori.com/saha006 in your browser", Icons.Rounded.Favorite) { app.platform.open("https://www.supportkori.com/saha006") }
+                } }
             }
             if (part == "App") {
                 item { val u = app.updates; Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth()) { if (u.found != null) UpdateRow(Modifier.padding(horizontal = side(), vertical = 8.dp))
