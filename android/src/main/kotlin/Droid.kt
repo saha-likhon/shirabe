@@ -292,7 +292,6 @@ class Droid(private val c: Context) : Platform, CarOptions {
         }
     }
     override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
-    override val canPinWidget: Boolean get() = !BuildConfig.TV && Build.VERSION.SDK_INT >= 26 &&
         android.appwidget.AppWidgetManager.getInstance(c)?.isRequestPinAppWidgetSupported == true
     override fun addWidget(): Boolean {
         if (Build.VERSION.SDK_INT < 26) return false
