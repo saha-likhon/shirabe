@@ -17,6 +17,10 @@ object Stats {
     private val scope = CoroutineScope(Dispatchers.IO)
 
     fun send(library: Library, t: Track, listenedSec: Int, startedAt: Long) {
+        // Tests set this (both Gradle test tasks do): a test run must never
+        // post to the live endpoint, whatever the settings say. On 2 Jan 2027
+        // the desktop screenshot test flooded the dashboard with fake users.
+        if (System.getProperty("shirabe.stats.disabled") == "true") return
         val s = library.data.value.settings
         if (!s.anonymousStats) return
         scope.launch {

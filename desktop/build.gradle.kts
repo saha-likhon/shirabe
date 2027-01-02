@@ -8,7 +8,7 @@ plugins {
 sourceSets["main"].kotlin.srcDir("../shared/src")
 sourceSets["main"].resources.srcDir("../shared/res")
 
-tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g" }
+tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g"; systemProperty("shirabe.stats.disabled", "true") }
 
 kotlin {
     jvmToolchain(21)

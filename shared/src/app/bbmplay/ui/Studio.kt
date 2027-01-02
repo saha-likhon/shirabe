@@ -113,7 +113,19 @@ fun StudioView(modifier: Modifier = Modifier, padding: PaddingValues = PaddingVa
         val l = listOf(D("Bass", "Deep and round, never muddy", s.bass, 0f) { x, v -> x.copy(bass = v) }, D("Clarity", "Voices and strings step forward", s.clarity, 0f) { x, v -> x.copy(clarity = v) }, D("Warmth", "The soft glow of a valve amplifier", s.warmth, 0f) { x, v -> x.copy(warmth = v) },
             D("Width", "How far apart left and right stand", s.width, -1f) { x, v -> x.copy(width = v) }, D("Speakers", "Lets each ear hear a little of the other side. For headphones", s.crossfeed, 0f) { x, v -> x.copy(crossfeed = v) }, D("Room", "From dry to a concert hall", s.room, 0f) { x, v -> x.copy(room = v) })
         if (LocalForm.current == Form.Tv) Grouped { l.forEach { x -> Knob(x.name, x.about, x.v, x.from..1f, 0f) { v -> set { x.put(it, v) } } } }
-        else Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(28.dp)).padding(vertical = 14.dp, horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { l.chunked(3).forEach { r -> Row { r.forEach { x -> Dial(x.name, x.about, x.v, x.from, Modifier.weight(1f), done) { v -> slide { x.put(it, v) } } } } } }
+        else { var open by remember { mutableStateOf<String?>(null) }
+            Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(28.dp)).padding(vertical = 14.dp, horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                l.chunked(3).forEach { r -> Row { r.forEach { x -> Dial(x.name, x.about, x.v, x.from, Modifier.weight(1f), done, chosen = open == x.name, open = { open = if (open == x.name) null else x.name }) { v -> slide { x.put(it, v) } } } } }
+                // Nothing extra shows until a dial is tapped; then only that dial's slide bar, with fine steps.
+                l.firstOrNull { it.name == open }?.let { x -> fun put(v: Float, snap: Boolean = true) { val n = v.coerceIn(x.from, 1f).let { if (snap && abs(it) < 0.025f) 0f else it }; slide { x.put(it, n) } }
+                    Column(Modifier.padding(horizontal = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T(x.name, Type.item.copy(fontSize = 16.sp)); T(x.about, Type.small, color = p.soft, lines = 2) }
+                            T(if (x.from < 0 && x.v != 0f) "%+d %%".format((x.v * 100).roundToInt()) else if (x.v == 0f) "Off" else "${(x.v * 100).roundToInt()} %", Type.small.copy(fontFeatureSettings = "tnum"), color = if (x.v == 0f) p.faint else p.accent)
+                            RoundB(Icons.Rounded.Close, "Close ${x.name}", 36.dp, 18.dp, p.soft) { open = null } }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill("−") { put(x.v - 0.01f, snap = false); done() }
+                            Slide(x.v, x.from..1f, x.name, Modifier.weight(1f), step = 0.01f, middle = 0f, onDone = done) { put(it) }
+                            Pill("+") { put(x.v + 0.01f, snap = false); done() } } } } } }
         val h = s.headphones
         Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(28.dp), sink = 0.98f) { menu(Menu.Headphones) }.pane(RoundedCornerShape(28.dp), if (h != null) 0.7f else 0f).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(p.warm), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Headphones, 25.dp, Color.White) }; Spacer(Modifier.width(15.dp))
@@ -238,7 +250,7 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
                 val f = Path().apply { addPath(a); lineTo(size.width, mid); lineTo(0f, mid); close() }; drawLine(p.text.copy(0.14f), Offset(0f, mid), Offset(size.width, mid)); drawPath(f, Brush.horizontalGradient(listOf(p.glow.copy(0.34f), p.second.copy(0.34f)))); drawPath(a, if (on) SolidColor(p.text) else SolidColor(p.text.copy(0.62f)), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
             Spacer(Modifier.height(7.dp)); T(l[i].key, Type.item.copy(fontSize = 13.5.sp)) } } } }
 
-/** Ten faders of glass. A hand may sweep across all of them in one movement and draws the curve as it goes. */
+/** Ten faders of glass. A drag holds the first fader it touched; drifting sideways never moves a neighbour. */
 @Composable private fun Faders(s: SoundSettings, change: (Int, Float) -> Unit, done: () -> Unit, flat: () -> Unit) { val p = paint; val app = LocalApp.current; val n = SoundSettings.HZ.size; val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); var hold by remember { mutableIntStateOf(-1) }; var over by remember { mutableIntStateOf(-1) }
     val v = s.sliders.mapIndexed { i, g -> animateFloatAsState(g, if (hold >= 0) spring(1f, 5000f) else spring(0.78f, 380f), label = "fader") }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).pane(RoundedCornerShape(28.dp)).padding(horizontal = 10.dp, vertical = 14.dp)) {
@@ -248,8 +260,8 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
             val pad = 13.dp.toPx()
             fun at(x: Float) = (x / size.width * n).toInt().coerceIn(0, n - 1)
             fun gain(y: Float) = ((size.height / 2f - y) / (size.height / 2f - pad).coerceAtLeast(1f) * 12f).coerceIn(-12f, 12f).let { if (abs(it) < 0.6f) 0f else (it * 2).roundToInt() / 2f }
-            awaitEachGesture { val f = awaitFirstDown(); f.consume(); var i = at(f.position.x); hold = i; app.platform.tick(); set(i, gain(f.position.y))
-                try { drag(f.id) { c -> c.consume(); val to = at(c.position.x); val g = gain(c.position.y); val w = if (to >= i) 1 else -1; while (i != to) { i += w; set(i, g) }; hold = i; set(i, g) } } finally { hold = -1; end() } } }
+            awaitEachGesture { val f = awaitFirstDown(); f.consume(); val i = at(f.position.x); hold = i; app.platform.tick(); set(i, gain(f.position.y))
+                try { drag(f.id) { c -> c.consume(); set(i, gain(c.position.y)) } } finally { hold = -1; end() } } }
             .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); over = if (e.type == PointerEventType.Exit || e.changes.first().type != PointerType.Mouse) -1 else (e.changes.first().position.x / size.width * n).toInt().coerceIn(0, n - 1) } } }) {
             val cell = size.width / n; val w = min(cell * 0.56f, 30.dp.toPx()); val pad = 13.dp.toPx(); val mid = size.height / 2; val r = CornerRadius(w / 2); val on = if (s.on) 1f else 0.4f
             for (i in 0 until n) { val x = cell * (i + 0.5f); val big = i == hold; val y = mid - v[i].value.coerceIn(-12f, 12f) / 12f * (mid - pad); val c = lerp(p.glow, p.second, i / (n - 1f)); val o = Offset(x - w / 2, 0f)
@@ -265,14 +277,14 @@ private fun Scope(s: SoundSettings, height: Dp, edit: Boolean, band: (Int, Float
     } }
 private fun tone(hz: Float) = if (hz >= 1000) "%.1fk".format(java.util.Locale.ROOT, hz / 1000).replace(".0k", "k") else "${hz.roundToInt()}"
 
-/** A dial of dark or bright metal in a ring of light. Turned with a finger or the mouse, sideways or upwards; two quick touches bring it back. */
+/** A dial of dark or bright metal in a ring of light. Dragging turns it; a plain tap opens its slide bar. */
 @Composable
-private fun Dial(name: String, about: String, value: Float, from: Float, modifier: Modifier, done: () -> Unit, change: (Float) -> Unit) { val p = paint; val app = LocalApp.current; val now by rememberUpdatedState(value); val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); var hold by remember { mutableStateOf(false) }; var focus by remember { mutableStateOf(false) }
-    val v = animateFloatAsState(value, if (hold) spring(1f, 6000f) else spring(0.8f, 420f), label = "dial"); val lit = animateFloatAsState(if (hold || focus) 1f else 0f, tween(180), label = "dial2"); fun snapped(x: Float) = x.coerceIn(from, 1f).let { if (abs(it) < 0.025f) 0f else it }
-    Column(modifier.semantics(true) { contentDescription = "$name. $about"; progressBarRangeInfo = ProgressBarRangeInfo(value, from..1f); setProgress { set(it.coerceIn(from, 1f)); end(); true } }.onFocusChanged { focus = it.isFocused }.onPreviewKeyEvent { e -> val k = when (e.key) { Key.DirectionLeft, Key.Minus -> -0.05f; Key.DirectionRight, Key.Equals -> 0.05f; else -> 0f }; if (k != 0f) { if (e.type == KeyEventType.KeyDown) { set(snapped(now + k)); end() }; true } else false }.focusable()
-        .pointerInput(Unit) { var last = 0L; awaitEachGesture { val f = awaitFirstDown(); var raw = now; val whole = 190.dp.toPx() / (1f - from)
+private fun Dial(name: String, about: String, value: Float, from: Float, modifier: Modifier, done: () -> Unit, chosen: Boolean = false, open: () -> Unit = {}, change: (Float) -> Unit) { val p = paint; val app = LocalApp.current; val now by rememberUpdatedState(value); val set by rememberUpdatedState(change); val end by rememberUpdatedState(done); val tap by rememberUpdatedState(open); var hold by remember { mutableStateOf(false) }; var focus by remember { mutableStateOf(false) }
+    val v = animateFloatAsState(value, if (hold) spring(1f, 6000f) else spring(0.8f, 420f), label = "dial"); val lit = animateFloatAsState(if (hold || focus || chosen) 1f else 0f, tween(180), label = "dial2"); fun snapped(x: Float) = x.coerceIn(from, 1f).let { if (abs(it) < 0.025f) 0f else it }
+    Column(modifier.semantics(true) { contentDescription = "$name. $about"; selected = chosen; onClick { tap(); true }; progressBarRangeInfo = ProgressBarRangeInfo(value, from..1f); setProgress { set(it.coerceIn(from, 1f)); end(); true } }.onFocusChanged { focus = it.isFocused }.onPreviewKeyEvent { e -> val k = when (e.key) { Key.DirectionLeft, Key.Minus -> -0.05f; Key.DirectionRight, Key.Equals -> 0.05f; else -> 0f }; if (k != 0f) { if (e.type == KeyEventType.KeyDown) { set(snapped(now + k)); end() }; true } else false }.focusable()
+        .pointerInput(Unit) { awaitEachGesture { val f = awaitFirstDown(); var raw = now; val whole = 190.dp.toPx() / (1f - from)
             if (f.type == PointerType.Mouse) f.consume(); val c = if (f.type == PointerType.Mouse) awaitTouchSlopOrCancellation(f.id) { c, _ -> c.consume() } else awaitHorizontalTouchSlopOrCancellation(f.id) { c, _ -> c.consume() }
-            if (c == null) { if (currentEvent.changes.none { it.pressed || it.isConsumed }) { if (f.uptimeMillis - last < 420) { app.platform.tick(); set(0f); end(); last = 0 } else last = f.uptimeMillis }; return@awaitEachGesture }
+            if (c == null) { if (currentEvent.changes.none { it.pressed } && (f.type == PointerType.Mouse || currentEvent.changes.none { it.isConsumed })) { app.platform.tick(); tap() }; return@awaitEachGesture }
             hold = true; try { drag(f.id) { x -> val m = x.positionChange(); x.consume(); val was = snapped(raw); raw = (raw + (m.x - m.y) / whole).coerceIn(from, 1f); val n = snapped(raw); if (n == 0f && was != 0f) app.platform.tick(); set(n) } } finally { hold = false; end() } } }
         .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Scroll && (focus || e.keyboardModifiers.isCtrlPressed)) { val c = e.changes.first(); c.consume(); set(snapped(now - c.scrollDelta.y.sign * 0.04f)); end() } } } }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(86.dp)) { val w = 5.dp.toPx(); val r = size.width / 2 - w; val c = center; val x = v.value.coerceIn(from, 1f); val rect = Offset(c.x - r, c.y - r); val z = Size(r * 2, r * 2); val zero = if (from < 0) 135f else 0f; val share = (x - from) / (1f - from) * 270f

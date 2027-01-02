@@ -113,6 +113,7 @@ tasks.withType<Test>().configureEach {
     // Fetch them through Gradle instead and point Robolectric at the local copy.
     dependsOn(robolectricDeps)
     systemProperty("robolectric.offline", "true")
+    systemProperty("shirabe.stats.disabled", "true")
     systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
 }
 
