@@ -72,6 +72,7 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
         is Menu.Quick -> Column(sc.padding(bottom = 14.dp)) { if (m.art != null || m.sub.isNotEmpty()) Top(m.art, m.title, m.sub) else T(m.title, Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); m.acts.forEach { a -> Act(a.icon, a.name, if (a.on) p.accent else p.text, a.sub, if (a.on) ({ Ic(Icons.Rounded.Check, 21.dp, p.accent) }) else null) { if (!a.stays) close(); a.go() } } }
         is Menu.ForSong -> { val t = m.t; Column(sc.padding(bottom = 14.dp)) { Top(t.art, t.title, listOf(t.artist, t.album?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" • ")); Spacer(Modifier.height(4.dp)); fun go(f: () -> Unit) { close(); f() }
             val liked = d.liked.any { it.id == t.id }; Act(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove from liked songs" else "Like", if (liked) (if (p.dark) Color(0xFFFF4D6D) else Color(0xFFC81A40)) else p.text) { go { app.like(t) } }
+            if (m.playing) { val s by app.player.state.collectAsState(); val left = s.sleepAt?.let { "${((it - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" } ?: if (s.sleepAfterSong) "After this song" else null; Act(Icons.Rounded.Bedtime, "Sleep timer", if (left != null) p.accent else p.text, sub = left) { open(Menu.Sleep) } }
             if (!m.playing) Act(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { go { app.player.playNext(listOf(t)); app.say("Plays next") } }
         Act(Icons.AutoMirrored.Rounded.QueueMusic, "Add to Queued songs") { go {
             if (m.playing) app.library.editQueued { it + t } else app.player.add(listOf(t))
@@ -135,7 +136,7 @@ val LocalMenu = staticCompositionLocalOf<(Menu?) -> Unit> { {} }
                 }
             } }
         Menu.Sleep -> { val s by app.player.state.collectAsState(); Column(sc.padding(bottom = 14.dp)) { T("Sleep timer", Type.head, Modifier.padding(horizontal = 24.dp, vertical = 8.dp)); s.sleepAt?.let { T("Stops in ${((it - System.currentTimeMillis()) / 60_000 + 1)} minutes. The music fades out gently.", Type.body, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), p.accent, 2) }
-            for (n in listOf(10, 20, 30, 45, 60, 90)) Act(Icons.Rounded.Bedtime, "$n minutes") { app.player.sleep(n); close() }; Act(Icons.AutoMirrored.Rounded.LastPage, "When this song ends") { app.player.sleepAfterSong(); close() }; if (s.sleepAt != null || s.sleepAfterSong) Act(Icons.Rounded.Close, "Turn off", p.accent) { app.player.sleep(null); close() } } }
+            for (n in listOf(15, 30, 45, 60)) Act(Icons.Rounded.Bedtime, "$n minutes") { app.player.sleep(n); close() }; Act(Icons.AutoMirrored.Rounded.LastPage, "When this song ends") { app.player.sleepAfterSong(); close() }; if (s.sleepAt != null || s.sleepAfterSong) Act(Icons.Rounded.Close, "Turn off", p.accent) { app.player.sleep(null); close() } } }
         Menu.Controls -> Controls(sc, close)
         Menu.StudioMenu -> StudioView(Modifier.weight(1f, false), PaddingValues(bottom = 24.dp), close)
         Menu.Headphones -> HeadphonePicker(close)
