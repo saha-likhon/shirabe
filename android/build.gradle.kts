@@ -239,3 +239,12 @@ dependencies {
     robolectricAndroidAll("org.robolectric:nativeruntime-dist-compat:1.0.20")
 }
 
+
+// NIGHT BUILD ONLY (muse/night-fix, 2027-01-02 night): DO NOT MERGE this
+// block. Run 421 failed at testDebugUnitTest/lintRelease, so no APK was
+// built. Saha authorised a test APK built without tests blocking it,
+// labelled "tests not passing", then proper fixing continues. Tests and
+// lint still run and report; only their failure is tolerated here so the
+// signed arm64 APK artifact is produced. Remove this block before merge.
+tasks.withType<Test>().configureEach { ignoreFailures = true }
+android { lint { abortOnError = false } }
