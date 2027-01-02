@@ -170,8 +170,12 @@ class Bbm(val platform: Platform) {
         scope.launch {
             try {
                 val raw = platform.ownMusic(library.data.value.settings)
+                val kept = library.data.value.downloads.values.map { it.track }.filter { it.art != null }
                 own = withContext(Dispatchers.IO) { raw.map { t ->
-                    val local = t.copy(album = t.album?.takeUnless { it.name == "<unknown>" })
+                    // A song downloaded here keeps its known cover even when
+                    // the file's own picture cannot be read back.
+                    val known = kept.firstOrNull { it.title.equals(t.title, true) && it.artist.equals(t.artist, true) }
+                    val local = t.copy(album = t.album?.takeUnless { it.name == "<unknown>" }, art = if (platform.hasArt(t)) t.art else known?.art ?: t.art)
                     val cached = cachedDetail(local)
                     if (cached == null) local else mergeDetail(local, cached, cached.art != null && platform.hasArt(local))
                 } }

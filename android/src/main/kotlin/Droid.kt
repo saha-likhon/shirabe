@@ -280,7 +280,11 @@ class Droid(private val c: Context) : Platform, CarOptions {
                 val volume = q.getString(14)?.takeUnless { it == "external_primary" } ?: "Internal storage"
                 (volume + "/" + q.getString(13)).trimEnd('/')
             } else q.getString(9)?.substringBeforeLast('/')?.removePrefix("/storage/")?.replaceFirst("emulated/0/", "Internal storage/")
-            if (!includeDefault && folder?.trim('/')?.endsWith("Music/Shirabe") != true) continue; if (ms <= 0 || Formats.ending(name) in Formats.foreign) { if (folder != null) dirs[any(u)] = folder; names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
+            if (!includeDefault && folder?.trim('/')?.endsWith("Music/Shirabe") != true) continue; // Android's album-art table does not read the picture inside Opus/Ogg
+            // files (the format downloads are written in), and a missing album
+            // id means no picture either: those files get their names and
+            // cover from FFmpeg instead, like the foreign kinds.
+            if (ms <= 0 || Formats.ending(name) in Formats.foreign || Formats.ending(name) in listOf("opus", "ogg", "oga") || q.getLong(4) <= 0) { if (folder != null) dirs[any(u)] = folder; names[u] = name; rest += OwnFiles.Found(any(u), name, q.getLong(11), { way(u) }); continue }
             val sec = (ms / 1000).toInt(); val kind = q.getString(6).orEmpty().substringAfter('/').removePrefix("x-"); val kb = (q.getLong(7) * 8 / 1000 / sec.coerceAtLeast(1)).toInt()
             val codec = when { "flac" in kind -> "FLAC"; "wav" in kind -> "WAV"; "alac" in kind -> "ALAC"; "mpeg" in kind -> "MP3"; "mp4" in kind || "aac" in kind || "m4a" in kind -> if ("mp4" in kind || "m4a" in kind) "M4A" else "AAC"; "opus" in kind || name.endsWith(".opus", true) -> "Opus"; "ogg" in kind || "vorbis" in kind -> "Ogg"; else -> kind.uppercase() }
             out += Track(u, q.getString(1).orEmpty(), listOfNotNull(q.getString(2)?.takeIf { it != "<unknown>" }?.let { Ref(it) }), q.getString(3)?.let { Ref(it) }, if (Build.VERSION.SDK_INT >= 29) "content://media/external/audio/albums/${q.getLong(4)}" else "content://media/external/audio/albumart/${q.getLong(4)}", sec, source = Source.File, quality = codec + if (kb > 0) " $kb kbps" else "", year = q.getInt(8).takeIf { it > 0 }?.toString(), localFolder = folder, addedAt = (q.getLong(12).takeIf { it > 0 } ?: q.getLong(11)) * 1000) } } }
