@@ -283,11 +283,19 @@ class Bbm(val platform: Platform) {
             } finally { lookupProgress = null }
         }
     }
-    /** Signed in to YouTube Music: the cookie lives in the platform secret store, never in settings, backups or logs. */
+    /** Signed in to YouTube Music: the cookie lives in the platform secret store, never in settings or logs; in a backup only sealed with a password the user sets. */
     var ytSignedIn by mutableStateOf(false); private set
     fun ytSignIn() { if (!platform.canSignIn) { say("Sign-in isn't available here"); return }
         platform.signIn { cookie -> if (cookie.isNullOrBlank() || "SAPISID=" !in cookie) say("Sign-in didn't finish") else {
             platform.secret("yt", cookie); YtMusic.cookie = cookie; ytSignedIn = true; app.bbmplay.ui.forgetPages(); say("Signed in to YouTube Music") } } }
+    /** The login a backup may carry: YouTube Music and the music server, sealed by the library. */
+    fun backupLogin() = app.bbmplay.data.Library.LoginPlain(platform.secret("yt"), platform.secret("server"))
+        .takeIf { !it.yt.isNullOrBlank() || !it.server.isNullOrBlank() }
+    fun restoreLogin(login: app.bbmplay.data.Library.LoginPlain) {
+        login.yt?.takeIf { "SAPISID=" in it }?.let { platform.secret("yt", it); YtMusic.cookie = it; ytSignedIn = true }
+        login.server?.takeIf { it.isNotBlank() }?.let { platform.secret("server", it) }
+        app.bbmplay.ui.forgetPages()
+    }
     fun ytSignOut() { platform.secret("yt", null); YtMusic.cookie = null; ytSignedIn = false; platform.clearWebSignIn(); app.bbmplay.ui.forgetPages(); say("Signed out of YouTube Music") }
     val verse = Verse(this)
 

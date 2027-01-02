@@ -180,8 +180,28 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     }
 
     // ---- backup
-    @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
-    fun export(): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value))
+    /** Login carried in a backup, sealed with a password the user sets: the file never holds it in plain text. */
+    @Serializable data class LoginPlain(val yt: String? = null, val server: String? = null)
+    @Serializable private data class SealedLogin(val salt: String, val iv: String, val data: String)
+    data class Imported(val added: Int, val login: LoginPlain? = null, val needsPassword: Boolean = false)
+    @Serializable private data class Backup(val app: String = "1-wave", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList(), val login: SealedLogin? = null)
+    private fun loginKey(password: String, salt: ByteArray) = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, 120_000, 256))
+        .let { javax.crypto.spec.SecretKeySpec(it.encoded, "AES") }
+    private fun seal(login: LoginPlain, password: String): SealedLogin {
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(javax.crypto.Cipher.ENCRYPT_MODE, loginKey(password, salt))
+        val b64 = java.util.Base64.getEncoder()
+        return SealedLogin(b64.encodeToString(salt), b64.encodeToString(c.iv), b64.encodeToString(c.doFinal(json.encodeToString(login).toByteArray())))
+    }
+    private fun unseal(sealed: SealedLogin, password: String): LoginPlain {
+        val b64 = java.util.Base64.getDecoder()
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, loginKey(password, b64.decode(sealed.salt)), javax.crypto.spec.GCMParameterSpec(128, b64.decode(sealed.iv)))
+        return json.decodeFromString(String(c.doFinal(b64.decode(sealed.data))))
+    }
+    fun export(login: LoginPlain? = null, password: String? = null): String = json.encodeToString(Backup("1-wave", System.currentTimeMillis(), data.value.copy(downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value,
+        login?.takeIf { !it.yt.isNullOrBlank() || !it.server.isNullOrBlank() }?.let { seal(it, requireNotNull(password) { "A password is needed to back up a login" }) }))
     // A backup is a file from elsewhere: every number and list in it is brought
     // back inside the ranges the app itself can produce, so a damaged or hostile
     // backup cannot crash the studio (sliders past the ten bands, a float too
@@ -202,8 +222,10 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     private fun Playlist.inside() = copy(name = name.take(500), about = about.take(2000), tracks = tracks.take(10_000).map { it.inside() })
 
     /** Adds what the backup has and this device lacks; nothing here is taken away. */
-    fun import(text: String): Int {
+    fun import(text: String, password: String? = null): Imported {
         val b = json.decodeFromString<Backup>(text); val o = b.library
+        // A sealed login is opened before anything changes: no password, or a wrong one, imports nothing.
+        val login = b.login?.let { if (password.isNullOrEmpty()) return Imported(0, needsPassword = true) else unseal(it, password) }
         val before = data.value.let { it.liked.size + it.playlists.size + it.saved.size }
         change { d -> d.copy(
             liked = (d.liked + o.liked.take(10_000)).distinctBy { it.id }.take(10_000).map { it.inside() },
@@ -228,7 +250,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.takeLast(60_000).filter { it.t !in have }.map { it.copy(s = it.s.coerceIn(0, 86_400), l = it.l.coerceIn(0, 604_800), n = it.n.take(500), a = it.a.take(500)) }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }.takeLast(60_000); scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
-        return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before
+        return Imported(data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before, login)
     }
 }
 
