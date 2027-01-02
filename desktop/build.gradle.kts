@@ -40,7 +40,78 @@ val fetchFfmpeg by tasks.registering {
 }
 tasks.withType<Test> {
     dependsOn(fetchFfmpeg)
-    testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    // CI observability + per-test timeout (2027-01-02): every test logs
+    // started/passed/failed/skipped, a watchdog names any test still
+    // running after 60s, and a test past the limit is stack-dumped and
+    // its worker killed so the task fails fast with the culprit named
+    // instead of hanging the whole job (Desktop #25 Windows sat in this
+    // step for about an hour). No test is deleted, skipped or weakened.
+    // Limit evidence: the longest legitimate single methods are the
+    // Shots screenshot walk (dozens of rendered scenes), EngineTest
+    // (two 40s network waits), StartTest (repeated 20s waits) and the
+    // live-network tests; 15 min for one method only trips on a hang.
+    testLogging {
+        showStandardStreams = true
+        events("started", "passed", "failed", "skipped")
+        showExceptions = true
+        showCauses = true
+        showStackTraces = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    val testStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    val perTestLimitMs = 15 * 60_000L
+    addTestListener(object : org.gradle.api.tasks.testing.TestListener {
+        override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {}
+        override fun afterSuite(suite: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {}
+        override fun beforeTest(descriptor: org.gradle.api.tasks.testing.TestDescriptor) {
+            val name = "${descriptor.className}.${descriptor.name}"
+            testStartedAt[name] = System.currentTimeMillis()
+            println("TEST STARTED $name")
+        }
+        override fun afterTest(descriptor: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {
+            val name = "${descriptor.className}.${descriptor.name}"
+            val started = testStartedAt.remove(name)
+            val secs = if (started == null) -1 else (System.currentTimeMillis() - started) / 1000
+            println("TEST ${result.resultType} $name (${secs}s)")
+        }
+    })
+    var watchdog: Thread? = null
+    doFirst {
+        val thread = Thread {
+            val watchdogStart = System.currentTimeMillis()
+            // Hard stop well past the 45-minute job timeout so this daemon
+            // thread can never outlive its build and touch a later one.
+            while (!Thread.currentThread().isInterrupted &&
+                System.currentTimeMillis() - watchdogStart < 50 * 60_000L) {
+                try { Thread.sleep(30_000) } catch (e: InterruptedException) { break }
+                val now = System.currentTimeMillis()
+                var timedOut = false
+                for ((name, started) in testStartedAt) {
+                    val secs = (now - started) / 1000
+                    if (secs >= 60) println("TEST STILL RUNNING after ${secs}s: $name")
+                    if (now - started > perTestLimitMs) {
+                        timedOut = true
+                        println("TEST TIMEOUT after ${secs}s (limit ${perTestLimitMs / 1000}s): $name - dumping test worker stacks and killing workers")
+                        ProcessHandle.current().children().forEach { child ->
+                            runCatching {
+                                val jstack = java.io.File(System.getProperty("java.home"), "bin/jstack").absolutePath
+                                val dump = ProcessBuilder(jstack, child.pid().toString()).redirectErrorStream(true).start()
+                                println(dump.inputStream.bufferedReader().readText())
+                                dump.waitFor()
+                            }
+                            child.destroyForcibly()
+                        }
+                    }
+                }
+                if (timedOut) break
+            }
+        }
+        thread.isDaemon = true
+        thread.name = "shirabe-test-watchdog"
+        watchdog = thread
+        thread.start()
+    }
+    doLast { watchdog?.interrupt() }
     maxHeapSize = "2g"; systemProperty("shirabe.stats.disabled", "true")
     val sep = File.pathSeparator
     val fetched = listOf("ffmpeg-master-latest-win64-gpl", "ffmpeg-master-latest-linux64-gpl")
